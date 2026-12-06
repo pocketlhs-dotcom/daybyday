@@ -292,13 +292,35 @@
     if (status === 529 || status >= 500) return 'AI 서버가 잠시 바빠요. 조금 뒤 다시 해 주세요.';
     return '요청이 거절됐어요.';
   }
+  /* 진행 중인 요청 지키기 (v52)
+     · 앱 안에서 다른 탭으로 옮겨도 요청은 계속돼요 (같은 화면 안이라서)
+     · 아이폰 홈 화면 앱은 앱을 나가거나 화면을 끄면 몇 초 안에 멈추고, 그동안 연결이 끊기면 응답이 영영 오지 않을 수 있어요.
+       게다가 멈춘 동안은 타이머도 같이 멈춰서 '분석하는 중'이 끝없이 남았어요.
+       → 실제 시계로 시간 초과를 확인하고, 20초 넘게 나가 있다 돌아왔는데 15초 안에 답이 없으면 끊긴 것으로 보고 정리해요 */
+  const LIVE = new Set();
+  const BG_MSG = '앱을 나가 있거나 화면이 꺼진 동안 휴대폰이 연결을 끊었어요. 앱을 켜 둔 채로 다시 눌러 주세요. (끊기기 전에 AI가 이미 읽기 시작했다면 그만큼은 크레딧이 쓰였을 수 있어요)';
+  const TIME_MSG = '응답이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 해 주세요.';
+  const stopJob = (job, why) => { if (!job.why) job.why = why; try { job.ctl.abort(); } catch (e) { } };
+  document.addEventListener('visibilitychange', () => {
+    const now = Date.now();
+    LIVE.forEach(job => {
+      if (document.hidden) { job.hidAt = now; return; }
+      if (!job.hidAt) return;
+      const gone = now - job.hidAt; job.hidAt = 0;
+      if (gone > 20000) { job.hid = true; setTimeout(() => { if (LIVE.has(job)) stopJob(job, 'bg'); }, 15000); }
+    });
+  });
+  setInterval(() => { if (document.hidden) return; const now = Date.now(); LIVE.forEach(job => { if (now - job.at > job.ms + 5000) stopJob(job, 'time'); }); }, 5000);
   async function req(method, url, headers, body, ms = 150000) {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-    let r;
-    try { r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' }); }
-    catch (e) { throw new AiErr(e && e.name === 'AbortError' ? '응답이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 해 주세요.' : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '연결하지 못했어요. 인터넷 연결을 확인하고, 계속되면 키를 지우고 다시 넣어 주세요.'); }
-    finally { clearTimeout(t); }
-    let j = null; try { j = await r.json(); } catch (e) { }
+    const ctl = new AbortController(), job = { ctl, at: Date.now(), ms, why: '', hidAt: document.hidden ? Date.now() : 0, hid: false };
+    const t = setTimeout(() => stopJob(job, 'time'), ms);
+    LIVE.add(job);
+    let r, j = null;
+    try {
+      try { r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' }); }
+      catch (e) { throw new AiErr(job.why === 'bg' || (job.hid && !(e && e.name === 'AbortError')) ? BG_MSG : e && e.name === 'AbortError' ? TIME_MSG : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '연결하지 못했어요. 인터넷 연결을 확인하고, 계속되면 키를 지우고 다시 넣어 주세요.'); }
+      try { j = await r.json(); } catch (e) { if (job.why) throw new AiErr(job.why === 'bg' ? BG_MSG : TIME_MSG); }
+    } finally { clearTimeout(t); LIVE.delete(job); }
     if (!r.ok) {
       const msg = (j && j.error && (j.error.message || j.error.type)) || '';
       const e = new AiErr(`${explain(r.status, msg)} (${r.status}${msg ? ' · ' + String(msg).slice(0, 120) : ''})`);
@@ -369,7 +391,7 @@
     const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
     // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
     if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 만들었어요. 한 번 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
-    AI.busy = true; AI.err = ''; AI.tried[T] = true; render();
+    AI.busy = true; AI.at = Date.now(); AI.err = ''; AI.tried[T] = true; liveMark({ T, at: AI.at }); render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
       const opt = { effort: 'high', max: 24000, ms: 300000, name: 'insight' };
@@ -393,13 +415,29 @@
         const j = d.journal || {}, answered = (d.aiQs || []).some(x => String(j[x.k] || '').trim());
         if (qs.length && !answered) { const n = {}; d.aiQs = qs.map(x => ({ k: 'ai-' + x.tab + '-' + (n[x.tab] = (n[x.tab] || 0) + 1), q: x.q, tab: x.tab, at: brief.at })); }
       });
+      liveMark(null);
       if (manual && !document.querySelector('.app-sheet')) openBrief(T);
     } catch (e) {
+      setTimeout(() => liveMark(null), 400);   // 앱이 닫히면서 끊긴 경우엔 이 타이머가 돌지 않아 표시가 남고, 다음에 열 때 알려요
       AI.busy = false; AI.err = e instanceof AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
       if (!(e instanceof AiErr)) console.warn('AI 브리핑', e);
       render();
     }
   }
+  // 분석 중에 앱이 완전히 닫히면(아이폰이 정리 · 새 버전 받기) 표시를 남겨 두었다가, 다시 열 때 '끊겼어요'로 알리고 자동으로 또 부르지 않아요 (모르게 두 번 쓰이지 않게)
+  function liveMark(v) { try { if (v) localStorage.setItem('dbd-ai-live', JSON.stringify(v)); else localStorage.removeItem('dbd-ai-live'); } catch (e) { } }
+  (function liveCheck() {
+    let m = null; try { m = JSON.parse(localStorage.getItem('dbd-ai-live') || 'null'); } catch (e) { }
+    if (!m || !m.T) return;
+    liveMark(null);
+    if (Date.now() - (m.at || 0) > 6 * 3600e3) return;
+    AI.tried[m.T] = true;
+    let d = null; try { d = st().days[m.T]; } catch (e) { }
+    if (!(d && d.brief && d.brief.at >= m.at)) AI.err = '앱이 닫히면서 분석이 끊겼어요. 앱을 켜 둔 채로 다시 눌러 주세요. (끊기기 전에 AI가 이미 읽기 시작했다면 그만큼은 크레딧이 쓰였을 수 있어요)';
+  })();
+  // 분석 중 경과 시간 (1초마다): 앱이 살아 있고 기다리는 중이라는 표시
+  const since = at => { const s0 = Math.max(0, Math.floor((Date.now() - at) / 1000)); return `${Math.floor(s0 / 60)}:${D.pad(s0 % 60)}`; };
+  setInterval(() => { document.querySelectorAll('[data-ai-since]').forEach(el => { el.textContent = '분석하는 중 · ' + since(+el.dataset.aiSince); }); }, 1000);
   /* ---------- 회고 '오늘의 질문' 다시 만들기 (탭 하나 · 3개) ----------
      · 그 탭에서 답을 적은 질문은 문구 · 답 그대로 두고, 답이 없는 질문만 새로 바꿔요 (다 적었으면 부르지 않음)
      · 질문만 받는 작은 요청(effort low) → 브리핑보다 훨씬 적게 들어요. 누르는 동안 버튼은 잠기고, 같은 탭 3번째부터는 한 번 물어봐요 */
@@ -743,14 +781,14 @@
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
     const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
     let meta = '', head = '', side = '', main = 'ai-open', cls = '';
-    if (isT && AI.busy) { meta = '분석하는 중 · 1–3분'; head = '묵상 · 회고 · 기록을 깊이 읽고 있어요…'; cls = ' is-busy'; main = ''; }
+    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상 · 회고 · 기록을 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
     else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
     else if (!c.on) { head = '켜면 매일 아침 묵상 · 회고 · 기록을 읽고 스스로 미처 보지 못한 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
-    const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 인사이트</span>${meta ? `<span class="ai-meta num">${meta}</span>` : ''}</span>`;
-    const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i>' : ''}`;
+    const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 인사이트</span>${meta ? `<span class="ai-meta num"${cls === ' is-busy' ? ` data-ai-since="${AI.at || Date.now()}"` : ''}>${meta}</span>` : ''}</span>`;
+    const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i><span class="ai-note">다른 탭은 봐도 돼요 · 앱을 나가거나 화면을 끄면 끊겨요</span>' : ''}`;
     return `<section class="ai-card${cls}" aria-label="AI 인사이트" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
   };
 

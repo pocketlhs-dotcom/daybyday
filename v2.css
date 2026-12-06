@@ -759,6 +759,7 @@ button.ai-main:active{opacity:.72}
 .ai-go::after{content:'';position:absolute;inset:-7px}  /* 누르는 범위 44 (9-1) */
 .ai-go:active{transform:scale(var(--press-scale))}
 .ai-bar{display:block;height:2px;margin-top:var(--space-2);border-radius:1px;background:linear-gradient(90deg,transparent,var(--color-accent),transparent) 0 0/40% 100% no-repeat,var(--color-line-3);animation:ai-run 1.4s var(--ease) infinite}
+.ai-note{display:block;margin-top:var(--space-2);font-size:12px;line-height:1.5;color:var(--color-text-4);word-break:keep-all}
 @keyframes ai-run{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 @media (prefers-reduced-motion:reduce){.ai-bar{animation:none}}
 /* 시트: 첫 줄 요약 크게 → 소제목 + 글 · 목록 (작은 네모 점) */
