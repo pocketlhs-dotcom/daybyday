@@ -7,7 +7,7 @@
    · 회사: Claude(Anthropic Messages API) 또는 ChatGPT(OpenAI Responses API). 같은 질문 · 같은 답 모양(JSON 스키마)을 씁니다.
    설정 값: settings.ai = { on, provider:'claude'|'gpt', model, auto, about(나에 대한 소개), ws(워크스페이스 ID · 필요한 키만) } */
 (function () {
-  const { D, S, st, ui, acts, esc, $, dateLabel, ICON, commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast } = A;
+  const { D, S, st, ui, acts, esc, $, $$, dateLabel, ICON, commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore, fmtDur } = A;
 
   const PROV = {
     claude: { label: 'Claude', co: 'Anthropic', def: 'claude-opus-5-5', ph: 'sk-ant-…', console: 'https://platform.claude.com/' },
@@ -349,6 +349,149 @@
     }
   }
 
+  /* ---------- 대화 붙여 넣기 → 할 일 정리 (2단계, v48) ----------
+     오늘 화면 'AI 브리핑' 카드 밑 한 줄 → 시트: 붙여 넣기 아이콘(복사해 둔 글이 바로 들어감) → '할 일 정리'
+     → 할 일 · 예상 시간 · 언제까지 목록. 고른 것만 오늘 · 내일 일정의 빈 시간에 넣어요 (자동으로 넣지 않음, 되돌리기 있음)
+     · 붙여 넣은 글은 보내기만 하고 저장하지 않아요. 결과(목록)만 그날 기록(day.aiPaste)에 남아 다시 볼 수 있어요
+     · 금액은 브리핑과 같은 곳(day.aiLog, kind 'todo')에 쌓여요 */
+  const CATS = ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'];
+  const WHEN = { today: '오늘', soon: '이번 주', later: '나중에' };
+  const TSCHEMA = {
+    type: 'object', additionalProperties: false, required: ['summary', 'tasks'],
+    properties: {
+      summary: { type: 'string', description: '대화를 정리한 요지와 지금 집중할 것 한두 문장 (80자 안팎)' },
+      tasks: { type: 'array', description: '해야 할 일 1–10개, 중요한 순서', items: { type: 'object', additionalProperties: false, required: ['title', 'min', 'when', 'cat', 'note'], properties: {
+        title: { type: 'string', description: '일정에 그대로 넣을 짧은 이름 (동사로 끝나게, 25자 안팎)' },
+        min: { type: 'integer', description: '예상 소요 시간(분). 15분 단위, 15–240' },
+        when: { type: 'string', enum: ['today', 'soon', 'later'] },
+        cat: { type: 'string', enum: CATS },
+        note: { type: 'string', description: '대화의 어느 부분에서 나온 일인지 · 무엇부터 할지 한 줄 (40자 안팎)' } } } }
+    }
+  };
+  const TSYS = `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안의 비서예요. 이 사람이 붙여 넣은 대화(주로 ChatGPT와 나눈 대화, 받은 메시지, 회의 메모)를 읽고, 대화 흐름을 정리해서 이 사람이 이제 해야 할 일을 제안해 주세요.
+- 대화에 '할 일'로 적힌 것만 뽑지 말고, 고민 · 계획 · 아이디어 · 조언이 실제로 굴러가려면 이 사람이 다음에 무엇을 해야 하는지 구체적인 행동으로 바꿔 제안해요. (예: '투자 자료 다듬기' 조언 → '투자 자료 3쪽 숫자 고치기')
+- 상대(ChatGPT · 다른 사람)가 할 일, 이미 끝난 일은 빼요. 큰 일은 바로 시작할 수 있는 크기(4시간 이하)로 나눠요.
+- 예상 시간은 이 사람이 혼자 집중해서 하는 시간 기준으로 현실적으로, 15분 단위로.
+- when: 마감이 오늘이거나 오늘 해야 다음이 풀리는 일 → today, 이번 주 안 → soon, 그 밖 → later.
+- cat: 신앙 faith · 업무 work · 사업 · 디벨롭 biz · 공부 · 성장 growth · 가정 family · 건강 health · 휴식 rest · 생활 · 잡무 life.
+- 오늘 계획과 겹치는 일은 이름을 맞춰 주고 메모에 '오늘 일정에 있음'이라고 적어요. 한국어로, 지어내지 마세요. 해야 할 일이 없으면 tasks 를 비워요.`;
+  const TP = { busy: false, res: null, day: 'today', pick: {}, min: {} };
+  const PASTE_ICO = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></svg>';
+  // 오늘 화면 카드 밑 한 줄 (AI 켜짐 · 오늘일 때만)
+  A.aiPasteRow = function (T) {
+    if (T !== D.today() || !cfg().on) return '';
+    const last = st().days[T] && st().days[T].aiPaste;
+    return `<div class="ai-paste"><button type="button" class="ai-paste-go" data-act="tp-open">${PASTE_ICO}<span>대화 붙여 넣고 할 일 정리</span></button>${last && last.tasks && last.tasks.length ? `<button type="button" class="ai-paste-last" data-act="tp-last">최근 ${last.tasks.length}개</button>` : ''}</div>`;
+  };
+  const tpFoot = (a, b) => `<div class="sh-foot">${a}${b}</div>`;
+  function tpInput(prev) {
+    return `<div class="sh-head"><div><div class="dp-ttl"><h4>대화 붙여 넣기</h4><button type="button" class="dp-clip" data-tp="clip" aria-label="복사해 둔 글을 아래 칸에 붙여 넣기" title="복사해 둔 글 붙여 넣기">${PASTE_ICO}</button></div><p class="muted" style="margin-top:2px">아이콘을 누르면 복사해 둔 대화가 아래에 들어가요</p></div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
+      <div class="tp-body"><textarea class="inp tp-t" id="tp-t" rows="9" placeholder="ChatGPT와 나눈 대화, 받은 카톡 · 메일을 그대로 붙여 넣어 주세요. 해야 할 일과 걸릴 시간을 정리해 드려요.">${esc(prev || '')}</textarea>
+      <p class="muted tp-note">붙여 넣은 글은 정리에만 쓰고 앱에 저장하지 않아요.</p></div>
+      ${tpFoot('<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>', `<button type="button" class="btn btn--primary" data-tp="run"${prev && prev.trim() ? '' : ' disabled'}>${TP.busy ? '정리하는 중…' : '할 일 정리'}</button>`)}`;
+  }
+  const MINS = [15, 30, 45, 60, 90, 120, 180, 240];
+  function tpResult(r) {
+    const n = r.tasks.filter((x, i) => TP.pick[i]).length, total = r.tasks.reduce((a, x, i) => a + (TP.pick[i] ? (TP.min[i] || x.min) : 0), 0);
+    const usd = r.usd;
+    return `${sheetHead('할 일 정리', `${hm(r.at)}에 정리 · ${r.tasks.length}개${usd != null ? ' · 약 ' + won(usd) : ''}`)}
+      <div class="tp-body">
+        ${r.summary ? `<p class="ai-lead tp-sum">${esc(r.summary)}</p>` : ''}
+        ${r.tasks.length ? `<ul class="tp-list">${r.tasks.map((x, i) => `<li class="tp-it" data-on="${!!TP.pick[i]}">
+          <button type="button" class="chk" role="checkbox" aria-checked="${!!TP.pick[i]}" data-tp="pick" data-i="${i}" aria-label="${esc(x.title)} 고르기"></button>
+          <div class="tp-txt"><b>${esc(x.title)}</b><span class="tp-meta">${x.added ? `<i class="tp-when" data-w="added">${x.added === D.today() ? '오늘' : '내일'} 일정에 넣음</i>` : `<i class="tp-when" data-w="${x.when}">${WHEN[x.when] || ''}</i>`}${x.note ? `<span>${esc(x.note)}</span>` : ''}</span></div>
+          <select class="tp-min num" data-tp="min" data-i="${i}" aria-label="${esc(x.title)} 걸릴 시간">${MINS.concat(MINS.includes(TP.min[i] || x.min) ? [] : [TP.min[i] || x.min]).sort((a, b) => a - b).map(m => `<option value="${m}"${m === (TP.min[i] || x.min) ? ' selected' : ''}>${fmtDur(m)}</option>`).join('')}</select></li>`).join('')}</ul>
+        <div class="tp-day"><span class="lbl">넣을 날</span><div class="seg" role="group" aria-label="넣을 날">${[['today', '오늘'], ['tomorrow', '내일']].map(([v, l]) => `<button type="button" data-tp="day" data-v="${v}" aria-pressed="${TP.day === v}">${l}</button>`).join('')}</div><span class="muted num tp-tot">${n ? `${n}개 · ${fmtDur(total)}` : '고른 일 없음'}</span></div>` : '<p class="muted">이 글에서는 해야 할 일을 찾지 못했어요.</p>'}
+      </div>
+      ${tpFoot('<button type="button" class="btn btn--line" data-tp="again">다시 붙여 넣기</button>', r.tasks.length ? `<button type="button" class="btn btn--primary" data-tp="add"${n ? '' : ' disabled'}>일정에 넣기</button>` : '<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button>')}`;
+  }
+  function tpSlot(day, len, from) {
+    let m = from; const evs = day.events.slice().sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
+    for (const e of evs) { if (D.toMin(e.start) - m >= len) break; m = Math.max(m, D.toMin(e.end)); }
+    return Math.min(m, 1440 - len);
+  }
+  function tpAdd(el) {
+    const r = TP.res; if (!r) return;
+    const T = D.today(), k = TP.day === 'tomorrow' ? D.addDays(T, 1) : T, b = snapshot(), s0 = st().settings;
+    const start0 = Math.max(D.toMin(s0.dayStart || '06:00'), k === T ? Math.ceil(D.nowMin() / 15) * 15 : 0);
+    const items = r.tasks.map((x, i) => ({ x, i })).filter(o => TP.pick[o.i]);
+    // 고른 날 하루 끝(dayEnd) 안의 빈 시간에만 넣어요 (겹치게 넣지 않음). 자리가 없는 일은 목록에 남겨 두고 알려 줘요
+    const endM = D.toMin(s0.dayEnd || '23:30');
+    const put = [], left = [];
+    commit(() => {
+      const d = D.getDay(k);
+      items.forEach(({ x, i }) => {
+        const len = TP.min[i] || x.min || 30, m = tpSlot(d, len, start0);
+        if (m + len > endM || m < start0) { left.push(i); return; }
+        put.push(i);
+        d.events.push(D.eventFrom({ title: x.title, start: D.fromMin(m), end: D.fromMin(m + len), cat: CATS.includes(x.cat) ? x.cat : 'life', pri: x.when === 'today' ? 1 : 2, memo: x.note || '' }, { t: 'ai' })); D.sortEv(d.events);
+      });
+      const dt = D.getDay(T); if (dt.aiPaste === r) put.forEach(i => { r.tasks[i].added = k; });
+    });
+    put.forEach(i => { TP.pick[i] = false; });
+    if (!put.length) { toast(`${k === T ? '오늘' : '내일'} 일정에 빈 시간이 없어요. 시간표에서 자리를 비우거나 걸릴 시간을 줄여 주세요`, null, 6000); return; }
+    closeSheet();
+    toast(`${k === T ? '오늘' : '내일'} 일정 빈 시간에 ${put.length}개 넣었어요${left.length ? ` · ${left.length}개는 빈 시간이 없어요` : ''}`, () => restore(b), 7000);
+  }
+  async function tpRun(el) {
+    const c = cfg(), key = getKey(c.provider), t = $('#tp-t', el), text = String(t && t.value || '').trim();
+    if (!text || TP.busy) return;
+    if (!c.on) return askOn();
+    if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 정리할 수 있어요');
+    TP.busy = true; const btn = $('[data-tp=run]', el); if (btn) { btn.disabled = true; btn.textContent = '정리하는 중…'; } t.readOnly = true;
+    try {
+      const T = D.today(), now = D.fromMin(D.nowMin());
+      const input = [`지금: ${T} (${wd(T)}) ${now}`, String(c.about || '').trim() ? '## 나에 대한 소개\n' + cut(c.about, 3000) : '', planText(T, '오늘 계획'), '## 붙여 넣은 대화\n' + cut(text, 24000)].filter(Boolean).join('\n\n');
+      const opt = { schema: TSCHEMA, effort: 'low', max: 6000, name: 'tasks' };
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), TSYS, input, opt) : await callClaude(key, modelOf(c), TSYS, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(x => ({ title: cut(String(x && x.title || ''), 60), min: Math.min(480, Math.max(15, Math.round((+x.min || 30) / 15) * 15)), when: WHEN[x && x.when] ? x.when : 'soon', cat: CATS.includes(x && x.cat) ? x.cat : 'life', note: cut(String(x && x.note || ''), 80) })).filter(x => x.title).slice(0, 10);
+      const res = { at: Date.now(), summary: cut(String(o.summary || ''), 120), tasks, usd: null };
+      commit(() => { const d = D.getDay(T); res.usd = logCost(d, r, 'todo'); if (res.usd != null) res.usd = Math.round(res.usd * 1e6) / 1e6; d.aiPaste = res; }, { render: false });
+      render();
+      TP.busy = false; tpShow(res, true);
+    } catch (e) {
+      TP.busy = false; if (btn) { btn.disabled = false; btn.textContent = '할 일 정리'; } if (t) t.readOnly = false;
+      toast(e instanceof AiErr ? e.message : '정리하지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(e instanceof AiErr)) console.warn('AI 할 일', e);
+    }
+  }
+  // 시트 하나에서 입력 ↔ 결과를 바꿔 그려요 (버튼은 data-tp 로 위임)
+  function tpShow(res, fresh) {
+    if (fresh || TP.res !== res) { TP.res = res; TP.min = {}; TP.pick = {}; res.tasks.forEach((x, i) => { TP.pick[i] = !x.added && x.when === 'today'; }); if (!res.tasks.some((x, i) => TP.pick[i])) res.tasks.forEach((x, i) => { TP.pick[i] = !x.added && i < 3; }); }
+    const sh = document.querySelector('.app-sheet.tp-sheet');
+    if (sh) { sh.innerHTML = tpResult(res); return; }
+    openSheet(tpResult(res), tpMount);
+  }
+  function tpMount(el) {
+    el.classList.add('tp-sheet');
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-tp]'); if (!b || b.tagName === 'SELECT') return;
+      const a = b.dataset.tp;
+      if (a === 'clip') {
+        const t = $('#tp-t', el), ok = $('[data-tp=run]', el), hint = m => { toast(m, null, 5000); t.focus(); };
+        if (!navigator.clipboard || !navigator.clipboard.readText) return hint('여기서는 바로 붙일 수 없어요. 아래 칸을 길게 눌러 붙여 넣어 주세요');
+        let v = ''; try { v = await navigator.clipboard.readText(); } catch (er) { return hint('붙여 넣기가 막혔어요. 아래 칸을 길게 눌러 붙여 넣어 주세요'); }
+        if (!String(v || '').trim()) return hint('복사해 둔 글이 없어요. 대화를 복사한 뒤 다시 눌러 주세요');
+        t.value = v.replace(/\r\n?/g, '\n'); t.scrollTop = 0; ok.disabled = false;
+      }
+      if (a === 'run') tpRun(el);
+      if (a === 'again') { el.innerHTML = tpInput(''); }
+      if (a === 'pick') { TP.pick[b.dataset.i] = !TP.pick[b.dataset.i]; el.innerHTML = tpResult(TP.res); }
+      if (a === 'day') { TP.day = b.dataset.v; el.innerHTML = tpResult(TP.res); }
+      if (a === 'add') tpAdd(el);
+    });
+    el.addEventListener('change', e => { const s = e.target.closest('[data-tp=min]'); if (s) { TP.min[s.dataset.i] = +s.value; el.innerHTML = tpResult(TP.res); } });
+    el.addEventListener('input', e => { if (e.target.id === 'tp-t') { const ok = $('[data-tp=run]', el); if (ok && !TP.busy) ok.disabled = !e.target.value.trim(); } });
+  }
+  function tpOpen() {
+    const c = cfg();
+    if (!c.on) return askOn();
+    if (!getKey(c.provider)) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    openSheet(tpInput(''), tpMount);
+  }
+
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
     if (T !== D.today() || AI.busy || document.hidden) return;
@@ -477,6 +620,8 @@
     'ai-run': () => makeBrief(true),
     'ai-rerun': () => { closeSheet(); makeBrief(true); },
     'ai-q-regen': el => regenQs(el.dataset.tab),
+    'tp-open': () => tpOpen(),
+    'tp-last': () => { const d = st().days[D.today()]; if (d && d.aiPaste) tpShow(d.aiPaste, TP.res !== d.aiPaste); },
     'ai-prefs': () => openPrefs(),
     'ai-on': () => { if (cfg().on) { setCfg({ on: false }); toast('AI 브리핑을 껐어요. 이제 아무것도 보내지 않아요'); } else askOn(); },
     'ai-auto': () => setCfg({ auto: !cfg().auto }),
