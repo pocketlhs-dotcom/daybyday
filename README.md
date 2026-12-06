@@ -25,6 +25,7 @@ DAYBYDAY/
   js/bible.js       성경 66권 메타데이터 (권 이름 · 약칭 · 장 수). 본문 없음
   js/data.js        데이터 모델 · 프리셋 7종 · 예시 데이터 · 저장소 어댑터 · 집계
   js/core.js        화면 공통 · Today · Planner · 드래그 시간표 · Day Reset · 하루 마무리 · 집중 타이머
+  js/talk.js        중요한 대화 녹음 · 규칙 기반 정리 (오늘 화면 카드, 16장)
   js/pages.js       Faith · Journal(말로 쓰기 포함, 14장) · Projects · Growth · Life · Report · Settings · 시작 코드
   sw.js             홈 화면 앱 저장본 (배포마다 VERSION 올림, 11장)
   tools-src/qa/     점검 · 시험 스크립트 (정렬 align.py · 앱 갱신 swtest.py · 날짜 바 datebar_test.py · 말로 쓰기 voice_test.py · 통독 read_test.py)
@@ -81,6 +82,7 @@ state
 ├─ growth      { books[]{ id, title, author, pages, read, status, startedAt, finishedAt, log[]{ date, min, pages } }, insights[]{ id, date, text, tag } }
 ├─ life        { health{date:{ sleep, exMin, exType }}, family[]{ id, date, kind, text } }
 ├─ timer       { startAt, durMin, pausedAt, pausedMs, eventId, date, label } | null   ← 새로고침 · 앱 전환에도 이어짐
+├─ talks[]    { id, date, at, title, startedAt, dur(초), text, sent[](메모로 담은 할 일 문장), ai(나중 AI 요약 자리) }   ← 클라우드엔 달별 문서 t-YYYY-MM
 └─ integrations{ gcal:{ connected, calendarId, lastSync } }
 ```
 
@@ -294,3 +296,15 @@ state
 | 좁은 폭 (320) | — | 긴 책 이름(데살로니가전서)은 자르지 않고 배지가 아래 줄로 | 이름이 먼저 |
 
 확인: 동작 시험 19/19 (`tools-src/qa/read_test.py`: 모두 읽음 · 날짜 보존 · 되돌리기 · 초기화 확인/취소/되돌리기 · 다음 책 건너뛰기), 정렬 점검 새 항목 0건, 라이트 · 다크 · 320 폭 화면 확인.
+
+## 16. 중요한 대화 녹음 · 정리 (2026-12-06 · dbd-v9)
+
+오늘 화면 '중요한 대화' 카드의 마이크 → 기기 받아쓰기로 말을 글로 받아 적고, 끝내면 규칙으로 정리합니다 (`js/talk.js`).
+
+- **소리 파일은 저장하지 않음**: Firebase 무료(Spark) 요금제는 파일 저장소를 새로 쓸 수 없고(유료 Blaze 필요), Firestore 문서는 1MiB 한도. 글자만 남깁니다.
+- **받아쓰기 한계 (아이폰 홈 화면 앱)**: 화면이 꺼지거나 다른 앱으로 가면 기기가 받아쓰기를 끊습니다 → 지금까지 저장하고 '멈춤'으로, 돌아와서 카드를 누르면 같은 기록에 이어 붙입니다. 녹음 중엔 Wake Lock 으로 화면 꺼짐을 막습니다(iOS 18.4+ 홈 화면 앱). 기기가 듣기를 스스로 끝내면(조용하면 · 1분 안팎) 바로 다시 켜서 이어 듣습니다. 받아쓴 글은 2초마다 저장.
+- **정리 (AI 없음)**: 문장 나누기(마침표 · 말끝) → 자주 나온 말(조사 떼고 2번 이상) · 핵심 문장(자주 나온 말 밀도 + 결정 · 날짜 가산, 원래 순서) · 결정된 것(하기로 · 확정 · 합의…) · 할 일 후보(해야 · 할게요 · 보내 · 정리 · 확인 · 까지…) · 날짜 · 숫자. 할 일은 '메모로'를 누르면 오늘 메모에 `할 일 · …` 로 담깁니다.
+- **동기화**: `talks` 는 core 문서에서 빼고 달별 문서 `t-YYYY-MM` 로 따로 올립니다. 한 달을 다 지우면 빈 목록을 보내 다른 기기에서 되살아나지 않게 합니다.
+- **AI 요약 자리**: `talk.ai = { text, model, at }` 가 있으면 상세 맨 위에 보입니다. 붙일 때 `talk.js` 의 `TALK_AI` 만 채우면 됩니다 (월 상한 결정 뒤).
+- 회고 '말로 쓰기'와 동시에 켜지지 않습니다 (마이크 하나).
+

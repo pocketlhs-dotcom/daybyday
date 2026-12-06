@@ -268,6 +268,7 @@
   const voDockEl = () => $('.vo-dock:not(.out)');
 
   function voStart() {
+    if (window.TK && TK.on) return toast('대화 녹음을 먼저 끝내 주세요');
     if (!SR) return voNo();
     const keys = voKeys(); if (!keys.length) return;
     let i = keys.findIndex(k => !voFld(k).value.trim()); if (i < 0) i = 0;   // 비어 있는 첫 질문부터 (다 차 있으면 처음부터 덧붙이기)
