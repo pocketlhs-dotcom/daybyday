@@ -98,7 +98,7 @@
       <form class="form" data-qa="devo" autocomplete="off" onsubmit="return false">
         <div class="two"><div class="fld"><label for="dv-d">날짜</label><input class="inp" id="dv-d" type="date" data-bind="devo" data-k="date" value="${esc(base.date)}"></div>
           <div class="fld"><label for="dv-p">본문</label><input class="inp" id="dv-p" data-bind="devo" data-k="passage" value="${esc(base.passage)}" placeholder="예: 출애굽기 24장" enterkeyhint="done"></div></div>
-        <div class="jqs">${DQ.map((q, i) => jCard(DQK[i], q, base[DQK[i]], 'devo')).join('')}
+        <div class="jqs">${DQ.map((q, i) => jCard(DQK[i], q, base[DQK[i]], 'devo', base.via)).join('')}
           <p class="muted jq-saved">${devoSaved()}</p></div>
         <div class="sh-foot">${d ? '<button type="button" class="btn btn--danger" id="dv-del">삭제</button>' : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">다 적었어요</button></div>
       </form>`, el => {
@@ -118,7 +118,7 @@
     d[k] = k === 'date' ? (el.value || d.date) : el.value;
     if (k === 'date') { const sh = el.closest('.app-sheet'), sub = sh && $('.sh-head p', sh); if (sub) sub.textContent = dateLabel(d.date); }
     dvTouched = true;
-    jTouched(el);
+    jTouched(el, DQK.includes(k) ? jVia(d, k, el.value) : null);
   };
   // 시트를 닫을 때(다 적었어요 · 바깥 누름 · Esc): 받아쓰기 끝 · 앞뒤 빈칸 정리 · 바로 저장 · 목록 다시 그리기
   function devoClose() {
@@ -275,10 +275,11 @@
   const J_KB = '여기서는 키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
   const jStKey = rec => rec ? VO.st : !SR ? 'nosr' : A.srOff() ? 'kb' : '';
   const jStMsg = rec => rec ? VO_MSG[VO.st] || '' : (!SR || A.srOff()) ? J_KB : '';
-  function jCard(k, q, v, bind = 'journal') {   // bind = 카드 묶음 (회고 'journal' · 묵상 'devo') · 입력은 binds[bind] 로 저장
+  function jCard(k, q, v, bind = 'journal', via) {   // bind = 카드 묶음 (회고 'journal' · 묵상 'devo') · 입력은 binds[bind] 로 저장
+    const how = jHas(v) ? (via && via[k]) || 't' : '';   // 어떻게 적었는지: t 글 · v 말 · tv 둘 다 (예전 기록은 글로)
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
     const id = bind === 'journal' ? 'jq-' + k : `jq-${bind}-${k}`;   // 회고 칸 id 는 예전 그대로
-    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
+    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
       <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}</span></button>
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
@@ -298,9 +299,9 @@
       ${dateBar('journal')}
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
-          ${JQ.map(([k, q]) => jCard(k, q, j[k])).join('')}
+          ${JQ.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}
           <details class="more" ${JX.some(([k]) => j[k]) || JX.some(([k]) => ui.jOpen === 'journal:' + k) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="jqs">
-            ${JX.map(([k, q]) => jCard(k, q, j[k])).join('')}</div></details>
+            ${JX.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}</div></details>
           <p class="muted jq-saved" id="j-saved">${jSavedText(JQK, j, j.savedAt)}</p>
         </form>
         <aside class="aside stack">
@@ -314,7 +315,7 @@
         </aside></div></div>`;
   };
   const JQK = JQ.map(([k]) => k);
-  let jTimer = null, jDirty = false, jSavedAt = '';
+  let jTimer = null, jDirty = false, jSavedAt = '', jKbVoice = null;   // jKbVoice: 막대로 열어 키보드 🎤로 받아쓰는 칸 ('묶음:칸')
   let jQa = 'journal';   // 지금 다루는 카드 묶음: 회고 'journal' · 오늘의 묵상 'devo' (같은 카드 · 받아쓰기 코드를 함께 씀)
   const jSc = (qa = jQa) => `[data-qa="${qa}"]`;
   const jAt = el => { const f = el.closest('[data-qa]'); if (f) jQa = f.dataset.qa; return el.dataset.k; };
@@ -329,12 +330,18 @@
     jQa = 'journal';
     const date = el.closest('[data-journal]').dataset.journal;
     const day = D.getDay(date);
-    day.journal = Object.assign(day.journal || {}, { [el.dataset.k]: el.value, savedAt: Date.now() });
-    jTouched(el);
+    const k = el.dataset.k, j = day.journal = Object.assign(day.journal || {}, { [k]: el.value, savedAt: Date.now() });
+    jTouched(el, jVia(j, k, el.value));
   };
+  // 글로 적었는지 말로 적었는지 칸마다 기억(o.via) → 연필 · 소리 막대 중 쓴 쪽이 파랗게. 막대로 시작한 키보드 🎤 받아쓰기도 말로 칩니다 (회고 · 묵상)
+  function jVia(o, k, val) {
+    const via = o.via = Object.assign({}, o.via), m = (VO.on && VO.qa === jQa && VO.k === k) || jKbVoice === jQa + ':' + k ? 'v' : 't';
+    if (!jHas(val)) delete via[k]; else if (!(via[k] || '').includes(m)) via[k] = ((via[k] || '') + m).split('').sort().join('');
+    return via[k] || '';
+  }
   // 적은 뒤 공통: 체크 표시 · 칸 높이 · 'N개 중 M개 적음' · 0.5초 뒤 저장 (회고 · 묵상)
-  function jTouched(el) {
-    const c = el.closest('.jq'); if (c) c.classList.toggle('has', jHas(el.value));
+  function jTouched(el, how) {
+    const c = el.closest('.jq'); if (c) { c.classList.toggle('has', jHas(el.value)); if (how != null) c.dataset.how = how; }
     if (el.classList.contains('jq-ta')) jGrow(el);
     jPaintSaved();
     jDirty = true; clearTimeout(jTimer); jTimer = setTimeout(jFlush, 500);
@@ -351,6 +358,7 @@
       c.classList.toggle('open', o);
       $('.jq-q', c).setAttribute('aria-expanded', o);
     });
+    if (jKbVoice && !(on && jKbVoice === jQa + ':' + k)) jKbVoice = null;
     ui.jOpen = on ? jQa + ':' + k : null;
     if (!on) { jFlush(); return; }
     const c = jCardEl(k), t = jTa(k); if (!c || !t) return;
@@ -362,7 +370,7 @@
   Object.assign(acts, {
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
-    'jq-write': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
+    'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(jAt(el)); },
     'jq-rec': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k) return jRecStop(); jRec(k); }
   });
@@ -396,7 +404,7 @@
   let jNoTold = false;
   function jRecNo(k) {
     if (VO.on) jRecStop();
-    jOpen(k, true, true); jHint(k);
+    jOpen(k, true, true); jKbVoice = jQa + ':' + k; jHint(k);
     if (!jNoTold) { jNoTold = true; toast('키보드의 🎤를 누르고 말하면 이 칸에 적혀요', null, 5000); }
   }
   function jHint() { jRecPaint(); }
@@ -488,7 +496,7 @@
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
     const k = VO.k, msg = A.srFail(err);
     jRecStop();
-    jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정합니다
+    jKbVoice = VO.qa + ':' + k; jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정하고, 이어서 키보드 🎤로 적는 글은 말로 칩니다
     toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 7000);
   }
   function jRecStop() {

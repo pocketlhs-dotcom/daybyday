@@ -371,7 +371,8 @@ details.more>.jqs{margin-top:var(--space-3)}
 .jq-b::after{content:'';position:absolute;inset:calc((var(--dd-jq-b) - var(--tap-min)) / 2)}   /* 누르는 범위 44 (9-1) */
 .jq-b:active{transform:scale(var(--press-scale))}
 .jq-i{width:14px;height:14px;fill:currentColor}
-.jq.has .jq-b,.jq.rec .jq-mic{background:var(--color-accent-soft);color:var(--color-accent-text)}
+/* 쓴 방법 쪽 버튼만 파랗게: 글(t) → 연필 · 말(v) → 소리 막대 · 둘 다(tv) → 둘 다 */
+.jq.has[data-how*=t] .jq-pen,.jq.has[data-how*=v] .jq-mic,.jq.rec .jq-mic{background:var(--color-accent-soft);color:var(--color-accent-text)}
 .jq.open:not(.rec) .jq-pen{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--color-accent-text) 40%,transparent)}
 /* 소리 막대 6개 (시안: 굵기 1.5 · 간격 3 · 높이 4 8 4 14 8 4) */
 .jq-w{display:inline-flex;align-items:center;gap:1.5px;height:14px}
@@ -407,8 +408,8 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq[data-st=kb] .jq-retry{display:inline-block}
 .jq-ta{padding-top:var(--space-2)}
 .jqs>.jq-saved{margin-top:var(--space-1)}
-#j-saved b{font-weight:700;color:var(--color-text-2)}
-@media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has .jq-b:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
+.jq-saved b{font-weight:700;color:var(--color-text-2)}
+@media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has[data-how*=t] .jq-pen:hover,.jq.has[data-how*=v] .jq-mic:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
 @media (prefers-reduced-motion:reduce){.jq-w i,.jq.rec .jq-st::before{animation:none !important}}
 
 /* ---------- 13-2) 중요한 대화 녹음 (오늘 '중요한 대화' 마이크 · 아래 녹음 카드 · 정리 시트) ----------
@@ -527,3 +528,5 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 @keyframes tm-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.timer .pulse{animation:none}}
 .toolbar .btn{--bh:var(--h-44)}   /* 툴바 버튼 = 입력 · 세그먼트와 같은 높이 */
+.toolbar .pl-pe{flex:none;border:1px solid var(--color-line-1);border-radius:var(--r-ctl);color:var(--color-text-2)}   /* 프리셋 편집 아이콘: 입력칸과 같은 44px · 모서리 */
+.toolbar .pl-pe .ico24{width:20px;height:20px}

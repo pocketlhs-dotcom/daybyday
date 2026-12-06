@@ -34,6 +34,7 @@ window.A = (function () {
     up: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>',
     down: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg>',
     timer: '<svg class="ico24" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M10 3h4"/></svg>',
+    tpl: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M13 20v-2.6l5.4-5.4 2.6 2.6-5.4 5.4z"/></svg>',   // 프리셋 편집 (블록 + 연필)
     cal: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M8.5 13.8h.01M12 13.8h.01M15.5 13.8h.01M8.5 17h.01M12 17h.01" stroke-width="2.4" stroke-linecap="round"/></svg>',
     mic: '<svg class="ico24" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
     stop: '<svg class="ico24" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></svg>',
@@ -599,7 +600,7 @@ window.A = (function () {
 
   /* ---------- 날짜 바 · 달력 (플래너 · 회고 공통) ----------
      큰 '12월' + 달력 아이콘 → 한 달 달력에서 날짜 고르기. 기록 있는 날은 점, 오늘은 강조 글자, 고른 날은 채움 */
-  const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && String(d.journal[k] || '').trim()));
+  const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && k !== 'via' && String(d.journal[k] || '').trim()));
   const CAL = {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() }
@@ -696,7 +697,7 @@ window.A = (function () {
       ${dateBar('planner')}
       <div class="toolbar">
         <select class="inp grow" style="max-width:320px" data-act-change="pl-preset" aria-label="프리셋 적용"><option value="">프리셋 적용…${preset ? ' (지금: ' + esc(preset.name) + ')' : ''}</option>${s.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
-        <button class="btn btn--line btn--sm" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}">프리셋 편집</button>
+        <button class="ibtn pl-pe" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}" aria-label="프리셋 편집" title="프리셋 편집">${ICON.tpl}</button>
         <div class="seg" role="group" aria-label="보기"><button aria-pressed="${ui.plannerMode === 'timeline'}" data-act="pl-mode" data-m="timeline">타임라인</button><button aria-pressed="${ui.plannerMode === 'list'}" data-act="pl-mode" data-m="list">목록</button></div>
       </div>
       <div class="cols">
@@ -710,11 +711,8 @@ window.A = (function () {
           <div class="kcard"><div class="stack-sm"><span class="lbl">이날 요약</span>
             <div class="sum"><span class="big num" style="border:0;padding:0">${stt.rate == null ? '–' : stt.rate}<u>%</u></span><span>일정<b>${stt.count}</b></span><span>계획<b>${fmtH(stt.planned)}h</b></span></div>
             <div class="hbars" style="margin-top:8px">${catBars(stt.cat, stt.planned)}</div></div></div>
-          <div class="kcard soft stack-sm"><span class="lbl">프리셋</span>${preset
-            ? `<p class="muted">이날은 '${esc(preset.name)}' 프리셋이에요. 프리셋 편집에서 블록을 바로 끌고 눌러 고칠 수 있어요.</p>
-              <div class="row"><button class="btn btn--tint btn--sm" data-act="preset-edit" data-id="${preset.id}">'${esc(preset.name)}' 편집</button><button class="btn btn--line btn--sm" data-act="preset-overwrite" data-date="${date}" data-id="${preset.id}">이날 시간표로 덮어쓰기</button></div>`
-            : `<p class="muted">지금 시간표를 프리셋으로 남겨 두면 다른 날에 그대로 적용할 수 있어요.</p>`}
-            <div class="row"><button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">새 프리셋으로 저장</button></div></div>
+          <div class="kcard soft stack-sm"><span class="lbl">이 시간표를 프리셋으로</span>
+            <div class="row">${preset ? `<button class="btn btn--line btn--sm" data-act="preset-overwrite" data-date="${date}" data-id="${preset.id}">'${esc(preset.name)}'에 덮어쓰기</button>` : ''}<button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">새 프리셋으로 저장</button></div></div>
           ${date >= T ? '' : `<div class="kcard soft stack-sm"><span class="lbl">지난 날</span><p class="muted">지난 날의 완료 체크와 실제 소요 시간도 고칠 수 있어요. 리포트에 바로 반영돼요.</p></div>`}
         </aside>
       </div></div>`;

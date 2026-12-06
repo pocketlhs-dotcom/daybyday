@@ -47,11 +47,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1000)
     emit(pg, ['사랑하라는 말씀 다음']); pg.wait_for_timeout(900)
     ok('"다음" → 묵상의 다음 칸으로', 'rec' in cls(pg, 'q4') and val(pg, 'q3') == '사랑하라는 말씀', cls(pg, 'q4'))
+    ok('글로 쓴 칸은 연필 · 말로 쓴 칸은 막대만 활성', pg.evaluate(f"document.querySelector('{S} .jq[data-k=q2]').dataset.how") == 't' and pg.evaluate(f"document.querySelector('{S} .jq[data-k=q3]').dataset.how") == 'v')
     pg.fill('#dv-p', '요한복음 15장  '); pg.wait_for_timeout(100)
     pg.click('.app-sheet .sh-foot [data-act=close-sheet]'); pg.wait_for_timeout(500)
     d = last(pg)
     ok('닫으면 받아쓰기 끝', not pg.evaluate("document.body.classList.contains('jq-voicing')"))
-    ok('저장 모양 그대로 · 앞뒤 빈칸 정리', d['passage'] == '요한복음 15장' and d['q3'] == '사랑하라는 말씀' and set(d) == {'id', 'date', 'passage', 'q1', 'q2', 'q3', 'q4', 'q5'}, str(d))
+    ok('저장 모양 그대로 · 앞뒤 빈칸 정리', d['passage'] == '요한복음 15장' and d['q3'] == '사랑하라는 말씀' and set(d) <= {'id', 'date', 'passage', 'q1', 'q2', 'q3', 'q4', 'q5', 'via'}, str(d))
     ok('목록에 바로 보임', '요한복음 15장' in pg.inner_text('main'))
 
     pg.click('details.more summary >> nth=0'); pg.click('[data-act=devo-edit] >> nth=0'); pg.wait_for_timeout(400)
