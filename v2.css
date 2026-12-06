@@ -726,3 +726,10 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .dp-clip .ico24{width:17px;height:17px;stroke-width:1.8}
 .dp-clip:active{transform:scale(var(--press-scale))}
 .tk-kb{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:var(--dd-r-xs);background:var(--color-accent-soft);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text);word-break:keep-all}
+
+/* 프리셋 적용 시트: 한 줄 결과 + 바뀌는 것만 */
+.pa-lead{margin:var(--space-4) 0 0;font-size:16px;font-weight:600;color:var(--color-text-1);word-break:keep-all}
+.pa-lead b{font-weight:700}
+.pa-lbl{display:block;margin:var(--space-6) 0 var(--space-2)}
+.pa-lbl b{color:var(--color-text-1)}
+.pa-list li em{max-width:11em;white-space:normal;text-align:right;line-height:1.35;word-break:keep-all}
