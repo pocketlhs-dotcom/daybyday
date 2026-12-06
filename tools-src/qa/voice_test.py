@@ -44,7 +44,7 @@ with sync_playwright() as p:
     ctx.add_init_script(FAKE)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(URL); pg.evaluate("localStorage.removeItem('dbd-sr-off')"); pg.wait_for_timeout(800)
+    pg.goto(URL); pg.wait_for_timeout(800)
     pg.evaluate("Object.keys(A.st().days[A.ui.journalDate]?.journal||{}).length && (A.st().days[A.ui.journalDate].journal = null, A.render())")
 
     ok('제목 옆 일괄 마이크 없음', pg.locator('[data-act=voice]').count() == 0)
@@ -105,10 +105,13 @@ with sync_playwright() as p:
     n0 = pg.evaluate('window.__rec.length')
     pg.click('.jq[data-k=attitude] .jq-mic'); pg.wait_for_timeout(200)
     ok('막힌 걸 기억 → 다시 눌러도 받아쓰기를 또 켜지 않음', pg.evaluate('window.__rec.length') == n0)
-    ok('대신 그 칸을 열고 커서 · 키보드 🎤 안내', pg.evaluate('document.activeElement.id') == 'jq-attitude' and '🎤' in pg.inner_text('.jq[data-k=attitude] .jq-st'))
+    ok('대신 그 칸을 열고 커서 · 키보드 🎤 안내', pg.evaluate('document.activeElement.id') == 'jq-attitude' and '🎤' in pg.inner_text('.jq[data-k=attitude] .jq-st') and pg.is_visible('.jq[data-k=attitude] .jq-retry'))
     pg.click('.jq[data-k=attitude] .jq-mic'); pg.click('.jq[data-k=attitude] .jq-mic'); pg.wait_for_timeout(200)
     ok('같은 안내가 겹쳐 쌓이지 않음', pg.evaluate("[...document.querySelectorAll('#toasts .toast')].map(t=>t.textContent).filter((t,i,a)=>a.indexOf(t)!==i).length") == 0)
-    pg.evaluate("localStorage.removeItem('dbd-sr-off')")
+    pg.evaluate("window.__srMode = ''")
+    pg.click('.jq[data-k=attitude] .jq-retry'); pg.wait_for_timeout(200)
+    ok('다시 시도 → 받아쓰기 다시 켬', 'rec' in cls(pg, 'attitude'))
+    pg.click('.jq[data-k=attitude] .jq-mic'); pg.wait_for_timeout(80)
 
     ok('페이지 오류 없음', not errs, '; '.join(errs[:3]))
     b.close()

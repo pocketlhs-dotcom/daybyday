@@ -392,13 +392,24 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq-ta::placeholder{color:var(--color-placeholder)}
 .jq-ta[readonly]{cursor:pointer}
 .jq.open:focus-within{border-color:var(--color-line-hover)}
-.jq-st{margin:0;padding:0 var(--space-1) var(--space-3);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text)}
-.jq-st:empty{display:none}
+.jq-st{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-3) 0 0;padding:0 var(--space-1);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text)}
+.jq-st span:empty{display:none}
+.jq:not([data-st]) .jq-st,.jq[data-st=""] .jq-st{display:none}
+.jq-st span{flex:1 1 auto;min-width:0;word-break:keep-all}
+/* 듣는 중: 앞에 숨 쉬는 점 → 켜져 있는지 한눈에 (빨강은 오류 · 삭제에만이라 강조색) */
+.jq.rec .jq-st::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;animation:jq-dot 1.2s ease-in-out infinite}
+.jq.rec[data-st=start] .jq-st::before,.jq.rec[data-st=paused] .jq-st::before{animation:none;opacity:.5}
 .jq.rec[data-st=paused] .jq-st{color:var(--color-text-4)}
+@keyframes jq-dot{0%,100%{opacity:1}50%{opacity:.25}}
+/* 받아쓰기가 막힌 곳: 키보드 🎤 안내를 칸 위쪽 옅은 면에 고정 (키보드가 올라와도 보이는 자리) */
+.jq:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);border-radius:var(--dd-r-xs);background:var(--color-accent-soft)}
+.jq-retry{display:none;flex:none;height:28px;padding:0 var(--space-2);margin:-4px calc(var(--space-2) * -1) -4px 0;border:0;background:none;font:600 var(--fs-caption) var(--font-kr);color:var(--color-accent-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.jq[data-st=kb] .jq-retry{display:inline-block}
+.jq-ta{padding-top:var(--space-2)}
 .jqs>#j-saved{margin-top:var(--space-1)}
 #j-saved b{font-weight:700;color:var(--color-text-2)}
 @media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has .jq-b:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
-@media (prefers-reduced-motion:reduce){.jq-w i{animation:none !important}}
+@media (prefers-reduced-motion:reduce){.jq-w i,.jq.rec .jq-st::before{animation:none !important}}
 
 /* ---------- 13-2) 중요한 대화 녹음 (오늘 '중요한 대화' 마이크 · 아래 녹음 카드 · 정리 시트) ----------
    녹음 카드는 말로 쓰기 카드와 같은 반전 면 · 같은 아래 줄(상태 · 아이콘 · 알약). 빨간 점 대신 흰 점이 숨 쉬듯 (13 과 같은 규칙)
