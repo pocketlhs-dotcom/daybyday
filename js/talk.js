@@ -124,7 +124,7 @@
     r.onend = mine(tkEnd);
     tkState('start');
     TK.t.dog = setTimeout(() => { if (TK.rec === r && !TK.started) { tkAbort(); tkState('paused'); toast('마이크가 대답이 없어요. 다시 눌러 이어 받아쓰기를 해 보세요', null, 6000); } }, 5000);
-    try { r.start(); } catch (e) { tkAbort(); tkState('paused'); }
+    try { r.start(); A.srLog('대화 start()'); } catch (e) { A.srLog('대화 start() 실패', (e && (e.name || e.message)) || ''); tkAbort(); tkState('paused'); }
   }
   function tkAbort() {
     const r = TK.rec; TK.rec = null; clearTimeout(TK.t.dog);

@@ -283,7 +283,7 @@
   // 펼친 칸 위쪽 상태 한 줄 (키보드가 올라와도 보이는 자리): 듣는 중 · 멈춤 / 받아쓰기가 막힌 곳(아이폰 홈 화면 앱)은 키보드 🎤 안내를 늘 고정
   const J_KB = '여기서는 키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
   const jStKey = rec => rec ? VO.st : !SR ? 'nosr' : A.srOff() ? 'kb' : '';
-  const jStMsg = rec => rec ? VO_MSG[VO.st] || '' : (!SR || A.srOff()) ? J_KB : '';
+  const jStMsg = rec => rec ? voMsg() : (!SR || A.srOff()) ? J_KB : '';
   function jCard(k, q, v, bind = 'journal', via) {   // bind = 카드 묶음 (회고 'journal' · 묵상 'devo') · 입력은 binds[bind] 로 저장
     const how = jHas(v) ? (via && via[k]) || 't' : '';   // 어떻게 적었는지: t 글 · v 말 · tv 둘 다 (예전 기록은 글로)
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
@@ -403,7 +403,7 @@
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(jAt(el)); },
     // 듣는 중이면 멈춤. 멈춘 상태('막대를 누르면 다시 들어요')에서 누르면 그 칸을 다시 듣습니다
-    'jq-rec': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k && VO.st !== 'paused') return jRecStop(); jRec(k); }
+    'jq-rec': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k && VO.st !== 'paused') return jRecStop('막대'); jRec(k); }
   });
 
   /* ---------- 칸마다 말로 쓰기 (무료 · 기기 받아쓰기) ----------
@@ -415,6 +415,8 @@
   const VO = { on: false, qa: '', date: '', k: '', st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, fails: 0, retried: false, abortAt: 0, t: {} };
   const VO_GAP = 450;   // 키보드 내려감 · 앞 받아쓰기가 마이크를 놓는 데 기다리는 시간(ms)
   const VO_MSG = { start: '마이크 켜는 중…', listen: '듣는 중 · 말하는 대로 아래에 적혀요 · "다음"이면 다음 질문', paused: '멈췄어요 · 막대를 누르면 다시 들어요' };
+  const VO_WHY = { 'audio-capture': '마이크를 잡지 못했어요', network: '인터넷 연결이 필요해요', 'no-answer': '마이크가 대답이 없어요', 'start-throw': '받아쓰기를 켜지 못했어요', 'ended': '받아쓰기가 자꾸 끊겨요', 'language-not-supported': '한국어 받아쓰기를 지원하지 않아요', 'bad-grammar': '받아쓰기 오류' };
+  const voMsg = () => VO.st === 'paused' && VO.err ? `멈췄어요 · ${VO_WHY[VO.err] || '받아쓰기 오류'} (${VO.err}) · 막대를 누르면 다시 들어요` : VO_MSG[VO.st] || '';
   const VO_NEXT = /^(다음(\s*질문)?(으로)?|넘어가(자|줘|기|요)?|넘어갈게요?|패스|건너뛰(기|자|어)|스킵)[\s.!?。…]*$/;
   const VO_END = /^(그만(할게요?|하자|해)?|종료|끝(내자|내기|낼게요?|이에요|이야)?|마칠게요?|마치자|이상(입니다|이에요)?|회고\s*끝)[\s.!?。…]*$/;
   const jKeys = () => $$(jSc() + ' textarea.jq-ta').filter(t => !t.closest('details:not([open])')).map(t => t.dataset.k);
@@ -422,21 +424,29 @@
   function jRec(k) {
     if (window.TK && TK.on) return toast('대화 녹음을 먼저 끝내 주세요');
     if (!SR || A.srOff()) return jRecNo(k);
-    if (VO.on) jRecStop(true);
-    // 글을 적던 중(키보드가 올라와 있음)이거나 방금 다른 칸의 받아쓰기를 끊었으면, 아이폰은 바로 다시 켜면 마이크가 대답하지 않습니다.
-    // 키보드가 내려가고 앞 받아쓰기가 마이크를 놓을 때까지 잠깐 기다렸다 켭니다 (그동안 '마이크 켜는 중…')
+    if (VO.on) jRecStop('다른 칸으로');
+    // 누른 그 순간(탭 안)에 바로 켭니다. 아이폰은 누름과 떨어져 켜면 막을 수 있어서 기다리지 않음.
+    // 대신 켜자마자 실패하면(마이크를 아직 못 잡음 · 신호 없이 끝남) 잠깐 뒤 한 번 더 시도하고, 그래도 안 되면 그 칸에 이유를 남깁니다
     const ae = document.activeElement, typing = !!(ae && ae.matches && ae.matches('input,textarea,select'));
-    const wait = typing || Date.now() - VO.abortAt < VO_GAP ? VO_GAP : 0;
-    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0, retried: false });
+    A.srLog('누름', `${jQa}:${k}${typing ? ' 키보드 열림' : ''}${Date.now() - VO.abortAt < 1000 ? ' 방금 끔' : ''}`);
+    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0, retried: false, err: '' });
     document.body.classList.add('jq-voicing');   // 대화 녹음(talk.js)이 겹쳐 켜지지 않게 보는 표시
     jOpen(k, true, false);
     if (ae && ae.blur) ae.blur();   // 키보드를 내려 칸이 보이게
     jRecPaint();
-    if (!wait) return voListen();
-    voState('start');
-    const qa = VO.qa;
-    VO.t.wait = setTimeout(() => { if (VO.on && VO.qa === qa && VO.k === k && !VO.rec) voListen(); }, wait);
+    voListen();
   }
+  // 켜자마자 실패했을 때 한 번만 다시 (누른 뒤 4초 안 · 아직 아무 말도 못 받았을 때)
+  function voRetryOnce(why) {
+    if (VO.retried || VO.heard || Date.now() - VO.at > 4000) return false;
+    VO.retried = true; voAbort(); voState('start');
+    A.srLog('다시 시도', why);
+    const { qa, k } = VO;
+    VO.t.wait = setTimeout(() => { if (VO.on && VO.qa === qa && VO.k === k && !VO.rec) voListen(); }, VO_GAP);
+    return true;
+  }
+  // 못 켰거나 멈췄을 때: 조용히 꺼지지 않고 그 칸에 '멈췄어요 · 이유'를 남깁니다(막대를 누르면 다시 들음)
+  function voFail(why) { voAbort(); VO.err = why; voState('paused'); A.srLog('멈춤', why); }
   // 받아쓰기가 없는 브라우저: 그 칸을 펼치고 커서 → 키보드의 받아쓰기(🎤)로 안내
   // 받아쓰기를 쓸 수 없는 곳(받아쓰기 없는 브라우저 · 아이폰 홈 화면 앱처럼 막힌 곳): 그 칸을 펼치고 커서 → 키보드의 🎤 받아쓰기
   // 누름 안에서 바로 focus 해야 키보드가 올라옵니다. 안내는 칸 아래 한 줄로, 알림은 처음 한 번만
@@ -469,14 +479,15 @@
     const r = new SR(), mine = f => e => { if (VO.rec === r) f(e); };
     VO.rec = r;
     r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-    r.onstart = mine(() => { clearTimeout(VO.t.dog); VO.started = Date.now(); voState('listen'); });
-    r.onresult = mine(voResult);
+    let got = false;
+    r.onstart = mine(() => { clearTimeout(VO.t.dog); VO.started = Date.now(); A.srLog('켜짐', keep ? '이어 듣기' : ''); voState('listen'); });
+    r.onresult = mine(e => { if (!got) { got = true; A.srLog('받음'); } voResult(e); });
     r.onerror = mine(e => voErr(e.error));
-    r.onend = mine(voEnd);
+    r.onend = mine(() => { A.srLog('끝', VO.started ? Math.round((Date.now() - VO.started) / 100) / 10 + '초' : '켜지기 전'); voEnd(); });
     if (!keep) voState('start');
     // 아이폰 홈 화면 앱에서 켜지기만 하고 아무 신호가 없을 때를 대비해 5초 지켜봅니다
-    VO.t.dog = setTimeout(() => { if (VO.rec === r && !VO.started) { voAbort(); voState('paused'); toast('마이크가 대답이 없어요. 막대를 다시 누르거나 키보드의 🎤 받아쓰기를 써 보세요', null, 6000); } }, 5000);
-    try { r.start(); } catch (e) { voAbort(); voState('paused'); }
+    VO.t.dog = setTimeout(() => { if (VO.rec === r && !VO.started) { A.srLog('신호 없음', '5초'); if (!voRetryOnce('신호 없음')) voFail('no-answer'); } }, 5000);
+    try { r.start(); A.srLog('start()', keep ? '이어 듣기' : ''); } catch (e) { A.srLog('start() 실패', (e && (e.name || e.message)) || ''); if (!voRetryOnce('start 실패')) voFail('start-throw'); }
   }
   function voAbort() {
     const r = VO.rec; VO.rec = null;
@@ -528,26 +539,28 @@
     VO.rec = null; clearTimeout(VO.t.dog);
     if (!VO.on || VO.st === 'paused') return;
     const cmd = voCmd(); if (cmd) return voDo(cmd);
+    if (!VO.started && voRetryOnce('켜지기 전에 끝남')) return;
     VO.fails = !VO.started || Date.now() - VO.started < 1500 ? VO.fails + 1 : 0;
-    if (VO.fails >= 3 || (!VO.heard && Date.now() - VO.at > 60000)) return voState('paused');
+    if (VO.fails >= 3) return voFail('ended');
+    if (!VO.heard && Date.now() - VO.at > 60000) { VO.err = ''; A.srLog('멈춤', '1분 동안 말 없음'); return voState('paused'); }
     voListen(true);   // 기기가 듣기를 스스로 끝내면(크롬은 몇 초 조용하면 끝냄) 같은 칸을 이어서 듣습니다
   }
   function voErr(err) {
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
-    // 켜자마자 마이크를 못 잡은 경우(앞 받아쓰기 · 키보드가 아직 마이크를 쥐고 있음)는 한 번 더 기다렸다 다시 켭니다
-    if (err === 'audio-capture' && !VO.retried && !VO.heard && Date.now() - VO.at < 4000) {
-      VO.retried = true; voAbort(); voState('start');
-      const { qa, k } = VO;
-      VO.t.wait = setTimeout(() => { if (VO.on && VO.qa === qa && VO.k === k && !VO.rec) voListen(); }, VO_GAP * 2);
-      return;
+    const msg = A.srFail(err);   // 기록도 여기서 남김
+    // 켜자마자 마이크를 못 잡은 경우(앞 받아쓰기 · 키보드가 아직 마이크를 쥐고 있음)는 잠깐 뒤 한 번 더
+    if (err === 'audio-capture' && voRetryOnce(err)) return;
+    const k = VO.k;
+    if (err === 'not-allowed' || err === 'service-not-allowed') {   // 막힘: 칸 위쪽에 키보드 🎤 안내를 고정, 이어서 키보드 🎤로 적는 글은 말로
+      jRecStop('막힘 ' + err);
+      jKbVoice = VO.qa + ':' + k; jHint(k);
+      return toast(msg, null, 7000);
     }
-    const k = VO.k, msg = A.srFail(err);
-    jRecStop();
-    jKbVoice = VO.qa + ':' + k; jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정하고, 이어서 키보드 🎤로 적는 글은 말로 칩니다
-    toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 7000);
+    voFail(err);   // 그 밖의 오류: 칸에 이유를 남기고 멈춤. 막대를 누르면 다시
   }
-  function jRecStop() {
+  function jRecStop(why) {
     if (!VO.on) return;
+    A.srLog('끄기', why || '');
     voAbort(); clearTimeout(VO.t.talk);
     VO.on = false; VO.st = 'idle';
     document.body.classList.remove('vo-talk', 'jq-voicing');
@@ -558,7 +571,7 @@
   render.after = () => {
     if (ui.view === 'journal') $$('[data-journal] .jq.open .jq-ta').forEach(jGrow);
     if (!VO.on) return;
-    if (!jTa(VO.k, VO.qa) || (VO.qa === 'journal' && (ui.view !== 'journal' || ui.journalDate !== VO.date))) return jRecStop();
+    if (!jTa(VO.k, VO.qa) || (VO.qa === 'journal' && (ui.view !== 'journal' || ui.journalDate !== VO.date))) return jRecStop('화면 바뀜');
     jRecPaint();
   };
   // 통독 장 목록을 누른 책 카드가 있는 줄의 끝으로 옮김 (책 칸 수는 화면 폭마다 달라서 그린 뒤 위치로 판단)
@@ -932,7 +945,11 @@
           <details class="more"><summary>붙여 넣어 복원하기</summary><div class="stack-sm"><textarea class="inp code" id="imp-text" placeholder="백업 JSON 을 붙여 넣으세요" aria-label="백업 JSON"></textarea><button class="btn btn--line btn--sm" data-act="import-text">이 내용으로 복원</button></div></details>
           <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
           <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p>
-          ${SW_ON ? `<div class="row between"><span class="muted num" id="app-ver">앱 버전 ${appVer || '확인 중'}</span><button class="btn btn--line btn--sm" data-act="app-refresh">최신 버전 받기</button></div>` : ''}</section>
+          ${SW_ON ? `<div class="row between"><span class="muted num" id="app-ver">앱 버전 ${appVer || '확인 중'}</span><button class="btn btn--line btn--sm" data-act="app-refresh">최신 버전 받기</button></div>` : ''}
+          <details class="more srlog"><summary>받아쓰기 기록 <span class="muted num">${A.srLogGet().length}줄</span></summary>
+            <p class="muted">막대를 눌렀는데 받아쓰기가 안 될 때, 이 기록을 복사해 보내 주시면 원인을 찾을 수 있어요. 적은 글은 남기지 않아요.</p>
+            <pre class="srlog-pre num" id="srlog">${esc([A.srEnv()].concat(A.srLogGet().slice().reverse()).join('\n'))}</pre>
+            <div class="row"><button class="btn btn--line btn--sm" data-act="srlog-copy">복사</button><button class="btn btn--line btn--sm" data-act="srlog-clear">지우기</button></div></details></section>
         <section class="sec kcard"><header><h2>연동</h2><span class="badge">Phase 3</span></header>
           <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>Google Calendar</b><p>일정마다 연동용 자리(ext)를 이미 두었어요. 연결 기능은 다음 단계에서 붙여요.</p></div><button class="btn btn--line btn--sm" data-act="gcal">연결</button></div>
           <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>AI 일정 제안 · 회고 분석</b><p>지금은 규칙 기반으로 동작하고, 화면에 '규칙 기반'으로 표시해요.</p></div><span class="badge">준비 중</span></div>
@@ -1004,6 +1021,8 @@
     'import-text': () => doImport($('#imp-text').value),
     'data-sample': () => confirmBox('예시 데이터 넣기', '지금 기록을 지우고 예시 데이터로 바꿔요. 먼저 백업을 받아 두면 안전해요.', '예시로 바꾸기', () => { const s0 = snapshot(); S.replace(D.sampleState()); toast('예시 데이터를 넣었어요', () => restore(s0), 8000); }, true),
     'data-clear': () => confirmBox('모두 지우고 새로 시작', '모든 일정 · 기록 · 통독 진도가 지워져요. 프리셋 7종은 남아요. 먼저 백업을 받아 두세요.', '모두 지우기', () => { const s0 = snapshot(); S.replace(freshState()); toast('새로 시작해요. 오늘부터 한 칸씩.', () => restore(s0), 8000); }, true),
+    'srlog-copy': async () => { const t = [A.srEnv()].concat(A.srLogGet()).join('\n'); try { await navigator.clipboard.writeText(t); toast('받아쓰기 기록을 복사했어요'); } catch (e) { const p = $('#srlog'); if (p) { const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast('기록을 골라 두었어요. 길게 눌러 복사해 주세요'); } },
+    'srlog-clear': () => { A.srLogClear(); const p = $('#srlog'); if (p) p.textContent = A.srEnv(); toast('받아쓰기 기록을 지웠어요'); },
     'app-refresh': async () => {
       if (navigator.onLine === false) { toast('인터넷에 연결된 뒤 다시 눌러 주세요'); return; }
       const ok = await fetch('sw.js', { cache: 'no-store' }).then(r => r.ok, () => false);

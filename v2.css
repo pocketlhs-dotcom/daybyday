@@ -590,3 +590,6 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 
 /* 끌기 안내: 옆 블록에 자석처럼 붙으면 강조색 */
 .dragtip[data-mag=true]{background:var(--color-accent);color:var(--color-on-accent)}
+/* 설정 › 받아쓰기 기록 (진단) */
+.srlog-pre{max-height:220px;overflow:auto;margin:var(--space-2) 0;padding:var(--space-2) var(--space-3);border:1px solid var(--dd-jq-line);border-radius:var(--dd-r-xs);background:var(--color-surface);font:500 11px/1.6 var(--font-num);color:var(--color-text-3);white-space:pre-wrap;word-break:break-all}
+.srlog summary .muted{margin-left:6px;font-weight:500}
