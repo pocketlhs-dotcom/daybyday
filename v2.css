@@ -788,3 +788,10 @@ button.ai-main:active{opacity:.72}
 .ai-ask p{margin:0;line-height:1.55;color:var(--color-text-4);word-break:keep-all}
 .ai-auto{flex-wrap:nowrap;font-size:14px}
 .ai-pre{max-height:260px;white-space:pre-wrap}
+/* 오늘 외 예시 지우기 · 지워질 것 미리 보기 */
+.clean-list{margin:4px 0 0;display:flex;flex-direction:column}
+.clean-list>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--color-line)}
+.clean-list>div:last-child{border-bottom:0}
+.clean-list dt{font-size:15px;color:var(--color-text-2)}
+.clean-list dd{margin:0;font-size:15px;font-weight:600;color:var(--color-text-1)}
+.clean-note{margin-top:12px;font-size:13px;line-height:1.6;color:var(--color-text-4)}

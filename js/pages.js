@@ -1273,7 +1273,7 @@
           ${accountHTML()}
           <div class="row"><button class="btn btn--line btn--sm" data-act="export">JSON 백업 받기</button><button class="btn btn--line btn--sm" data-act="export-copy">백업 복사</button><label class="btn btn--line btn--sm" for="imp">파일에서 복원</label><input type="file" id="imp" accept="application/json,.json" class="sr-only" data-act-change="import-file"></div>
           <details class="more"><summary>붙여 넣어 복원하기</summary><div class="stack-sm"><textarea class="inp code" id="imp-text" placeholder="백업 JSON 을 붙여 넣으세요" aria-label="백업 JSON"></textarea><button class="btn btn--line btn--sm" data-act="import-text">이 내용으로 복원</button></div></details>
-          <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-dummy">오늘 외 예시 지우기</button>${hasBeforeClean() ? '<button class="btn btn--line btn--sm" data-act="data-dummy-undo">지우기 전으로</button>' : ''}<button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
           <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p>
           ${SW_ON ? `<div class="row between"><span class="muted num" id="app-ver">앱 버전 ${appVer || '확인 중'}</span><button class="btn btn--line btn--sm" data-act="app-refresh">최신 버전 받기</button></div>` : ''}
           <details class="more srlog"><summary>받아쓰기 기록 <span class="muted num">${A.srLogGet().length}줄</span></summary>
@@ -1327,6 +1327,28 @@
       $('#ps-del', el).addEventListener('click', () => { const s0 = snapshot(); closeSheet(); commit(s => { s.presets = s.presets.filter(x => x.id !== id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(s0)); });
     }
   }
+  /* 오늘 외 예시 지우기: 무엇이 몇 개 지워지는지 먼저 보여 주고, 지우기 전 상태를 이 기기에 한 부 남겨 둠 */
+  const BEFORE_CLEAN = 'daybyday.beforeClean';
+  function hasBeforeClean() { try { return !!localStorage.getItem(BEFORE_CLEAN); } catch (e) { return false; } }
+  function dummySheet() {
+    const T = D.today(), s1 = D.clone(st()), r = D.cleanDummy(s1, T);
+    const rows = [];
+    if (r.past) rows.push(['지난 날 · 일정만 채워진 날', r.past + '일']);
+    if (r.future) rows.push(['앞날 · 프리셋 그대로인 날', r.future + '일']);
+    if (r.sampleDays) rows.push(['예시로 넣은 지난 날 기록', r.sampleDays + '일']);
+    for (const k in r.items) rows.push(['예시 ' + k, r.items[k] + '개']);
+    if (!rows.length) { toast('지울 예시 데이터가 없어요. 오늘 외에는 직접 쓴 기록만 남아 있어요.'); return; }
+    const el = openSheet(`${sheetHead('오늘 외 예시 지우기', D.parseD(T).getMonth() + 1 + '월 ' + D.parseD(T).getDate() + '일(오늘)은 그대로 둬요')}
+      <dl class="clean-list">${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="num">${esc(b)}</dd></div>`).join('')}</dl>
+      <p class="clean-note">직접 쓴 회고 · 묵상 · 메모 · 완료 표시가 있는 날은 남겨요.${r.kept.length ? ` 예시와 섞인 ${r.kept.length}일은 예시 목표 · 메모만 빼고 남겨요.` : ''} 지우기 전 상태는 이 기기에 남겨 두어, 설정에서 언제든 되돌릴 수 있어요.</p>
+      <div class="sh-foot"><button class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--danger" id="dm-ok" style="flex:1">지우기</button></div>`);
+    $('#dm-ok', el).addEventListener('click', () => {
+      const s0 = snapshot();
+      try { localStorage.setItem(BEFORE_CLEAN, s0); } catch (e) { }
+      closeSheet(); const s2 = D.clone(st()); D.cleanDummy(s2, D.today()); S.replace(s2);
+      render(); toast('오늘 외 예시를 지웠어요', () => { restore(s0); }, 8000);
+    });
+  }
   function markBackup(quietly) { commit(s => { s.meta.lastBackupAt = Date.now(); s.meta.backupSnooze = 0; }); if (!quietly) toast('백업 파일을 받았어요. 다음 알림은 일주일 뒤에요.'); }
   function backupJSON() { return JSON.stringify(Object.assign({}, st(), { timer: null, exportedAt: new Date().toString(), app: 'DAY BY DAY' }), null, 1); }
   function doImport(text) {
@@ -1349,6 +1371,8 @@
     },
     'export-copy': async () => { try { await navigator.clipboard.writeText(backupJSON()); markBackup(true); toast('백업 JSON 을 복사했어요. 메모 앱 등에 붙여 두세요.'); } catch (e) { const t = $('#imp-text'); if (t) { t.closest('details').open = true; t.value = backupJSON(); t.select(); } toast('복사가 막혀 있어 아래 칸에 내용을 펼쳐 두었어요'); } },
     'import-text': () => doImport($('#imp-text').value),
+    'data-dummy': () => dummySheet(),
+    'data-dummy-undo': () => { let j = null; try { j = localStorage.getItem(BEFORE_CLEAN); } catch (e) { } if (!j) return; confirmBox('지우기 전으로 되돌리기', '예시를 지우기 전 상태로 돌아가요. 그 뒤에 쓴 기록도 함께 사라지니, 필요하면 먼저 백업을 받아 두세요.', '되돌리기', () => { restore(j); try { localStorage.removeItem(BEFORE_CLEAN); } catch (e) { } render(); toast('지우기 전으로 되돌렸어요'); }, true); },
     'data-sample': () => confirmBox('예시 데이터 넣기', '지금 기록을 지우고 예시 데이터로 바꿔요. 먼저 백업을 받아 두면 안전해요.', '예시로 바꾸기', () => { const s0 = snapshot(); S.replace(D.sampleState()); toast('예시 데이터를 넣었어요', () => restore(s0), 8000); }, true),
     'data-clear': () => confirmBox('모두 지우고 새로 시작', '모든 일정 · 기록 · 통독 진도가 지워져요. 프리셋 7종은 남아요. 먼저 백업을 받아 두세요.', '모두 지우기', () => { const s0 = snapshot(); S.replace(freshState()); toast('새로 시작해요. 오늘부터 한 칸씩.', () => restore(s0), 8000); }, true),
     'srlog-copy': async () => { const t = [A.srEnv()].concat(A.srLogGet()).join('\n'); try { await navigator.clipboard.writeText(t); toast('받아쓰기 기록을 복사했어요'); } catch (e) { const p = $('#srlog'); if (p) { const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast('기록을 골라 두었어요. 길게 눌러 복사해 주세요'); } },

@@ -307,13 +307,15 @@ window.DBD = (function () {
       let raw = null;
       try { raw = localStorage.getItem(LS_KEY); } catch (e) { /* 저장소 없음 */ }
       if (raw) { try { this.state = migrate(JSON.parse(raw)); } catch (e) { this.state = null; } }
-      if (!this.state) this.state = sampleState();
+      if (!this.state) { this.state = emptyState(); this.state.meta.blank = true; }   // 처음 여는 기기: 예시 없이 빈 상태 (로그인하면 클라우드 기록을 그대로 받음)
       return this.state;
     },
     replace(s) { this.state = migrate(s); this.save(true); this.emit(); },
     on(fn) { this.listeners.push(fn); },
     emit() { this.listeners.forEach(f => f()); },
-    writeLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(this.state)); } catch (e) { console.warn('로컬 저장 실패', e); } },
+    // 열어 보기만 한 날(프리셋 그대로 · 손댄 것 없음)은 저장하지 않음. 다시 열면 똑같이 만들어짐
+    keepDays(s) { const T = today(), o = {}; for (const k in s.days) if (k === T || !autoDay(s.days[k], s)) o[k] = s.days[k]; return o; },
+    writeLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(Object.assign({}, this.state, { days: this.keepDays(this.state) }))); } catch (e) { console.warn('로컬 저장 실패', e); } },
     save(now) {
       this.state.meta.updatedAt = Date.now();
       clearTimeout(this.timer);
@@ -330,7 +332,9 @@ window.DBD = (function () {
       for (const k in this.base || {}) if (k.startsWith('t-') && !talks[k.slice(2)]) talks[k.slice(2)] = [];
       for (const m in talks) docs['t-' + m] = { v: SCHEMA, updatedAt: s.meta.updatedAt, json: JSON.stringify(talks[m]) };
       const months = {};
-      for (const k in s.days) { const m = k.slice(0, 7); (months[m] = months[m] || {})[k] = s.days[k]; }
+      const days = this.keepDays(s);
+      for (const k in days) { const m = k.slice(0, 7); (months[m] = months[m] || {})[k] = days[k]; }
+      for (const k in this.base || {}) if (k.startsWith('m-') && !months[k.slice(2)]) months[k.slice(2)] = {};   // 다 비운 달도 빈 문서로 보내야 다른 기기에서 되살아나지 않음
       for (const m in months) docs['m-' + m] = { v: SCHEMA, updatedAt: s.meta.updatedAt, json: JSON.stringify(months[m]) };
       return docs;
     },
@@ -339,7 +343,7 @@ window.DBD = (function () {
     // 클라우드 문서 묶음을 지금 상태에 합칩니다. 바뀐 게 있으면 true
     merge(remote, first) {
       const local = this.split(this.state);
-      const sample = !!this.state.meta.sample;
+      const sample = !!(this.state.meta.sample || this.state.meta.blank);
       if (first && sample && remote.core) {           // 예시 데이터는 버리고 클라우드를 그대로
         this.state = this.assemble(remote, {}); this.base = {}; for (const k in remote) this.base[k] = remote[k].json; return true;
       }
@@ -382,7 +386,7 @@ window.DBD = (function () {
           if (first) {
             first = false;
             const empty = !Object.keys(docs).length;
-            const go = () => { this.applyRemote(docs, true); this.push().then(() => { this.setStatus(this.online() ? 'cloud' : 'offline'); resolve(); }); };
+            const go = () => { this.applyRemote(docs, true); delete this.state.meta.blank; this.push().then(() => { this.setStatus(this.online() ? 'cloud' : 'offline'); resolve(); }); };
             if (empty && this.state.meta.sample && onFirst) onFirst(go); else go();
             return;
           }
@@ -429,10 +433,11 @@ window.DBD = (function () {
     if (!create) return null;
     const day = emptyDay(date);
     const w = parseD(date).getDay();
-    const pid = s.settings.autoApplyPreset ? s.settings.weekdayPreset[w] : null;
+    const ahead = date >= today();   // 지난 날은 프리셋 · 반복 일정으로 채우지 않음 (하지 않은 일정이 기록처럼 보이지 않게)
+    const pid = ahead && s.settings.autoApplyPreset ? s.settings.weekdayPreset[w] : null;
     const preset = s.presets.find(p => p.id === pid);
     if (preset) { day.presetId = pid; day.events = preset.blocks.map(b => eventFrom(b, { t: 'preset', ref: pid })); }
-    s.recurring.forEach(r => {
+    if (ahead) s.recurring.forEach(r => {
       if (!ruleHits(r, date)) return;
       if (day.events.some(e => e.title === r.title && e.start === r.start)) return;
       day.events.push(eventFrom(r, { t: 'recurring', ref: r.id }));
@@ -500,10 +505,109 @@ window.DBD = (function () {
     return Math.round((p.tasks.filter(t => t.done).length + p.milestones.filter(m => m.done).length) / n * 100);
   }
 
+  /* ---------- 오늘 외 더미 정리 ----------
+     더미 2종: ① 처음 열 때 넣는 예시 데이터(sampleState) ② 날짜를 열기만 해도 프리셋으로 채워진 날(손댄 것 없음)
+     직접 쓴 기록(회고 · 묵상 · 메모 · 완료 표시 · 직접 고친 일정)은 남깁니다. 오늘은 건드리지 않습니다. */
+  const sig = e => [e.start, e.end, e.title, e.cat, e.pri, !!e.fixed].join('|');
+  const userEvent = e => !(e.src && (e.src.t === 'preset' || e.src.t === 'recurring')) || e.done || e.act != null || e.memo || e.ext;
+  const DAY_KEYS = new Set(['date', 'presetId', 'verse', 'mood', 'condition', 'goals', 'events', 'habits', 'notes', 'focus', 'journal', 'closedAt', 'resets']);
+  // 일정 말고는 아무것도 적거나 표시하지 않은 날
+  function blankDay(d) {
+    if (d.journal || d.mood || d.condition != null || d.closedAt) return false;
+    if ((d.notes || []).length || (d.focus || []).length || (d.resets || []).length) return false;
+    if (Object.values(d.habits || {}).some(Boolean)) return false;
+    if ((d.goals || []).some(g => g && (g.text || '').trim())) return false;
+    for (const k in d) if (!DAY_KEYS.has(k) && d[k] && !(Array.isArray(d[k]) && !d[k].length)) return false;
+    return !(d.events || []).some(userEvent);
+  }
+  // 지금 열면 똑같이 다시 만들어지는 날 (저장할 필요 없음)
+  function autoDay(d, s) {
+    if (!blankDay(d)) return false;
+    const w = parseD(d.date).getDay();
+    const pid = s.settings.autoApplyPreset ? s.settings.weekdayPreset[w] : null;
+    const preset = d.date >= today() ? s.presets.find(p => p.id === pid) : null;
+    if ((d.presetId || null) !== (preset ? pid : null)) return false;
+    const want = (preset ? preset.blocks : []).map(sig);
+    if (d.date >= today()) s.recurring.forEach(r => { if (ruleHits(r, d.date) && !(preset && preset.blocks.some(b => b.title === r.title && b.start === r.start))) want.push(sig(r)); });
+    const have = (d.events || []).map(sig);
+    if (want.length !== have.length || want.sort().join('\n') !== have.sort().join('\n')) return false;
+    const r = BIBLE.rotation[dayOfYear(d.date) % BIBLE.rotation.length];
+    return !d.verse || (d.verse.book === r[0] && d.verse.ch === r[1] && !d.verse.text);
+  }
+  // 예시 데이터의 글을 모아 둔 지문 (sampleState 를 한 번 만들어 그 글과 똑같은 것만 예시로 봄)
+  let FP = null;
+  function fingerprint() {
+    if (FP) return FP;
+    const x = sampleState(), set = a => new Set(a.filter(Boolean));
+    const days = Object.values(x.days);
+    FP = {
+      goals: set(days.flatMap(d => d.goals.map(g => g.text))),
+      notes: set(days.flatMap(d => d.notes.map(n => n.text))),
+      journal: set(days.flatMap(d => d.journal ? Object.values(d.journal).filter(v => typeof v === 'string') : [])),
+      projects: set(x.projects.map(p => p.title)), devotions: set(x.faith.devotions.map(v => v.passage + '|' + v.q1)),
+      verses: set(x.faith.verses.map(v => v.book + v.ch + ':' + v.vs + '|' + v.note)), prayers: set(x.faith.prayers.map(p => p.title)),
+      thanks: set(x.faith.thanks.map(t => t.text)), sermons: set(x.faith.sermons.map(m => m.title + '|' + m.passage)),
+      books: set(x.growth.books.map(b => b.title + '|' + b.author)), insights: set(x.growth.insights.map(i => i.text)),
+      family: set(x.life.family.map(f => f.text)), weeks: set(Object.values(x.weeks).map(w => w.nextGoals.join('|'))),
+      recurring: set(x.recurring.map(r => r.title + '|' + r.start + '|' + (r.rule.days || []).join(',')))
+    };
+    return FP;
+  }
+  const sampleDay = (d, F) => { const g = (d.goals || []).map(x => (x.text || '').trim()).filter(Boolean); return g.length > 0 && g.every(t => F.goals.has(t)); };
+  const sampleOnly = (d, F) => (!d.journal || Object.values(d.journal).every(v => typeof v !== 'string' || !v || F.journal.has(v)))
+    && (d.notes || []).every(n => F.notes.has(n.text)) && (d.events || []).every(e => e.src && (e.src.t === 'preset' || e.src.t === 'recurring') && !e.memo && !e.ext);
+  // 지울 목록을 만들고(dry) 상태를 고쳐 돌려줍니다. s 는 복사본을 넘기세요
+  function cleanDummy(s, T = today()) {
+    const F = fingerprint(), out = { past: 0, future: 0, sampleDays: 0, kept: [], items: {} };
+    const add = (k, n = 1) => { if (n) out.items[k] = (out.items[k] || 0) + n; };
+    const sampleDates = [];
+    for (const k of Object.keys(s.days)) {
+      if (k === T) continue;
+      const d = s.days[k];
+      if (sampleDay(d, F)) {
+        sampleDates.push(k);
+        if (sampleOnly(d, F)) { delete s.days[k]; out.sampleDays++; if (s.life.health[k]) delete s.life.health[k]; continue; }
+        d.goals = emptyDay(k).goals; d.notes = d.notes.filter(n => !F.notes.has(n.text)); out.kept.push(k); continue;
+      }
+      if (blankDay(d) && (k < T || autoDay(d, s))) { delete s.days[k]; k < T ? out.past++ : out.future++; }
+    }
+    const drop = (arr, key, name) => { if (!Array.isArray(arr)) return arr; const keep = arr.filter(x => !(x.date !== T && key(x))); add(name, arr.length - keep.length); return keep; };
+    s.projects = drop(s.projects, p => F.projects.has(p.title), '프로젝트');
+    s.faith.devotions = drop(s.faith.devotions, v => F.devotions.has(v.passage + '|' + v.q1), '묵상');
+    s.faith.verses = drop(s.faith.verses, v => F.verses.has(v.book + v.ch + ':' + v.vs + '|' + v.note), '말씀 카드');
+    s.faith.prayers = drop(s.faith.prayers, p => F.prayers.has(p.title), '기도 제목');
+    s.faith.thanks = drop(s.faith.thanks, t => F.thanks.has(t.text), '감사');
+    s.faith.sermons = drop(s.faith.sermons, m => F.sermons.has(m.title + '|' + m.passage), '설교 기록');
+    s.growth.books = drop(s.growth.books, b => F.books.has(b.title + '|' + b.author), '책');
+    s.growth.insights = drop(s.growth.insights, i => F.insights.has(i.text), '인사이트');
+    s.life.family = drop(s.life.family, f => F.family.has(f.text), '가정 기록');
+    s.recurring = drop(s.recurring, r => r.viaPreset && F.recurring.has(r.title + '|' + r.start + '|' + (r.rule.days || []).join(',')), '반복 일정');
+    for (const k in s.weeks) if (F.weeks.has((s.weeks[k].nextGoals || []).join('|')) && !(s.weeks[k].note || '').trim()) { delete s.weeks[k]; add('주간 목표'); }
+    // 예시 통독 진도: 예시를 만든 날(G)을 찾아, 그 공식대로 찍힌 날짜와 똑같은 장만 지움
+    const G = sampleDates.length ? sampleDates.sort().slice(-1)[0] : null;
+    if (G) {
+      const bases = new Set([G, addDays(G, 1)]);   // 예시의 마지막 날(그때의 오늘)을 고쳐 썼다면 하루 뒤가 기준
+      if (s.meta.createdAt) bases.add(dkey(new Date(s.meta.createdAt)));
+      const list = [];
+      for (let c = 1; c <= 50; c++) list.push(['GEN', c]);
+      for (let c = 1; c <= 24; c++) list.push(['EXO', c]);
+      for (let c = 1; c <= 12; c++) list.push(['MAT', c]);
+      let n = 0;
+      [...bases].forEach(base => list.forEach(([b, c], idx) => {
+        const at = addDays(base, -Math.max(0, 40 - Math.floor(idx / 2.2)));
+        if (s.faith.read[b] && s.faith.read[b][c] === at && at !== T) { delete s.faith.read[b][c]; n++; }
+      }));
+      add('통독 표시', n);
+    }
+    s.meta.sample = false; delete s.meta.blank;
+    out.total = out.past + out.future + out.sampleDays + Object.values(out.items).reduce((a, b) => a + b, 0);
+    return out;
+  }
+
   return {
     SCHEMA, LS_KEY, CATS, CAT, MOODS, PRI, WEEKDAYS, BUILTIN_PRESETS,
     pad, dkey, parseD, addDays, today, toMin, fromMin, nowMin, weekStart, uid, clone, dayOfYear,
-    emptyState, emptyDay, eventFrom, sortEv, ruleHits, migrate, sampleState,
+    emptyState, emptyDay, eventFrom, sortEv, ruleHits, migrate, sampleState, cleanDummy, autoDay,
     Store, updateSync, getDay, dur, dayStats, chaptersOn, readCount, rangeStats, projectProgress
   };
 })();
