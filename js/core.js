@@ -599,7 +599,7 @@ window.A = (function () {
 
   /* ---------- 날짜 바 · 달력 (플래너 · 회고 공통) ----------
      큰 '12월' + 달력 아이콘 → 한 달 달력에서 날짜 고르기. 기록 있는 날은 점, 오늘은 강조 글자, 고른 날은 채움 */
-  const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && String(d.journal[k] || '').trim()));
+  const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && k !== 'via' && String(d.journal[k] || '').trim()));
   const CAL = {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() }
