@@ -360,6 +360,7 @@ body.voicing .mini-timer{display:none}
    빈 칸: 회색 체크 · 회색 버튼 / 적은 칸: 초록 체크 · 굵은 질문 · 두 버튼 옅은 파랑 / 받아쓰는 칸: 막대 버튼 파랑 + 막대가 움직임 */
 .jqs{display:grid;gap:var(--dd-jq-gap);align-content:start}
 details.more>.jqs{margin-top:var(--space-3)}
+.jpane[hidden]{display:none}   /* 회고 탭: 보이지 않는 탭의 칸 묶음 (글 · 펼침은 그대로 둔 채 가림) */
 .jq{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
 .jq-h{display:grid;grid-template-columns:minmax(0,1fr) var(--dd-jq-b) var(--dd-jq-b);gap:var(--dd-jq-bgap);align-items:center;min-height:calc(var(--dd-jq-h) - 2px);padding:0 var(--dd-jq-in) 0 0}
 .jq-q{display:flex;align-items:center;gap:var(--dd-jq-ckgap);min-width:0;min-height:var(--tap-min);margin:0;padding:0 0 0 var(--dd-jq-ckx);border:0;background:none;text-align:left;font:500 15px/1.35 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent}
