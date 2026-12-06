@@ -540,7 +540,8 @@ v21~v31의 우회(기다렸다 켜기 · 누른 순간 켜기 · 다시 시도 �
 | 자리 | 오늘 화면 날짜 아래 맨 위 카드. 한두 줄 요약만 → 누르면 시트(돌아보기 · 눈에 띄는 흐름 · 놓치고 있는 것 · 제안) |
 | 켜기 | 설정 → AI 브리핑. 켜기 전, 그리고 이 기기에 키를 넣기 전에는 아무것도 보내지 않음 |
 | AI | 기본 Claude `claude-opus-5-5` (Messages API, 브라우저에서 직접 호출 · `anthropic-dangerous-direct-browser-access`), 구조화 출력(JSON 스키마) · effort medium · 거절 시 서버 대체 모델(`fallbacks: "default"`). ChatGPT(Responses API)도 고를 수 있음. 모델 이름은 설정에서 바꿈 |
-| 키 | localStorage `dbd-ai-key-<회사>` 에만. state 밖이라 Firestore 동기화 · JSON 백업에 들어가지 않음 → 기기마다 넣기 |
+| 키 | localStorage `dbd-ai-key-<회사>` 에만. state 밖이라 Firestore 동기화 · JSON 백업에 들어가지 않음 → 기기마다 넣기. 칸에서 나가거나 아래 '저장'을 누르면 저장되고, 바로 무료 요청(`GET /v1/models`)으로 연결 확인. 콘솔 개인 키(`sk-ant-usr-`)가 워크스페이스에 묶이지 않았으면 `anthropic-workspace-id` 가 필요해서 설정에 '워크스페이스 ID' 칸이 있음 |
+| 오류 | 쉬운 말 + 회사가 보낸 원문을 카드 · 설정에 그대로 보여 줌 (키 틀림 · 워크스페이스 · 크레딧 · 브라우저 차단 조직 · 모델 이름 · 한도) |
 | 보내는 것 | 지금 시각 · 나에 대한 소개 · 어제(저녁엔 오늘) 일정 · 목표 · 습관 · 메모 · 회고 · 묵상 · 중요한 대화 일부 · 오늘(저녁엔 내일) 계획 · 지난 7일 흐름 · 통찰 · 기도 제목 · 진행 중 프로젝트. 설정의 '보내는 내용 미리보기'에서 그대로 볼 수 있음 |
 | 저장 | 그날 기록 `day.brief = { at, mode, provider, model, usage, headline, review, flow[], missed[], suggest[] }` + `day.briefN`(그날 만든 횟수). 다른 기기에서도 보임 |
 | 자동 | 그날 앱을 처음 열 때(04:00 이후) 한 번. 동기화가 끝난 뒤 확인해 이미 있으면 다시 부르지 않음 |
