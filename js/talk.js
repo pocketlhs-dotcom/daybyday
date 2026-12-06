@@ -24,7 +24,7 @@
   const RX_DECIDE = /(하기로|기로\s?했|기로\s?해|결정|확정|합의|정했|정하자|으로\s?가자|로\s?가죠|로\s?하죠|로\s?하자|진행하죠|진행하자|진행하기로)/;
   const RX_FACT = /(\d{1,2}\s?월\s?\d{1,2}\s?일|\d{1,2}\s?일까지|[월화수목금토일]요일|오전\s?\d{1,2}\s?시(\s?\d{1,2}\s?분|\s?반)?|오후\s?\d{1,2}\s?시(\s?\d{1,2}\s?분|\s?반)?|\d{1,2}\s?시\s?(\d{1,2}\s?분|반)|내일|모레|다음\s?주(\s?[월화수목금토일]요일)?|이번\s?주(\s?[월화수목금토일]요일)?|다음\s?달|이번\s?달|월말|연말|\d[\d,.]*\s?(억|천만|백만|만\s?원|만원|원|%|퍼센트|명|개월|년))/g;
   const JOSA = /(에서는|에서|에게|한테|으로는|으로|로는|이랑|부터|까지|처럼|보다|이라도|라도|이나|에는|에도|은|는|이|가|을|를|에|로|와|과|도|만|의|랑|요)$/;
-  const STOP = new Set('그리고 그래서 그런데 근데 이제 진짜 정말 너무 약간 그냥 이거 그거 저거 이건 그건 우리 저희 제가 내가 저는 나는 그러면 그럼 이렇게 그렇게 저렇게 아니 아니요 네네 그래 그쪽 이쪽 뭔가 무슨 어떤 이런 그런 저런 같은 많이 조금 일단 혹시 다시 지금 오늘 사실 계속 정도 하나 부분 생각 얘기 이야기 말씀 경우 때문 다음 이번 그때 거기 여기 저기 그게 이게 저게 하고 해서 하는 있는 없는 있고 없고 했는데 하는데 그러니까 그러니 아마 혹은 또는 및 등 것 거 수 때 좀 뭐 막 또 더 잘 안 못 다 한번 한 두 세'.split(' '));
+  const STOP = new Set('그리고 그래서 그런데 근데 이제 진짜 정말 너무 약간 그냥 이거 그거 저거 이건 그건 우리 저희 제가 내가 저는 나는 그러면 그럼 이렇게 그렇게 저렇게 아니 아니요 네네 그래 그쪽 이쪽 뭔가 무슨 어떤 이런 그런 저런 같은 많이 조금 일단 혹시 다시 지금 오늘 사실 계속 정도 하나 부분 생각 얘기 이야기 말씀 경우 때문 다음 이번 그때 거기 여기 저기 되는 되고 되면 된다 될까 거야 건지 건가 거지 하면 하니까 할까 그게 이게 저게 하고 해서 하는 있는 없는 있고 없고 했는데 하는데 그러니까 그러니 아마 혹은 또는 및 등 것 거 수 때 좀 뭐 막 또 더 잘 안 못 다 한번 한 두 세'.split(' '));
   function sentences(text) {
     let parts = String(text || '').replace(/\r/g, '').replace(/([.?!。？！])\s+/g, '$1\n').split(/\n+/);
     // 받아쓰기에 마침표가 거의 없으면 말끝(…다 · …요 · …죠 · …까)에서 나눕니다
@@ -247,6 +247,7 @@
     const todo = a.todos.length ? `<div class="tk-todos">${a.todos.map((s, i) => { const on = sent.includes(s);
       return `<div class="tk-todo" data-on="${on}"><span>${esc(s)}</span><button type="button" class="btn btn--sm ${on ? 'btn--ghost' : 'btn--tint'}" data-tk-todo="${i}" ${on ? 'disabled' : ''}>${on ? '담음' : '메모로'}</button></div>`; }).join('')}</div>` : '';
     openSheet(`${sheetHead(t.title || autoTitle(t, a), `${D.parseD(t.date).getMonth() + 1}월 ${D.parseD(t.date).getDate()}일 ${t.at || ''} · ${durLabel(t.dur)} · ${a.chars.toLocaleString('ko-KR')}자`)}
+      <p class="tk-save" id="tk-save" role="status" aria-live="polite"><i aria-hidden="true"></i><span></span></p>
       <div class="stack tk-detail">
         ${t.ai && t.ai.text ? sec('AI 요약', `<p class="tk-ai">${esc(t.ai.text)}</p>`, esc(t.ai.model || '')) : ''}
         ${a.keys.length ? `<div class="chips tk-keys" aria-label="자주 나온 말">${a.keys.map(k => `<span class="chip">${esc(k)}</span>`).join('')}</div>` : ''}
@@ -258,14 +259,25 @@
         <div class="fld"><label for="tk-title">제목</label><input class="inp" id="tk-title" value="${esc(t.title)}" placeholder="${esc(autoTitle(t, a))}" autocomplete="off" enterkeyhint="done"></div>
         <details class="more tk-full" ${edit ? 'open' : ''}><summary>받아 적은 글 전체 · 고치기</summary>
           <textarea class="inp" id="tk-text" rows="10" ${edit ? 'data-af' : ''} placeholder="여기에 바로 적거나 키보드 🎤로 받아 적어도 돼요">${esc(t.text)}</textarea>
-          <p class="muted" id="tk-saved">고치면 바로 저장돼요. 정리는 다시 열면 새로 뽑아요</p></details>
+          <p class="muted">고치는 대로 바로 저장돼요. 정리는 다시 열면 새로 뽑아요</p></details>
       </div>
       <div class="sh-foot"><button type="button" class="ibtn" id="tk-del" aria-label="이 기록 지우기"><svg class="ico24" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
-        <button type="button" class="btn btn--line" id="tk-copy">복사</button>
-        <button type="button" class="btn btn--primary" id="tk-more">${SR ? ICON.mic.replace('ico24', 'ico24 s16') : ''}이어 녹음</button></div>`, el => {
+        <button type="button" class="ibtn" id="tk-copy" aria-label="정리와 전체 글 복사"><svg class="ico24" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg></button>
+        <button type="button" class="btn btn--line" id="tk-more">${SR ? ICON.mic.replace('ico24', 'ico24 s16') : ''}이어 녹음</button>
+        <button type="button" class="btn btn--primary" id="tk-done">완료</button></div>`, el => {
       el.classList.add('tk-sheet');
-      const save = () => { clearTimeout(TK.t.edit); TK.t.edit = setTimeout(() => { S.save(); const s = $('#tk-saved', el); if (s) s.textContent = '저장됨 · ' + D.fromMin(D.nowMin()); }, 500); };
-      $('#tk-title', el).addEventListener('input', e => { t.title = e.target.value.trim(); save(); });
+      // 고친 내용은 바로 기록에 넣고 저장(기기 0.25초 · 클라우드 1.5초 뒤). 위 줄에 '저장 중…' → '저장됨 · 동기화됨'
+      let editAt = 0;
+      const paint = () => {
+        const p = $('#tk-save', el); if (!p) return;
+        const busy = Date.now() - editAt < 700 || S.status === 'busy';
+        const [k, msg] = busy ? ['busy', '저장 중…'] : S.status === 'cloud' ? ['ok', '저장됨 · 동기화됨'] : S.status === 'offline' ? ['ok', '이 기기에 저장됨 · 연결되면 동기화'] : S.status === 'full' || S.status === 'denied' ? ['warn', '이 기기에 저장됨 · 동기화 안 됨'] : ['ok', '이 기기에 저장됨'];
+        p.dataset.s = k; $('span', p).textContent = msg;
+      };
+      const save = () => { editAt = Date.now(); S.save(); paint(); setTimeout(paint, 750); };
+      paint(); clearInterval(TK.t.paint); TK.t.paint = setInterval(() => { if (!el.isConnected) return clearInterval(TK.t.paint); paint(); }, 500);
+      $('#tk-title', el).addEventListener('input', e => { t.title = e.target.value.trim(); const h = $('#sheet-title', el); if (h) h.textContent = t.title || autoTitle(t, a); save(); });
+      $('#tk-title', el).addEventListener('blur', () => render());   // 오늘 카드 목록 제목도 바로
       $('#tk-title', el).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
       $('#tk-text', el).addEventListener('input', e => { t.text = e.target.value; save(); });
       $$('[data-tk-todo]', el).forEach(b => b.addEventListener('click', () => {
@@ -278,7 +290,8 @@
         const out = [t.title || autoTitle(t, a), `${t.date} ${t.at || ''}`, '', ...(a.key.length ? ['핵심', ...a.key.map(s => '· ' + s), ''] : []), ...(a.decide.length ? ['결정', ...a.decide.map(s => '· ' + s), ''] : []), ...(a.todos.length ? ['할 일', ...a.todos.map(s => '· ' + s), ''] : []), '전체', t.text].join('\n');
         try { await navigator.clipboard.writeText(out); toast('정리와 전체 글을 복사했어요'); } catch (e) { const d = $('.tk-full', el); d.open = true; $('#tk-text', el).select(); toast('복사가 막혀 있어 전체 글을 선택해 두었어요'); }
       });
-      $('#tk-more', el).addEventListener('click', () => { closeSheet(true); tkStart(t.id); });
+      $('#tk-more', el).addEventListener('click', () => { S.save(true); closeSheet(true); tkStart(t.id); });
+      $('#tk-done', el).addEventListener('click', () => { S.save(true); closeSheet(); render(); toast(S.adapter ? '저장했어요 · 다른 기기에도 곧 반영돼요' : '이 기기에 저장했어요'); });
       $('#tk-del', el).addEventListener('click', () => { closeSheet(); confirmBox('대화 기록 지우기', `'${t.title || autoTitle(t, a)}' 기록과 받아 적은 글을 지워요.`, '지우기', () => { const b = snapshot(); commit(s => { s.talks = s.talks.filter(x => x.id !== t.id); }); toast('대화 기록을 지웠어요', () => restore(b)); }, true); });
     });
   }
