@@ -196,6 +196,7 @@ window.A = (function () {
               <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${['가장 중요한 한 가지', '두 번째로 중요한 일', '마음을 담을 일'][i]}" aria-label="목표 ${i + 1}" enterkeyhint="done"></div>`).join('')}</div>
           </section>
           ${nowNext(cur, next, nm)}
+          ${window.A && A.talkCard ? A.talkCard() : ''}
           <section class="sec" aria-labelledby="h-rate"><header><h2 id="h-rate">하루 계획 실행률</h2><span class="meta">완료한 일정 시간 기준</span></header>
             <div class="rate kcard"><div class="ring" style="--v:${stt.rate || 0}"><b class="num">${stt.rate == null ? '–' : stt.rate}<small>${stt.rate == null ? '' : '%'}</small></b></div>
               <dl><div><dt>완료</dt><dd class="num">${stt.doneCount}<small>/${stt.count}</small></dd></div><div><dt>실행 시간</dt><dd class="num">${fmtH(stt.done)}<small>시간</small></dd></div><div><dt>집중</dt><dd class="num">${stt.focus}<small>분</small></dd></div></dl></div>

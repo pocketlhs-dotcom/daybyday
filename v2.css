@@ -342,6 +342,58 @@ body.voicing .toasts{bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--sp
 body.voicing .mini-timer{display:none}
 @media (prefers-reduced-motion:reduce){.vo-eq i,.vo-mic[aria-pressed=true]::after{animation:none !important}.vo-dock.counting .vo-line{transition:none}}
 
+/* ---------- 13-2) 중요한 대화 녹음 (오늘 '중요한 대화' 마이크 · 아래 녹음 카드 · 정리 시트) ----------
+   녹음 카드는 말로 쓰기 카드와 같은 반전 면 · 같은 아래 줄(상태 · 아이콘 · 알약). 빨간 점 대신 흰 점이 숨 쉬듯 (13 과 같은 규칙)
+   목록 줄은 누르는 범위 44 이상 · 제목 한 줄 말줄임 · 오른쪽 화살표 16 (9-7). */
+.tk-sec>header .row{gap:var(--space-1)}
+.tk-sec .vo-mic{margin-right:calc((var(--h-32) - var(--tap-min)) / 2)}
+.tk-empty{font-size:var(--fs-caption);line-height:1.55;word-break:keep-all}
+.tk-list{display:grid}
+.tk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t i' 'm i';column-gap:var(--space-2);align-items:center;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.tk-row:last-child{border-bottom:0}
+.tk-row .tk-t{grid-area:t;font-size:var(--fs-body);font-weight:600;color:var(--color-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-row .tk-m{grid-area:m;margin-top:2px;font-size:var(--fs-caption);color:var(--color-text-4)}
+.tk-row .ico24{grid-area:i;width:16px;height:16px;color:var(--color-text-5)}
+.tk-row:active{transform:scale(var(--press-scale))}
+.tk-live{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-min);padding:0 var(--space-4);border:0;border-radius:var(--r-pill);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 var(--fs-body) var(--font-kr);cursor:pointer}
+.tk-live .num{margin-left:auto;font-family:var(--font-num)}
+.tk-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;animation:tk-breath 1.6s var(--ease) infinite}
+@keyframes tk-breath{0%,100%{opacity:1}50%{opacity:.25}}
+
+.tk-dock{position:fixed;left:calc(var(--frame-x) + var(--space-3));right:calc(var(--frame-x) + var(--space-3));bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:grid;gap:var(--space-1);padding:var(--space-4) var(--space-2) var(--space-2) var(--space-l20);border-radius:var(--dd-vo-r);background:var(--color-inverse);color:var(--color-on-inverse);box-shadow:var(--sh-float),inset 0 0 0 1px color-mix(in srgb,var(--color-on-inverse) 8%,transparent);overflow:hidden;opacity:0;transform:translateY(var(--space-3));transition:opacity var(--dur-b) var(--ease),transform var(--dur-b) var(--ease-sheet)}
+.tk-dock.in{opacity:1;transform:none}
+.tk-head{display:flex;align-items:center;gap:var(--space-2);padding-right:var(--space-2);font:700 var(--fs-body) var(--font-kr)}
+.tk-head .num{margin-left:auto;font:700 var(--fs-h3) var(--font-num);letter-spacing:-.01em}
+.tk-dock[data-st=paused] .tk-dot{animation:none;opacity:.5}
+.tk-txt{margin:0;padding-right:var(--space-2);font-size:var(--fs-body);line-height:1.5;opacity:.86;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.tk-txt.ph{opacity:.5}
+.tk-dock .ibtn{color:inherit;flex:none}
+.tk-dock .vo-go .ico24{width:12px;height:12px}
+.tk-dock:is([data-st=listen]) .vo-eq i{animation:vo-idle 1.6s ease-in-out var(--vo-d,0s) infinite}
+body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease) var(--vo-d,0s) infinite}
+.tk-dock:is([data-st=paused],[data-st=start]) .vo-eq{opacity:.5}
+.tk-dock[data-st=paused] .vo-st{cursor:pointer}
+.tk-dock[data-st=paused] .vo-msg{opacity:1;text-decoration:underline;text-underline-offset:3px}
+.tk-dock .vo-go:active,.tk-dock .ibtn:active,.tk-live:active{transform:scale(var(--press-scale))}
+
+.tk-detail{gap:var(--space-6)}
+.tk-blk h5{display:flex;align-items:baseline;gap:var(--space-2);margin:0 0 var(--space-2);font-size:var(--fs-body);font-weight:700;color:var(--color-text-1)}
+.tk-blk h5 small{font-size:var(--fs-caption);font-weight:500;color:var(--color-text-4)}
+.tk-ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-2)}
+.tk-ul li{position:relative;padding-left:var(--space-4);font-size:var(--fs-body);line-height:1.55;color:var(--color-text-2);word-break:keep-all}
+.tk-ul li::before{content:'';position:absolute;left:2px;top:.72em;width:4px;height:4px;border-radius:50%;background:var(--color-text-5)}
+.tk-todos{display:grid}
+.tk-todo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3);align-items:center;padding:var(--space-2) 0;border-bottom:1px solid var(--color-line-3);font-size:var(--fs-body);line-height:1.5;color:var(--color-text-2);word-break:keep-all}
+.tk-todo:last-child{border-bottom:0}
+.tk-todo[data-on=true] span{color:var(--color-text-5)}
+.tk-keys .chip,.tk-blk .chip{cursor:default;height:var(--h-32)}
+.tk-ai{margin:0;font-size:var(--fs-body);line-height:1.6;color:var(--color-text-2);white-space:pre-wrap}
+.tk-full textarea{margin-top:var(--space-2);min-height:200px;line-height:1.6}
+.tk-full .muted{margin-top:var(--space-1);font-size:var(--fs-caption)}
+.tk-sheet .sh-foot>.ibtn{flex:none;color:var(--color-text-4)}
+.tk-sheet .sh-foot .btn .ico24{width:16px;height:16px;margin-right:var(--space-1)}
+@media (prefers-reduced-motion:reduce){.tk-dot,.tk-dock .vo-eq i{animation:none !important}}
+
 /* ---------- 14) 통독: 책 머리 (다 읽음 표시 · 모두 읽음 · 초기화) ----------
    제목 옆 '다 읽음' 배지(키트 badge ok), 오른쪽 아이콘 두 개(44 누름 범위, 9-1), 아래 줄에 진도.
    아래 책 목록은 다 읽은 책 오른쪽 위에 체크 (색만으로 구분하지 않게). */
