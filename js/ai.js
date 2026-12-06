@@ -258,7 +258,19 @@
 - journal: 오늘 밤 회고에서 답할 질문 정확히 9개(신앙 faith 3 · 인사이트 insight 3 · 배우자 spouse 3). '회고 기준'의 결을 따르되 매일 질문과 겹치지 않게, 위 인사이트와 같은 기준으로 — 사실 확인이 아니라 자신의 해석 · 기대 · 동기를 돌아보게 하는 질문. 예/아니오로 끝나지 않게, 한 문장.
 
 ## 문체
-자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.`;
+자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.
+
+${KO_STYLE}`;
+  // 한국어 문장 다듬기 (v54): 번역투 · 딱딱한 표현을 줄이는 공통 지침. 인사이트 · 탭 인사이트 · 질문에 함께 붙어요
+  const KO_STYLE = `## 한국어 문장
+- 한국 사람이 쓴 글처럼 자연스럽게. 영어를 옮긴 듯한 문장을 피해요. 끝맺음은 '~습니다/~입니다'로 통일하되, 같은 어미를 세 문장 넘게 잇달아 쓰지 않아요.
+- 한 문장에는 한 생각만. 50자 넘게 길어지면 나눠요. '~하고, ~하며, ~하는데'로 길게 잇지 않아요.
+- 피할 표현: '~에 있어서', '~를 통해', '~적인 측면에서', '~하는 것은 ~하는 것입니다', '~것으로 보입니다/여겨집니다'의 반복, '~할 수 있을 것입니다', '~라고 할 수 있습니다', '~를 가지다(의미를 가지다 · 경향을 가지다)', '~에 대한 ~에 대한' 같은 겹침, '당신은'(필요하면 주어를 빼거나 이름으로).
+- 명사를 늘어놓지 말고 동사로 풀어요. 예: '관계 회복에 대한 기대감의 표출' → '관계가 다시 가까워지기를 바라는 마음'.
+- 추상어(본질 · 구조 · 차원 · 측면 · 맥락)는 꼭 필요할 때만 쓰고, 쓰면 바로 뒤에 기록 속 구체적인 장면으로 풀어 줘요.
+- 가설은 '~일 수도 있습니다', '~처럼 보입니다' 정도로 한 번만 표시하고, 같은 문단에서 단서를 거듭 달지 않아요.
+- 제목과 핵심 문장은 짧고 또렷하게, 쉼표 하나 이내로.
+- 다 쓴 뒤 소리 내어 읽듯 한 번 더 읽고, 걸리는 문장은 고쳐 써요.`;
   const STR = d => ({ type: 'string', description: d });
   const SCHEMA = {
     type: 'object', additionalProperties: false,
@@ -390,7 +402,7 @@
     if (navigator.onLine === false) { AI.err = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
     const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
     // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
-    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 만들었어요. 한 번 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
+    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
     AI.busy = true; AI.at = Date.now(); AI.err = ''; AI.tried[T] = true; liveMark({ T, at: AI.at }); render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
@@ -447,7 +459,8 @@
 - '회고 기준'(이 사람이 매일 쓰는 회고 질문) 중 [${TABL[tab]}] 질문의 결을 따르되, 매일 쓰는 질문과 겹치지 않게.
 - 사실을 확인하는 질문이 아니라, 최근 기록의 구체적인 장면에서 자신의 해석 · 기대 · 동기 · 가치관을 돌아보게 하는 질문으로. 신앙 질문은 개혁주의 관점(은혜 · 그리스도 안의 정체성, 성과주의 경계)에 맞게. 기록에 없는 사실은 지어내지 마세요.
 - '이미 있는 질문'과 '마음에 들지 않은 질문'과는 다른 각도로. 비슷한 말 바꾸기는 안 돼요.
-- 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.`;
+- 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.
+- 말로 묻듯 자연스럽게: '그때 어떤 마음이 들었나요?', '무엇이 가장 마음에 걸렸나요?'처럼. '~에 대해 어떻게 생각하십니까', '~의 의미는 무엇인가' 같은 번역투 · 시험 문제 말투는 피하고, 한 질문에 하나만 물어요.`;
   const qBusy = {};
   const tabQs = (d, tab) => (d && Array.isArray(d.aiQs) ? d.aiQs : []).filter(x => x.tab === tab);
   const ansd = (d, k) => !!String((d && d.journal || {})[k] || '').trim();
@@ -470,9 +483,9 @@
     if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
     if (navigator.onLine === false) return toast('인터넷에 연결되면 다시 만들 수 있어요');
     const d0 = st().days[T], cur = tabQs(d0, tab), keep = cur.filter(x => ansd(d0, x.k)), n = 3 - keep.length;
-    if (n <= 0) return toast('세 질문 모두 답을 적어서 바꾸지 않았어요');
+    if (n <= 0) return toast('세 질문에 모두 답을 적어서 그대로 두었어요');
     const cnt = (d0 && d0.aiQn && d0.aiQn[tab]) || 0;
-    if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
+    if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 만들 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
     A.jFlush && A.jFlush();
     qBusy[tab] = true; paintRegen();
     try {
@@ -819,7 +832,9 @@
 재진술에 머물지 않았나 · 이 탭에 맞는 분석 방향인가 · 개인 컨텍스트를 필요한 만큼 썼나 · 새 관점이 있나 · 뻔한 조언은 없나 · 확인되지 않은 동기나 사실을 단정하지 않았나 · 이전 인사이트 반복은 없나 · 신앙 분석이 성경 문맥과 복음에 맞나 · 불필요한 과제가 없나 · 길이보다 내용의 질인가. 못 미치면 지우거나 다시 써요.
 
 ## 문체
-자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.`;
+자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.
+
+${KO_STYLE}`;
   const TSYS_TAB = {
     faith: `## 이 탭: 신앙 — FAITH INSIGHT
 역할: 신앙 고민 · 묵상 · 회고를 성경과 개혁주의 신학에 기반해 깊이 해석하는 성찰의 보조자. 신앙생활을 평가하거나 종교적 의무를 주는 관리자가 아니에요. 말씀과 삶의 연결점을 찾아 하나님 앞에서 마음과 생각을 더 깊이 돌아보게 도와요.
@@ -869,7 +884,7 @@
     if (!tabHas(date, tab)) return toast('아직 분석할 회고 기록이 없습니다.', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 분석할 수 있어요');
     const d0 = st().days[date], n = (d0 && d0.tabInsN && d0.tabInsN[tab]) || 0;
-    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 탭을 이미 ${n}번 분석했어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
+    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 회고를 이미 ${n}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
     tabBusy[date + tab] = Date.now(); paintTabBtn(date, tab);
     try {
       const opt = { schema: tabSchema(tab), effort: 'high', max: 16000, ms: 300000, name: 'tab_insight' };
@@ -877,7 +892,7 @@
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), sys, input, opt) : await callClaude(key, modelOf(c), sys, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim();
-      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새로운 인사이트를 찾을 만큼의 기록이 아니에요.',
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새 인사이트를 찾을 만큼 기록이 쌓이지 않았어요.',
         sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 3), ref: tx(o.ref), refNote: tx(o.refNote), ask: strs(o.ask).slice(0, 2), basis: tx(o.basis) };
       delete tabBusy[date + tab];
       commit(() => { const d = D.getDay(date); const u = logCost(D.getDay(D.today()), r, 'tab-' + tab); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; d.tabIns = Object.assign({}, d.tabIns, { [tab]: res }); d.tabInsN = Object.assign({}, d.tabInsN, { [tab]: n + 1 }); });
@@ -926,9 +941,9 @@
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
     const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
     let meta = '', head = '', side = '', main = 'ai-open', cls = '';
-    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상 · 회고 · 기록을 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
-    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
-    else if (!c.on) { head = '켜면 매일 아침 묵상 · 회고 · 기록을 읽고 스스로 미처 보지 못한 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
+    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상과 회고를 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
+    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들지 못함'; }
+    else if (!c.on) { head = '켜면 매일 아침 묵상과 회고를 읽고, 혼자서는 놓치기 쉬운 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
