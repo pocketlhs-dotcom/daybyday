@@ -732,7 +732,7 @@
   const VO = { on: false, qa: '', date: '', k: '', st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, fails: 0, retried: false, abortAt: 0, t: {} };
   const VO_GAP = 450;   // 키보드 내려감 · 앞 받아쓰기가 마이크를 놓는 데 기다리는 시간(ms)
   const VO_MSG = { start: '마이크 켜는 중…', listen: '듣는 중 · 말하는 대로 아래에 적혀요 · "다음"이면 다음 질문', paused: '멈췄어요 · 막대를 누르면 다시 들어요' };
-  const VO_WHY = { 'audio-capture': '마이크를 잡지 못했어요', network: '인터넷 연결이 필요해요', 'no-answer': '마이크가 대답이 없어요', 'start-throw': '받아쓰기를 켜지 못했어요', 'ended': '받아쓰기가 자꾸 끊겨요', 'language-not-supported': '한국어 받아쓰기를 지원하지 않아요', 'bad-grammar': '받아쓰기 오류' };
+  const VO_WHY = { 'audio-capture': '마이크를 잡지 못했어요', network: '인터넷 연결이 필요해요', 'no-answer': '마이크가 대답이 없어요', 'start-throw': '받아쓰기를 켜지 못했어요', deaf: '마이크가 말을 받지 못해요(아이폰 받아쓰기 오류). 앱을 완전히 닫았다 열거나 키보드 🎤를 써 주세요', 'ended': '받아쓰기가 자꾸 끊겨요', 'language-not-supported': '한국어 받아쓰기를 지원하지 않아요', 'bad-grammar': '받아쓰기 오류' };
   const voMsg = () => VO.st === 'paused' && VO.err ? `멈췄어요 · ${VO_WHY[VO.err] || '받아쓰기 오류'} (${VO.err}) · 막대를 누르면 다시 들어요` : VO_MSG[VO.st] || '';
   const VO_NEXT = /^(다음(\s*질문)?(으로)?|넘어가(자|줘|기|요)?|넘어갈게요?|패스|건너뛰(기|자|어)|스킵)[\s.!?。…]*$/;
   const VO_END = /^(그만(할게요?|하자|해)?|종료|끝(내자|내기|낼게요?|이에요|이야)?|마칠게요?|마치자|이상(입니다|이에요)?|회고\s*끝)[\s.!?。…]*$/;
@@ -746,7 +746,7 @@
     // 대신 켜자마자 실패하면(마이크를 아직 못 잡음 · 신호 없이 끝남) 잠깐 뒤 한 번 더 시도하고, 그래도 안 되면 그 칸에 이유를 남깁니다
     const ae = document.activeElement, typing = !!(ae && ae.matches && ae.matches('input,textarea,select'));
     A.srLog('누름', `${jQa}:${k}${typing ? ' 키보드 열림' : ''}${Date.now() - VO.abortAt < 1000 ? ' 방금 끔' : ''}`);
-    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0, retried: false, err: '' });
+    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0, retried: false, err: '', deafTry: false });
     document.body.classList.add('jq-voicing');   // 대화 녹음(talk.js)이 겹쳐 켜지지 않게 보는 표시
     jOpen(k, true, false);
     if (ae && ae.blur) ae.blur();   // 키보드를 내려 칸이 보이게
@@ -787,20 +787,49 @@
     });
   }
   function voState(s) { VO.st = s; jRecPaint(); }
-  function voListen(keep) {
+  /* 아이폰 '귀먹음' 대비 (WebKit 버그 321436, iOS 26.6~27.x): 두 번째 받아쓰기부터 '켜짐'은 오는데 말이 하나도 안 들어오고
+     끝 · 오류 신호도 없는 상태가 됩니다(앱을 완전히 닫았다 열면 다시 1회). 알려진 우회:
+     ① 매번 새 받아쓰기 · 이어 듣기 끄기(continuous=false, 한 마디씩 끝나면 다시 엶) ② 켜기 직전 소리 없는 짧은 말하기(speechSynthesis)로 오디오를 깨우고, 그 끝에 켬
+     ③ 켜진 뒤 8초 동안 아무 말도 끝 신호도 없으면 귀먹음으로 보고 한 번 다시 열고, 그래도 안 되면 칸에 이유를 남김 */
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let srUsed = 0;   // 이 화면을 연 뒤 켜진 받아쓰기 수
+  function voPrime(go) {
+    const ss = window.speechSynthesis;
+    if (!ss || !window.SpeechSynthesisUtterance) return go('말하기 없음');
+    let done = false;
+    const fin = why => { if (done) return; done = true; clearTimeout(t); go(why); };
+    const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.rate = 2; u.lang = 'ko-KR';
+    u.onend = () => fin('end'); u.onerror = e => fin('error ' + ((e && e.error) || ''));
+    const t = setTimeout(() => fin('시간'), 1200);
+    try { ss.cancel(); ss.speak(u); A.srLog('준비', '소리 없는 말하기'); } catch (e) { fin('예외'); }
+  }
+  function voListen(keep, primed) {
     voAbort();
     const el = jTa(VO.k, VO.qa); if (!el) return jRecStop();
+    if (IOS && srUsed > 0 && !primed) {   // 아이폰 두 번째부터: 오디오를 깨운 뒤 켬
+      const tok = VO.tok = (VO.tok || 0) + 1, { qa, k } = VO;
+      if (!keep) voState('start');
+      return voPrime(why => { A.srLog('준비 끝', why); if (VO.on && VO.tok === tok && VO.qa === qa && VO.k === k && !VO.rec) voListen(keep, true); });
+    }
     if (!keep) Object.assign(VO, { base: el.value.replace(/\s+$/, '') });
     else VO.base = el.value.replace(/\s+$/, '');   // 기기가 듣기를 끊었다 다시 켤 때: 지금까지 적힌 글 뒤에 이어 적기
     Object.assign(VO, { text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0 });
     const r = new SR(), mine = f => e => { if (VO.rec === r) f(e); };
     VO.rec = r;
-    r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.lang = 'ko-KR'; r.continuous = !IOS; r.interimResults = true; r.maxAlternatives = 1;
     let got = false;
-    r.onstart = mine(() => { clearTimeout(VO.t.dog); VO.started = Date.now(); A.srLog('켜짐', keep ? '이어 듣기' : ''); voState('listen'); });
-    r.onresult = mine(e => { if (!got) { got = true; A.srLog('받음'); } voResult(e); });
+    r.onstart = mine(() => {
+      clearTimeout(VO.t.dog); VO.started = Date.now(); srUsed++; A.srLog('켜짐', `${srUsed}번째${keep ? ' · 이어 듣기' : ''}`); voState('listen');
+      if (IOS) VO.t.deaf = setTimeout(() => {   // 켜진 뒤 8초 동안 말도 끝 신호도 없음 = 귀먹음
+        if (VO.rec !== r || got) return;
+        A.srLog('귀먹음', '8초 동안 받은 말 · 끝 신호 없음');
+        if (!VO.deafTry) { VO.deafTry = true; voListen(keep); } else voFail('deaf');
+      }, 8000);
+    });
+    ['audiostart', 'soundstart', 'speechstart'].forEach(ev => r.addEventListener(ev, mine(() => A.srLog(ev))));
+    r.onresult = mine(e => { if (!got) { got = true; VO.deafTry = false; A.srLog('받음'); } voResult(e); });
     r.onerror = mine(e => voErr(e.error));
-    r.onend = mine(() => { A.srLog('끝', VO.started ? Math.round((Date.now() - VO.started) / 100) / 10 + '초' : '켜지기 전'); voEnd(); });
+    r.onend = mine(() => { clearTimeout(VO.t.deaf); A.srLog('끝', VO.started ? Math.round((Date.now() - VO.started) / 100) / 10 + '초' : '켜지기 전'); voEnd(); });
     if (!keep) voState('start');
     // 아이폰 홈 화면 앱에서 켜지기만 하고 아무 신호가 없을 때를 대비해 5초 지켜봅니다
     VO.t.dog = setTimeout(() => { if (VO.rec === r && !VO.started) { A.srLog('신호 없음', '5초'); if (!voRetryOnce('신호 없음')) voFail('no-answer'); } }, 5000);
@@ -808,7 +837,7 @@
   }
   function voAbort() {
     const r = VO.rec; VO.rec = null;
-    ['dog', 'sil', 'wait'].forEach(k => clearTimeout(VO.t[k]));
+    ['dog', 'sil', 'wait', 'deaf'].forEach(k => clearTimeout(VO.t[k]));
     if (r) VO.abortAt = Date.now();
     if (r) { r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { } }
   }
