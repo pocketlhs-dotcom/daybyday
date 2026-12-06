@@ -411,6 +411,44 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq-ta{padding-top:var(--space-2)}
 .jqs>.jq-saved{margin-top:var(--space-2)}
 .jq-saved b{font-weight:700;color:var(--color-text-2)}
+/* 회고 탭 줄: 탭 + 오른쪽 '편집' (작고 각진 글자 버튼) */
+.subtabs.jtabs{display:flex;align-items:center;gap:var(--space-2)}
+.jtabs .tabs{flex:1 1 auto;min-width:0}
+.jt-edit{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-br);background:var(--color-bg);font:600 var(--fs-caption) var(--font-kr);color:var(--color-text-3);cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.jt-edit::after{content:'';position:absolute;inset:-8px -4px}
+.jt-edit svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.jt-edit:active{transform:scale(var(--press-scale))}
+.jq-none{padding:var(--space-4) 0}
+/* 질문 편집 시트 (qEdit) */
+.qe-grp+.qe-grp{margin-top:var(--space-6)}
+.qe-gh{display:flex;align-items:center;gap:6px;margin:0 0 var(--space-2);font:700 var(--fs-caption) var(--font-kr);color:var(--color-text-3)}
+.qe-gh b{font-weight:600;color:var(--color-text-5)}
+.qe-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2);min-height:8px;position:relative}
+.qe-row{display:grid;grid-template-columns:28px minmax(0,1fr) 36px;align-items:center;gap:var(--space-1) var(--space-2);padding:6px 6px 6px 2px;border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);position:relative;touch-action:pan-y}
+.qe-grip,.qe-del{display:grid;place-items:center;width:28px;height:36px;padding:0;border:0;background:none;color:var(--color-text-5);cursor:grab;position:relative;-webkit-tap-highlight-color:transparent}
+.qe-grip{touch-action:none}
+.qe-grip svg{width:8px;height:14px;fill:currentColor}
+.qe-del{width:36px;cursor:pointer}
+.qe-del svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.qe-name{height:36px;padding:0 var(--space-2);border-color:transparent;font-size:15px;font-weight:500}
+.qe-name:focus{border-color:var(--color-line-hover)}
+.qe-sub{grid-column:2 / -1;display:flex;align-items:center;gap:var(--space-2);padding:0 0 2px var(--space-2)}
+.qe-tab{height:28px;padding:0 22px 0 8px;border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-br);background:var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 8px center/8px 5px;-webkit-appearance:none;appearance:none;font:600 var(--fs-caption) var(--font-kr);color:var(--color-text-2)}
+.qe-opt{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-br);background:var(--color-bg);font:600 var(--fs-caption) var(--font-kr);color:var(--color-text-4);cursor:pointer}
+.qe-opt svg{width:10px;height:8px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.35}
+.qe-opt[aria-pressed=true]{border-color:transparent;background:var(--color-accent-soft);color:var(--color-accent-text)}
+.qe-opt[aria-pressed=true] svg{opacity:1}
+.qe-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);margin-top:var(--space-2)}
+.qe-add .inp{height:40px;font-size:15px}
+.qe-add .btn{--bh:40px;gap:4px}
+.qe-add .btn svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+/* 끄는 중: 든 줄은 떠 보이게, 놓을 자리는 강조색 선 */
+.qe-sheet.qe-dragging{user-select:none;-webkit-user-select:none}
+.qe-row.qe-drag{z-index:2;box-shadow:var(--shadow-2,0 8px 24px rgba(0,0,0,.14));border-color:var(--color-line-hover);opacity:.96}
+.qe-row.qe-drag .qe-grip{cursor:grabbing;color:var(--color-accent-text)}
+.qe-row.qe-over::before,.qe-list.qe-over-end::after{content:'';position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--color-accent)}
+.qe-row.qe-over::before{top:calc(var(--space-2) / -2 - 2px)}
+.qe-list.qe-over-end::after{bottom:-5px}
 @media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has[data-how*=t] .jq-pen:hover,.jq.has[data-how*=v] .jq-mic:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
 @media (prefers-reduced-motion:reduce){.jq-w i,.jq.rec .jq-st::before{animation:none !important}}
 
@@ -640,3 +678,4 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .hello .away{display:flex;align-items:center;gap:var(--space-2);min-height:22px}
 .hello .away .badge{font-size:var(--fs-micro)}
 .actions.one{grid-template-columns:minmax(0,1fr)}
+.jtabs .tab{padding:0 12px}

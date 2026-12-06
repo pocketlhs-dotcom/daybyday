@@ -429,21 +429,168 @@
   forms.thanks = f => { const t = f.t.value.trim(); if (!t) return; commit(s => s.faith.thanks.push({ id: D.uid('k'), date: T(), text: t })); const i = $('[data-form=thanks] input'); if (i) i.focus(); };
 
   /* =====================================================================
+     질문 편집 시트 (공용 · 회고가 쓰고, 묵상도 같은 모양으로 쓸 수 있게)
+     줄마다 [⋮⋮ 끌기 손잡이] [이름] [탭 고르기] [빼기 ×], 묶음 끝에 '질문 추가'.
+     끌기는 손잡이로만 시작합니다(화면 스크롤 · 다른 버튼과 부딪히지 않게). 끌어서 순서를 바꾸고, 다른 묶음 위에 놓으면 그 묶음으로 옮겨요.
+     끌기가 불편하면 줄의 탭 고르기로 옮길 수 있어요. 고치는 즉시 저장, 빼기는 되돌리기 토스트.
+     opt = { title, sub, groups:[{id,label}](없으면 한 묶음), items:[{k,q,group,opt}], optional(줄마다 '선택' 켜기), focus, save(list), remove(x), restore(x), newKey(q), onClose }
+     선택(opt) = 비워 둬도 '못 적음'으로 세지 않는 질문
+     ===================================================================== */
+  const QE_ICON = {
+    grip: '<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.25"/><circle cx="7.5" cy="3" r="1.25"/><circle cx="2.5" cy="8" r="1.25"/><circle cx="7.5" cy="8" r="1.25"/><circle cx="2.5" cy="13" r="1.25"/><circle cx="7.5" cy="13" r="1.25"/></svg>',
+    list: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2.5h7M1 7h5M1 11.5h7"/><path d="M10.6 5.2 12.8 7l-2.2 1.8M12.8 7H9"/></svg>',
+    x: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>',
+    plus: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>',
+    check: '<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1.5 5.2 4.6 8.2 10.5 1.8"/></svg>'
+  };
+  function qEdit(opt) {
+    let list = opt.items.map(x => Object.assign({}, x));
+    const G = opt.groups && opt.groups.length ? opt.groups : [{ id: '', label: '' }], many = G.length > 1;
+    let sheet = null, nameTimer = null;
+    const save = () => opt.save(list.map(x => Object.assign({}, x)));
+    const row = x => `<li class="qe-row" data-k="${esc(x.k)}"><button type="button" class="qe-grip" aria-label="끌어서 옮기기 · ${esc(x.q)}">${QE_ICON.grip}</button>
+        <input class="inp qe-name" value="${esc(x.q)}" aria-label="질문 이름" enterkeyhint="done" autocomplete="off">
+        <button type="button" class="qe-del" aria-label="빼기 · ${esc(x.q)}">${QE_ICON.x}</button>
+        ${many || opt.optional ? `<div class="qe-sub">${many ? `<select class="qe-tab" aria-label="탭 옮기기 · ${esc(x.q)}">${G.map(g => `<option value="${g.id}"${g.id === x.group ? ' selected' : ''}>${g.label}</option>`).join('')}</select>` : ''}
+          ${opt.optional ? `<button type="button" class="qe-opt" aria-pressed="${!!x.opt}" title="비워 둬도 못 적음으로 세지 않아요">${QE_ICON.check}<span>선택 질문</span></button>` : ''}</div>` : ''}</li>`;
+    const body = () => G.map(g => {
+      const its = list.filter(x => x.group === g.id);
+      return `<section class="qe-grp" data-g="${g.id}">${many ? `<h5 class="qe-gh">${g.label}<b class="num">${its.length}</b></h5>` : ''}
+        <ul class="qe-list" data-g="${g.id}">${its.map(row).join('')}</ul>
+        <form class="qe-add" data-g="${g.id}" autocomplete="off"><input class="inp" name="q" placeholder="${many ? g.label + ' 질문 추가' : '질문 추가'}" aria-label="${many ? g.label + ' ' : ''}질문 추가" enterkeyhint="done"><button class="btn btn--line btn--sm" type="submit">${QE_ICON.plus}<span>추가</span></button></form></section>`;
+    }).join('');
+    const paint = () => { const b = $('.qe-body', sheet), y = sheet.scrollTop; b.innerHTML = body(); sheet.scrollTop = y; };
+    const fromDom = () => { const by = Object.fromEntries(list.map(x => [x.k, x])); list = $$('.qe-row', sheet).map(li => Object.assign(by[li.dataset.k], { group: li.closest('.qe-list').dataset.g })); };
+    function del(k) {
+      const i = list.findIndex(x => x.k === k); if (i < 0) return;
+      const x = list[i]; list.splice(i, 1); opt.remove && opt.remove(x); save(); paint();
+      toast(`'${x.q}' 질문을 뺐어요. 적어 둔 기록은 그대로예요`, () => {
+        list.splice(Math.min(i, list.length), 0, x); opt.restore && opt.restore(x); save();
+        if (sheet && sheet.isConnected) paint(); else if (opt.onClose) opt.onClose();
+      }, 6000);
+    }
+    // 끌기: 손잡이를 누른 채 위아래로. 놓을 자리는 선으로 표시하고, 놓을 때 옮깁니다(끄는 동안 목록을 다시 만들지 않음)
+    function drag(e, grip) {
+      const li = grip.closest('.qe-row'); if (!li) return;
+      e.preventDefault();
+      const y0 = e.clientY, s0 = sheet.scrollTop; let tgt = null, raf = 0, yNow = y0;
+      li.classList.add('qe-drag'); sheet.classList.add('qe-dragging');
+      const clear = () => $$('.qe-over,.qe-over-end', sheet).forEach(n => n.classList.remove('qe-over', 'qe-over-end'));
+      const find = y => {
+        const lists = $$('.qe-list', sheet);
+        let ul = lists.find(u => { const g = u.closest('.qe-grp').getBoundingClientRect(); return y >= g.top && y <= g.bottom; });
+        if (!ul) ul = y < lists[0].getBoundingClientRect().top ? lists[0] : lists[lists.length - 1];
+        const rows = $$('.qe-row', ul).filter(r => r !== li);
+        const before = rows.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+        return { ul, before };
+      };
+      const step = () => {
+        raf = 0;
+        const box = sheet.getBoundingClientRect(), edge = 56;   // 시트 위 · 아래 끝에 가까우면 저절로 스크롤
+        if (yNow < box.top + edge) sheet.scrollTop -= 8; else if (yNow > box.bottom - edge) sheet.scrollTop += 8;
+        li.style.transform = `translateY(${yNow - y0 + sheet.scrollTop - s0}px)`;
+        tgt = find(yNow); clear();
+        if (tgt.before) tgt.before.classList.add('qe-over'); else tgt.ul.classList.add('qe-over-end');
+        if (yNow < box.top + edge || yNow > box.bottom - edge) raf = requestAnimationFrame(step);
+      };
+      const move = ev => { yNow = ev.clientY; if (!raf) raf = requestAnimationFrame(step); };
+      const up = () => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        cancelAnimationFrame(raf); clear(); li.classList.remove('qe-drag'); li.style.transform = ''; sheet.classList.remove('qe-dragging');
+        if (!tgt) return;
+        tgt.ul.insertBefore(li, tgt.before || null);
+        fromDom(); save(); paint();
+
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    }
+    sheet = openSheet(`${sheetHead(opt.title, opt.sub || '')}
+      <div class="qe-body">${body()}</div>
+      <div class="sh-foot"><button type="button" class="btn btn--primary" data-act="close-sheet">완료</button></div>`, el => {
+      el.classList.add('qe-sheet');
+      el._onClose = () => { clearTimeout(nameTimer); save(); if (opt.onClose) opt.onClose(); };
+      el.addEventListener('pointerdown', e => { const g = e.target.closest('.qe-grip'); if (g) drag(e, g); });
+      el.addEventListener('click', e => {
+        const d = e.target.closest('.qe-del'); if (d) return del(d.closest('.qe-row').dataset.k);
+        const o = e.target.closest('.qe-opt'); if (!o) return;
+        const x = list.find(y => y.k === o.closest('.qe-row').dataset.k); if (!x) return;
+        x.opt = !x.opt; o.setAttribute('aria-pressed', x.opt); save();
+      });
+      el.addEventListener('input', e => {
+        const t = e.target; if (!t.classList.contains('qe-name')) return;
+        const x = list.find(y => y.k === t.closest('.qe-row').dataset.k), v = t.value.trim();
+        if (x && v) { x.q = v; clearTimeout(nameTimer); nameTimer = setTimeout(save, 400); }
+      });
+      el.addEventListener('focusout', e => { const t = e.target; if (t.classList && t.classList.contains('qe-name') && !t.value.trim()) { const x = list.find(y => y.k === t.closest('.qe-row').dataset.k); if (x) t.value = x.q; } });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('qe-name')) { e.preventDefault(); e.target.blur(); } });
+      el.addEventListener('change', e => {
+        const t = e.target; if (!t.classList.contains('qe-tab')) return;
+        const i = list.findIndex(y => y.k === t.closest('.qe-row').dataset.k); if (i < 0) return;
+        const [x] = list.splice(i, 1); x.group = t.value; list.push(x); save(); paint();
+        const g = G.find(y => y.id === x.group); toast(`'${x.q}'을(를) ${g ? g.label : ''}(으)로 옮겼어요`, null, 2200);
+      });
+      el.addEventListener('submit', e => {
+        const f = e.target.closest('.qe-add'); if (!f) return; e.preventDefault();
+        const q = f.q.value.trim(); if (!q) return f.q.focus();
+        list.push({ k: opt.newKey(q), q, group: f.dataset.g }); save(); paint();
+        const nf = $(`.qe-add[data-g="${f.dataset.g}"] input`, el); if (nf) nf.focus();
+      });
+      if (opt.focus && many) setTimeout(() => { const g = $(`.qe-grp[data-g="${opt.focus}"]`, el); if (g && opt.focus !== G[0].id) g.scrollIntoView({ block: 'start' }); }, 80);
+    });
+    return sheet;
+  }
+  // 회고 질문 편집: 탭 = 묶음. 저장 = settings.journalQs, 뺀 질문 = settings.journalQsGone (지난 기록에서 계속 보이게)
+  function jqEditSheet(focusTab) {
+    jRecStop(); jFlush();
+    const set = st().settings, gone = () => (set.journalQsGone || []).filter(jQOk);
+    qEdit({
+      title: '회고 질문 편집', sub: '⋮⋮를 끌어 순서를 바꾸거나 다른 탭에 놓아요', groups: JTABS, focus: focusTab,
+      optional: true, items: jQs().map(x => ({ k: x.k, q: x.q, group: x.tab, opt: x.opt })),
+      save: list => { set.journalQs = list.map(x => Object.assign({ k: x.k, q: x.q, tab: x.group }, x.opt ? { opt: true } : {})); S.save(); },
+      remove: x => { set.journalQsGone = gone().filter(y => y.k !== x.k).concat({ k: x.k, q: x.q, tab: x.group }); },
+      restore: x => { set.journalQsGone = gone().filter(y => y.k !== x.k); },
+      newKey: q => {   // 뺐던 질문과 같은 이름이면 그 칸을 다시 씀 → 지난 기록이 다시 이어짐
+        const g = gone().find(y => y.q.trim() === q);
+        if (g && !jQs().some(y => y.k === g.k)) { set.journalQsGone = gone().filter(y => y.k !== g.k); return g.k; }
+        return D.uid('jq');
+      },
+      onClose: () => render()
+    });
+  }
+
+  /* =====================================================================
      Journal · 일간 회고
      질문마다 카드 한 장: [체크 · 질문] [연필 = 글로 쓰기] [소리 막대 = 말로 쓰기]
      연필이나 질문을 누르면 그 카드만 펼쳐 바로 적고, 소리 막대를 누르면 그 칸에만 받아씁니다 (한 번에 한 칸).
      ===================================================================== */
-  const JQ = [['grateful', '오늘 하나님께 감사한 것은?'], ['valuable', '오늘 가장 가치 있게 사용한 시간은?'], ['learned', '오늘 새롭게 깨달은 것은?'], ['attitude', '오늘 나의 마음과 태도는 어떠했는가?'], ['improve', '내일 한 가지 개선한다면 무엇인가?']];
-  const JX = [['work', '업무에서의 실질적인 성과'], ['spouse', '배우자와의 관계 · 대화'], ['fix', '개선이 필요한 부분'], ['concern', '앞으로의 고민과 방향성']];
-  /* 회고 탭 = 질문을 어느 탭에 둘지 정하는 곳 (여기만 바꾸면 됩니다). 저장 모양은 그대로이고 보여 주는 자리만 나눕니다.
-     keys = JQ 의 칸 이름(탭 안에서 이 순서로) · more = '조금 더 적기'(JX)를 이 탭 아래에. 어느 탭에도 없는 질문은 마지막 탭으로 */
-  const JTABS = [
-    { id: 'faith', label: '신앙', keys: ['grateful', 'attitude'] },
-    { id: 'insight', label: '인사이트', keys: ['valuable', 'learned', 'improve'], more: true }
-  ];
-  const jTabKeys = t => { const all = JTABS.flatMap(x => x.keys); return t.keys.concat(t === JTABS[JTABS.length - 1] ? JQ.map(([k]) => k).filter(k => !all.includes(k)) : []).filter(k => JQ.some(([q]) => q === k)); };
-  const jTabOf = k => (JTABS.find(t => jTabKeys(t).includes(k) || (t.more && JX.some(([x]) => x === k))) || JTABS[0]).id;
-  const jTabCount = (t, j) => { const ks = jTabKeys(t); return `${ks.filter(k => jHas(j[k])).length}/${ks.length}`; };
+  /* 질문 = 사용자 설정 (설정 › settings.journalQs = [{ k, q, tab }], 기기 간 동기화).
+     k = 그날 기록의 칸 이름(day.journal[k]). 이름(q)을 바꿔도 k 는 그대로라 지난 기록이 이어집니다.
+     뺀 질문은 settings.journalQsGone 에 남겨, 그 칸에 글이 있는 날에는 계속 보여 줍니다(기록은 지우지 않음).
+     설정이 없으면(처음) 아래 기본 배치. 탭은 신앙 · 인사이트 · 배우자 셋으로 고정 */
+  const JTABS = [{ id: 'faith', label: '신앙' }, { id: 'insight', label: '인사이트' }, { id: 'spouse', label: '배우자' }];
+  const JQ_DEF = [
+    ['grateful', '오늘 하나님께 감사한 것은?', 'faith'], ['attitude', '오늘 나의 마음과 태도는 어떠했는가?', 'faith'],
+    ['valuable', '오늘 가장 가치 있게 사용한 시간은?', 'insight'], ['learned', '오늘 새롭게 깨달은 것은?', 'insight'], ['improve', '내일 한 가지 개선한다면 무엇인가?', 'insight'],
+    ['work', '업무에서의 실질적인 성과', 'insight', 1], ['fix', '개선이 필요한 부분', 'insight', 1], ['concern', '앞으로의 고민과 방향성', 'insight', 1],
+    ['spouseThx', '오늘 배우자에게 고마웠던 것은?', 'spouse'], ['spouse', '배우자와의 관계 · 대화', 'spouse', 1]
+  ].map(([k, q, tab, opt]) => Object.assign({ k, q, tab }, opt ? { opt: true } : {}));   // opt = 선택 질문 (예전 '조금 더 적기' 칸)
+  const jTabOk = t => JTABS.some(x => x.id === t) ? t : JTABS[0].id;
+  const jQOk = x => x && typeof x.k === 'string' && x.k && typeof x.q === 'string';
+  function jQs() {   // 지금 쓰는 질문 (탭 순서 → 탭 안 순서)
+    const v = st().settings.journalQs, list = Array.isArray(v) ? v.filter(jQOk) : JQ_DEF;
+    return JTABS.flatMap(t => list.filter(x => jTabOk(x.tab) === t.id).map(x => ({ k: x.k, q: x.q, tab: t.id, opt: !!x.opt })));
+  }
+  const jGone = () => (st().settings.journalQsGone || []).filter(jQOk);
+  // 그날 보여 줄 질문: 지금 질문 + 뺐지만 그날 적어 둔 질문(끝에 '뺀 질문'으로)
+  function jDayQs(j) {
+    const now = jQs(), ks = new Set(now.map(x => x.k)), seen = new Set();
+    const old = jGone().filter(x => !ks.has(x.k) && jHas(j[x.k]) && !seen.has(x.k) && seen.add(x.k)).map(x => ({ k: x.k, q: x.q, tab: jTabOk(x.tab), gone: true }));
+    return now.concat(old);
+  }
+  const jTabOf = k => { const c = $(`[data-journal] .jq[data-k="${k}"]`), p = c && c.closest('.jpane'); return p ? p.dataset.pane : JTABS[0].id; };
+  // 진행 = 적은 칸 / (꼭 적을 칸 + 적어 둔 선택 칸). 선택 질문은 비워 둬도 '못 적음'으로 세지 않음
+  const jCountOf = (qs, j) => { const n = qs.filter(x => jHas(j[x.k])).length; return [n, qs.filter(x => !x.opt || jHas(j[x.k])).length]; };
+  const jTabCount = (t, j) => jCountOf(jQs().filter(x => x.tab === t.id), j).join('/');
   // 시안의 아이콘 그대로: 채운 연필(14) · 소리 막대 6개(16 × 14, 막대는 CSS 로 그려 받아쓰는 동안 움직임)
   const J_PEN = '<svg class="jq-i" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.86 12.44H14V14H0v-3.31l7.7-7.71L11 6.29l-6.14 6.15ZM8.8 1.88 10.45.23a.78.78 0 0 1 1.1 0l2.2 2.2a.78.78 0 0 1 0 1.1L12.1 5.19 8.8 1.88Z"/></svg>';
   const J_WAVE = '<span class="jq-w" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
@@ -459,7 +606,7 @@
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
     const id = bind === 'journal' ? 'jq-' + k : `jq-${bind}-${k}`;   // 회고 칸 id 는 예전 그대로
     return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
-      <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}</span></button>
+      <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}${o.tag ? ` <em class="jq-opt jq-gone">${o.tag}</em>` : ''}</span></button>
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
@@ -474,18 +621,17 @@
     const stt = D.dayStats(day);
     const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    const jt = JTABS.some(t => t.id === ui.journalTab) ? ui.journalTab : JTABS[0].id, qOf = k => JQ.find(([x]) => x === k)[1];
+    const jt = jTabOk(ui.journalTab), qs = jDayQs(j);
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
     return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
       ${dateBar('journal')}
-      <div class="subtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num" data-jt-n="${t.id}">${jTabCount(t, j)}</b></button>`).join('')}</div></div>
+      <div class="subtabs jtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num" data-jt-n="${t.id}">${jTabCount(t, j)}</b></button>`).join('')}</div>
+        <button type="button" class="jt-edit" data-act="jq-edit" aria-label="질문 편집 · 추가 · 옮기기">${QE_ICON.list}</button></div>
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jTabKeys(t).map(k => jCard(k, qOf(k), j[k], 'journal', j.via)).join('')}
-            ${t.more ? `<details class="more" ${JX.some(([k]) => j[k]) || JX.some(([k]) => ui.jOpen === 'journal:' + k) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="jqs">
-              ${JX.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}</div></details>` : ''}</div>`).join('')}
-          <p class="muted jq-saved" id="j-saved">${jSavedText(JQK, j, j.savedAt, '오늘 회고 ')}</p>
+            ${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
+          <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
           <div class="kcard stack-sm"><span class="lbl">이날의 기록</span>
@@ -494,16 +640,16 @@
             ${day.goals.some(g => g.text) ? `<div class="stack-sm">${day.goals.filter(g => g.text).map(g => `<span style="font-size:14px;color:${g.done ? 'var(--color-text-2)' : 'var(--color-text-5)'}">${g.done ? '✓' : '○'} ${esc(g.text)}</span>`).join('')}</div>` : ''}
             ${day.notes.length ? `<details class="more"><summary>메모 ${day.notes.length}개</summary>${day.notes.map(n => `<p class="muted">${esc(n.at)} ${esc(n.text)}</p>`).join('')}</details>` : ''}
           </div>
-          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link past" data-act="j-go" data-d="${k}"><span class="num">${shortDate(k)}</span>${esc((st().days[k].journal.grateful || st().days[k].journal.learned || '').slice(0, 34))}</button>`).join('')}</div>` : ''}
+          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link past" data-act="j-go" data-d="${k}"><span class="num">${shortDate(k)}</span>${esc((jDayQs(st().days[k].journal).map(x => st().days[k].journal[x.k]).find(jHas) || '').trim().slice(0, 34))}</button>`).join('')}</div>` : ''}
         </aside></div></div>`;
   };
-  const JQK = JQ.map(([k]) => k);
   let jTimer = null, jDirty = false, jSavedAt = '', jKbVoice = null;   // jKbVoice: 막대로 열어 키보드 🎤로 받아쓰는 칸 ('묶음:칸')
   let jQa = 'journal';   // 지금 다루는 카드 묶음: 회고 'journal' · 오늘의 묵상 'devo' (같은 카드 · 받아쓰기 코드를 함께 씀)
   const jSc = (qa = jQa) => `[data-qa="${qa}"]`;
   const jAt = el => { const f = el.closest('[data-qa]'); if (f) jQa = f.dataset.qa; return el.dataset.k; };
   const jDayJ = f => { const d = st().days[f.dataset.journal]; return (d && d.journal) || {}; };
-  const QA_SAVED = { journal: f => { const j = jDayJ(f); return jSavedText(JQK, j, j.savedAt, '오늘 회고 '); }, devo: () => devoSaved() };
+  const QA_SAVED = { journal: f => jJournalSaved(jDayJ(f)), devo: () => devoSaved() };
+  function jJournalSaved(j) { const [n, all] = jCountOf(jQs(), j); return `오늘 회고 ${all}개 중 <b class="num">${n}</b>개 적음 · ${j.savedAt ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`; }
   const jPaintSaved = () => {
     const f = $(jSc()), s = f && $('.jq-saved', f); if (s) s.innerHTML = QA_SAVED[jQa](f);
     if (f && jQa === 'journal') { const j = jDayJ(f); JTABS.forEach(t => { const b = $(`[data-jt-n="${t.id}"]`); if (b) b.textContent = jTabCount(t, j); }); }
@@ -568,6 +714,7 @@
   }
   Object.assign(acts, {
     'j-tab': el => jTabGo(el.dataset.v),
+    'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
