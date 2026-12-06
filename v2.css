@@ -795,3 +795,10 @@ button.ai-main:active{opacity:.72}
 .clean-list dt{font-size:15px;color:var(--color-text-2)}
 .clean-list dd{margin:0;font-size:15px;font-weight:600;color:var(--color-text-1)}
 .clean-note{margin-top:12px;font-size:13px;line-height:1.6;color:var(--color-text-4)}
+
+/* 회고 · AI 오늘의 질문 (dbd-v44): 탭마다 매일 질문 위에 3개. 카드는 같고, 묶음 이름만 작게 */
+.jq-aiq{display:grid;gap:var(--dd-jq-gap)}
+.jq-ailbl{display:flex;align-items:center;gap:6px;margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:-.01em;color:var(--color-text-3)}
+.jq-ailbl span{font:500 var(--fs-caption) var(--font-num);color:var(--color-text-off)}
+.jq-ailbl .ai-ico{width:var(--dd-ai-ico);height:var(--dd-ai-ico);fill:var(--color-accent)}
+.jq-ailbl.jq-daily{margin-top:var(--space-3);color:var(--color-text-4)}

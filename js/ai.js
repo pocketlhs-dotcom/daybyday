@@ -35,7 +35,8 @@
   const catL = c => (D.CAT[c] || D.CAT.life).label;
   const JQ_LABEL = { grateful: '하나님께 감사한 것', attitude: '나의 마음과 태도', valuable: '가장 가치 있게 쓴 시간', learned: '새롭게 깨달은 것', improve: '내일 개선할 한 가지', work: '업무 성과', fix: '개선이 필요한 부분', concern: '고민과 방향성', spouseThx: '배우자에게 고마운 것', spouse: '배우자와의 관계 · 대화' };
   const DQ = ['오늘 읽은 말씀', '하나님은 어떤 분으로 드러나는가', '중심 메시지', '삶에 적용할 부분', '드리고 싶은 기도'];
-  function jLabel(k) {
+  function jLabel(k, d) {
+    const a = d && Array.isArray(d.aiQs) && d.aiQs.find(x => x.k === k); if (a) return a.q + ' (AI 질문)';
     const qs = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []);
     const q = qs.find(x => x && x.k === k); return q ? q.q : JQ_LABEL[k] || k;
   }
@@ -59,8 +60,8 @@
     const hs = s.habits.filter(h => h.active);
     if (hs.length) L.push(`습관: 한 것 ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ') || '없음'} / 안 한 것 ${hs.filter(h => !d.habits[h.id]).map(h => h.name).join(', ') || '없음'}`);
     if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[통찰] ' : ''}${cut(n.text, 300)}`)); }
-    const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && String(j[x] || '').trim());
-    if (jk.length) { L.push('회고:'); jk.forEach(x => L.push(`- ${jLabel(x)}: ${cut(j[x], 700)}`)); }
+    const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string' && j[x].trim());
+    if (jk.length) { L.push('회고:'); jk.forEach(x => { if (x !== 'via') L.push(`- ${jLabel(x, d)}: ${cut(j[x], 700)}`); }); }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v); if (dl.length || v.passage) { L.push(`묵상${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}:`); L.push(...dl); } });
     (s.talks || []).filter(t => t.date === k && String(t.text || '').trim()).slice(0, 3).forEach(t => L.push(`중요한 대화 "${cut(t.title || t.at, 40)}" ${t.at || ''}: ${cut(t.text, 600)}`));
     const read = []; for (const b in s.faith.read) for (const ch in s.faith.read[b]) if (s.faith.read[b][ch] === k) read.push(b + ' ' + ch);
@@ -99,6 +100,12 @@
     const carry = (s.carry || []).filter(c => c.to >= T).length; if (carry) L.push(`## 앞날로 보낸 일 ${carry}개`);
     return L.join('\n\n');
   }
+  // 회고 기준 = 이 사람이 정해 둔 매일 회고 질문 (설정 › 질문 편집). 없으면 기본 질문
+  function criteriaText() {
+    const v = st().settings.journalQs, TAB = { faith: '신앙', insight: '인사이트', spouse: '배우자' };
+    const list = Array.isArray(v) && v.length ? v.filter(x => x && x.q) : Object.keys(JQ_LABEL).map(k => ({ k, q: JQ_LABEL[k], tab: /spouse/.test(k) ? 'spouse' : /grateful|attitude/.test(k) ? 'faith' : 'insight' }));
+    return '## 회고 기준 (매일 쓰는 회고 질문)\n' + list.map(x => `- [${TAB[x.tab] || '인사이트'}] ${x.q}`).join('\n');
+  }
   // 언제 부르느냐에 따라 보는 날이 달라요: 아침(~15시) 어제 → 오늘 / 저녁(18시~) 오늘 → 내일 / 낮 어제 + 오늘 지금까지
   const modeOf = nm => nm < 900 ? 'morning' : nm >= 1080 ? 'evening' : 'day';
   function buildInput(T, mode) {
@@ -108,7 +115,7 @@
     if (mode === 'evening') { parts.push(dayText(T, '오늘 기록 (지금까지)'), dayText(Y, '어제 기록'), planText(N, '내일 계획')); }
     else if (mode === 'day') { parts.push(dayText(Y, '어제 기록'), dayText(T, '오늘 기록 (지금까지)')); }
     else { parts.push(dayText(Y, '어제 기록'), planText(T, '오늘 계획')); }
-    parts.push(weekText(T), restText(T));
+    parts.push(criteriaText(), weekText(T), restText(T));
     return parts.filter(Boolean).join('\n\n');
   }
   const SYS = mode => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 이 사람은 신앙 · 업무 · 성장 · 건강 · 가정을 함께 기록해요.
@@ -120,16 +127,18 @@
 - 제안은 바로 할 수 있는 행동으로, 가능하면 시간이나 일정 이름과 함께.
 - 성경 구절 본문을 새로 인용하거나 만들어 넣지 마세요. 기록에 적힌 말씀은 언급해도 돼요. 설교하듯 말하지 마세요.
 - 기록이 적으면 적다고 솔직히 말하고, 무엇을 기록하면 좋을지 한 가지만 제안해요.
-- 각 항목은 한 문장, 길어도 두 문장.`;
+- 각 항목은 한 문장, 길어도 두 문장.
+- questions: 오늘 밤 회고에서 답할 맞춤 질문 9개. '회고 기준'(이 사람이 매일 쓰는 회고 질문)과 같은 세 축(신앙 · 인사이트 · 배우자)마다 3개씩, 매일 쓰는 질문과 겹치지 않게, 그 기준의 결을 따르되 최근 기록의 구체적인 장면 · 다짐 · 놓친 부분을 짚어서 오늘만 할 수 있는 질문으로. 예/아니오로 끝나지 않게, 짧고 따뜻하게. 기록이 적은 축은 기준 질문을 조금 바꿔 쓰면 돼요.`;
   const SCHEMA = {
     type: 'object', additionalProperties: false,
-    required: ['headline', 'review', 'flow', 'missed', 'suggest'],
+    required: ['headline', 'review', 'flow', 'missed', 'suggest', 'questions'],
     properties: {
       headline: { type: 'string', description: '카드에 보일 한두 문장 요약 (60자 안팎)' },
       review: { type: 'string', description: '돌아보기: 3–5문장' },
       flow: { type: 'array', items: { type: 'string' }, description: '눈에 띄는 흐름 2–4개' },
       missed: { type: 'array', items: { type: 'string' }, description: '놓치고 있는 것 1–4개' },
-      suggest: { type: 'array', items: { type: 'string' }, description: '제안 2–4개' }
+      suggest: { type: 'array', items: { type: 'string' }, description: '제안 2–4개' },
+      questions: { type: 'array', description: '오늘 밤 회고 질문 정확히 9개: 신앙 3개 · 인사이트 3개 · 배우자 3개', items: { type: 'object', additionalProperties: false, required: ['tab', 'q'], properties: { tab: { type: 'string', enum: ['faith', 'insight', 'spouse'] }, q: { type: 'string', description: '질문 한 문장 (40자 안팎, 물음표로 끝남)' } } } }
     }
   };
 
@@ -227,7 +236,14 @@
       const brief = { at: Date.now(), mode, provider: c.provider, model: r.model, usage: r.usage, headline: String(o.headline || '').trim(), review: String(o.review || '').trim(), flow: strs(o.flow), missed: strs(o.missed), suggest: strs(o.suggest) };
       if (!brief.headline) throw new AiErr('답이 비어 있어요. 다시 해 주세요.');
       AI.busy = false;
-      commit(() => { const d = D.getDay(T); d.brief = brief; d.briefN = (d.briefN || 0) + 1; });
+      const raw = (Array.isArray(o.questions) ? o.questions : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: String(x && x.q || '').trim() })).filter(x => x.q);
+      const qs = ['faith', 'insight', 'spouse'].flatMap(t => raw.filter(x => x.tab === t).slice(0, 3));   // 탭마다 3개까지
+      commit(() => {
+        const d = D.getDay(T); d.brief = brief; d.briefN = (d.briefN || 0) + 1;
+        // 오늘의 회고 질문: 이미 답을 적은 질문이 있으면 그대로 두고(답이 질문과 함께 남게), 아니면 새 질문으로
+        const j = d.journal || {}, answered = (d.aiQs || []).some(x => String(j[x.k] || '').trim());
+        if (qs.length && !answered) { const n = {}; d.aiQs = qs.map(x => ({ k: 'ai-' + x.tab + '-' + (n[x.tab] = (n[x.tab] || 0) + 1), q: x.q, tab: x.tab, at: brief.at })); }
+      });
       if (manual && !document.querySelector('.app-sheet')) openBrief(T);
     } catch (e) {
       AI.busy = false; AI.err = e instanceof AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
@@ -246,6 +262,12 @@
 
   /* ---------- 오늘 화면 카드 ---------- */
   const hm = ts => { const d = new Date(ts), h = d.getHours(), m = d.getMinutes(); return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + D.pad(m); };
+  // 회고 화면이 부름: 그날의 AI 질문 [{k, q, tab}] (AI 를 꺼도 이미 답을 적은 질문은 계속 보여요)
+  A.aiQs = function (date) {
+    const d = st().days[date]; if (!d || !Array.isArray(d.aiQs)) return [];
+    const j = d.journal || {};
+    return cfg().on ? d.aiQs : d.aiQs.filter(x => String(j[x.k] || '').trim());
+  };
   A.aiCard = function (T) {
     const c = cfg(), isT = T === D.today(), d = st().days[T], b = d && d.brief;
     if (!isT && !b) return '';

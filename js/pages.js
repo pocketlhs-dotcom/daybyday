@@ -627,12 +627,17 @@
     const n = keys.filter(k => jHas(o[k])).length;
     return `${pre}${keys.length}개 중 <b class="num">${n}</b>개 적음 · ${saved ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`;
   }
+  // AI 오늘의 질문 (ai.js 가 아침 브리핑과 함께 만든 탭마다 3개): 매일 질문 위에 작은 묶음으로. 같은 카드 · 같은 저장(day.journal[k]) · 질문 문구는 day.aiQs 에 함께 남음
+  function jAiBlock(list, j) {
+    if (!list.length) return '';
+    return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span></p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+  }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
     const stt = D.dayStats(day);
     const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    const jt = jTabOk(ui.journalTab), qs = jDayQs(j);
+    const jt = jTabOk(ui.journalTab), qs = jDayQs(j), aq = A.aiQs ? A.aiQs(date) : [];
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
     return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
       ${dateBar('journal')}
@@ -641,7 +646,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
@@ -664,6 +669,7 @@
   const jPaintSaved = () => {
     const f = $(jSc()), s = f && $('.jq-saved', f); if (s) s.innerHTML = QA_SAVED[jQa](f);
     if (f && jQa === 'journal') { const j = jDayJ(f); JTABS.forEach(t => { const b = $(`[data-jt-n="${t.id}"]`); if (b) b.textContent = jTabCount(t, j); }); }
+    if (f && jQa === 'journal') $$('.jq-aiq', f).forEach(g => { const n = $('.jq-ailbl span', g); if (n) n.textContent = $$('.jq.has', g).length + '/' + $$('.jq', g).length; });
   };
   // 회고 탭 바꾸기: 다시 그리지 않고 보이는 칸만 바꿈. 받아쓰던 칸이 가려지면 받아쓰기만 멈춥니다(적힌 글은 그대로 저장)
   function jTabGo(id) {
