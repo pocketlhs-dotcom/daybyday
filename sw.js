@@ -1,7 +1,7 @@
 /* DAY BY DAY · 서비스 워커: 앱 화면을 기기에 저장해 두고 바로 엽니다 (오프라인에서도 동작)
    전략: 같은 주소의 파일은 저장본을 먼저 보여 주고, 뒤에서 새 버전을 받아 다음 실행부터 반영 */
-const VERSION = 'dbd-v1';
-const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css',
+const VERSION = 'dbd-v2';
+const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
   'js/bible.js', 'js/data.js', 'js/core.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];

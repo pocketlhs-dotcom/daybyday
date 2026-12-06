@@ -1,0 +1,189 @@
+/* =====================================================================
+   DAY BY DAY · 고도화 층 (v2.css) · 2026-12-06
+   자리: 5 고도화 층 · project.css 뒤에 한 장 (통합 디자인 기준 1장 · 11장 3단계, 퍼블리싱 기준 2.3-6)
+   하는 일: 1차 화면(project.css)은 그대로 두고 회색 단계 · 여백 리듬 · 모서리 · 글자 하한 · 상태 색 ·
+            버튼 높이 · 호버/눌림만 기준에 맞춥니다. 브랜드 · 화면 구성 · 문구 · 데이터는 바꾸지 않습니다 (0-4).
+   이 파일을 빼면 1차 화면으로 돌아갑니다. 바꾼 것 전체는 README 12장 "위치 / 전 / 후 / 이유" 표에 있습니다.
+   괄호 안 숫자는 통합_디자인_기준.md 의 장 · 규칙 번호입니다.
+   ===================================================================== */
+
+/* ---------- 0) 이 층의 L3 토큰 · 새 값은 토큰부터 (규칙 12 · 퍼블리싱 2.3-7) ---------- */
+:root{
+  --tabbar-h:64px;                                  /* L3 예외 (8-2 기본 72): 홈 화면 앱은 아이폰 안전 영역 34가 더해져 64 + 34 = 98 */
+  --dd-r-in:calc(var(--r-card) - var(--space-3));   /* 8 · 카드 안 작은 면: 시간표 블록 · 끌기 자리 · 툴팁 (안쪽 = 바깥 20 − 여백 12, 7-2 · 규칙 11) */
+  --dd-r-xs:var(--space-1);                         /* 4 · 기준의 최소 모서리: 히트맵 칸 · 세로 막대 끝 */
+  --dd-fs-clock:48px;                               /* 집중 타이머 숫자 · S 스케일 display(48) */
+  --dd-logo-h:var(--h-24);                          /* 상단 로고 높이 (글자 높이 약 15) */
+  --dd-fade:var(--space-8);                         /* 넘치는 탭 끝을 흐리게 하는 폭 (9-4) */
+  --dd-ta-min:120px;                                /* 여러 줄 입력 최소 높이 (9-3) */
+  --dd-ta-lh:22px;                                  /* 여러 줄 입력 행간 (9-3) */
+}
+[data-theme]{
+  --now-line:var(--color-accent);                   /* 지금 시각 = 현재 위치 → 강조색. 빨강은 오류 · 삭제에만 (5-1) */
+}
+[data-theme][data-mode=dark]{
+  --color-on-secondary:var(--color-bg);             /* 다크: 밝은 보조 버튼(하루 마무리) 위 글자가 흰색이라 안 보이던 것 → 바탕색 (대비 4.5 이상, 5-1) */
+}
+
+/* ---------- 1) 로고 · 위 띠 · 아래 탭 ---------- */
+.topbar .brand{gap:0;color:var(--color-text-1)}
+.brand svg.logo{display:block;height:var(--dd-logo-h);width:auto;aspect-ratio:54.95/13.8;fill:currentColor;stroke:none}
+.tabbar{height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));border-top:0;box-shadow:var(--sh-up)}  /* 하단 탭바 = sh-up (7-3) */
+.tabbar a{gap:var(--space-1)}
+.tabbar svg,.side svg:not(.logo){stroke-width:1.5}                                                     /* 아이콘 선 1.5 (9-7) */
+.main{padding-bottom:calc(var(--tabbar-h) + var(--space-16) + env(safe-area-inset-bottom))}           /* 페이지 끝 여백 64 (7-1) */
+.mini-timer{bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom))}
+
+/* ---------- 2) 세로 리듬: 머리 아래 24 · 탭/필터 → 내용 16 · 박스 사이 16 · 섹션 사이 40 (7-1 · 규칙 6) ---------- */
+.page{gap:0}
+.page>*+*{margin-top:var(--space-l40)}
+.page>:is(.phead,.sample-note,.nudge)+*{margin-top:var(--space-6)}
+.page>:is(.subtabs,.seg,.toolbar,.pnav)+*,.page>*+.toolbar{margin-top:var(--space-4)}
+.page>:is(.kcard,.mcard,.kpis,.grid2)+:is(.kcard,.mcard,.kpis,.grid2){margin-top:var(--space-4)}
+.page>.back+*{margin-top:var(--space-3)}
+.nudge{margin-bottom:0}
+.cols{gap:var(--space-l40)}
+.flow{display:grid;gap:0;align-content:start}
+.flow>*+*{margin-top:var(--space-l40)}
+.flow>.hello+*{margin-top:var(--space-6)}
+.stack-lg{display:grid;gap:var(--space-6);align-content:start}
+.grid2{gap:var(--space-4)}
+
+/* ---------- 3) 글자: 구역 제목 h2 22 · 카드 제목 h3 17 · 12 미만 금지 (6-2 · 6-6) ---------- */
+.sec>header h2{font-size:var(--fs-h2);line-height:var(--lh-h2);letter-spacing:-.03em}
+.kcard>header h2,.sec.kcard>header h2{font-size:var(--fs-h3);line-height:var(--lh-h3);letter-spacing:-.02em}
+.tl .hours span,.blk small,.book span,.heat-h,.vbars span.l,.vbars b{font-size:var(--fs-micro)}
+.kpi span,.rate dt{font-size:var(--fs-caption)}
+.hb{font-size:var(--fs-body)}
+.ring b{font-size:var(--fs-h2)}
+.timer .clk{font-size:var(--dd-fs-clock)}
+textarea.inp:not(.code){min-height:var(--dd-ta-min);line-height:var(--dd-ta-lh)}
+
+/* ---------- 4) 모서리: 테마 단계(12 · 20 · 알약)와 안쪽 = 바깥 − 여백만 (7-2 · 규칙 11) ---------- */
+.ctag{border-radius:min(var(--r-ctl),5px)}                       /* 키트 배지와 같은 모서리 (규칙 10) */
+.blk,.tl .ghost,.dragtip{border-radius:var(--dd-r-in)}           /* 8 ← 8 (값은 같고 토큰으로) */
+.book,.chs button,.week button{border-radius:var(--r-ctl)}        /* 12 ← 10 · 10 · 12 */
+.heat i{border-radius:var(--dd-r-xs)}
+.vbars i{border-radius:var(--dd-r-xs) var(--dd-r-xs) 0 0}         /* 4 4 0 0 ← 5 5 2 2 */
+.prog,.prog i,.hstrip i,.hbar .tr,.hbar .tr i,.legend i,.blk .rz::after{border-radius:var(--r-pill)}  /* 막대 = 알약 ← 2 · 3 · 5 */
+
+/* ---------- 5) 상태 색: 고름 · 완료 · 현재 위치 = 강조색, 영역 색은 종류 나누기에만 (5-1 · 5-4 · 5-5) ---------- */
+.chk[aria-checked=true]::before{background:var(--color-accent);border-color:var(--color-accent)}
+.chk[aria-checked=true]::after{border-color:var(--color-on-accent)}
+.chk.pop .burst{border-color:var(--color-accent)}
+.prog i{background:var(--color-accent)}
+.book[data-full=true]{background:var(--color-accent-soft)}
+.book[data-full=true] b,.book[data-full=true] span{color:var(--color-accent-text)}
+.chs button[aria-pressed=true]{background:var(--color-accent-soft);color:var(--color-accent-text);font-weight:700}
+.ev[data-now=true]{background:var(--color-accent-soft);border-radius:var(--r-ctl);margin:0 calc(var(--space-2) * -1);padding-left:var(--space-2);padding-right:var(--space-2);border-bottom-color:transparent}
+.ibtn:disabled{color:var(--color-text-off);cursor:not-allowed}
+
+/* ---------- 6) 간격 반올림 (규칙 5) · 같은 성격 같은 모양 (규칙 10) ---------- */
+/* Today */
+.nowcard{gap:var(--space-3)}
+.ev{padding:var(--space-2) 0}
+.ev .bd{gap:var(--space-1);padding:var(--space-1) 0}
+.ev .bd b .badge{margin-left:var(--space-1)}
+.hb{gap:var(--space-1);padding:0 var(--space-3) 0 var(--space-1)}
+.blk{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3);gap:0}
+.dragtip{padding:var(--space-2) var(--space-3)}
+.timer{gap:var(--space-4)}
+.memo{gap:var(--space-3)}
+.memo .x{width:var(--tap-min);height:var(--tap-min);margin:calc((var(--h-32) - var(--tap-min)) / 2) calc((var(--h-32) - var(--tap-min)) / 2) calc((var(--h-32) - var(--tap-min)) / 2) 0}  /* 누르는 범위 44, 모양은 그대로 (9-1) */
+.memo-in .btn{--bh:var(--h-48)}                                   /* 옆 입력 48 과 같은 높이 */
+/* 실행률: 링 하나 + 선으로 나눈 요약 줄 (규칙 13) */
+.rate dl{gap:var(--space-3)}
+.rate dl>div+div{padding-left:var(--space-3);border-left:1px solid var(--color-line-2)}
+/* 지표: 같은 회색 칸 여러 개 → 선으로 나눈 요약 (규칙 13 · 9-5) */
+.kpis{gap:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.kpi{gap:var(--space-1);padding:0 var(--space-3);border-radius:0;background:none;border-left:1px solid var(--color-line-2)}
+.kpi:first-child{padding-left:0;border-left:0}
+.kpis.k4{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 var(--space-l20);border:1px solid var(--color-line-2);border-radius:var(--r-card)}
+.kpis.k4 .kpi{padding:var(--space-4) 0;border-left:0;border-top:1px solid var(--color-line-3)}
+.kpis.k4 .kpi:nth-child(-n+2){border-top:0}
+.kpis.k4 .kpi:nth-child(even){padding-left:var(--space-4);border-left:1px solid var(--color-line-3)}
+/* Planner */
+.week button{gap:var(--space-1)}
+.toolbar .inp{height:var(--h-44)}
+/* Faith */
+.bible-sum{gap:var(--space-4)}
+.books{gap:var(--space-2)}
+.book{gap:var(--space-1);padding:var(--space-3)}
+.book .prog{margin-top:var(--space-1)}
+.chs{gap:var(--space-2)}
+.qa{gap:var(--space-2)}
+.qa dd{margin-bottom:var(--space-3)}
+/* 탭: 헤더 아래 고정 · 넘치면 끝을 흐리게 (9-4) */
+.subtabs{box-shadow:inset 0 -1px 0 var(--color-line-2)}
+.subtabs .tabs{border-bottom:0;padding-right:var(--dd-fade);-webkit-mask-image:linear-gradient(90deg,black calc(100% - var(--dd-fade)),transparent);mask-image:linear-gradient(90deg,black calc(100% - var(--dd-fade)),transparent)}
+/* Projects · Growth · Life · Report */
+.pcard{gap:var(--space-3);padding:var(--space-l20)}
+.hrow{padding:var(--space-3) 0}
+.hstrip{gap:var(--space-1)}
+.hbars{gap:var(--space-3)}
+.hbar{gap:var(--space-3)}
+.hbar .tr{height:var(--space-2)}                                   /* 막대 6 – 8 (9-5) ← 10 */
+.vbars{gap:var(--space-2)}
+.legend{gap:var(--space-4)}
+.mcard{gap:var(--space-3)}
+.moods{gap:var(--space-2)}
+/* 시트 · 고르기 */
+.sheet .sh-foot .btn{--bh:var(--h-52)}                             /* 아래 시트 바닥 버튼 52 (9-6) */
+.catpick{gap:var(--space-2)}
+.catpick button{border:0;background:var(--color-surface);color:var(--color-text-4)}   /* 키트 칩과 같은 모양 (9-4 · 규칙 10) */
+.catpick button[aria-pressed=true]{background:var(--color-sel);color:var(--color-on-sel)}
+/* 아이콘 크기는 24 · 20 · 16 세 가지 (9-7) */
+.ico24.s20{width:20px;height:20px}
+.ico24.s16{width:16px;height:16px}
+
+/* ---------- 7) 상호작용: 누르는 범위 44 · 눌림 .97 · 호버는 마우스에서만 (9-1 · 7-5 · 규칙 19) ---------- */
+.link{position:relative}
+.link::after{content:'';position:absolute;inset:50% calc(var(--space-1) * -1) auto;height:var(--tap-min);transform:translateY(-50%)}
+:is(.hb,.book,.chs button,.week button,.catpick button,.pcard,.chip){transition:transform var(--dur-f) var(--ease),background var(--dur-f),color var(--dur-f)}
+:is(.hb,.book,.chs button,.week button,.catpick button,.pcard,.chip):active{transform:scale(var(--press-scale))}
+@media (hover:hover){
+  .btn--tint:hover:not(:disabled){background:color-mix(in srgb,var(--color-accent) 10%,var(--color-accent-soft))}
+  .btn--danger:hover:not(:disabled){background:color-mix(in srgb,var(--color-danger) 10%,var(--color-danger-soft))}
+}
+/* 터치 화면: 누른 뒤 호버 색이 남지 않게 키트 · 1차 화면의 호버를 기본 모양으로 되돌림 */
+@media (hover:none){
+  .btn:hover:not(:disabled){background:var(--color-surface)}
+  .btn--primary:hover:not(:disabled){background:var(--color-accent)}
+  .btn--secondary:hover:not(:disabled){background:var(--color-secondary,var(--color-text-1))}
+  .btn--line:hover:not(:disabled){background:transparent;border-color:var(--color-line-1)}
+  .btn--ghost:hover:not(:disabled){background:transparent}
+  .btn--tint:hover:not(:disabled){background:var(--color-accent-soft)}
+  .btn--danger:hover:not(:disabled){background:var(--color-danger-soft)}
+  .inp:hover:not(:focus){border-color:var(--color-line-1)}
+  .lrow:hover,.ibtn:hover{background:transparent}
+  .pcard:hover{border-color:var(--color-line-2)}
+}
+
+/* ---------- 8) 폼 라벨 하나로 · 가로 흔들림과 넘침 0 (규칙 10 · 23 · 13장) ---------- */
+.fld>.lbl{font-size:14px;color:var(--color-text-2)}                /* "카테고리 · 우선순위" 도 "제목 · 시작" 과 같은 라벨 (키트 .fld>label) */
+html{overflow-x:hidden;overscroll-behavior-x:none}                 /* 좌우로 밀어도 화면이 흔들리지 않게 */
+body.kit{overscroll-behavior-x:none}
+.sheet.app-sheet{overflow-x:hidden}                                /* 시트 안에서 옆으로 밀리지 않게 */
+/* iOS 의 시간 · 날짜 입력은 기본 모양이면 칸 폭을 무시하고 넘쳐 시트를 옆으로 밀어냄 → 기본 모양을 끄고 다른 입력처럼 왼쪽 정렬 */
+.inp[type=time],.inp[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0}
+.inp::-webkit-date-and-time-value{text-align:left;margin:0}
+
+/* ---------- 9) 목록 정렬 · 계정 줄 · 칩 여백 ---------- */
+/* 지난 회고: 날짜 칸을 고정해 줄이 바뀌어도 글 첫머리가 한 줄로 맞게 (규칙 7) */
+.link.past{display:grid;grid-template-columns:var(--space-12) minmax(0,1fr);gap:var(--space-2);align-items:baseline;min-height:var(--tap-min);padding:var(--space-1) 0;text-align:left;font-weight:500;font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text-2)}
+.link.past .num{color:var(--color-text-5)}
+.link.past::after{content:none}
+/* 로그인 전 계정 줄: 설명이 좁게 꺾이지 않도록 버튼을 아래 줄로 */
+.acct:has(.gbtn){flex-direction:column;align-items:flex-start}
+/* 칩 안쪽 여백 12 (9-4 범위 12 – 14): 시트의 시간 칩 한 줄이 390 폭에 들어가게 */
+.chip{padding:0 var(--space-3)}
+
+/* ---------- 10) 작은 글자 대비 4.5 이상 (5-1 · 규칙 1) ---------- */
+/* 일정 줄의 영역 태그 · 배지: 1차의 `.ev .bd span` 이 키트 배지 글자(12 · text-4)까지 덮던 것 바로잡음 */
+.ev .bd .ctag{font-size:var(--fs-micro);gap:var(--space-1);color:var(--color-text-4)}
+.ev .bd .badge{display:inline-flex;font-size:var(--fs-micro);color:var(--color-text-4)}
+/* 지금 줄(옅은 파랑 면) 위의 보조 글자는 한 단계 진하게 */
+.ev[data-now=true] .tm small,.ev[data-now=true] .bd span{color:var(--color-text-4)}
+.ev[data-now=true] .bd .ctag{color:var(--color-text-3)}
+/* 글자에는 강조색 대신 글자용 강조색 (다크에서 3.98 → 7.6) */
+.sync[data-s=signin]{color:var(--color-accent-text)}

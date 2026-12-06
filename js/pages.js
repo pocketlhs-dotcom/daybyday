@@ -32,9 +32,9 @@
     const nt = tot - ot, todayN = D.chaptersOn(T());
     const cur = BIBLE.byId[f.current] || BIBLE.books.find(b => D.readCount(b.id) < b.ch) || BIBLE.books[0];
     const curN = D.readCount(cur.id), r = read[cur.id] || {};
-    const bookBtn = b => { const n = D.readCount(b.id); return `<button class="book" data-act="book" data-id="${b.id}" data-full="${n === b.ch}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}</span><div class="prog"><i style="--v:${n / b.ch * 100}%;--c:var(--cat-faith)"></i></div></button>`; };
+    const bookBtn = b => { const n = D.readCount(b.id); return `<button class="book" data-act="book" data-id="${b.id}" data-full="${n === b.ch}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div></button>`; };
     return `<div class="cols aside-first">
-      <div class="stack" style="gap:var(--space-6)">
+      <div class="flow">
         <section class="sec" aria-labelledby="h-cur"><header><h2 id="h-cur">${cur.name}</h2><span class="meta num">${curN}/${cur.ch}장 · 장을 눌러 읽음 표시</span></header>
           <div class="chs">${[...Array(cur.ch)].map((_, i) => `<button data-act="ch" data-b="${cur.id}" data-c="${i + 1}" aria-pressed="${!!r[i + 1]}" aria-label="${cur.name} ${i + 1}장${r[i + 1] ? ' 읽음' : ''}">${i + 1}</button>`).join('')}</div>
           <div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button>${curN < cur.ch ? '' : `<span class="badge ok">${cur.name} 다 읽음</span>`}</div>
@@ -89,7 +89,7 @@
     const all = st().faith.prayers, t = ui.prayerTab;
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
     return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
-      ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>` : ''}
+      ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
       ${list.length ? `<div>${list.map(p => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(p.title)}</b>
         <p>${p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.answer ? ' · ' + esc(p.answer) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`}</p></div>
         <div class="row">${p.status === 'praying' ? `<button class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>` : ''}<button class="ibtn" data-act="prayer-edit" data-id="${p.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
@@ -116,7 +116,7 @@
     const list = st().faith.thanks.slice().sort((a, b) => b.date.localeCompare(a.date));
     const by = {}; list.forEach(t => (by[t.date] = by[t.date] || []).push(t));
     return `<section class="sec"><header><h2>감사 제목</h2><span class="meta num">모두 ${list.length}개</span></header>
-      <form class="memo-in" data-form="thanks"><input class="inp" name="t" placeholder="오늘 감사한 것 한 가지" aria-label="감사 제목" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>
+      <form class="memo-in" data-form="thanks"><input class="inp" name="t" placeholder="오늘 감사한 것 한 가지" aria-label="감사 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>
       ${list.length ? Object.keys(by).map(k => `<div class="stack-sm" style="margin-top:8px"><span class="lbl">${dateLabel(k)}</span>${by[k].map(t => `<div class="memo" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(t.text)}</span><button class="x" data-act="thanks-del" data-id="${t.id}" aria-label="지우기">${ICON.close.replace('ico24', 'ico24" style="width:16px;height:16px')}</button></div>`).join('')}</div>`).join('')
         : emptyBox('감사한 일을 하나씩 적어 보세요', '작은 감사가 모여 한 해의 기억이 돼요.')}</section>`;
   }
@@ -186,7 +186,7 @@
     return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div>
         <div class="row"><button class="ibtn" data-act="j-day" data-n="-1" aria-label="전날">${ICON.left}</button><button class="btn btn--line btn--sm" data-act="j-today" ${date === T() ? 'disabled' : ''}>오늘</button><button class="ibtn" data-act="j-day" data-n="1" ${date >= T() ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div></div>
       <div class="cols">
-        <form class="stack" data-journal="${date}" style="gap:var(--space-6)" onsubmit="return false">
+        <form class="stack-lg" data-journal="${date}" onsubmit="return false">
           ${JQ.map(([k, q]) => `<div class="fld"><label for="jq-${k}" style="font-size:16px;color:var(--color-text-1)">${q}</label><textarea class="inp" id="jq-${k}" data-bind="journal" data-k="${k}" rows="3">${esc(j[k] || '')}</textarea></div>`).join('')}
           <details class="more" ${JX.some(([k]) => j[k]) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="stack" style="margin-top:8px">
             ${JX.map(([k, q]) => `<div class="fld"><label for="jx-${k}">${q}</label><textarea class="inp" id="jx-${k}" data-bind="journal" data-k="${k}" rows="2">${esc(j[k] || '')}</textarea></div>`).join('')}</div></details>
@@ -194,12 +194,12 @@
         </form>
         <aside class="aside stack">
           <div class="kcard stack-sm"><span class="lbl">이날의 기록</span>
-            <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><span>실행률</span><b class="num">${stt.rate == null ? '–' : stt.rate}<small>%</small></b></div><div class="kpi"><span>집중</span><b class="num">${stt.focus}<small>분</small></b></div></div>
+            <div class="kpis"><div class="kpi"><span>실행률</span><b class="num">${stt.rate == null ? '–' : stt.rate}<small>%</small></b></div><div class="kpi"><span>집중</span><b class="num">${stt.focus}<small>분</small></b></div></div>
             <p class="muted">마음 <b style="color:var(--color-text-2)">${esc(day.mood || '기록 없음')}</b> · 컨디션 <b style="color:var(--color-text-2)">${day.condition ? cond[day.condition] : '기록 없음'}</b></p>
             ${day.goals.some(g => g.text) ? `<div class="stack-sm">${day.goals.filter(g => g.text).map(g => `<span style="font-size:14px;color:${g.done ? 'var(--color-text-2)' : 'var(--color-text-5)'}">${g.done ? '✓' : '○'} ${esc(g.text)}</span>`).join('')}</div>` : ''}
             ${day.notes.length ? `<details class="more"><summary>메모 ${day.notes.length}개</summary>${day.notes.map(n => `<p class="muted">${esc(n.at)} ${esc(n.text)}</p>`).join('')}</details>` : ''}
           </div>
-          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link" style="text-align:left;font-weight:500;color:var(--color-text-2)" data-act="j-go" data-d="${k}"><span class="num" style="color:var(--color-text-5);margin-right:8px">${shortDate(k)}</span>${esc((st().days[k].journal.grateful || st().days[k].journal.learned || '').slice(0, 34))}</button>`).join('')}</div>` : ''}
+          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link past" data-act="j-go" data-d="${k}"><span class="num">${shortDate(k)}</span>${esc((st().days[k].journal.grateful || st().days[k].journal.learned || '').slice(0, 34))}</button>`).join('')}</div>` : ''}
         </aside></div></div>`;
   };
   let jTimer = null;
@@ -235,17 +235,17 @@
   };
   function projectDetail(p) {
     const pr = D.projectProgress(p);
-    return `<div class="page"><div><button class="link" data-act="proj-back">← 프로젝트 목록</button></div>
-      <div class="phead"><div><span class="badge ${p.type === 'work' ? '' : 'info'}">${p.type === 'work' ? '회사' : '개인'}</span><h1 style="margin-top:8px;font-size:var(--fs-h2)">${esc(p.title)}</h1><p>${esc(p.goal)}</p></div><button class="btn btn--line btn--sm" data-act="proj-edit" data-id="${p.id}">정보 고치기</button></div>
-      <div class="cols"><div class="stack" style="gap:var(--space-6)">
+    return `<div class="page"><div class="back"><button class="link" data-act="proj-back">← 프로젝트 목록</button></div>
+      <div class="phead"><div><span class="badge ${p.type === 'work' ? '' : 'info'}">${p.type === 'work' ? '회사' : '개인'}</span><h1 style="margin-top:8px">${esc(p.title)}</h1><p>${esc(p.goal)}</p></div><button class="btn btn--line btn--sm" data-act="proj-edit" data-id="${p.id}">정보 고치기</button></div>
+      <div class="cols"><div class="flow">
         <section class="sec"><header><h2>세부 태스크</h2><span class="meta num">${p.tasks.filter(t => t.done).length}/${p.tasks.length}</span></header>
-          <form class="memo-in" data-form="task" data-p="${p.id}"><input class="inp" name="t" placeholder="새 태스크" aria-label="새 태스크" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>
+          <form class="memo-in" data-form="task" data-p="${p.id}"><input class="inp" name="t" placeholder="새 태스크" aria-label="새 태스크" autocomplete="off"><button class="btn btn--tint">추가</button></form>
           <div>${p.tasks.map(t => `<div class="ms" data-done="${t.done}"><button class="chk" role="checkbox" aria-checked="${t.done}" aria-label="${esc(t.title)} 완료" data-act="task-toggle" data-p="${p.id}" data-id="${t.id}"></button><div><b>${esc(t.title)}</b><br><small>${t.est ? '예상 ' + fmtDur(t.est) : ''}${t.doneAt ? ' · ' + esc(t.doneAt) + ' 완료' : ''}</small></div>
             <div class="row">${t.done ? '' : `<button class="btn btn--line btn--sm" data-act="task-today" data-p="${p.id}" data-id="${t.id}">오늘 시간표에</button>`}<button class="ibtn" data-act="task-del" data-p="${p.id}" data-id="${t.id}" aria-label="태스크 지우기">${ICON.close}</button></div></div>`).join('') || '<p class="muted">태스크를 더해 보세요.</p>'}</div></section>
         <section class="sec"><header><h2>마일스톤</h2><button class="link" data-act="ms-new" data-p="${p.id}">추가</button></header>
-          <div>${p.milestones.slice().sort((a, b) => a.due.localeCompare(b.due)).map(m => `<div class="ms" data-done="${m.done}"><button class="chk" role="checkbox" aria-checked="${m.done}" aria-label="${esc(m.title)} 달성" data-act="ms-toggle" data-p="${p.id}" data-id="${m.id}" style="--c:var(--color-ok-text)"></button><div><b>${esc(m.title)}</b><br><small>${esc(m.due)}${m.done ? ' · 달성' : ''}</small></div><button class="ibtn" data-act="ms-del" data-p="${p.id}" data-id="${m.id}" aria-label="마일스톤 지우기">${ICON.close}</button></div>`).join('') || '<p class="muted">중요한 지점을 마일스톤으로 정해 두세요.</p>'}</div></section>
+          <div>${p.milestones.slice().sort((a, b) => a.due.localeCompare(b.due)).map(m => `<div class="ms" data-done="${m.done}"><button class="chk" role="checkbox" aria-checked="${m.done}" aria-label="${esc(m.title)} 달성" data-act="ms-toggle" data-p="${p.id}" data-id="${m.id}"></button><div><b>${esc(m.title)}</b><br><small>${esc(m.due)}${m.done ? ' · 달성' : ''}</small></div><button class="ibtn" data-act="ms-del" data-p="${p.id}" data-id="${m.id}" aria-label="마일스톤 지우기">${ICON.close}</button></div>`).join('') || '<p class="muted">중요한 지점을 마일스톤으로 정해 두세요.</p>'}</div></section>
         <section class="sec"><header><h2>기록</h2></header>
-          <form class="memo-in" data-form="plog" data-p="${p.id}"><input class="inp" name="t" placeholder="진행 상황, 결정, 배운 점" aria-label="프로젝트 기록" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></form>
+          <form class="memo-in" data-form="plog" data-p="${p.id}"><input class="inp" name="t" placeholder="진행 상황, 결정, 배운 점" aria-label="프로젝트 기록" autocomplete="off"><button class="btn btn--tint">기록</button></form>
           <div>${p.logs.slice().reverse().map(l => `<div class="memo"><time>${shortDate(l.date)}</time><span>${esc(l.text)}</span><span></span></div>`).join('')}</div></section>
       </div>
       <aside class="aside stack">
@@ -325,7 +325,7 @@
             <p class="muted">누적 ${fmtDur(mins)}</p>${b.status === 'done' ? '' : `<button class="btn btn--tint btn--sm" data-act="book-log" data-id="${b.id}">오늘 읽은 만큼 기록</button>`}</div>`; }).join('')}</div>`
           : emptyBox('읽고 있는 책을 더해 보세요', '쪽수와 시간을 기록하면 누적 독서량이 쌓여요.', 'book-new', '책 추가')}</section>`
       : `<section class="sec"><header><h2>오늘 얻은 통찰</h2></header>
-        <form class="memo-in" data-form="insight"><input class="inp" name="t" placeholder="새롭게 깨달은 것" aria-label="통찰" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></form>
+        <form class="memo-in" data-form="insight"><input class="inp" name="t" placeholder="새롭게 깨달은 것" aria-label="통찰" autocomplete="off"><button class="btn btn--tint">기록</button></form>
         ${g.insights.length ? `<div>${g.insights.map(i => `<article class="entry"><div class="hd"><time>${dateLabel(i.date)}</time><button class="x link" data-act="insight-del" data-id="${i.id}">지우기</button></div><p style="color:var(--color-text-1);font-size:16px">${esc(i.text)}</p>${i.tag ? `<span class="badge" data-pt="3">${esc(i.tag)}</span>` : ''}</article>`).join('')}</div>`
           : emptyBox('아직 통찰 기록이 없어요', '회의 · 독서 · 대화에서 얻은 생각을 한 줄로 남겨 보세요.')}</section>`}</div>`;
   };
@@ -373,7 +373,7 @@
     return `<div class="cols"><section class="sec"><header><h2>습관</h2><button class="btn btn--primary btn--sm" data-act="habit-new">습관 추가</button></header>
       ${hs.length ? `<div>${hs.map(h => `<div class="hrow cat" data-cat="${h.cat}"><div><b>${esc(h.name)}</b><br><span class="muted">${streak(h.id) ? streak(h.id) + '일째 이어 가는 중' : '오늘부터 다시'}</span></div>
         <div class="hstrip" aria-label="최근 14일">${last14.map(k => `<i data-on="${!!(days[k] && days[k].habits[h.id])}" title="${k}"></i>`).join('')}</div>
-        <div class="row" style="flex-wrap:nowrap"><button class="chk" role="checkbox" aria-checked="${!!today.habits[h.id]}" aria-label="오늘 ${esc(h.name)}" data-act="habit" data-id="${h.id}" style="--c:var(--c)"></button><button class="ibtn" data-act="habit-edit" data-id="${h.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
+        <div class="row" style="flex-wrap:nowrap"><button class="chk" role="checkbox" aria-checked="${!!today.habits[h.id]}" aria-label="오늘 ${esc(h.name)}" data-act="habit" data-id="${h.id}"></button><button class="ibtn" data-act="habit-edit" data-id="${h.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
         : emptyBox('습관을 더해 보세요', '성경 통독 · 운동 · 독서처럼 매일 지키고 싶은 것들.', 'habit-new', '습관 추가')}
       </section>
       <aside class="aside stack"><div class="kcard stack-sm"><span class="lbl">습관 실천 캘린더 · 12주</span>
@@ -400,7 +400,7 @@
     const maxEx = Math.max(60, ...last.map(k => (hl[k] || {}).exMin || 0));
     const sl = last.map(k => (hl[k] || {}).sleep).filter(Boolean);
     const exDays = last.filter(k => (hl[k] || {}).exMin).length;
-    return `<div class="cols"><div class="stack" style="gap:var(--space-6)">
+    return `<div class="cols"><div class="flow">
       <section class="sec"><header><h2>오늘 기록</h2><span class="meta">${dateLabel(T())}</span></header>
         <form class="kcard form" data-form="health"><div class="three">${field('he-s', '수면(시간)', h.sleep || '', { type: 'number', name: 'sleep', num: true, ph: '7' })}${field('he-m', '운동(분)', h.exMin || '', { type: 'number', name: 'exMin', num: true, ph: '30' })}${field('he-t', '운동 종류', h.exType || '', { name: 'exType', ph: '러닝' })}</div>
           <button class="btn btn--primary">저장</button></form></section>
@@ -414,8 +414,8 @@
     const list = st().life.family.slice().sort((a, b) => b.date.localeCompare(a.date));
     const kinds = ['대화', '데이트', '가족', '섬김', '기념일'];
     return `<section class="sec"><header><h2>가정 · 배우자와의 시간</h2><span class="meta">이번 달 ${list.filter(f => f.date.slice(0, 7) === T().slice(0, 7)).length}번</span></header>
-      <form class="stack-sm" data-form="family"><div class="row" id="fam-kind">${kinds.map((k, i) => `<button type="button" class="tagbtn" data-k="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
-        <div class="memo-in"><input class="inp" name="t" placeholder="함께한 시간, 나눈 이야기" aria-label="가정 기록" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></div></form>
+      <form class="stack-sm" data-form="family"><div class="chips" id="fam-kind" role="group" aria-label="기록 종류">${kinds.map((k, i) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
+        <div class="memo-in"><input class="inp" name="t" placeholder="함께한 시간, 나눈 이야기" aria-label="가정 기록" autocomplete="off"><button class="btn btn--tint">기록</button></div></form>
       ${list.length ? `<div>${list.map(f => `<div class="memo"><time>${shortDate(f.date)}</time><span><span class="badge" data-pt="5" style="margin-right:6px">${esc(f.kind)}</span>${esc(f.text)}</span><button class="x" data-act="fam-del" data-id="${f.id}" aria-label="지우기">${ICON.close.replace('ico24', 'ico24" style="width:16px;height:16px')}</button></div>`).join('')}</div>` : emptyBox('함께한 시간을 남겨 보세요', '배우자와의 대화 · 데이트 · 가족 행사를 짧게 기록해요.')}
     </section>`;
   }
@@ -456,7 +456,7 @@
     const projs = st().projects.filter(p => p.status !== 'done');
     const summary = ruleSummary(r, p, mode);
     return `<div class="page"><div class="phead"><div><h1>Report</h1><p>기록에서 자동으로 만들어진 리포트</p></div>${seg('rep-mode', mode, [['week', '주간'], ['month', '월간'], ['year', '연간']])}</div>
-      <div class="row between"><button class="ibtn" data-act="rep-shift" data-n="-1" aria-label="이전">${ICON.left}</button><b style="font-size:17px">${label}</b><button class="ibtn" data-act="rep-shift" data-n="1" ${b0 >= T() ? 'disabled' : ''} aria-label="다음">${ICON.right}</button></div>
+      <div class="row between pnav"><button class="ibtn" data-act="rep-shift" data-n="-1" aria-label="이전">${ICON.left}</button><b style="font-size:17px">${label}</b><button class="ibtn" data-act="rep-shift" data-n="1" ${b0 >= T() ? 'disabled' : ''} aria-label="다음">${ICON.right}</button></div>
       <div class="kpis k4">
         <div class="kpi"><span>계획 실행률</span><b class="num">${r.rate == null ? '–' : r.rate}<small>%</small></b>${diff(r.rate, p.rate, '%p')}</div>
         <div class="kpi"><span>실행 시간</span><b class="num">${fmtH(r.done)}<small>시간</small></b><em>계획 ${fmtH(r.planned)}시간</em></div>
@@ -467,7 +467,7 @@
         <div class="kpi"><span>운동</span><b class="num">${r.exCount}<small>회</small></b><em>${fmtDur(r.exMin)}</em></div>
         <div class="kpi"><span>평균 수면</span><b class="num">${sleepAvg(r.sleep) ?? '–'}<small>시간</small></b>${diff(sleepAvg(r.sleep), sleepAvg(p.sleep), '시간')}</div>
       </div>
-      <div class="mcard"><div class="row between"><h3>이 기간 한눈에</h3><span class="demo-tag">규칙 기반 요약</span></div>${summary.map(t => `<p style="font-size:15px;color:var(--color-text-2);line-height:1.6">${t}</p>`).join('')}<p class="muted">AI 분석이 아니라 기록된 숫자로 만든 문장이에요. AI 회고 분석은 Phase 3에서 연결해요.</p></div>
+      <div class="mcard"><div class="row between"><h3>이 기간 한눈에</h3><span class="badge">규칙 기반 요약</span></div>${summary.map(t => `<p style="font-size:15px;color:var(--color-text-2);line-height:1.6">${t}</p>`).join('')}<p class="muted">AI 분석이 아니라 기록된 숫자로 만든 문장이에요. AI 회고 분석은 Phase 3에서 연결해요.</p></div>
       <div class="grid2">
         <section class="sec kcard"><header><h2>영역별 시간 · 계획 대비 실제</h2></header><div class="legend"><span><i class="p"></i>계획</span><span><i class="a"></i>실제</span></div><div class="hbars">${catBars(r.cat, r.planned)}</div></section>
         <section class="sec kcard"><header><h2>${mode === 'year' ? '월별' : '날짜별'} 실행률</h2><span class="meta">%</span></header>
@@ -536,7 +536,7 @@
           ${[1, 2, 3, 4, 5, 6, 0].map(w => `<div class="row" style="flex-wrap:nowrap"><span class="lbl" style="width:44px">${D.WEEKDAYS[w]}요일</span><select class="inp" data-act-change="wd-preset" data-w="${w}" aria-label="${D.WEEKDAYS[w]}요일 프리셋"><option value="">비워 두기</option>${s.presets.map(p => `<option value="${p.id}" ${set.weekdayPreset[w] === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`).join('')}
         </section>
       </div>
-      <section class="sec"><header><h2>시간표 프리셋</h2><button class="btn btn--primary btn--sm" data-act="preset-new">새 프리셋</button></header>
+      <section class="sec"><header><h2>시간표 프리셋</h2><button class="btn btn--tint btn--sm" data-act="preset-new">새 프리셋</button></header>
         <div class="pgrid">${s.presets.map(p => { const tot = p.blocks.reduce((a, b) => a + D.toMin(b.end) - D.toMin(b.start), 0); const cats = {}; p.blocks.forEach(b => cats[b.cat] = (cats[b.cat] || 0) + D.toMin(b.end) - D.toMin(b.start));
           return `<button class="pcard" data-act="preset-edit" data-id="${p.id}"><div class="row between"><h3>${esc(p.name)}</h3>${p.builtin ? '<span class="badge">기본</span>' : '<span class="badge info">내 프리셋</span>'}</div>
             <p>${p.blocks.length}개 일정 · ${fmtH(tot)}시간 · ${esc(p.blocks[0] ? p.blocks[0].start : '')}–${esc(p.blocks.length ? p.blocks[p.blocks.length - 1].end : '')}</p>
@@ -545,7 +545,7 @@
       <div class="grid2" style="align-items:start">
         <section class="sec kcard"><header><h2>동기화 · 백업</h2><span class="sync" id="sync2" data-s="local"></span></header>
           ${accountHTML()}
-          <div class="row"><button class="btn btn--primary btn--sm" data-act="export">JSON 백업 받기</button><button class="btn btn--line btn--sm" data-act="export-copy">백업 복사</button><label class="btn btn--line btn--sm" for="imp">파일에서 복원</label><input type="file" id="imp" accept="application/json,.json" class="sr-only" data-act-change="import-file"></div>
+          <div class="row"><button class="btn btn--line btn--sm" data-act="export">JSON 백업 받기</button><button class="btn btn--line btn--sm" data-act="export-copy">백업 복사</button><label class="btn btn--line btn--sm" for="imp">파일에서 복원</label><input type="file" id="imp" accept="application/json,.json" class="sr-only" data-act-change="import-file"></div>
           <details class="more"><summary>붙여 넣어 복원하기</summary><div class="stack-sm"><textarea class="inp code" id="imp-text" placeholder="백업 JSON 을 붙여 넣으세요" aria-label="백업 JSON"></textarea><button class="btn btn--line btn--sm" data-act="import-text">이 내용으로 복원</button></div></details>
           <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
           <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p></section>
@@ -559,7 +559,7 @@
   function accountHTML() {
     if (window.claude && typeof window.claude.use === 'function') return '<p class="muted">Claude 안에서 열면 기록이 이 기기와 내 Claude 계정 저장소에 함께 저장돼요. 홈 화면 앱에서는 Google 로그인으로 폰 · PC가 실시간 동기화돼요.</p>';
     if (!window.DBDFire) return `<div class="acct"><div class="who"><b>동기화 준비 중</b><p>${navigator.onLine === false ? '인터넷에 연결되면 로그인할 수 있어요. 기록은 이 기기에 저장되고 있어요.' : '잠시만요, 동기화 모듈을 불러오고 있어요.'}</p></div></div>`;
-    if (!S.user) return `<div class="acct"><div class="who"><b>Google로 로그인하고 동기화</b><p>폰과 PC에서 같은 계정으로 로그인하면, 한쪽에서 고친 내용이 몇 초 안에 다른 쪽에도 보여요.</p></div><button class="btn btn--primary btn--sm gbtn" data-act="signin">${GICON}Google로 로그인</button></div>`;
+    if (!S.user) return `<div class="acct"><div class="who"><b>Google로 로그인하고 동기화</b><p>폰과 PC에서 같은 계정으로 로그인하면, 한쪽에서 고친 내용이 몇 초 안에 다른 쪽에도 보여요.</p></div><button class="btn btn--line btn--sm gbtn" data-act="signin">${GICON}Google로 로그인</button></div>`;
     return `<div class="acct"><div class="who"><b>${esc(S.user.email || S.user.name)}</b><p>실시간 동기화 켜짐 · 인터넷이 끊겨도 이 기기에 먼저 저장해요</p></div><button class="btn btn--line btn--sm" data-act="signout">로그아웃</button></div>`;
   }
   function freshState() {

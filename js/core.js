@@ -105,7 +105,7 @@ window.A = (function () {
   /* ---------- 틀 ---------- */
   function shell() {
     const s = st();
-    $('#side').innerHTML = `<div class="brand"><i></i>DAY BY DAY</div>
+    $('#side').innerHTML = `<div class="brand" role="img" aria-label="DAY by DAY">${$('.topbar .brand').innerHTML}</div>
       ${NAV.slice(0, 1).map(navLink).join('')}
       <div class="grp">계획 · 실행</div>${NAV.slice(1, 2).map(navLink).join('')}${NAV.slice(3, 4).map(navLink).join('')}
       <div class="grp">삶</div>${[NAV[2], NAV[4], NAV[5]].map(navLink).join('')}
@@ -156,8 +156,8 @@ window.A = (function () {
     const now = Date.now(), last = s.meta.lastBackupAt || s.meta.createdAt || now;
     if (now - last < 7 * 864e5 || (s.meta.backupSnooze || 0) > now) return '';
     const d = Math.floor((now - last) / 864e5);
-    return `<div class="nudge kcard tight" role="status"><div><b>이번 주 백업을 받아 둘까요?</b><p class="muted">${s.meta.lastBackupAt ? `마지막 백업 ${d}일 전` : '아직 받아 둔 백업 파일이 없어요'} · 클라우드와 별개로 파일 한 부</p></div>
-      <div class="row"><button class="btn btn--ghost btn--sm" data-act="backup-later">다음 주에</button><button class="btn btn--primary btn--sm" data-act="export">백업 받기</button></div></div>`;
+    return `<div class="nudge kcard" role="status"><div><b>이번 주 백업을 받아 둘까요?</b><p class="muted">${s.meta.lastBackupAt ? `마지막 백업 ${d}일 전` : '아직 받아 둔 백업 파일이 없어요'} · 클라우드와 별개로 파일 한 부</p></div>
+      <div class="row"><button class="btn btn--ghost btn--sm" data-act="backup-later">다음 주에</button><button class="btn btn--tint btn--sm" data-act="export">백업 받기</button></div></div>`;
   }
   views.today = function () {
     const s = st(), T = D.today(), day = D.getDay(T), nm = D.nowMin();
@@ -173,7 +173,7 @@ window.A = (function () {
       ${s.meta.sample ? '<p class="sample-note">지금 보이는 일정과 기록은 예시 데이터예요. 설정 → 데이터에서 비우고 시작할 수 있어요.</p>' : ''}
       ${backupNudge(s)}
       <div class="cols">
-        <div class="stack" style="gap:var(--space-6)">
+        <div class="flow">
           <section class="hello" aria-label="오늘">
             <p class="muted">${hello}${greet}${preset ? ' · ' + esc(preset.name) : ''}</p>
             <h1 class="date">${dateLabel(T)}</h1>
@@ -188,10 +188,10 @@ window.A = (function () {
           </section>
           ${nowNext(cur, next, nm)}
           <section class="sec" aria-labelledby="h-rate"><header><h2 id="h-rate">하루 계획 실행률</h2><span class="meta">완료한 일정 시간 기준</span></header>
-            <div class="rate kcard tight"><div class="ring" style="--v:${stt.rate || 0}"><b class="num">${stt.rate == null ? '–' : stt.rate}<small>${stt.rate == null ? '' : '%'}</small></b></div>
+            <div class="rate kcard"><div class="ring" style="--v:${stt.rate || 0}"><b class="num">${stt.rate == null ? '–' : stt.rate}<small>${stt.rate == null ? '' : '%'}</small></b></div>
               <dl><div><dt>완료</dt><dd class="num">${stt.doneCount}<small>/${stt.count}</small></dd></div><div><dt>실행 시간</dt><dd class="num">${fmtH(stt.done)}<small>시간</small></dd></div><div><dt>집중</dt><dd class="num">${stt.focus}<small>분</small></dd></div></dl></div>
           </section>
-          <section class="sec" aria-labelledby="h-sched"><header><h2 id="h-sched">오늘 일정 체크</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24" style="width:18px;height:18px')}추가</button></div></header>
+          <section class="sec" aria-labelledby="h-sched"><header><h2 id="h-sched">오늘 일정 체크</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>
             ${evs.length ? `<div class="sched">${evs.map(e => evRow(e, T, nm)).join('')}</div>` : emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}
           </section>
           ${habitCard(day)}
@@ -200,7 +200,7 @@ window.A = (function () {
             <button class="btn btn--secondary btn--lg" data-act="close-open">${day.closedAt ? '마무리 다시 보기' : '하루 마무리'}</button>
           </section>
         </div>
-        <div class="aside stack" style="gap:var(--space-6)">
+        <div class="aside flow">
           <section class="sec" aria-labelledby="h-tl"><header><h2 id="h-tl">하루 타임라인</h2><span class="meta">길게 눌러 옮기기</span></header>
             <div class="kcard tight" style="max-height:560px;overflow:auto;scrollbar-gutter:stable" id="today-tl">${timelineHTML(day, T)}</div>
           </section>
@@ -244,7 +244,7 @@ window.A = (function () {
     return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}" data-now="${isNow}">
       <span class="tm">${e.start}<small>${e.end}</small></span>
       <button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>
-      <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}"><b>${esc(e.title)}${e.pri === 1 ? '<span class="pri">중요</span>' : ''}${e.fixed ? '<span class="fixed">고정</span>' : ''}</b>
+      <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}"><b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
         <span>${catTag(e.cat)}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span></button>${extra}
     </div>`;
   }
@@ -258,9 +258,9 @@ window.A = (function () {
   function memoCard(day) {
     return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2></header>
       <form class="memo-in" data-form="memo"><input class="inp" name="t" placeholder="떠오른 생각을 바로 적어요" aria-label="메모" autocomplete="off" enterkeyhint="send">
-        <button class="btn btn--tint" type="submit" style="height:48px">저장</button></form>
-      <div class="row"><button class="tagbtn" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="tagbtn" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="tagbtn" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
-      ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => `<div class="memo"><time>${esc(n.at)}</time><span>${n.type === 'idea' ? '<span class="badge info" style="margin-right:6px">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3" style="margin-right:6px">통찰</span>' : ''}${esc(n.text)}</span><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24" style="width:16px;height:16px')}</button></div>`).join('')}</div>` : ''}
+        <button class="btn btn--tint" type="submit">저장</button></form>
+      <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
+      ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => `<div class="memo"><time>${esc(n.at)}</time><span>${n.type === 'idea' ? '<span class="badge info" style="margin-right:6px">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3" style="margin-right:6px">통찰</span>' : ''}${esc(n.text)}</span><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>`).join('')}</div>` : ''}
     </section>`;
   }
   const emptyBox = (t, p, act, label, attr = '') => `<div class="kcard soft empty"><b>${esc(t)}</b><p>${esc(p)}</p>${act ? `<button class="btn btn--line btn--sm" data-act="${act}" ${attr}>${esc(label)}</button>` : ''}</div>`;
@@ -398,7 +398,7 @@ window.A = (function () {
         <div class="fld"><label for="ev-t">제목</label><input class="inp" id="ev-t" name="title" value="${esc(e.title)}" required placeholder="예: 투자 검토 보고서 작성" data-af></div>
         <div class="two"><div class="fld"><label for="ev-s">시작</label><input class="inp num" type="time" id="ev-s" name="start" value="${e.start}" step="300" required></div>
           <div class="fld"><label for="ev-e">종료</label><input class="inp num" type="time" id="ev-e" name="end" value="${e.end === '24:00' ? '23:59' : e.end}" step="300" required></div></div>
-        <div class="row" id="quick-dur">${[15, 30, 60, 90, 120].map(m => `<button type="button" class="tagbtn" data-dur="${m}">${fmtDur(m)}</button>`).join('')}</div>
+        <div class="chips" id="quick-dur">${[15, 30, 60, 90, 120].map(m => `<button type="button" class="chip" data-dur="${m}">${fmtDur(m)}</button>`).join('')}</div>
         <div class="fld"><span class="lbl">카테고리</span><div class="catpick" role="group" aria-label="카테고리">${D.CATS.map(c => `<button type="button" class="cat" data-cat="${c.id}" aria-pressed="${e.cat === c.id}"><i class="dot"></i>${c.label}</button>`).join('')}</div></div>
         <div class="two"><div class="fld"><span class="lbl">우선순위</span><div class="seg" role="group" aria-label="우선순위" id="ev-pri">${[1, 2, 3].map(p => `<button type="button" data-p="${p}" aria-pressed="${e.pri === p}">${D.PRI[p]}</button>`).join('')}</div></div>
           <div class="fld"><span class="lbl">고정 일정</span><div class="row"><button type="button" class="sw" role="switch" aria-checked="${!!e.fixed}" id="ev-fx" aria-label="고정 일정"></button><span class="muted">다시 짜기에서 옮기지 않음</span></div></div></div>
@@ -596,7 +596,7 @@ window.A = (function () {
         <p class="note">고정 일정은 그대로 두고, 남은 일과 놓친 일을 중요한 순서로 빈 시간에 다시 놓았어요.${r.cond <= 3 ? ' 일정 사이에 10분 여유를 넣었어요.' : ''}${r.cond <= 2 ? ' 컨디션이 낮아 회복 휴식을 먼저 넣고, 낮은 우선순위 일은 미뤘어요.' : ''}</p>
         <section class="sec"><header><h2 style="font-size:16px">새 시간표</h2><span class="meta">${r.plan.length}개</span></header>
           ${r.plan.length ? `<div class="diff">${r.plan.map(p => p.extra ? `<div class="ev cat" data-cat="rest"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.extra.title)}</b><span>새로 넣음</span></div><span></span></div>`
-            : `<div class="ev cat" data-cat="${p.e.cat}"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.e.title)}${p.keep ? '<span class="fixed">고정</span>' : ''}</b><span>${p.keep || p.e.start === D.fromMin(p.s) ? '그대로' : `<span class="old">${p.e.start}</span> 에서 옮김`}</span></div><span></span></div>`).join('')}</div>` : '<p class="muted">남은 시간에 놓을 일이 없어요.</p>'}
+            : `<div class="ev cat" data-cat="${p.e.cat}"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.e.title)}${p.keep ? '<span class="badge">고정</span>' : ''}</b><span>${p.keep || p.e.start === D.fromMin(p.s) ? '그대로' : `<span class="old">${p.e.start}</span> 에서 옮김`}</span></div><span></span></div>`).join('')}</div>` : '<p class="muted">남은 시간에 놓을 일이 없어요.</p>'}
         </section>
         ${r.over.length ? `<section class="sec"><header><h2 style="font-size:16px">오늘 넣지 못한 일</h2><span class="meta">${r.over.length}개</span></header><div class="diff" id="over">${r.over.map(overRow).join('')}</div></section>` : ''}
         <p class="muted">계획이 틀어져도 괜찮아요. 지금부터 다시 시작하면 돼요.</p>
@@ -657,10 +657,10 @@ window.A = (function () {
       <div class="kcard timer">
         <div class="face"><span class="clk num" data-timer="clk">${t ? '' : D.pad(ui.timerMin || 50) + ':00'}</span><span class="lab">${t ? (running ? '집중하는 중' : '잠시 멈춤') + (ev ? '<br>' + esc(ev.title) : t.label ? '<br>' + esc(t.label) : '') : '시작 전'}</span></div>
         <div class="prog"><i data-timer="bar" style="--v:0%"></i></div>
-        ${t ? `<div class="row"><button class="btn btn--primary btn--sm" data-act="timer-pause">${running ? '잠시 멈춤' : '다시 시작'}</button><button class="btn btn--line btn--sm" data-act="timer-stop">끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>`
+        ${t ? `<div class="row"><button class="btn btn--tint btn--sm" data-act="timer-pause">${running ? '잠시 멈춤' : '다시 시작'}</button><button class="btn btn--line btn--sm" data-act="timer-stop">끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>`
           : `<div class="seg" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
              <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}">${e.start} ${esc(e.title)}</option>`).join('')}</select>
-             <button class="btn btn--primary btn--block" data-act="timer-start">시작</button>`}
+             <button class="btn btn--tint btn--block" data-act="timer-start">시작</button>`}
       </div></section>`;
   }
   function startTimer(eventId, min) {
