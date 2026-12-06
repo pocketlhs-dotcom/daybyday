@@ -1267,6 +1267,7 @@
             <p>${p.blocks.length}개 일정 · ${fmtH(tot)}시간 · ${esc(p.blocks[0] ? p.blocks[0].start : '')}–${esc(p.blocks.length ? p.blocks[p.blocks.length - 1].end : '')}</p>
             <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i class="cat" data-cat="${c}" style="flex:${v};background:var(--c)"></i>`).join('')}</div></button>`; }).join('')}</div></section>
       <section class="sec"><header><h2>반복 일정</h2></header>${s.recurring.length ? `<div>${s.recurring.map(r => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(r.title)}</b><p class="num">${r.start}–${r.end} · ${repText(r)}${r.until ? ' · ' + esc(r.until) + '까지' : ''}</p></div><button class="btn btn--danger btn--sm" data-act="rec-del" data-id="${r.id}">삭제</button></div>`).join('')}</div>` : '<p class="muted">일정을 만들 때 반복을 고르면 여기에 모여요.</p>'}</section>
+      ${A.aiPrefs ? A.aiPrefs() : ''}
       <div class="grid2" style="align-items:start">
         <section class="sec kcard"><header><h2>동기화 · 백업</h2><span class="sync" id="sync2" data-s="local"></span></header>
           ${accountHTML()}
@@ -1281,7 +1282,7 @@
             <div class="row"><button class="btn btn--line btn--sm" data-act="srlog-copy">복사</button><button class="btn btn--line btn--sm" data-act="srlog-clear">지우기</button></div></details></section>
         <section class="sec kcard"><header><h2>연동</h2><span class="badge">Phase 3</span></header>
           <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>Google Calendar</b><p>일정마다 연동용 자리(ext)를 이미 두었어요. 연결 기능은 다음 단계에서 붙여요.</p></div><button class="btn btn--line btn--sm" data-act="gcal">연결</button></div>
-          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>AI 일정 제안 · 회고 분석</b><p>지금은 규칙 기반으로 동작하고, 화면에 '규칙 기반'으로 표시해요.</p></div><span class="badge">준비 중</span></div>
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>AI 일정 제안 · 대화형 회고</b><p>AI 브리핑은 위 'AI 브리핑'에서 켜요. 일정 제안 · 회고에 답하기는 다음 단계예요.</p></div><span class="badge">다음 단계</span></div>
         </section>
       </div></div>`;
   };
