@@ -527,3 +527,5 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 @keyframes tm-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.timer .pulse{animation:none}}
 .toolbar .btn{--bh:var(--h-44)}   /* 툴바 버튼 = 입력 · 세그먼트와 같은 높이 */
+.toolbar .pl-pe{flex:none;border:1px solid var(--color-line-1);border-radius:var(--r-ctl);color:var(--color-text-2)}   /* 프리셋 편집 아이콘: 입력칸과 같은 44px · 모서리 */
+.toolbar .pl-pe .ico24{width:20px;height:20px}
