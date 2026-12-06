@@ -107,9 +107,23 @@ window.A = (function () {
   const srIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const srOff = () => !!srBlocked;
   const srRetry = () => { srBlocked = null; };
+  /* 받아쓰기 기록: 누름 · 시작 · 오류 · 끝을 이 기기에 최근 40줄만 남깁니다(설정 › 받아쓰기 기록에서 보고 복사).
+     아이폰에서만 생기는 문제를 여기서 재현할 수 없을 때 단서가 됩니다. 글 내용은 남기지 않음 */
+  const SR_LOG = 'dbd-srlog';
+  function srLog(ev, info) {
+    try {
+      const a = JSON.parse(localStorage.getItem(SR_LOG) || '[]'), d = new Date();
+      a.push(`${D.pad(d.getMonth() + 1)}-${D.pad(d.getDate())} ${D.pad(d.getHours())}:${D.pad(d.getMinutes())}:${D.pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')} ${ev}${info ? ' ' + info : ''}`);
+      localStorage.setItem(SR_LOG, JSON.stringify(a.slice(-40)));
+    } catch (e) { }
+  }
+  const srLogGet = () => { try { return JSON.parse(localStorage.getItem(SR_LOG) || '[]'); } catch (e) { return []; } };
+  const srLogClear = () => { try { localStorage.removeItem(SR_LOG); } catch (e) { } };
+  const srEnv = () => `${srMode()} · ${(navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1] || ''} ${(navigator.userAgent.match(/(Version|Chrome|CriOS)\/[\d.]+/) || [''])[0]} · 받아쓰기 ${window.SpeechRecognition ? 'SR' : window.webkitSpeechRecognition ? 'webkitSR' : '없음'} · 막힘 ${srBlocked || '-'}`.trim();
   // 받아쓰기 오류 → 알맞은 안내 한 줄. 권한 · 서비스 막힘이면 기억해 둡니다
   function srFail(err) {
     const app = srMode() === 'app', ios = srIOS();
+    srLog('오류', err);
     if (err === 'not-allowed' || err === 'service-not-allowed') {
       srBlocked = err;
       if (ios && app) return '이 홈 화면 앱에서는 아이폰이 바로 받아쓰기를 막았어요. 칸을 누르고 키보드의 🎤로 말해 주세요';
@@ -1207,6 +1221,6 @@ window.A = (function () {
   };
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srFail, srRetry, pop, cheer, snapshot, restore, emptyBox,
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
