@@ -232,14 +232,18 @@
   const J_WAVE = '<span class="jq-w" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
   const J_CK = '<svg class="jq-ck" viewBox="0 0 13 10" aria-hidden="true"><path d="M1 5.2 4.9 9 12 1"/></svg>';
   const jHas = v => !!String(v || '').trim();
+  // 펼친 칸 위쪽 상태 한 줄 (키보드가 올라와도 보이는 자리): 듣는 중 · 멈춤 / 받아쓰기가 막힌 곳(아이폰 홈 화면 앱)은 키보드 🎤 안내를 늘 고정
+  const J_KB = '여기서는 키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
+  const jStKey = rec => rec ? VO.st : !SR ? 'nosr' : A.srOff() ? 'kb' : '';
+  const jStMsg = rec => rec ? VO_MSG[VO.st] || '' : (!SR || A.srOff()) ? J_KB : '';
   function jCard(k, q, v) {
     const open = ui.jOpen === k, rec = VO.on && VO.k === k;
-    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}">
+    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
       <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="jq-${k}">${J_CK}<span>${q}</span></button>
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
-      <div class="jq-a"><textarea class="jq-ta" id="jq-${k}" data-bind="journal" data-k="${k}" rows="6" placeholder="입력해주세요" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea>
-        <p class="jq-st" aria-live="polite">${rec ? esc(VO_MSG[VO.st] || '') : ''}</p></div></div>`;
+      <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
+        <textarea class="jq-ta" id="jq-${k}" data-bind="journal" data-k="${k}" rows="6" placeholder="${rec ? '말하면 여기에 바로 적혀요' : '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea></div></div>`;
   }
   function jSavedText(j) {
     const n = JQ.filter(([k]) => jHas(j[k])).length;
@@ -308,6 +312,7 @@
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = el.dataset.k, c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = el.dataset.k; if (VO.on && VO.k === k) jRecStop(); jOpen(k, true, true); },
+    'jq-retry': el => { A.srRetry(); jRec(el.dataset.k); },
     'jq-rec': el => { const k = el.dataset.k; if (VO.on && VO.k === k) return jRecStop(); jRec(k); }
   });
 
@@ -318,7 +323,7 @@
      소리 파일은 만들지도 저장하지도 않습니다. 글자로 바꾸는 일은 기기 받아쓰기(아이폰 Apple · 크롬 Google)가 합니다. */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const VO = { on: false, date: '', k: '', st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, fails: 0, t: {} };
-  const VO_MSG = { start: '마이크 켜는 중', listen: '듣고 있어요 · 말끝에 "다음"이면 다음 질문으로', paused: '멈췄어요 · 막대를 누르면 다시 들어요' };
+  const VO_MSG = { start: '마이크 켜는 중…', listen: '듣는 중 · 말하는 대로 아래에 적혀요 · "다음"이면 다음 질문', paused: '멈췄어요 · 막대를 누르면 다시 들어요' };
   const VO_NEXT = /^(다음(\s*질문)?(으로)?|넘어가(자|줘|기|요)?|넘어갈게요?|패스|건너뛰(기|자|어)|스킵)[\s.!?。…]*$/;
   const VO_END = /^(그만(할게요?|하자|해)?|종료|끝(내자|내기|낼게요?|이에요|이야)?|마칠게요?|마치자|이상(입니다|이에요)?|회고\s*끝)[\s.!?。…]*$/;
   const jKeys = () => $$('[data-journal] textarea[data-bind=journal]').filter(t => !t.closest('details:not([open])')).map(t => t.dataset.k);
@@ -343,17 +348,17 @@
     jOpen(k, true, true); jHint(k);
     if (!jNoTold) { jNoTold = true; toast('키보드의 🎤를 누르고 말하면 이 칸에 적혀요', null, 5000); }
   }
-  function jHint(k) { const c = jCardEl(k), s = c && $('.jq-st', c); if (s) { s.textContent = '키보드의 🎤를 누르고 말하면 여기에 적혀요'; c.dataset.st = 'kb'; } }
+  function jHint() { jRecPaint(); }
   // 지금 받아쓰는 칸 표시 (다시 그린 뒤에도 같은 모습으로)
   function jRecPaint() {
     $$('[data-journal] .jq').forEach(c => {
       const me = VO.on && c.dataset.k === VO.k, b = $('.jq-mic', c), t = $('.jq-ta', c), s = $('.jq-st', c), q = $('.jq-q span', c).textContent;
       c.classList.toggle('rec', me);
-      b.setAttribute('aria-pressed', me); b.setAttribute('aria-label', (me ? '받아쓰기 멈추기' : '말로 쓰기') + ' · ' + q);
+      b.setAttribute('aria-pressed', me); b.setAttribute('aria-label', (me ? '받아쓰기 멈추기' : /kb|nosr/.test(jStKey(false)) ? '키보드 🎤로 말하기' : '말로 쓰기') + ' · ' + q);
       t.readOnly = me;   // 말하는 동안 키보드가 올라오지 않게
       t.placeholder = me ? '말하면 여기에 바로 적혀요' : '입력해주세요';
-      s.textContent = me ? VO_MSG[VO.st] || '' : '';
-      c.dataset.st = me ? VO.st : '';
+      $('span', s).textContent = jStMsg(me);
+      c.dataset.st = jStKey(me);
     });
   }
   function voState(s) { VO.st = s; jRecPaint(); }
@@ -431,7 +436,7 @@
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
     const k = VO.k, msg = A.srFail(err);
     jRecStop();
-    if (A.srOff()) jHint(k);   // 막힌 게 기억되면 칸 아래에도 키보드 🎤 안내를 남깁니다
+    jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정합니다
     toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 7000);
   }
   function jRecStop() {
