@@ -266,6 +266,15 @@
      ===================================================================== */
   const JQ = [['grateful', '오늘 하나님께 감사한 것은?'], ['valuable', '오늘 가장 가치 있게 사용한 시간은?'], ['learned', '오늘 새롭게 깨달은 것은?'], ['attitude', '오늘 나의 마음과 태도는 어떠했는가?'], ['improve', '내일 한 가지 개선한다면 무엇인가?']];
   const JX = [['work', '업무에서의 실질적인 성과'], ['spouse', '배우자와의 관계 · 대화'], ['fix', '개선이 필요한 부분'], ['concern', '앞으로의 고민과 방향성']];
+  /* 회고 탭 = 질문을 어느 탭에 둘지 정하는 곳 (여기만 바꾸면 됩니다). 저장 모양은 그대로이고 보여 주는 자리만 나눕니다.
+     keys = JQ 의 칸 이름(탭 안에서 이 순서로) · more = '조금 더 적기'(JX)를 이 탭 아래에. 어느 탭에도 없는 질문은 마지막 탭으로 */
+  const JTABS = [
+    { id: 'faith', label: '신앙', keys: ['grateful', 'attitude'] },
+    { id: 'insight', label: '인사이트', keys: ['valuable', 'learned', 'improve'], more: true }
+  ];
+  const jTabKeys = t => { const all = JTABS.flatMap(x => x.keys); return t.keys.concat(t === JTABS[JTABS.length - 1] ? JQ.map(([k]) => k).filter(k => !all.includes(k)) : []).filter(k => JQ.some(([q]) => q === k)); };
+  const jTabOf = k => (JTABS.find(t => jTabKeys(t).includes(k) || (t.more && JX.some(([x]) => x === k))) || JTABS[0]).id;
+  const jTabCount = (t, j) => { const ks = jTabKeys(t); return `${ks.filter(k => jHas(j[k])).length}/${ks.length}`; };
   // 시안의 아이콘 그대로: 채운 연필(14) · 소리 막대 6개(16 × 14, 막대는 CSS 로 그려 받아쓰는 동안 움직임)
   const J_PEN = '<svg class="jq-i" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.86 12.44H14V14H0v-3.31l7.7-7.71L11 6.29l-6.14 6.15ZM8.8 1.88 10.45.23a.78.78 0 0 1 1.1 0l2.2 2.2a.78.78 0 0 1 0 1.1L12.1 5.19 8.8 1.88Z"/></svg>';
   const J_WAVE = '<span class="jq-w" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
@@ -286,23 +295,27 @@
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
         <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" placeholder="${rec ? '말하면 여기에 바로 적혀요' : '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea></div></div>`;
   }
-  function jSavedText(keys, o, saved) {
+  function jSavedText(keys, o, saved, pre = '') {
     const n = keys.filter(k => jHas(o[k])).length;
-    return `${keys.length}개 중 <b class="num">${n}</b>개 적음 · ${saved ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`;
+    return `${pre}${keys.length}개 중 <b class="num">${n}</b>개 적음 · ${saved ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`;
   }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
     const stt = D.dayStats(day);
     const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
+    const jt = JTABS.some(t => t.id === ui.journalTab) ? ui.journalTab : JTABS[0].id, qOf = k => JQ.find(([x]) => x === k)[1];
+    // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
     return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
       ${dateBar('journal')}
+      <div class="subtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num" data-jt-n="${t.id}">${jTabCount(t, j)}</b></button>`).join('')}</div></div>
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
-          ${JQ.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}
-          <details class="more" ${JX.some(([k]) => j[k]) || JX.some(([k]) => ui.jOpen === 'journal:' + k) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="jqs">
-            ${JX.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}</div></details>
-          <p class="muted jq-saved" id="j-saved">${jSavedText(JQK, j, j.savedAt)}</p>
+          ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
+            ${jTabKeys(t).map(k => jCard(k, qOf(k), j[k], 'journal', j.via)).join('')}
+            ${t.more ? `<details class="more" ${JX.some(([k]) => j[k]) || JX.some(([k]) => ui.jOpen === 'journal:' + k) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="jqs">
+              ${JX.map(([k, q]) => jCard(k, q, j[k], 'journal', j.via)).join('')}</div></details>` : ''}</div>`).join('')}
+          <p class="muted jq-saved" id="j-saved">${jSavedText(JQK, j, j.savedAt, '오늘 회고 ')}</p>
         </form>
         <aside class="aside stack">
           <div class="kcard stack-sm"><span class="lbl">이날의 기록</span>
@@ -319,8 +332,22 @@
   let jQa = 'journal';   // 지금 다루는 카드 묶음: 회고 'journal' · 오늘의 묵상 'devo' (같은 카드 · 받아쓰기 코드를 함께 씀)
   const jSc = (qa = jQa) => `[data-qa="${qa}"]`;
   const jAt = el => { const f = el.closest('[data-qa]'); if (f) jQa = f.dataset.qa; return el.dataset.k; };
-  const QA_SAVED = { journal: f => { const d = st().days[f.dataset.journal], j = (d && d.journal) || {}; return jSavedText(JQK, j, j.savedAt); }, devo: () => devoSaved() };
-  const jPaintSaved = () => { const f = $(jSc()), s = f && $('.jq-saved', f); if (s) s.innerHTML = QA_SAVED[jQa](f); };
+  const jDayJ = f => { const d = st().days[f.dataset.journal]; return (d && d.journal) || {}; };
+  const QA_SAVED = { journal: f => { const j = jDayJ(f); return jSavedText(JQK, j, j.savedAt, '오늘 회고 '); }, devo: () => devoSaved() };
+  const jPaintSaved = () => {
+    const f = $(jSc()), s = f && $('.jq-saved', f); if (s) s.innerHTML = QA_SAVED[jQa](f);
+    if (f && jQa === 'journal') { const j = jDayJ(f); JTABS.forEach(t => { const b = $(`[data-jt-n="${t.id}"]`); if (b) b.textContent = jTabCount(t, j); }); }
+  };
+  // 회고 탭 바꾸기: 다시 그리지 않고 보이는 칸만 바꿈. 받아쓰던 칸이 가려지면 받아쓰기만 멈춥니다(적힌 글은 그대로 저장)
+  function jTabGo(id) {
+    if (!JTABS.some(t => t.id === id)) return;
+    ui.journalTab = id;
+    if (VO.on && VO.qa === 'journal' && jTabOf(VO.k) !== id) jRecStop();
+    jFlush();
+    $$('[data-act="j-tab"]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === id));
+    $$('[data-journal] .jpane').forEach(p => { p.hidden = p.dataset.pane !== id; });
+    $$(`[data-journal] .jpane[data-pane="${id}"] .jq.open .jq-ta`).forEach(jGrow);
+  }
   function jFlush() {   // 기다리는 저장을 바로 (카드 접기 · 받아쓰기 끝 · 앱 닫기)
     clearTimeout(jTimer); jTimer = null;
     if (!jDirty) return;
@@ -352,7 +379,8 @@
   function jGrow(t) { if (!t || !t.offsetParent) return; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 0) + 'px'; }
   // 카드 펼치기 · 접기. 한 번에 한 장만 펼칩니다. 다시 그리지 않고 클래스만 바꿔야 아이폰에서 누름 안에서 키보드가 올라옵니다
   function jOpen(k, on, focus) {
-    $$(jSc() + ' .jq').forEach(c => {
+    const pn = (jCardEl(k) || document.body).closest('.jpane');   // 회고 탭: 한 탭 안에서 한 장만 (다른 탭의 펼친 칸은 그대로)
+    $$(jSc() + ' .jq').filter(c => !pn || pn.contains(c)).forEach(c => {
       const me = c.dataset.k === k, o = me ? on : false;
       if (c.classList.contains('open') && !o && VO.on && VO.qa === jQa && VO.k === c.dataset.k) jRecStop();
       c.classList.toggle('open', o);
@@ -362,12 +390,14 @@
     ui.jOpen = on ? jQa + ':' + k : null;
     if (!on) { jFlush(); return; }
     const c = jCardEl(k), t = jTa(k); if (!c || !t) return;
+    const pane = c.closest('.jpane'); if (pane && pane.hidden) jTabGo(pane.dataset.pane);   // 다른 탭의 칸(받아쓰기 '다음')이면 그 탭으로
     const det = c.closest('details'); if (det && !det.open) det.open = true;
     jGrow(t);
     if (focus) { t.focus({ preventScroll: true }); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) { } }
     setTimeout(() => c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), focus ? 260 : 0);   // 키보드가 올라온 뒤 카드가 가려지지 않게
   }
   Object.assign(acts, {
+    'j-tab': el => jTabGo(el.dataset.v),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
