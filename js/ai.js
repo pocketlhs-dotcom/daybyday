@@ -5,7 +5,7 @@
    · 만든 브리핑은 그날 기록(day.brief)에 저장 → 다른 기기에서도 보이고, 같은 날 또 부르지 않아요.
    · 자동: 그날 앱을 처음 열 때(04:00 이후) 한 번. 동기화가 끝난 뒤에 확인해서 두 기기가 같이 부르지 않게.
    · 회사: Claude(Anthropic Messages API) 또는 ChatGPT(OpenAI Responses API). 같은 질문 · 같은 답 모양(JSON 스키마)을 씁니다.
-   설정 값: settings.ai = { on, provider:'claude'|'gpt', model, auto, about(나에 대한 소개) } */
+   설정 값: settings.ai = { on, provider:'claude'|'gpt', model, auto, about(나에 대한 소개), ws(워크스페이스 ID · 필요한 키만) } */
 (function () {
   const { D, S, st, ui, acts, esc, $, dateLabel, ICON, commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast } = A;
 
@@ -17,8 +17,10 @@
   const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now() };
 
   /* ---------- 설정 · 키 ---------- */
-  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '' }, st().settings.ai || {});
-  const setCfg = (o, opt) => commit(s => { s.settings.ai = Object.assign(cfg(), o); }, opt);
+  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '' }, st().settings.ai || {});
+  // 스위치를 누르면 화면을 다시 그려요. 그때 적고 있던 모델 · 소개 · 워크스페이스 칸이 지워지지 않게 함께 저장
+  const formVals = () => { const f = document.querySelector('[data-form=ai]'); return f ? { model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : cfg().ws } : {}; };
+  const setCfg = (o, opt) => commit(s => { s.settings.ai = Object.assign(cfg(), formVals(), o); }, opt);
   const modelOf = c => (c.model || '').trim() || PROV[c.provider].def;
   const LS = p => 'dbd-ai-key-' + p;
   const getKey = p => { try { return localStorage.getItem(LS(p)) || ''; } catch (e) { return ''; } };
@@ -131,26 +133,44 @@
 
   /* ---------- 부르기 ---------- */
   class AiErr extends Error { }
-  async function post(url, headers, body) {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 150000);
+  // 오류는 쉬운 말 + 회사가 보낸 원문(짧게)을 함께 보여 줘요. 원인을 바로 알 수 있게
+  function explain(status, msg) {
+    const m = String(msg || '');
+    if (/CORS requests are not allowed/i.test(m)) return '이 키의 조직은 브라우저에서 바로 부르는 걸 막아 두었어요(데이터 보관 0 · 암호화 키 설정). 다른 워크스페이스나 개인 조직의 키가 필요해요.';
+    if (/workspace/i.test(m)) return "워크스페이스를 알려 줘야 하는 키예요. 설정 → AI 브리핑 → '워크스페이스 ID'에 wrkspc_ 로 시작하는 ID를 넣어 주세요.";
+    if (/credit balance|billing|purchase credits/i.test(m)) return '크레딧이 없거나 결제가 아직 반영되지 않았어요. 콘솔 → Billing 에서 잔액을 확인해 주세요. 충전 직후라면 몇 분 뒤 다시 해 주세요.';
+    if (/expired/i.test(m)) return '키가 만료됐어요. 콘솔에서 새 키를 만들어 넣어 주세요.';
+    if (status === 401) return '키가 맞지 않아요. 콘솔에서 복사한 키 전체를 다시 넣어 주세요.';
+    if (status === 403) return '이 키에 권한이 없어요. 콘솔에서 키의 권한(워크스페이스)을 확인해 주세요.';
+    if (status === 429) return '사용 한도에 걸렸어요. 콘솔에서 월 한도와 잔액을 확인하거나 잠시 뒤 다시 해 주세요.';
+    if (status === 404 || /model/i.test(m)) return '모델 이름을 확인해 주세요. 비워 두면 기본 모델을 써요.';
+    if (status === 529 || status >= 500) return 'AI 서버가 잠시 바빠요. 조금 뒤 다시 해 주세요.';
+    return '요청이 거절됐어요.';
+  }
+  async function req(method, url, headers, body, ms = 150000) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     let r;
-    try { r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
-    catch (e) { throw new AiErr(e && e.name === 'AbortError' ? '응답이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 해 주세요.' : '연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    try { r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' }); }
+    catch (e) { throw new AiErr(e && e.name === 'AbortError' ? '응답이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 해 주세요.' : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '연결하지 못했어요. 인터넷 연결을 확인하고, 계속되면 키를 지우고 다시 넣어 주세요.'); }
     finally { clearTimeout(t); }
     let j = null; try { j = await r.json(); } catch (e) { }
     if (!r.ok) {
       const msg = (j && j.error && (j.error.message || j.error.type)) || '';
-      const e = new AiErr(r.status === 401 || r.status === 403 ? '키가 맞지 않거나 권한이 없어요. 설정에서 키를 다시 넣어 주세요.'
-        : r.status === 429 ? '사용 한도나 잔액이 부족해요. 콘솔에서 크레딧과 월 한도를 확인해 주세요.'
-        : r.status === 404 || /model/i.test(msg) ? `모델 이름을 확인해 주세요. (${msg || r.status})`
-        : r.status >= 500 ? 'AI 서버가 잠시 바빠요. 조금 뒤 다시 해 주세요.' : `요청이 거절됐어요. (${msg || r.status})`);
+      const e = new AiErr(`${explain(r.status, msg)} (${r.status}${msg ? ' · ' + String(msg).slice(0, 120) : ''})`);
       e.status = r.status; e.raw = msg; throw e;
     }
     return j;
   }
+  const post = (url, headers, body) => req('POST', url, headers, body);
+  const get = (url, headers) => req('GET', url, headers, null, 20000);
+  function claudeHeaders(key, c) {
+    const h = { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+    if (c && c.ws) h['anthropic-workspace-id'] = c.ws;   // 워크스페이스가 정해지지 않은 개인 키만 필요
+    return h;
+  }
   const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
   async function callClaude(key, model, sys, input, noFb) {
-    const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+    const headers = Object.assign({ 'content-type': 'application/json' }, claudeHeaders(key, cfg()));
     const body = { model, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } } };
     // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
     if (!noFb && FALLBACK_OK.test(model)) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
@@ -219,7 +239,7 @@
     else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
     else if (!c.on) { head = '켜면 매일 아침 어제 기록을 읽고 흐름과 놓친 부분을 정리해 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
-    else if (AI.err) { meta = '만들지 못했어요'; head = esc(AI.err); side = go('다시', 'ai-run'); main = ''; cls = ' is-err'; }
+    else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 브리핑이 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
     const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 브리핑</span>${meta ? `<span class="ai-meta num">${meta}</span>` : ''}</span>`;
     const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i>' : ''}`;
@@ -244,25 +264,55 @@
 
   /* ---------- 설정 화면 칸 (pages.js 설정에서 A.aiPrefs() 로 부름) ---------- */
   const ABOUT_ASK = '지금까지 나와 나눈 대화를 바탕으로, 나에 대해 알고 있는 것을 정리해 줘. 하는 일과 역할, 가족, 신앙생활, 요즘 목표와 고민, 성격과 일하는 방식, 건강과 생활 습관, 내가 중요하게 여기는 가치로 나눠서 짧은 문장 목록으로 써 줘. 추측은 빼고 확실한 것만.';
+  // 키 칸 아래 상태 줄: 저장 직후 · '연결 확인' 때 키 · 브라우저 허용 · 워크스페이스를 무료 요청(모델 목록)으로 확인
+  const chkLine = () => !AI.check ? '' : `<p class="ai-chk" data-s="${AI.check.s}" role="status">${AI.check.s === 'busy' ? '연결 확인 중…' : esc(AI.check.msg)}</p>`;
+  function keyFld(c) {
+    const P = PROV[c.provider], key = getKey(c.provider);
+    return `<label for="ai-key">${P.label} 키 <span class="muted">· 이 기기에만 저장</span></label>
+          ${key ? `<div class="ai-keyrow"><span class="inp num ai-keyon"><b>저장됨</b>${esc(key.slice(0, key.startsWith('sk-ant-') ? 10 : 3))}…${esc(key.slice(-4))}</span><div class="row ai-keybtn"><button type="button" class="btn btn--line btn--sm" data-act="ai-check">연결 확인</button><button type="button" class="btn btn--ghost btn--sm" data-act="ai-key-del">지우기</button></div></div>`
+            : `<input class="inp num" id="ai-key" name="k" type="password" placeholder="${P.ph}" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="done" data-act-change="ai-key-in">`}
+          ${chkLine()}
+          <p class="muted ai-help">키는 <a href="${P.console}" target="_blank" rel="noopener">${P.co} 콘솔</a>에서 직접 만들어요. 선불 충전과 월 사용 한도를 걸어 두세요. 키는 동기화 · 백업에 들어가지 않아서 폰과 PC에 각각 넣어요.</p>`;
+  }
+  // 키 칸만 다시 그려요 (설정 화면 전체를 다시 그리면 적고 있던 소개 · 모델 칸이 지워져요)
+  function paintKey() { const el = $('.ai-keyfld'); if (el) { el.innerHTML = keyFld(cfg()); const w = $('.ai-wsd'); if (w && AI.check && /워크스페이스/.test(AI.check.msg || '')) w.open = true; } else if (ui.view === 'prefs') render(); }
   A.aiPrefs = function () {
     const c = cfg(), P = PROV[c.provider], key = getKey(c.provider);
     return `<section class="sec kcard ai-prefs" id="ai-prefs"><header><h2>AI 브리핑</h2><button class="sw" role="switch" aria-checked="${c.on}" data-act="ai-on" aria-label="AI 브리핑 켜기"></button></header>
       <p class="muted">켜면 일정 · 묵상 · 회고 · 인사이트 · 메모가 고른 AI 회사로 전송돼 분석돼요. 켜기 전과 키를 넣기 전에는 아무것도 보내지 않아요.</p>
       <div class="fld"><span class="lbl">AI</span><div class="seg" role="group" aria-label="AI 고르기">${Object.keys(PROV).map(p => `<button aria-pressed="${c.provider === p}" data-act="ai-prov" data-v="${p}">${PROV[p].label}</button>`).join('')}</div></div>
-      <div class="fld"><label for="ai-key">${P.label} 키 <span class="muted">· 이 기기에만 저장</span></label>
-        ${key ? `<div class="row ai-keyrow"><span class="inp num ai-keyon">••••${esc(key.slice(-4))}</span><button type="button" class="btn btn--line btn--sm" data-act="ai-key-del">지우기</button></div>`
-          : `<form class="row ai-keyrow" data-form="ai-key" autocomplete="off"><input class="inp num" id="ai-key" name="k" type="password" placeholder="${P.ph}" autocomplete="off" spellcheck="false" aria-label="${P.label} 키"><button class="btn btn--tint btn--sm">저장</button></form>`}
-        <p class="muted ai-help">키는 <a href="${P.console}" target="_blank" rel="noopener">${P.co} 콘솔</a>에서 직접 만들어요. 선불 충전과 월 사용 한도를 걸어 두세요. 키는 동기화 · 백업에 들어가지 않아서 폰과 PC에 각각 넣어요.</p></div>
-      <div class="row ai-auto"><button class="sw" role="switch" aria-checked="${c.auto}" data-act="ai-auto" aria-label="아침 자동"></button><span>그날 앱을 처음 열 때 자동으로 만들기 <span class="muted">· 하루 한 번</span></span></div>
-      <form class="form" data-form="ai">
-        <div class="fld"><label for="ai-model">모델 <span class="muted">· 비우면 ${esc(P.def)}</span></label><input class="inp num" id="ai-model" name="model" value="${esc(c.model)}" placeholder="${esc(P.def)}" autocomplete="off" spellcheck="false"></div>
+      <form class="form" data-form="ai" autocomplete="off">
+        <div class="fld ai-keyfld">${keyFld(c)}</div>
+        <div class="fld"><label for="ai-model">모델 <span class="muted">· 비우면 ${esc(P.def)}</span></label><input class="inp num" id="ai-model" name="model" value="${esc(c.model)}" placeholder="${esc(P.def)}" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+        ${c.provider === 'claude' ? `<details class="more ai-wsd"${c.ws || (AI.check && /워크스페이스/.test(AI.check.msg || '')) ? ' open' : ''}><summary>워크스페이스 ID <span class="muted">· 연결 확인에서 필요하다고 할 때만</span></summary><input class="inp num" id="ai-ws" name="ws" value="${esc(c.ws || '')}" placeholder="wrkspc_…" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="워크스페이스 ID"><p class="muted ai-help">콘솔 → Settings → Workspaces 에서 쓰는 워크스페이스(보통 Default)를 열면 주소나 화면에 wrkspc_ 로 시작하는 ID가 있어요.</p></details>` : ''}
         <div class="fld"><label for="ai-about">나에 대한 소개</label><textarea class="inp" id="ai-about" name="about" rows="5" placeholder="ChatGPT에 아래 질문을 하고 받은 답을 붙여 넣어 주세요. 브리핑이 이 소개와 앱 기록을 함께 읽어요.">${esc(c.about)}</textarea>
           <div class="ai-ask"><div class="row between"><b>ChatGPT에 물어볼 질문</b><button type="button" class="link" data-act="ai-ask-copy">복사</button></div><p>${esc(ABOUT_ASK)}</p></div></div>
         <button class="btn btn--primary btn--sm">저장</button>
       </form>
+      <div class="row ai-auto"><button class="sw" role="switch" aria-checked="${c.auto}" data-act="ai-auto" aria-label="아침 자동"></button><span>그날 앱을 처음 열 때 자동으로 만들기 <span class="muted">· 하루 한 번</span></span></div>
       <details class="more"><summary>보내는 내용 미리보기</summary><p class="muted">지금 분석하면 이 글이 그대로 전송돼요.</p><pre class="srlog-pre ai-pre" id="ai-pre"></pre></details>
     </section>`;
   };
+  // 키 저장: 칸에서 나갈 때(change) · 아래 '저장' 둘 다. 저장하면 바로 연결 확인
+  function saveKey(raw, quietOk) {
+    const v = String(raw || '').trim().replace(/\s+/g, ''); if (!v) return false;
+    const p = cfg().provider;
+    if (p === 'claude' ? !/^sk-ant-/.test(v) : /^sk-ant-/.test(v)) { AI.check = { s: 'err', msg: `${PROV[p].label} 키가 아닌 것 같아요. ${p === 'claude' ? 'sk-ant- 로 시작하는' : 'sk- 로 시작하는'} 키를 붙여 넣어 주세요.` }; paintKey(); return false; }
+    setKey(p, v);
+    if (getKey(p) !== v) { AI.check = { s: 'err', msg: '이 기기에 저장하지 못했어요. 사파리 개인정보 보호 모드라면 끄고 다시 해 주세요.' }; paintKey(); return false; }
+    AI.err = ''; if (!quietOk) toast('이 기기에 키를 저장했어요');
+    checkKey(); return true;
+  }
+  async function checkKey() {
+    const c = cfg(), key = getKey(c.provider); if (!key) return;
+    AI.check = { s: 'busy' }; paintKey();
+    try {
+      if (c.provider === 'claude') await get('https://api.anthropic.com/v1/models?limit=1', claudeHeaders(key, c));
+      else await get('https://api.openai.com/v1/models', { authorization: 'Bearer ' + key });
+      AI.check = { s: 'ok', msg: `연결됐어요. ${c.on ? '오늘 화면에서 \'지금 분석\'을 눌러 보세요.' : '위 스위치로 AI 브리핑을 켜면 시작해요.'}` };
+    } catch (e) { AI.check = { s: 'err', msg: e instanceof AiErr ? e.message : '연결을 확인하지 못했어요.' }; }
+    paintKey();
+  }
   function openPrefs() { go('prefs'); setTimeout(() => { const el = $('#ai-prefs'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); }
   function askOn() {
     const c = cfg();
@@ -276,18 +326,22 @@
     'ai-prefs': () => openPrefs(),
     'ai-on': () => { if (cfg().on) { setCfg({ on: false }); toast('AI 브리핑을 껐어요. 이제 아무것도 보내지 않아요'); } else askOn(); },
     'ai-auto': () => setCfg({ auto: !cfg().auto }),
-    'ai-prov': el => { if (el.dataset.v !== cfg().provider) setCfg({ provider: el.dataset.v, model: '' }); },
-    'ai-key-del': () => { const c = cfg(); confirmBox('키 지우기', `이 기기에 저장한 ${PROV[c.provider].label} 키를 지워요. 콘솔의 키는 그대로예요.`, '지우기', () => { setKey(c.provider, ''); render(); toast('키를 지웠어요'); }, true); },
+    'ai-prov': el => { if (el.dataset.v !== cfg().provider) { AI.check = null; setCfg({ provider: el.dataset.v, model: '' }); } },
+    'ai-key-del': () => { const c = cfg(); confirmBox('키 지우기', `이 기기에 저장한 ${PROV[c.provider].label} 키를 지워요. 콘솔의 키는 그대로예요.`, '지우기', () => { setKey(c.provider, ''); AI.check = null; paintKey(); toast('키를 지웠어요'); }, true); },
+    'ai-check': () => checkKey(),
     'ai-ask-copy': async () => { try { await navigator.clipboard.writeText(ABOUT_ASK); toast('질문을 복사했어요. ChatGPT에 붙여 넣어 보세요'); } catch (e) { toast('복사하지 못했어요'); } }
   });
+  A.changes['ai-key-in'] = el => { if (el.value.trim()) saveKey(el.value); };
   Object.assign(A.forms, {
-    'ai-key': f => {
-      const v = f.k.value.trim().replace(/\s+/g, ''); if (!v) return;
-      const p = cfg().provider;
-      if (p === 'claude' ? !/^sk-ant-/.test(v) : /^sk-ant-/.test(v)) { toast(`${PROV[p].label} 키가 아닌 것 같아요. 다시 확인해 주세요`); return; }
-      setKey(p, v); AI.err = ''; render(); toast('이 기기에 키를 저장했어요');
-    },
-    ai: f => { setCfg({ model: f.model.value.trim(), about: f.about.value }); toast('저장했어요'); }
+    ai: f => {
+      // 값을 먼저 다 읽고(키 저장 뒤 화면을 다시 그리면 칸이 바뀌어요) → 설정 저장 → 키 저장 · 연결 확인
+      const c = cfg(), had = !!getKey(c.provider);
+      const v = { k: f.k ? f.k.value.trim() : '', model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : (c.ws || '') };
+      setCfg({ model: v.model, about: v.about, ws: v.ws }, { render: false });
+      if (v.k) { if (saveKey(v.k, true)) toast('키와 설정을 저장했어요'); return; }
+      if (had && v.ws !== (c.ws || '')) checkKey();
+      toast('저장했어요');
+    }
   });
   // 미리보기는 펼칠 때 만들어요 (설정 화면을 그릴 때마다 만들지 않게)
   document.addEventListener('toggle', e => { if (e.target.closest && e.target.closest('.ai-prefs') && e.target.open) { const pre = $('#ai-pre'); if (pre) { const m = modeOf(D.nowMin()); pre.textContent = '[지시]\n' + SYS(m) + '\n\n[기록]\n' + buildInput(D.today(), m); } } }, true);
