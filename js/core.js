@@ -241,6 +241,7 @@ window.A = (function () {
             <h1 class="date">${dateLabel(T)}</h1>
             ${isT ? '<p class="clock num" id="clock"></p>' : `<p class="muted">${T < D.today() ? '그날 기록을 보고, 빠뜨린 체크를 고칠 수 있어요.' : '미리 잡아 둔 일정과 목표를 볼 수 있어요.'}</p>`}
           </section>
+          ${window.A && A.aiCard ? A.aiCard(T) : ''}
           ${isT && st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
           ${moodCard(day, ofDay)}

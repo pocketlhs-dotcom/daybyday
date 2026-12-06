@@ -1,0 +1,296 @@
+/* DAY BY DAY · AI 브리핑 (1단계)
+   오늘 화면 맨 위 작은 카드: 한두 줄 요약 → 누르면 시트로 전체(돌아보기 · 흐름 · 놓치고 있는 것 · 제안).
+   · 설정에서 켜고, 이 기기에 키를 넣기 전에는 아무것도 보내지 않아요.
+   · 키는 이 기기(localStorage)에만. 상태(state)에 넣지 않으니 클라우드 동기화 · JSON 백업에 들어가지 않아요.
+   · 만든 브리핑은 그날 기록(day.brief)에 저장 → 다른 기기에서도 보이고, 같은 날 또 부르지 않아요.
+   · 자동: 그날 앱을 처음 열 때(04:00 이후) 한 번. 동기화가 끝난 뒤에 확인해서 두 기기가 같이 부르지 않게.
+   · 회사: Claude(Anthropic Messages API) 또는 ChatGPT(OpenAI Responses API). 같은 질문 · 같은 답 모양(JSON 스키마)을 씁니다.
+   설정 값: settings.ai = { on, provider:'claude'|'gpt', model, auto, about(나에 대한 소개) } */
+(function () {
+  const { D, S, st, ui, acts, esc, $, dateLabel, ICON, commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast } = A;
+
+  const PROV = {
+    claude: { label: 'Claude', co: 'Anthropic', def: 'claude-opus-5-5', ph: 'sk-ant-…', console: 'https://platform.claude.com/' },
+    gpt: { label: 'ChatGPT', co: 'OpenAI', def: 'gpt-6.2-astra', ph: 'sk-…', console: 'https://platform.openai.com/api-keys' }
+  };
+  const SPARK = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
+  const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now() };
+
+  /* ---------- 설정 · 키 ---------- */
+  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '' }, st().settings.ai || {});
+  const setCfg = (o, opt) => commit(s => { s.settings.ai = Object.assign(cfg(), o); }, opt);
+  const modelOf = c => (c.model || '').trim() || PROV[c.provider].def;
+  const LS = p => 'dbd-ai-key-' + p;
+  const getKey = p => { try { return localStorage.getItem(LS(p)) || ''; } catch (e) { return ''; } };
+  const setKey = (p, v) => { try { v ? localStorage.setItem(LS(p), v) : localStorage.removeItem(LS(p)); } catch (e) { } };
+  const ready = () => { const c = cfg(); return c.on && !!getKey(c.provider); };
+
+  /* ---------- 보낼 내용 만들기 (앱 기록 → 읽기 쉬운 글) ---------- */
+  const cut = (v, n) => { const t = String(v == null ? '' : v).replace(/\s+\n/g, '\n').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+  const wd = k => D.WEEKDAYS[D.parseD(k).getDay()];
+  const catL = c => (D.CAT[c] || D.CAT.life).label;
+  const JQ_LABEL = { grateful: '하나님께 감사한 것', attitude: '나의 마음과 태도', valuable: '가장 가치 있게 쓴 시간', learned: '새롭게 깨달은 것', improve: '내일 개선할 한 가지', work: '업무 성과', fix: '개선이 필요한 부분', concern: '고민과 방향성', spouseThx: '배우자에게 고마운 것', spouse: '배우자와의 관계 · 대화' };
+  const DQ = ['오늘 읽은 말씀', '하나님은 어떤 분으로 드러나는가', '중심 메시지', '삶에 적용할 부분', '드리고 싶은 기도'];
+  function jLabel(k) {
+    const qs = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []);
+    const q = qs.find(x => x && x.k === k); return q ? q.q : JQ_LABEL[k] || k;
+  }
+  function devoLines(d) {
+    const tpl = Array.isArray(d.items) && d.items.length ? d.items : Array.isArray(st().faith.devoTpl) && st().faith.devoTpl.length ? st().faith.devoTpl : null;
+    const out = [];
+    if (tpl) tpl.forEach(x => { if (String(d[x.k] || '').trim()) out.push(`- ${x.l}: ${cut(d[x.k], 700)}`); });
+    else ['d1', 'd2', 'd3', 'd4'].forEach(k => { if (String(d[k] || '').trim()) out.push(`- ${cut(d[k], 700)}`); });
+    DQ.forEach((l, i) => { const v = d['q' + (i + 1)]; if (String(v || '').trim()) out.push(`- ${l}: ${cut(v, 700)}`); });
+    return out;
+  }
+  function dayText(k, title) {
+    const s = st(), d = s.days[k];
+    const L = [`## ${title} · ${k} (${wd(k)})`];
+    if (!d) { L.push('기록 없음'); return L.join('\n'); }
+    const stt = D.dayStats(d);
+    L.push(`실행률 ${stt.rate == null ? '–' : stt.rate + '%'} · 완료 ${stt.doneCount}/${stt.count} · 집중 ${stt.focus}분${d.mood ? ' · 마음 ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}${d.closedAt ? ' · 하루 마무리 함' : ''}`);
+    const g = d.goals.filter(x => x.text);
+    if (g.length) L.push('핵심 목표: ' + g.map(x => `${x.text}${x.done ? '(완료)' : '(미완)'}`).join(' / '));
+    if (d.events.length) { L.push('일정:'); d.events.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${e.done ? '완료' : '안 함'}${e.done && e.act != null ? ` (실제 ${e.act}분)` : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo ? ' 메모: ' + cut(e.memo, 120) : ''}`)); }
+    const hs = s.habits.filter(h => h.active);
+    if (hs.length) L.push(`습관: 한 것 ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ') || '없음'} / 안 한 것 ${hs.filter(h => !d.habits[h.id]).map(h => h.name).join(', ') || '없음'}`);
+    if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[통찰] ' : ''}${cut(n.text, 300)}`)); }
+    const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && String(j[x] || '').trim());
+    if (jk.length) { L.push('회고:'); jk.forEach(x => L.push(`- ${jLabel(x)}: ${cut(j[x], 700)}`)); }
+    s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v); if (dl.length || v.passage) { L.push(`묵상${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}:`); L.push(...dl); } });
+    (s.talks || []).filter(t => t.date === k && String(t.text || '').trim()).slice(0, 3).forEach(t => L.push(`중요한 대화 "${cut(t.title || t.at, 40)}" ${t.at || ''}: ${cut(t.text, 600)}`));
+    const read = []; for (const b in s.faith.read) for (const ch in s.faith.read[b]) if (s.faith.read[b][ch] === k) read.push(b + ' ' + ch);
+    if (read.length) L.push(`통독: ${read.length}장`);
+    const h = s.life.health[k]; if (h && (h.sleep || h.exMin)) L.push(`건강: ${h.sleep ? '수면 ' + h.sleep + '시간 ' : ''}${h.exMin ? '운동 ' + h.exMin + '분 ' + (h.exType || '') : ''}`);
+    return L.join('\n');
+  }
+  function planText(k, title) {
+    const d = st().days[k]; if (!d) return `## ${title} · ${k} (${wd(k)})\n아직 잡힌 일정 없음`;
+    const L = [`## ${title} · ${k} (${wd(k)})`];
+    const g = d.goals.filter(x => x.text); if (g.length) L.push('핵심 목표: ' + g.map(x => x.text + (x.done ? '(완료)' : '')).join(' / '));
+    L.push(d.events.length ? '일정:\n' + d.events.map(e => `- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''}${e.fixed ? ' 고정' : ''}${e.done ? ' 완료' : ''}`).join('\n') : '일정 없음');
+    return L.join('\n');
+  }
+  function weekText(T) {
+    const L = ['## 지난 7일 흐름'];
+    for (let i = 7; i >= 1; i--) {
+      const k = D.addDays(T, -i), d = st().days[k]; if (!d) { L.push(`- ${k}(${wd(k)}) 기록 없음`); continue; }
+      const stt = D.dayStats(d), j = d.journal || {}, jn = Object.keys(j).filter(x => x !== 'savedAt' && String(j[x] || '').trim()).length;
+      L.push(`- ${k}(${wd(k)}) 실행률 ${stt.rate == null ? '–' : stt.rate + '%'}${d.mood ? ' · ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition : ''} · 회고 ${jn ? jn + '칸' : '안 씀'} · 묵상 ${st().faith.devotions.some(v => v.date === k) ? '함' : '안 함'}`);
+    }
+    return L.join('\n');
+  }
+  function restText(T) {
+    const s = st(), L = [];
+    const ins = s.growth.insights.filter(x => x.date >= D.addDays(T, -7)).slice(0, 10);
+    if (ins.length) L.push('## 최근 통찰 기록\n' + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n'));
+    const pr = s.faith.prayers.filter(p => p.status === 'praying').slice(0, 10);
+    if (pr.length) L.push('## 기도 제목\n' + pr.map(p => `- ${cut(p.title, 80)}`).join('\n'));
+    const pj = s.projects.filter(p => p.status === 'active');
+    if (pj.length) L.push('## 진행 중인 프로젝트\n' + pj.map(p => {
+      const ms = p.milestones.filter(m => !m.done && m.due && m.due <= D.addDays(T, 14)).map(m => `${m.title}(${m.due}${m.due < T ? ', 지남' : ''})`);
+      const ts = p.tasks.filter(t => !t.done);
+      return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.end ? ' · 마감 ' + p.end : ''}${ms.length ? ' · 다가오는 마일스톤: ' + ms.join(', ') : ''}${ts.length ? ` · 남은 태스크 ${ts.length}개: ` + ts.slice(0, 5).map(t => cut(t.title, 40)).join(', ') : ''}`;
+    }).join('\n'));
+    const carry = (s.carry || []).filter(c => c.to >= T).length; if (carry) L.push(`## 앞날로 보낸 일 ${carry}개`);
+    return L.join('\n\n');
+  }
+  // 언제 부르느냐에 따라 보는 날이 달라요: 아침(~15시) 어제 → 오늘 / 저녁(18시~) 오늘 → 내일 / 낮 어제 + 오늘 지금까지
+  const modeOf = nm => nm < 900 ? 'morning' : nm >= 1080 ? 'evening' : 'day';
+  function buildInput(T, mode) {
+    const Y = D.addDays(T, -1), N = D.addDays(T, 1), c = cfg(), now = D.fromMin(D.nowMin());
+    const parts = [`지금: ${T} (${wd(T)}) ${now}` + (st().settings.name ? ` · 부르는 이름: ${st().settings.name}` : '')];
+    if (String(c.about || '').trim()) parts.push('## 나에 대한 소개 (본인이 적음)\n' + cut(c.about, 6000));
+    if (mode === 'evening') { parts.push(dayText(T, '오늘 기록 (지금까지)'), dayText(Y, '어제 기록'), planText(N, '내일 계획')); }
+    else if (mode === 'day') { parts.push(dayText(Y, '어제 기록'), dayText(T, '오늘 기록 (지금까지)')); }
+    else { parts.push(dayText(Y, '어제 기록'), planText(T, '오늘 계획')); }
+    parts.push(weekText(T), restText(T));
+    return parts.filter(Boolean).join('\n\n');
+  }
+  const SYS = mode => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 이 사람은 신앙 · 업무 · 성장 · 건강 · 가정을 함께 기록해요.
+기록을 읽고 ${mode === 'evening' ? '오늘 하루를 돌아보고, 내일을 위한' : mode === 'day' ? '어제와 오늘 지금까지를 돌아보고, 남은 오늘을 위한' : '어제를 돌아보고, 오늘을 위한'} 짧은 브리핑을 써 주세요.
+규칙
+- 한국어 존댓말, 짧고 쉬운 문장. 따뜻하지만 칭찬만 늘어놓지 말고 구체적으로.
+- 기록에 있는 것만 근거로 말하고, 근거(일정 이름 · 회고 문장 · 숫자)를 짧게 짚어 주세요. 없는 사실을 지어내지 마세요.
+- '놓치고 있는 것'은 반복해서 미뤄진 일, 안 지켜진 습관, 다가오는 마감, 회고나 묵상에서 스스로 다짐했지만 계획에 없는 일, 가정 · 쉼 · 건강의 빈자리를 찾아요.
+- 제안은 바로 할 수 있는 행동으로, 가능하면 시간이나 일정 이름과 함께.
+- 성경 구절 본문을 새로 인용하거나 만들어 넣지 마세요. 기록에 적힌 말씀은 언급해도 돼요. 설교하듯 말하지 마세요.
+- 기록이 적으면 적다고 솔직히 말하고, 무엇을 기록하면 좋을지 한 가지만 제안해요.
+- 각 항목은 한 문장, 길어도 두 문장.`;
+  const SCHEMA = {
+    type: 'object', additionalProperties: false,
+    required: ['headline', 'review', 'flow', 'missed', 'suggest'],
+    properties: {
+      headline: { type: 'string', description: '카드에 보일 한두 문장 요약 (60자 안팎)' },
+      review: { type: 'string', description: '돌아보기: 3–5문장' },
+      flow: { type: 'array', items: { type: 'string' }, description: '눈에 띄는 흐름 2–4개' },
+      missed: { type: 'array', items: { type: 'string' }, description: '놓치고 있는 것 1–4개' },
+      suggest: { type: 'array', items: { type: 'string' }, description: '제안 2–4개' }
+    }
+  };
+
+  /* ---------- 부르기 ---------- */
+  class AiErr extends Error { }
+  async function post(url, headers, body) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 150000);
+    let r;
+    try { r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
+    catch (e) { throw new AiErr(e && e.name === 'AbortError' ? '응답이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 해 주세요.' : '연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    finally { clearTimeout(t); }
+    let j = null; try { j = await r.json(); } catch (e) { }
+    if (!r.ok) {
+      const msg = (j && j.error && (j.error.message || j.error.type)) || '';
+      const e = new AiErr(r.status === 401 || r.status === 403 ? '키가 맞지 않거나 권한이 없어요. 설정에서 키를 다시 넣어 주세요.'
+        : r.status === 429 ? '사용 한도나 잔액이 부족해요. 콘솔에서 크레딧과 월 한도를 확인해 주세요.'
+        : r.status === 404 || /model/i.test(msg) ? `모델 이름을 확인해 주세요. (${msg || r.status})`
+        : r.status >= 500 ? 'AI 서버가 잠시 바빠요. 조금 뒤 다시 해 주세요.' : `요청이 거절됐어요. (${msg || r.status})`);
+      e.status = r.status; e.raw = msg; throw e;
+    }
+    return j;
+  }
+  const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
+  async function callClaude(key, model, sys, input, noFb) {
+    const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+    const body = { model, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } } };
+    // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
+    if (!noFb && FALLBACK_OK.test(model)) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
+    let j;
+    try { j = await post('https://api.anthropic.com/v1/messages', headers, body); }
+    catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true); throw e; }
+    if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
+    if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
+    const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    return { text, model: j.model || model, usage: { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 } };
+  }
+  async function callGPT(key, model, sys, input) {
+    const j = await post('https://api.openai.com/v1/responses', { 'content-type': 'application/json', authorization: 'Bearer ' + key }, {
+      model, input: [{ role: 'system', content: sys }, { role: 'user', content: input }], max_output_tokens: 16000,
+      text: { format: { type: 'json_schema', name: 'briefing', schema: SCHEMA, strict: true } }
+    });
+    if (j.status === 'incomplete') throw new AiErr('답이 중간에 끊겼어요. 다시 해 주세요.');
+    const msg = (j.output || []).find(o => o.type === 'message'), part = msg && (msg.content || []).find(c => c.type === 'output_text' || c.type === 'refusal');
+    if (!part || part.type === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
+    return { text: part.text, model: j.model || model, usage: { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 } };
+  }
+  const strs = v => (Array.isArray(v) ? v : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 6);
+  async function makeBrief(manual, force) {
+    const c = cfg(), key = getKey(c.provider);
+    if (!c.on) { if (manual) askOn(); return; }
+    if (!key) { if (manual) { toast('이 기기에 키를 먼저 넣어 주세요'); openPrefs(); } return; }
+    if (AI.busy) return;
+    if (navigator.onLine === false) { AI.err = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
+    const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
+    // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
+    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 만들었어요. 한 번 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
+    AI.busy = true; AI.err = ''; AI.tried[T] = true; render();
+    try {
+      const input = buildInput(T, mode), sys = SYS(mode);
+      const r = c.provider === 'gpt' ? await callGPT(key, model, sys, input) : await callClaude(key, model, sys, input);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const brief = { at: Date.now(), mode, provider: c.provider, model: r.model, usage: r.usage, headline: String(o.headline || '').trim(), review: String(o.review || '').trim(), flow: strs(o.flow), missed: strs(o.missed), suggest: strs(o.suggest) };
+      if (!brief.headline) throw new AiErr('답이 비어 있어요. 다시 해 주세요.');
+      AI.busy = false;
+      commit(() => { const d = D.getDay(T); d.brief = brief; d.briefN = (d.briefN || 0) + 1; });
+      if (manual && !document.querySelector('.app-sheet')) openBrief(T);
+    } catch (e) {
+      AI.busy = false; AI.err = e instanceof AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
+      if (!(e instanceof AiErr)) console.warn('AI 브리핑', e);
+      render();
+    }
+  }
+  // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
+  function autoTry(T, n = 0) {
+    if (T !== D.today() || AI.busy || document.hidden) return;
+    const settling = Date.now() - AI.boot < 3500 || S.status === 'busy';
+    if (settling && n < 15) { setTimeout(() => autoTry(T, n + 1), 1500); return; }
+    const d = st().days[T]; if (d && d.brief) return;
+    makeBrief(false);
+  }
+
+  /* ---------- 오늘 화면 카드 ---------- */
+  const hm = ts => { const d = new Date(ts), h = d.getHours(), m = d.getMinutes(); return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + D.pad(m); };
+  A.aiCard = function (T) {
+    const c = cfg(), isT = T === D.today(), d = st().days[T], b = d && d.brief;
+    if (!isT && !b) return '';
+    if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
+    const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
+    let meta = '', head = '', side = '', main = 'ai-open', cls = '';
+    if (isT && AI.busy) { meta = '만드는 중'; head = '기록을 읽고 정리하고 있어요…'; cls = ' is-busy'; main = ''; }
+    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
+    else if (!c.on) { head = '켜면 매일 아침 어제 기록을 읽고 흐름과 놓친 부분을 정리해 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
+    else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
+    else if (AI.err) { meta = '만들지 못했어요'; head = esc(AI.err); side = go('다시', 'ai-run'); main = ''; cls = ' is-err'; }
+    else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 브리핑이 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
+    const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 브리핑</span>${meta ? `<span class="ai-meta num">${meta}</span>` : ''}</span>`;
+    const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i>' : ''}`;
+    return `<section class="ai-card${cls}" aria-label="AI 브리핑" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
+  };
+
+  /* ---------- 자세히 보기 (시트) ---------- */
+  const LBL = { morning: ['어제 돌아보기', '오늘 제안'], day: ['돌아보기', '남은 오늘 제안'], evening: ['오늘 돌아보기', '내일 제안'] };
+  function openBrief(T) {
+    const d = st().days[T], b = d && d.brief; if (!b) return;
+    const L = LBL[b.mode] || LBL.morning, isT = T === D.today();
+    const list = (t, arr) => arr.length ? `<section class="ai-sec"><h5>${t}</h5><ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+    openSheet(`${sheetHead('AI 브리핑', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
+      <div class="ai-full">
+        <p class="ai-lead">${esc(b.headline)}</p>
+        ${b.review ? `<section class="ai-sec"><h5>${L[0]}</h5><p>${esc(b.review)}</p></section>` : ''}
+        ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
+        <p class="ai-foot num">${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · 읽은 양 ${b.usage.in.toLocaleString('ko-KR')} · 쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰` : ''}</p>
+      </div>
+      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+
+  /* ---------- 설정 화면 칸 (pages.js 설정에서 A.aiPrefs() 로 부름) ---------- */
+  const ABOUT_ASK = '지금까지 나와 나눈 대화를 바탕으로, 나에 대해 알고 있는 것을 정리해 줘. 하는 일과 역할, 가족, 신앙생활, 요즘 목표와 고민, 성격과 일하는 방식, 건강과 생활 습관, 내가 중요하게 여기는 가치로 나눠서 짧은 문장 목록으로 써 줘. 추측은 빼고 확실한 것만.';
+  A.aiPrefs = function () {
+    const c = cfg(), P = PROV[c.provider], key = getKey(c.provider);
+    return `<section class="sec kcard ai-prefs" id="ai-prefs"><header><h2>AI 브리핑</h2><button class="sw" role="switch" aria-checked="${c.on}" data-act="ai-on" aria-label="AI 브리핑 켜기"></button></header>
+      <p class="muted">켜면 일정 · 묵상 · 회고 · 인사이트 · 메모가 고른 AI 회사로 전송돼 분석돼요. 켜기 전과 키를 넣기 전에는 아무것도 보내지 않아요.</p>
+      <div class="fld"><span class="lbl">AI</span><div class="seg" role="group" aria-label="AI 고르기">${Object.keys(PROV).map(p => `<button aria-pressed="${c.provider === p}" data-act="ai-prov" data-v="${p}">${PROV[p].label}</button>`).join('')}</div></div>
+      <div class="fld"><label for="ai-key">${P.label} 키 <span class="muted">· 이 기기에만 저장</span></label>
+        ${key ? `<div class="row ai-keyrow"><span class="inp num ai-keyon">••••${esc(key.slice(-4))}</span><button type="button" class="btn btn--line btn--sm" data-act="ai-key-del">지우기</button></div>`
+          : `<form class="row ai-keyrow" data-form="ai-key" autocomplete="off"><input class="inp num" id="ai-key" name="k" type="password" placeholder="${P.ph}" autocomplete="off" spellcheck="false" aria-label="${P.label} 키"><button class="btn btn--tint btn--sm">저장</button></form>`}
+        <p class="muted ai-help">키는 <a href="${P.console}" target="_blank" rel="noopener">${P.co} 콘솔</a>에서 직접 만들어요. 선불 충전과 월 사용 한도를 걸어 두세요. 키는 동기화 · 백업에 들어가지 않아서 폰과 PC에 각각 넣어요.</p></div>
+      <div class="row ai-auto"><button class="sw" role="switch" aria-checked="${c.auto}" data-act="ai-auto" aria-label="아침 자동"></button><span>그날 앱을 처음 열 때 자동으로 만들기 <span class="muted">· 하루 한 번</span></span></div>
+      <form class="form" data-form="ai">
+        <div class="fld"><label for="ai-model">모델 <span class="muted">· 비우면 ${esc(P.def)}</span></label><input class="inp num" id="ai-model" name="model" value="${esc(c.model)}" placeholder="${esc(P.def)}" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="ai-about">나에 대한 소개</label><textarea class="inp" id="ai-about" name="about" rows="5" placeholder="ChatGPT에 아래 질문을 하고 받은 답을 붙여 넣어 주세요. 브리핑이 이 소개와 앱 기록을 함께 읽어요.">${esc(c.about)}</textarea>
+          <div class="ai-ask"><div class="row between"><b>ChatGPT에 물어볼 질문</b><button type="button" class="link" data-act="ai-ask-copy">복사</button></div><p>${esc(ABOUT_ASK)}</p></div></div>
+        <button class="btn btn--primary btn--sm">저장</button>
+      </form>
+      <details class="more"><summary>보내는 내용 미리보기</summary><p class="muted">지금 분석하면 이 글이 그대로 전송돼요.</p><pre class="srlog-pre ai-pre" id="ai-pre"></pre></details>
+    </section>`;
+  };
+  function openPrefs() { go('prefs'); setTimeout(() => { const el = $('#ai-prefs'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); }
+  function askOn() {
+    const c = cfg();
+    confirmBox('AI 브리핑 켜기', `분석할 때마다 일정 · 묵상 · 회고 · 인사이트 · 메모 같은 사적인 기록이 ${PROV[c.provider].co}(${PROV[c.provider].label})로 전송돼요. 선불 충전과 월 한도를 걸어 둔 키로 쓰세요.`, '켜기', () => { setCfg({ on: true }); toast('켰어요. 이 기기에 키를 넣으면 시작해요'); });
+  }
+
+  Object.assign(acts, {
+    'ai-open': el => openBrief(el.dataset.date || D.today()),
+    'ai-run': () => makeBrief(true),
+    'ai-rerun': () => { closeSheet(); makeBrief(true); },
+    'ai-prefs': () => openPrefs(),
+    'ai-on': () => { if (cfg().on) { setCfg({ on: false }); toast('AI 브리핑을 껐어요. 이제 아무것도 보내지 않아요'); } else askOn(); },
+    'ai-auto': () => setCfg({ auto: !cfg().auto }),
+    'ai-prov': el => { if (el.dataset.v !== cfg().provider) setCfg({ provider: el.dataset.v, model: '' }); },
+    'ai-key-del': () => { const c = cfg(); confirmBox('키 지우기', `이 기기에 저장한 ${PROV[c.provider].label} 키를 지워요. 콘솔의 키는 그대로예요.`, '지우기', () => { setKey(c.provider, ''); render(); toast('키를 지웠어요'); }, true); },
+    'ai-ask-copy': async () => { try { await navigator.clipboard.writeText(ABOUT_ASK); toast('질문을 복사했어요. ChatGPT에 붙여 넣어 보세요'); } catch (e) { toast('복사하지 못했어요'); } }
+  });
+  Object.assign(A.forms, {
+    'ai-key': f => {
+      const v = f.k.value.trim().replace(/\s+/g, ''); if (!v) return;
+      const p = cfg().provider;
+      if (p === 'claude' ? !/^sk-ant-/.test(v) : /^sk-ant-/.test(v)) { toast(`${PROV[p].label} 키가 아닌 것 같아요. 다시 확인해 주세요`); return; }
+      setKey(p, v); AI.err = ''; render(); toast('이 기기에 키를 저장했어요');
+    },
+    ai: f => { setCfg({ model: f.model.value.trim(), about: f.about.value }); toast('저장했어요'); }
+  });
+  // 미리보기는 펼칠 때 만들어요 (설정 화면을 그릴 때마다 만들지 않게)
+  document.addEventListener('toggle', e => { if (e.target.closest && e.target.closest('.ai-prefs') && e.target.open) { const pre = $('#ai-pre'); if (pre) { const m = modeOf(D.nowMin()); pre.textContent = '[지시]\n' + SYS(m) + '\n\n[기록]\n' + buildInput(D.today(), m); } } }, true);
+  // 다른 날로 넘어가면 다시 자동 확인
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) AI.err = AI.busy ? AI.err : ''; });
+})();
