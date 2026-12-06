@@ -356,3 +356,4 @@ body.voicing .mini-timer{display:none}
 .book .bk-ok{position:absolute;top:var(--space-3);right:var(--space-3);display:inline-grid;color:var(--color-accent-text)}
 .book .bk-ok .ico24{width:14px;height:14px;stroke-width:2}
 .book[data-full=true] b{padding-right:calc(14px + var(--space-1))}   /* 긴 책 이름이 체크 밑으로 들어가지 않게 */
+.blk.short{padding-top:0;padding-bottom:0}

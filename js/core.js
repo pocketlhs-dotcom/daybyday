@@ -315,7 +315,7 @@ window.A = (function () {
     const blocks = lanes(day.events).map(x => {
       const e = x.e, top = (x.s - a) * PX, h = Math.max(22, (x.t - x.s) * PX - 2);
       const w = 100 / x.cols;
-      return `<div class="blk cat" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지"
+      return `<div class="blk cat${h < 40 ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지"
         style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + 4px);width:calc(${w}% - 8px)">
         <b>${esc(e.title)}</b>${h > 34 ? `<small>${e.start} – ${e.end}</small>` : ''}<span class="rz" aria-hidden="true"></span></div>`;
     }).join('');
@@ -362,10 +362,17 @@ window.A = (function () {
         if (!drag.active) return;
       }
       e.preventDefault();
-      const sn = snap(), dm = Math.round(dy / PX / sn) * sn;
+      // 끌기 단위로 맞추기: 옮길 때는 시작 시각을 단위 눈금(예: :00 · :30)에, 길이를 바꿀 때는 '길이'를 단위의 배수로.
+      // 이전엔 원래 끝 시각에 단위를 더해서, 한 번 15분으로 틀어지면 45 · 75분처럼 어긋난 채로만 늘어났어요.
+      const sn = snap(), minDur = Math.max(sn, 15), dmin = dy / PX, dur0 = drag.e0 - drag.s0;
       let ns = drag.s0, ne = drag.e0;
-      if (drag.mode === 'move') { ns = drag.s0 + dm; ne = drag.e0 + dm; if (ns < 0) { ne -= ns; ns = 0; } if (ne > 1440) { ns -= ne - 1440; ne = 1440; } }
-      else { ne = Math.max(drag.s0 + Math.min(sn, 15), drag.e0 + dm); ne = Math.min(1440, ne); }
+      if (drag.mode === 'move') {
+        ns = Math.round((drag.s0 + dmin) / sn) * sn; ne = ns + dur0;
+        if (ns < 0) { ne -= ns; ns = 0; } if (ne > 1440) { ns -= ne - 1440; ne = 1440; }
+      } else {
+        const dur = Math.max(minDur, Math.round((dur0 + dmin) / sn) * sn);
+        ne = Math.min(1440, drag.s0 + dur);
+      }
       drag.ns = ns; drag.ne = ne;
       drag.blk.style.top = (ns - a) * PX + 'px';
       drag.blk.style.height = Math.max(22, (ne - ns) * PX - 2) + 'px';
@@ -580,7 +587,11 @@ window.A = (function () {
           <div class="kcard"><div class="stack-sm"><span class="lbl">이날 요약</span>
             <div class="sum"><span class="big num" style="border:0;padding:0">${stt.rate == null ? '–' : stt.rate}<u>%</u></span><span>일정<b>${stt.count}</b></span><span>계획<b>${fmtH(stt.planned)}h</b></span></div>
             <div class="hbars" style="margin-top:8px">${catBars(stt.cat, stt.planned)}</div></div></div>
-          <div class="kcard soft stack-sm"><span class="lbl">이 시간표를 저장하기</span><p class="muted">지금 시간표를 새 프리셋으로 남겨 두고 다른 날에 그대로 적용할 수 있어요.</p><button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">프리셋으로 저장</button></div>
+          <div class="kcard soft stack-sm"><span class="lbl">프리셋 고치기</span>${preset
+            ? `<p class="muted">이날은 '${esc(preset.name)}' 프리셋이에요. 시간표를 끌어서 다듬은 뒤 덮어쓰면 다음부터 그대로 채워져요.</p>
+              <div class="row"><button class="btn btn--tint btn--sm" data-act="preset-overwrite" data-date="${date}" data-id="${preset.id}">지금 시간표로 덮어쓰기</button><button class="btn btn--line btn--sm" data-act="preset-edit" data-id="${preset.id}">항목 편집</button></div>`
+            : `<p class="muted">지금 시간표를 프리셋으로 남겨 두고 다른 날에 그대로 적용할 수 있어요.</p>`}
+            <div class="row"><button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">새 프리셋으로 저장</button><a class="btn btn--line btn--sm" href="#prefs" style="text-decoration:none">프리셋 관리</a></div></div>
           ${date >= T ? '' : `<div class="kcard soft stack-sm"><span class="lbl">지난 날</span><p class="muted">지난 날의 완료 체크와 실제 소요 시간도 고칠 수 있어요. 리포트에 바로 반영돼요.</p></div>`}
         </aside>
       </div></div>`;
@@ -845,6 +856,16 @@ window.A = (function () {
     'cal-pick': el => { CAL[ui.calKind].set(el.dataset.d); closeSheet(); render(); },
     'cal-today': () => { CAL[ui.calKind].set(D.today()); closeSheet(); render(); },
     'pl-mode': el => { ui.plannerMode = el.dataset.m; render(); },
+    'preset-overwrite': el => {
+      const d = D.getDay(el.dataset.date), p = st().presets.find(x => x.id === el.dataset.id);
+      if (!p) return;
+      const evs = d.events.filter(e => !e.src || e.src.t === 'preset' || e.src.t === 'manual');
+      confirmBox('프리셋 덮어쓰기', `'${p.name}' 프리셋을 지금 시간표(${evs.length}개 일정)로 바꿔요. 프로젝트 · 반복 일정은 빼고 저장해요.`, '덮어쓰기', () => {
+        const before = snapshot();
+        commit(s => { const q = s.presets.find(x => x.id === p.id); if (q) q.blocks = evs.map(e => ({ start: e.start, end: e.end, title: e.title, cat: e.cat, pri: e.pri, fixed: e.fixed })); });
+        toast(`'${p.name}' 프리셋을 고쳤어요`, () => restore(before));
+      });
+    },
     'preset-from-day': el => {
       const d = D.getDay(el.dataset.date);
       openSheet(`${sheetHead('프리셋으로 저장', d.events.length + '개 일정')}<form class="form" id="pf"><div class="fld"><label for="pf-n">프리셋 이름</label><input class="inp" id="pf-n" required placeholder="예: 투자 심사 집중일" data-af></div>
