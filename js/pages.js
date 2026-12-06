@@ -628,9 +628,9 @@
     return `${pre}${keys.length}개 중 <b class="num">${n}</b>개 적음 · ${saved ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`;
   }
   // AI 오늘의 질문 (ai.js 가 아침 브리핑과 함께 만든 탭마다 3개): 매일 질문 위에 작은 묶음으로. 같은 카드 · 같은 저장(day.journal[k]) · 질문 문구는 day.aiQs 에 함께 남음
-  function jAiBlock(list, j) {
+  function jAiBlock(list, j, date, tab) {
     if (!list.length) return '';
-    return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span></p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+    return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
   }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
@@ -646,7 +646,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jAiBlock(aq.filter(x => x.tab === t.id), j)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
@@ -681,6 +681,7 @@
     $$('[data-journal] .jpane').forEach(p => { p.hidden = p.dataset.pane !== id; });
     $$(`[data-journal] .jpane[data-pane="${id}"] .jq.open .jq-ta`).forEach(jGrow);
   }
+  A.jFlush = () => jFlush();
   function jFlush() {   // 기다리는 저장을 바로 (카드 접기 · 받아쓰기 끝 · 앱 닫기)
     clearTimeout(jTimer); jTimer = null;
     if (!jDirty) return;

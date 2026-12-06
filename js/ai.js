@@ -201,23 +201,24 @@
     }
   }
   const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
-  async function callClaude(key, model, sys, input, noFb) {
+  async function callClaude(key, model, sys, input, noFb, o = {}) {
+    const schema = o.schema || SCHEMA, effort = o.effort || 'medium', maxT = o.max || 16000;
     const headers = way => Object.assign({ 'content-type': 'application/json' }, claudeHeaders(key, cfg(), way), !noFb && FALLBACK_OK.test(model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {});
-    const body = { model, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } } };
+    const body = { model, max_tokens: maxT, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort, format: { type: 'json_schema', schema } } };
     // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
     if (!noFb && FALLBACK_OK.test(model)) body.fallbacks = 'default';
     let j;
     try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body)); }
-    catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true); throw e; }
+    catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true, o); throw e; }
     if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
     if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     return { text, model: j.model || model, usage: { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 } };
   }
-  async function callGPT(key, model, sys, input) {
+  async function callGPT(key, model, sys, input, o = {}) {
     const j = await post('https://api.openai.com/v1/responses', { 'content-type': 'application/json', authorization: 'Bearer ' + key }, {
-      model, input: [{ role: 'system', content: sys }, { role: 'user', content: input }], max_output_tokens: 16000,
-      text: { format: { type: 'json_schema', name: 'briefing', schema: SCHEMA, strict: true } }
+      model, input: [{ role: 'system', content: sys }, { role: 'user', content: input }], max_output_tokens: o.max || 16000,
+      text: { format: { type: 'json_schema', name: o.name || 'briefing', schema: o.schema || SCHEMA, strict: true } }
     });
     if (j.status === 'incomplete') throw new AiErr('답이 중간에 끊겼어요. 다시 해 주세요.');
     const msg = (j.output || []).find(o => o.type === 'message'), part = msg && (msg.content || []).find(c => c.type === 'output_text' || c.type === 'refusal');
@@ -257,6 +258,70 @@
       render();
     }
   }
+  /* ---------- 회고 '오늘의 질문' 다시 만들기 (탭 하나 · 3개) ----------
+     · 그 탭에서 답을 적은 질문은 문구 · 답 그대로 두고, 답이 없는 질문만 새로 바꿔요 (다 적었으면 부르지 않음)
+     · 질문만 받는 작은 요청(effort low) → 브리핑보다 훨씬 적게 들어요. 누르는 동안 버튼은 잠기고, 같은 탭 3번째부터는 한 번 물어봐요 */
+  const TABL = { faith: '신앙', insight: '인사이트', spouse: '배우자' };
+  const QSCHEMA = { type: 'object', additionalProperties: false, required: ['questions'], properties: { questions: { type: 'array', description: '새 질문 정확히 요청한 개수만큼', items: { type: 'string', description: '질문 한 문장 (40자 안팎, 물음표로 끝남)' } } } };
+  const QSYS = (tab, n) => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 기록을 읽고 오늘 밤 회고에서 답할 '${TABL[tab]}' 질문 ${n}개를 새로 만들어 주세요.
+- '회고 기준'(이 사람이 매일 쓰는 회고 질문) 중 [${TABL[tab]}] 질문의 결을 따르되, 매일 쓰는 질문과 겹치지 않게.
+- 최근 기록의 구체적인 장면 · 다짐 · 놓친 부분을 짚어서 오늘만 할 수 있는 질문으로. 기록에 없는 사실은 지어내지 마세요.
+- '이미 있는 질문'과 '마음에 들지 않은 질문'과는 다른 각도로. 비슷한 말 바꾸기는 안 돼요.
+- 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.`;
+  const qBusy = {};
+  const tabQs = (d, tab) => (d && Array.isArray(d.aiQs) ? d.aiQs : []).filter(x => x.tab === tab);
+  const ansd = (d, k) => !!String((d && d.journal || {})[k] || '').trim();
+  function paintRegen() {
+    document.querySelectorAll('[data-act="ai-q-regen"]').forEach(b => {
+      const on = !!qBusy[b.dataset.tab]; b.classList.toggle('is-busy', on); b.disabled = on || Object.keys(qBusy).some(t => qBusy[t]);
+      b.setAttribute('aria-label', on ? '질문을 새로 만드는 중' : `${TABL[b.dataset.tab]} 오늘의 질문 다시 만들기`);
+    });
+  }
+  // 회고 화면에서 쓰는 작은 아이콘 버튼 (오늘 · AI 켜짐일 때만)
+  A.aiQBtn = function (date, tab) {
+    if (date !== D.today() || !cfg().on) return '';
+    const on = !!qBusy[tab];
+    return `<button type="button" class="jq-regen${on ? ' is-busy' : ''}" data-act="ai-q-regen" data-tab="${tab}" aria-label="${on ? '질문을 새로 만드는 중' : TABL[tab] + ' 오늘의 질문 다시 만들기'}"${Object.keys(qBusy).some(t => qBusy[t]) ? ' disabled' : ''}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M12.4 1.6v3h-3"/></svg></button>`;
+  };
+  async function regenQs(tab, force) {
+    const c = cfg(), key = getKey(c.provider), T = D.today();
+    if (!TABL[tab] || qBusy[tab] || Object.keys(qBusy).some(t => qBusy[t])) return;
+    if (!c.on) return askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 다시 만들 수 있어요');
+    const d0 = st().days[T], cur = tabQs(d0, tab), keep = cur.filter(x => ansd(d0, x.k)), n = 3 - keep.length;
+    if (n <= 0) return toast('세 질문 모두 답을 적어서 바꾸지 않았어요');
+    const cnt = (d0 && d0.aiQn && d0.aiQn[tab]) || 0;
+    if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
+    A.jFlush && A.jFlush();
+    qBusy[tab] = true; paintRegen();
+    try {
+      const old = cur.filter(x => !ansd(d0, x.k)).map(x => x.q), seen = [].concat(old, (d0 && d0.aiQsOld || []).filter(x => x.tab === tab).map(x => x.q));
+      const input = buildInput(T, modeOf(D.nowMin())) + (keep.length ? '\n\n## 이미 있는 질문 (답을 적어서 그대로 둠)\n' + keep.map(x => '- ' + x.q).join('\n') : '') + (seen.length ? '\n\n## 마음에 들지 않은 질문 (이것과 다르게)\n' + seen.slice(-9).map(x => '- ' + x).join('\n') : '') + `\n\n새 [${TABL[tab]}] 질문 ${n}개를 주세요.`;
+      const opt = { schema: QSCHEMA, effort: 'low', max: 4000, name: 'questions' };
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), QSYS(tab, n), input, opt) : await callClaude(key, modelOf(c), QSYS(tab, n), input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const fresh = (Array.isArray(o.questions) ? o.questions : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, n);
+      if (!fresh.length) throw new AiErr('새 질문을 받지 못했어요. 다시 해 주세요.');
+      delete qBusy[tab];
+      commit(() => {
+        const d = D.getDay(T), all = Array.isArray(d.aiQs) ? d.aiQs : [], now = Date.now();
+        const nowKeep = all.filter(x => x.tab === tab && ansd(d, x.k)), drop = all.filter(x => x.tab === tab && !ansd(d, x.k));
+        // 키는 겹치지 않게 그 탭의 가장 큰 번호 다음부터 (예전 질문에 적었다 지운 답이 새 질문에 붙지 않게)
+        let mx = all.concat(d.aiQsOld || []).filter(x => x.tab === tab).reduce((m, x) => Math.max(m, +String(x.k).split('-').pop() || 0), 0);
+        const add = fresh.map(q => ({ k: `ai-${tab}-${++mx}`, q, tab, at: now }));
+        d.aiQsOld = (d.aiQsOld || []).concat(drop.map(x => ({ k: x.k, q: x.q, tab }))).slice(-30);
+        d.aiQs = ['faith', 'insight', 'spouse'].flatMap(t => t === tab ? nowKeep.concat(add) : all.filter(x => x.tab === t));
+        d.aiQn = Object.assign({}, d.aiQn, { [tab]: cnt + 1 });
+      });
+      toast(`${TABL[tab]} 질문을 새로 만들었어요`);
+    } catch (e) {
+      delete qBusy[tab]; paintRegen();
+      toast(e instanceof AiErr ? e.message : '새 질문을 만들지 못했어요. 잠시 뒤 다시 해 주세요.');
+      if (!(e instanceof AiErr)) console.warn('AI 질문', e);
+    }
+  }
+
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
     if (T !== D.today() || AI.busy || document.hidden) return;
@@ -368,6 +433,7 @@
     'ai-open': el => openBrief(el.dataset.date || D.today()),
     'ai-run': () => makeBrief(true),
     'ai-rerun': () => { closeSheet(); makeBrief(true); },
+    'ai-q-regen': el => regenQs(el.dataset.tab),
     'ai-prefs': () => openPrefs(),
     'ai-on': () => { if (cfg().on) { setCfg({ on: false }); toast('AI 브리핑을 껐어요. 이제 아무것도 보내지 않아요'); } else askOn(); },
     'ai-auto': () => setCfg({ auto: !cfg().auto }),

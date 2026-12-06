@@ -802,3 +802,13 @@ button.ai-main:active{opacity:.72}
 .jq-ailbl span{font:500 var(--fs-caption) var(--font-num);color:var(--color-text-off)}
 .jq-ailbl .ai-ico{width:var(--dd-ai-ico);height:var(--dd-ai-ico);fill:var(--color-accent)}
 .jq-ailbl.jq-daily{margin-top:var(--space-3);color:var(--color-text-4)}
+/* 오늘의 질문 다시 만들기 (v46): 묶음 이름 줄 오른쪽 끝 작은 아이콘. 누르는 범위는 넓게, 보이는 건 작게 · 만드는 동안 천천히 돎 */
+.jq-regen{position:relative;flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:auto;padding:0;border:1px solid var(--dd-jq-line);border-radius:var(--dd-r-s);background:var(--color-bg);color:var(--color-text-3);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-regen::after{content:'';position:absolute;inset:-10px}
+.jq-regen svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.jq-regen:active{transform:scale(var(--press-scale))}
+.jq-regen:disabled{cursor:default;opacity:.45}
+.jq-regen.is-busy{opacity:1;color:var(--color-accent)}
+.jq-regen.is-busy svg{animation:jq-spin .9s linear infinite}
+@keyframes jq-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.jq-regen.is-busy svg{animation-duration:2.4s}}
