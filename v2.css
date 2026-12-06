@@ -902,3 +902,6 @@ button.ai-main:active{opacity:.72}
 .jq-tabai-card .ai-ico{width:12px;height:12px;fill:var(--color-accent)}
 @keyframes ai-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.jq-tabai-go.is-busy .ai-ico{animation:none}}
+/* 인사이트 복사 (v54): 시트 바닥 왼쪽 작은 정사각 아이콘 */
+.sheet .sh-foot>.ai-copy{flex:0 0 52px;width:52px;min-width:0;padding:0;display:inline-grid;place-items:center;color:var(--color-text-3)}
+.ai-copy .ico24{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:miter}

@@ -919,7 +919,7 @@ ${KO_STYLE}`;
         ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
@@ -960,6 +960,32 @@ ${KO_STYLE}`;
   const LBL = { morning: ['어제 돌아보기', '오늘 제안'], day: ['돌아보기', '남은 오늘 제안'], evening: ['오늘 돌아보기', '내일 제안'] };
   const paras = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
   const secH = (en, ko) => `<h5 class="ai-h"><span class="ai-en">${en}</span>${ko}</h5>`;
+  /* ---------- 인사이트 복사 (v54): 시트 아래 작은 복사 아이콘 → 전체 글을 그대로 붙여 넣기 좋은 글로 ---------- */
+  const COPY_ICO = '<svg class="ico24" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
+  const copyBtn = (k, date, tab) => `<button type="button" class="btn btn--line ai-copy" data-act="ai-copy" data-k="${k}" data-date="${date}"${tab ? ` data-tab="${tab}"` : ''} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button>`;
+  const txtSec = (h, body) => body ? `[${h}]\n${body}` : '';
+  function insightText(k, date, tab) {
+    const d = st().days[date]; if (!d) return '';
+    const head = (t, at) => `${t} · ${dateLabel(date)}${at ? ' · ' + hm(at) : ''}`;
+    if (k === 'tab') {
+      const x = d.tabIns && d.tabIns[tab]; if (!x) return '';
+      const qh = tab === 'faith' ? '더 깊이 생각해 볼 질문' : '생각해 볼 질문';
+      return [head(`${TABN[tab].ko} 회고 AI 인사이트`, x.at), txtSec('핵심 통찰', x.core), ...x.sections.map(s0 => txtSec(s0.h, s0.body)),
+        x.ref ? txtSec('함께 묵상할 말씀', x.ref + (x.refNote ? '\n' + x.refNote : '')) : '', txtSec(qh, x.ask.map(q => '- ' + q).join('\n')), x.basis].filter(Boolean).join('\n\n');
+    }
+    const b = d.brief; if (!b) return '';
+    if (b.v !== 2) { const L = LBL[b.mode] || LBL.morning, li = a => (a || []).map(x => '- ' + x).join('\n');
+      return [head('AI 브리핑', b.at), b.headline, txtSec(L[0], b.review), txtSec('눈에 띄는 흐름', li(b.flow)), txtSec('놓치고 있는 것', li(b.missed)), txtSec(L[1], li(b.suggest))].filter(Boolean).join('\n\n'); }
+    const bi = b.bible, li = a => (a || []).map(x => '- ' + x).join('\n');
+    return [head('AI 인사이트', b.at), txtSec('오늘의 핵심 통찰', b.insight),
+      txtSec('깊이 있는 분석', (b.deep || []).map((x, i) => [`${(b.deep.length > 1 ? (i + 1) + '. ' : '')}${x.title}`, x.body, x.other ? '(다른 가능성) ' + x.other : ''].filter(Boolean).join('\n')).join('\n\n')),
+      bi ? txtSec('말씀 안에서의 성찰', [bi.title, bi.body, bi.ref ? '함께 묵상할 말씀: ' + bi.ref + (bi.refNote ? ' · ' + bi.refNote : '') : ''].filter(Boolean).join('\n')) : '',
+      txtSec('생각해 볼 질문', li(b.ask)), txtSec('실제적인 적용', li(b.practical)), txtSec('일정 메모', li(b.schedule)), b.basis].filter(Boolean).join('\n\n');
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
+    try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  }
   function openInsight(T, b) {
     const isT = T === D.today();
     const deep = (b.deep || []).map(x => `<article class="ai-deep">${x.title ? `<h6>${esc(x.title)}</h6>` : ''}<div class="ai-p">${paras(x.body)}</div>${x.other ? `<p class="ai-other"><span>다른 가능성</span>${esc(x.other)}</p>` : ''}</article>`).join('');
@@ -977,7 +1003,7 @@ ${KO_STYLE}`;
         ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
   function openBrief(T) {
     const d = st().days[T], b = d && d.brief; if (!b) return;
@@ -991,7 +1017,7 @@ ${KO_STYLE}`;
         ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 시트 아래 금액 줄: 이번 분석 · 남은 잔액(추정). 잔액을 안 적었으면 적는 곳으로
@@ -1084,6 +1110,7 @@ ${KO_STYLE}`;
     'ai-prov': el => { if (el.dataset.v !== cfg().provider) { AI.check = null; setCfg({ provider: el.dataset.v, model: '' }); } },
     'ai-key-del': () => { const c = cfg(); confirmBox('키 지우기', `이 기기에 저장한 ${PROV[c.provider].label} 키를 지워요. 콘솔의 키는 그대로예요.`, '지우기', () => { setKey(c.provider, ''); AI.check = null; paintKey(); toast('키를 지웠어요'); }, true); },
     'ai-check': () => checkKey(),
+    'ai-copy': async el => { const t = insightText(el.dataset.k, el.dataset.date, el.dataset.tab); if (!t) return; toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-ask-copy': async () => { try { await navigator.clipboard.writeText(ABOUT_ASK); toast('질문을 복사했어요. ChatGPT에 붙여 넣어 보세요'); } catch (e) { toast('복사하지 못했어요'); } }
   });
   A.changes['ai-key-in'] = el => { if (el.value.trim()) saveKey(el.value); };
