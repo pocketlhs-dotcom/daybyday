@@ -191,7 +191,13 @@
       if (e.status !== 401) throw e;
       const other = first === 'x' ? 'b' : 'x';
       try { const r = await run(other); setAuthWay(other); return r; }
-      catch (e2) { if (e2.status === 401) throw new AiErr('키를 받아 주지 않았어요. 콘솔 → API keys 에서 이 키가 켜져 있는지(Active) 확인하고, 안 되면 새 키를 만들어 넣어 주세요. (401 · ' + String(e2.raw || e.raw || '').slice(0, 80) + ')'); throw e2; }
+      catch (e2) {
+        if (e2.status !== 401) throw e2;
+        // 두 방식 모두 401 = 서버가 이 키 자체를 받지 않음. 두 시도의 원문과 보낸 키의 모양(앞 · 끝 · 길이)을 그대로 보여 줘서 콘솔의 키와 비교할 수 있게
+        const k = getKey(cfg().provider), nm = w => w === 'x' ? 'x-api-key' : 'Bearer';
+        const det = [[first, e], [other, e2]].map(([w, er]) => `${nm(w)} ${er.status} · ${String(er.raw || '').slice(0, 70) || '설명 없음'}`).join(' / ');
+        throw new AiErr(`Anthropic 서버가 이 키를 받지 않았어요. 보낸 키: ${k.slice(0, 11)}…${k.slice(-4)} · ${k.length}자. 콘솔 API keys 목록에서 이 키가 Active 인지 보고, 안 되면 새 키를 만들어 처음부터 끝까지 복사해 넣어 주세요. (${det})`);
+      }
     }
   }
   const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
