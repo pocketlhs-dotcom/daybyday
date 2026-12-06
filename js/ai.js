@@ -350,7 +350,7 @@
   }
   async function callGPT(key, model, sys, input, o = {}) {
     const j = await post('https://api.openai.com/v1/responses', { 'content-type': 'application/json', authorization: 'Bearer ' + key }, {
-      model, input: [{ role: 'system', content: sys }, { role: 'user', content: input }], max_output_tokens: o.max || 16000,
+      model, input: [{ role: 'system', content: sys }, { role: 'user', content: Array.isArray(input) ? input.map(b => b.type === 'image' ? { type: 'input_image', image_url: `data:${b.source.media_type};base64,${b.source.data}` } : { type: 'input_text', text: b.text }) : input }], max_output_tokens: o.max || 16000,
       text: { format: { type: 'json_schema', name: o.name || 'briefing', schema: o.schema || SCHEMA, strict: true } }
     });
     if (j.status === 'incomplete') throw new AiErr('답이 중간에 끊겼어요. 다시 해 주세요.');
@@ -489,20 +489,50 @@
 - when: 마감이 오늘이거나 오늘 해야 다음이 풀리는 일 → today, 이번 주 안 → soon, 그 밖 → later.
 - cat: 신앙 faith · 업무 work · 사업 · 디벨롭 biz · 공부 · 성장 growth · 가정 family · 건강 health · 휴식 rest · 생활 · 잡무 life.
 - 오늘 계획과 겹치는 일은 이름을 맞춰 주고 메모에 '오늘 일정에 있음'이라고 적어요. 한국어로, 지어내지 마세요. 해야 할 일이 없으면 tasks 를 비워요.`;
-  const TP = { busy: false, res: null, day: 'today', pick: {}, min: {} };
+  const TP = { busy: false, res: null, day: 'today', pick: {}, min: {}, img: null };
+  const IMG_ICO = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 16l5-4.5 4 3.5 3-2.5 5 4"/><path d="M15.5 9.5h.01"/></svg>';
+  // 사진을 긴 변 1600px JPEG 로 줄여 보내요 (토큰 · 시간 절약). 원본은 어디에도 저장하지 않음
+  function loadImg(blob) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(blob), im = new Image();
+      im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url); const du = cv.toDataURL('image/jpeg', 0.86); res({ url: du, data: du.split(',')[1], type: 'image/jpeg', w, h }); };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      im.src = url;
+    });
+  }
+  /* ---------- 일정 캡처 → 일정 등록 (v50) ----------
+     다른 도구의 일정 화면을 캡처해 넣으면 AI가 날짜 · 시작 · 끝 · 제목을 읽어 목록으로 보여 줘요.
+     고른 것만 그 날짜 · 시간 그대로 넣어요. 겹치는 시간표 블록(프리셋 · 반복으로 깔린 것, 안 끝낸 것)은 겹치는 만큼 줄이거나 비우고,
+     직접 넣은 일정과 겹치면 그 항목은 처음에 고르지 않은 채로 '겹침'을 보여 줘요. 되돌리기 있음 */
+  const SSCHEMA = {
+    type: 'object', additionalProperties: false, required: ['items', 'note'],
+    properties: {
+      note: STR('읽으면서 확실하지 않았던 점 한 문장 (없으면 빈 글)'),
+      items: { type: 'array', description: '사진에 보이는 일정 전부, 날짜 · 시간 순', items: { type: 'object', additionalProperties: false, required: ['date', 'start', 'end', 'title', 'cat', 'memo'], properties: {
+        date: STR('YYYY-MM-DD'), start: STR('HH:MM (24시간)'), end: STR('HH:MM (24시간, 없으면 시작 + 1시간)'),
+        title: STR('일정 이름 (사진의 이름 그대로, 회사 · 사람 이름은 정확히. 앞의 [내방] 같은 꼬리표는 이름 뒤에 괄호로)'),
+        cat: { type: 'string', enum: CATS }, memo: STR('장소 · 종류 같은 짧은 메모 (없으면 빈 글)') } } }
+    }
+  };
+  const SSYS = `일정 화면 캡처를 읽어 일정 목록으로 바꿔 주세요.
+- 보이는 날짜 머리글 아래의 시간 · 제목을 모두 읽어요. 날짜에 연도가 없으면 '지금' 기준으로 가장 가까운 앞날로 정해요. 요일 · D-DAY 표시는 날짜 확인용이에요.
+- 시간은 24시간 HH:MM. 오전 · 오후 표시를 지켜요. 끝 시간이 없으면 시작 + 1시간.
+- 제목은 사진의 글자 그대로(회사 · 사람 이름 철자 정확히). [내방] [외근] 같은 꼬리표는 '제이드비젼 (내방)'처럼 뒤에 괄호로.
+- cat: 미팅 · 업무는 work, 사업 · 디벨롭은 biz, 교회 · 예배는 faith, 가족은 family, 운동은 health, 그 밖은 life. 사용자가 덧붙인 말이 있으면 따라요.
+- 잘린 줄이나 흐려서 확실하지 않은 글자는 지어내지 말고 note 에 적어요. 일정이 아닌 글(광고 · 메뉴)은 빼요.`;
   const PASTE_ICO = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></svg>';
   // 오늘 화면 카드 밑 한 줄 (AI 켜짐 · 오늘일 때만)
   A.aiPasteRow = function (T) {
     if (T !== D.today() || !cfg().on) return '';
     const last = st().days[T] && st().days[T].aiPaste;
-    return `<div class="ai-paste"><button type="button" class="ai-paste-go" data-act="tp-open">${PASTE_ICO}<span>대화 붙여 넣고 할 일 정리</span></button>${last && last.tasks && last.tasks.length ? `<button type="button" class="ai-paste-last" data-act="tp-last">최근 ${last.tasks.length}개</button>` : ''}</div>`;
+    return `<div class="ai-paste"><button type="button" class="ai-paste-go" data-act="tp-open">${PASTE_ICO}<span>대화 · 일정 캡처 넣고 정리</span></button>${last && (last.tasks || last.items || []).length ? `<button type="button" class="ai-paste-last" data-act="tp-last">최근 ${(last.tasks || last.items).length}개</button>` : ''}</div>`;
   };
   const tpFoot = (a, b) => `<div class="sh-foot">${a}${b}</div>`;
   function tpInput(prev) {
-    return `<div class="sh-head"><div><div class="dp-ttl"><h4>대화 붙여 넣기</h4><button type="button" class="dp-clip" data-tp="clip" aria-label="복사해 둔 글을 아래 칸에 붙여 넣기" title="복사해 둔 글 붙여 넣기">${PASTE_ICO}</button></div><p class="muted" style="margin-top:2px">아이콘을 누르면 복사해 둔 대화가 아래에 들어가요</p></div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
-      <div class="tp-body"><textarea class="inp tp-t" id="tp-t" rows="9" placeholder="ChatGPT와 나눈 대화, 받은 카톡 · 메일을 그대로 붙여 넣어 주세요. 해야 할 일과 걸릴 시간을 정리해 드려요.">${esc(prev || '')}</textarea>
-      <p class="muted tp-note">붙여 넣은 글은 정리에만 쓰고 앱에 저장하지 않아요.</p></div>
-      ${tpFoot('<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>', `<button type="button" class="btn btn--primary" data-tp="run"${prev && prev.trim() ? '' : ' disabled'}>${TP.busy ? '정리하는 중…' : '할 일 정리'}</button>`)}`;
+    return `<div class="sh-head"><div><div class="dp-ttl"><h4>대화 · 캡처 넣기</h4><button type="button" class="dp-clip" data-tp="clip" aria-label="복사해 둔 글이나 캡처를 붙여 넣기" title="복사해 둔 글 · 캡처 붙여 넣기">${PASTE_ICO}</button><button type="button" class="dp-clip tp-imgbtn" data-tp="pickimg" aria-label="일정 캡처 사진 고르기" title="일정 캡처 사진 고르기">${IMG_ICO}</button><input type="file" accept="image/*" id="tp-file" hidden></div><p class="muted" style="margin-top:2px">대화는 붙여 넣기, 일정 캡처는 사진 아이콘으로 넣어요</p></div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
+      <div class="tp-body">${TP.img ? `<div class="tp-img"><img src="${TP.img.url}" alt="넣은 일정 캡처"><div><b>일정 캡처</b><span class="muted">날짜 · 시간 · 제목을 읽어 일정으로 넣어요</span></div><button type="button" class="ibtn" data-tp="noimg" aria-label="캡처 빼기">${ICON.close}</button></div>` : ''}<textarea class="inp tp-t" id="tp-t" rows="${TP.img ? 3 : 9}" placeholder="${TP.img ? '덧붙일 말이 있으면 적어 주세요 (예: 모두 영업 미팅, 장소는 회사)' : 'ChatGPT와 나눈 대화, 받은 카톡 · 메일을 그대로 붙여 넣어 주세요. 해야 할 일과 걸릴 시간을 정리해 드려요.'}">${esc(prev || '')}</textarea>
+      <p class="muted tp-note">붙여 넣은 글과 사진은 정리에만 쓰고 앱에 저장하지 않아요.</p></div>
+      ${tpFoot('<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>', `<button type="button" class="btn btn--primary" data-tp="run"${TP.img || (prev && prev.trim()) ? '' : ' disabled'}>${TP.busy ? '읽는 중…' : TP.img ? '일정 읽기' : '할 일 정리'}</button>`)}`;
   }
   const MINS = [15, 30, 45, 60, 90, 120, 180, 240];
   function tpResult(r) {
@@ -549,7 +579,8 @@
   }
   async function tpRun(el) {
     const c = cfg(), key = getKey(c.provider), t = $('#tp-t', el), text = String(t && t.value || '').trim();
-    if (!text || TP.busy) return;
+    if ((!text && !TP.img) || TP.busy) return;
+    if (TP.img) return tpRunImg(el, text);
     if (!c.on) return askOn();
     if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
     if (navigator.onLine === false) return toast('인터넷에 연결되면 정리할 수 있어요');
@@ -571,8 +602,81 @@
       if (!(e instanceof AiErr)) console.warn('AI 할 일', e);
     }
   }
+  async function tpRunImg(el, text) {
+    const c = cfg(), key = getKey(c.provider);
+    if (!c.on) return askOn();
+    if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 읽을 수 있어요');
+    TP.busy = true; const btn = $('[data-tp=run]', el); if (btn) { btn.disabled = true; btn.textContent = '읽는 중…'; }
+    try {
+      const T = D.today();
+      const input = [{ type: 'image', source: { type: 'base64', media_type: TP.img.type, data: TP.img.data } }, { type: 'text', text: `지금: ${T} (${wd(T)}) ${D.fromMin(D.nowMin())}${text ? '\n사용자가 덧붙인 말: ' + cut(text, 1000) : ''}\n이 캡처의 일정을 읽어 주세요.` }];
+      const opt = { schema: SSCHEMA, effort: 'low', max: 6000, name: 'schedule' };
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), SSYS, input, opt) : await callClaude(key, modelOf(c), SSYS, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const hm2 = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m && +m[1] < 25 && +m[2] < 60 ? D.pad(+m[1] % 24) + ':' + m[2] : ''; };
+      const items = (Array.isArray(o.items) ? o.items : []).map(x => { const st0 = hm2(x && x.start); let en = hm2(x && x.end); if (st0 && (!en || D.toMin(en) <= D.toMin(st0))) en = D.fromMin(Math.min(1439, D.toMin(st0) + 60)); return { date: /^\d{4}-\d{2}-\d{2}$/.test(x && x.date) ? x.date : '', start: st0, end: en, title: cut(String(x && x.title || ''), 60), cat: CATS.includes(x && x.cat) ? x.cat : 'work', memo: cut(String(x && x.memo || ''), 80) }; }).filter(x => x.date && x.start && x.title).slice(0, 30);
+      const res = { kind: 'sched', at: Date.now(), note: cut(String(o.note || ''), 140), items, usd: null };
+      commit(() => { const d = D.getDay(T); res.usd = logCost(d, r, 'sched'); if (res.usd != null) res.usd = Math.round(res.usd * 1e6) / 1e6; d.aiPaste = res; }, { render: false });
+      render(); TP.busy = false; TP.img = null; tpShow(res, true);
+    } catch (e) {
+      TP.busy = false; if (btn) { btn.disabled = false; btn.textContent = '일정 읽기'; }
+      toast(e instanceof AiErr ? e.message : '캡처를 읽지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(e instanceof AiErr)) console.warn('AI 캡처', e);
+    }
+  }
+  // 그 날짜에서 겹치는 기존 일정: 줄이거나 비울 수 있는 시간표 블록(soft) / 그대로 둘 일정(hard)
+  const softEv = e => e.src && (e.src.t === 'preset' || e.src.t === 'recurring') && !e.done;   // 시간표에서 자동으로 깔린 블록 (고정 표시여도 캡처 일정이 우선)
+  function clashes(x) {
+    const d = st().days[x.date]; if (!d) return { soft: [], hard: [] };
+    const a = D.toMin(x.start), b = D.toMin(x.end), ov = d.events.filter(e => D.toMin(e.start) < b && a < D.toMin(e.end) && !(e.src && e.src.t === 'ai-cap' && e.title === x.title && e.start === x.start));
+    const dup = d.events.some(e => e.title === x.title && e.start === x.start);
+    return { soft: ov.filter(softEv), hard: ov.filter(e => !softEv(e)), dup };
+  }
+  function tpSched(r) {
+    const n = r.items.filter((x, i) => TP.pick[i]).length;
+    const byDate = {}; r.items.forEach((x, i) => (byDate[x.date] = byDate[x.date] || []).push(i));
+    return `${sheetHead('일정 캡처 읽기', `${hm(r.at)}에 읽음 · ${r.items.length}개${r.usd != null ? ' · 약 ' + won(r.usd) : ''}`)}
+      <div class="tp-body">
+        ${r.note ? `<p class="muted tp-warn">${esc(r.note)}</p>` : ''}
+        ${r.items.length ? Object.keys(byDate).sort().map(k => `<section class="tp-date"><h5>${esc(dateLabel(k))}</h5><ul class="tp-list">${byDate[k].map(i => { const x = r.items[i], c = clashes(x);
+          const tag = x.added ? '<i class="tp-when" data-w="added">넣음</i>' : c.dup ? '<i class="tp-when">이미 있음</i>' : c.hard.length ? `<i class="tp-when" data-w="clash">겹침 · ${esc(cut(c.hard[0].title, 14))}</i>` : c.soft.length ? `<i class="tp-when">시간표 블록 ${c.soft.length}개 비움</i>` : '';
+          return `<li class="tp-it" data-on="${!!TP.pick[i]}"><button type="button" class="chk" role="checkbox" aria-checked="${!!TP.pick[i]}" data-tp="pick" data-i="${i}" aria-label="${esc(x.title)} 고르기"></button>
+          <div class="tp-txt"><b>${esc(x.title)}</b><span class="tp-meta">${tag}${x.memo ? `<span>${esc(x.memo)}</span>` : ''}</span></div><span class="tp-time num">${x.start}–${x.end}</span></li>`; }).join('')}</ul></section>`).join('') : '<p class="muted">사진에서 일정을 찾지 못했어요. 날짜와 시간이 보이게 다시 캡처해 주세요.</p>'}
+      </div>
+      ${tpFoot('<button type="button" class="btn btn--line" data-tp="again">다시 넣기</button>', r.items.length ? `<button type="button" class="btn btn--primary" data-tp="addsched"${n ? '' : ' disabled'}>${n ? n + '개 일정에 넣기' : '고른 일정 없음'}</button>` : '<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button>')}`;
+  }
+  function tpAddSched() {
+    const r = TP.res; if (!r) return;
+    const b = snapshot(), idx = r.items.map((x, i) => i).filter(i => TP.pick[i]);
+    let trimmed = 0, removed = 0; const dates = new Set();
+    commit(() => {
+      idx.forEach(i => {
+        const x = r.items[i], d = D.getDay(x.date), a = D.toMin(x.start), z = D.toMin(x.end);
+        // 겹치는 시간표 블록: 다 덮이면 비우고, 한쪽만 겹치면 겹치는 만큼 줄이고, 가운데가 겹치면 긴 쪽을 남겨요
+        d.events = d.events.filter(e => {
+          if (!softEv(e)) return true;
+          const s0 = D.toMin(e.start), e0 = D.toMin(e.end); if (!(s0 < z && a < e0)) return true;
+          const left = a - s0, right = e0 - z;
+          if (left < 15 && right < 15) { removed++; return false; }
+          if (left >= right) { e.end = D.fromMin(a); } else { e.start = D.fromMin(z); }
+          e.est = D.toMin(e.end) - D.toMin(e.start); trimmed++; return true;
+        });
+        d.events.push(D.eventFrom({ title: x.title, start: x.start, end: x.end, cat: x.cat, pri: 1, fixed: true, memo: x.memo }, { t: 'ai-cap' }));
+        D.sortEv(d.events); x.added = true; dates.add(x.date);
+      });
+    });
+    closeSheet();
+    toast(`${dates.size}일에 일정 ${idx.length}개를 넣었어요${trimmed + removed ? ` · 겹치는 시간표 블록 ${trimmed + removed}개 정리` : ''}`, () => restore(b), 7000);
+  }
   // 시트 하나에서 입력 ↔ 결과를 바꿔 그려요 (버튼은 data-tp 로 위임)
   function tpShow(res, fresh) {
+    if (res.kind === 'sched') {
+      if (fresh || TP.res !== res) { TP.res = res; TP.pick = {}; res.items.forEach((x, i) => { const c = clashes(x); TP.pick[i] = !x.added && !c.dup && !c.hard.length; }); }
+      const sh0 = document.querySelector('.app-sheet.tp-sheet');
+      if (sh0) { sh0.innerHTML = tpSched(res); return; }
+      return openSheet(tpSched(res), tpMount);
+    }
     if (fresh || TP.res !== res) { TP.res = res; TP.min = {}; TP.pick = {}; res.tasks.forEach((x, i) => { TP.pick[i] = !x.added && x.when === 'today'; }); if (!res.tasks.some((x, i) => TP.pick[i])) res.tasks.forEach((x, i) => { TP.pick[i] = !x.added && i < 3; }); }
     const sh = document.querySelector('.app-sheet.tp-sheet');
     if (sh) { sh.innerHTML = tpResult(res); return; }
@@ -585,22 +689,31 @@
       const a = b.dataset.tp;
       if (a === 'clip') {
         const t = $('#tp-t', el), ok = $('[data-tp=run]', el), hint = m => { toast(m, null, 5000); t.focus(); };
+        // 복사해 둔 게 캡처(이미지)면 일정 읽기로, 글이면 칸에 넣기
+        if (navigator.clipboard && navigator.clipboard.read) {
+          try { const its = await navigator.clipboard.read(); for (const it of its) { const ty = it.types.find(x => x.startsWith('image/')); if (ty) { TP.img = await loadImg(await it.getType(ty)); el.innerHTML = tpInput(t.value); return; } } } catch (er) { }
+        }
         if (!navigator.clipboard || !navigator.clipboard.readText) return hint('여기서는 바로 붙일 수 없어요. 아래 칸을 길게 눌러 붙여 넣어 주세요');
         let v = ''; try { v = await navigator.clipboard.readText(); } catch (er) { return hint('붙여 넣기가 막혔어요. 아래 칸을 길게 눌러 붙여 넣어 주세요'); }
         if (!String(v || '').trim()) return hint('복사해 둔 글이 없어요. 대화를 복사한 뒤 다시 눌러 주세요');
         t.value = v.replace(/\r\n?/g, '\n'); t.scrollTop = 0; ok.disabled = false;
       }
       if (a === 'run') tpRun(el);
-      if (a === 'again') { el.innerHTML = tpInput(''); }
-      if (a === 'pick') { TP.pick[b.dataset.i] = !TP.pick[b.dataset.i]; el.innerHTML = tpResult(TP.res); }
+      if (a === 'again') { TP.img = null; el.innerHTML = tpInput(''); }
+      if (a === 'pick') { TP.pick[b.dataset.i] = !TP.pick[b.dataset.i]; el.innerHTML = TP.res.kind === 'sched' ? tpSched(TP.res) : tpResult(TP.res); }
+      if (a === 'addsched') tpAddSched();
+      if (a === 'pickimg') $('#tp-file', el).click();
+      if (a === 'noimg') { TP.img = null; const t0 = $('#tp-t', el); el.innerHTML = tpInput(t0 ? t0.value : ''); }
       if (a === 'day') { TP.day = b.dataset.v; el.innerHTML = tpResult(TP.res); }
       if (a === 'add') tpAdd(el);
     });
+    el.addEventListener('change', async e => { if (e.target.id === 'tp-file' && e.target.files && e.target.files[0]) { try { const t0 = $('#tp-t', el); TP.img = await loadImg(e.target.files[0]); el.innerHTML = tpInput(t0 ? t0.value : ''); } catch (er) { toast('사진을 열지 못했어요'); } } });
+    el.addEventListener('paste', async e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); try { const t0 = $('#tp-t', el); TP.img = await loadImg(f); el.innerHTML = tpInput(t0 ? t0.value : ''); } catch (er) { } } });
     el.addEventListener('change', e => { const s = e.target.closest('[data-tp=min]'); if (s) { TP.min[s.dataset.i] = +s.value; el.innerHTML = tpResult(TP.res); } });
     el.addEventListener('input', e => { if (e.target.id === 'tp-t') { const ok = $('[data-tp=run]', el); if (ok && !TP.busy) ok.disabled = !e.target.value.trim(); } });
   }
   function tpOpen() {
-    const c = cfg();
+    const c = cfg(); TP.img = null;
     if (!c.on) return askOn();
     if (!getKey(c.provider)) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
     openSheet(tpInput(''), tpMount);
