@@ -640,3 +640,4 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .hello .away{display:flex;align-items:center;gap:var(--space-2);min-height:22px}
 .hello .away .badge{font-size:var(--fs-micro)}
 .actions.one{grid-template-columns:minmax(0,1fr)}
+.ev-now .ev-hint{font-size:var(--fs-caption)}

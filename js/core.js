@@ -294,7 +294,12 @@ window.A = (function () {
       if (e === cur) {
         const s0 = D.toMin(e.start), e0 = D.toMin(e.end), pct = Math.round((nm - s0) / (e0 - s0) * 100);
         const tm = st().timer;
-        const timerBtn = tm ? `<button class="btn btn--ghost btn--sm" data-act="timer-show">${tm.eventId === e.id ? '집중 중 · ' : ''}타이머 보기</button>` : `<button class="btn btn--line btn--sm" data-act="timer-start" data-id="${e.id}">집중 타이머 50분</button>`;
+        // 권하는 타이머 길이 = 남은 시간을 넘지 않는 가장 긴 단위(90 · 50 · 25분). 25분보다 적게 남으면 남은 만큼.
+        // 10분도 안 남았으면 타이머 대신 마무리(완료 체크)를 권해요. (전엔 남은 시간과 상관없이 늘 50분이었어요)
+        const left = e0 - nm, fm = [90, 50, 25].find(m => m <= left) || left;
+        const timerBtn = tm ? `<button class="btn btn--ghost btn--sm" data-act="timer-show">${tm.eventId === e.id ? '집중 중 · ' : ''}타이머 보기</button>`
+          : left < 10 ? `<button class="btn btn--primary btn--sm" data-act="ev-toggle" data-id="${e.id}" data-date="${T}">마치고 완료</button><span class="muted ev-hint">곧 끝나요</span>`
+          : `<button class="btn btn--line btn--sm" data-act="timer-start" data-id="${e.id}" data-m="${fm}">${fm < 25 ? `남은 ${fm}분 집중` : `집중 타이머 ${fm}분`}</button>`;
         return evRow(e, T, nm, '', { tag: `<span class="ev-tag" data-k="now">지금 · ${fmtDur(e0 - nm)} 남음</span>`, below: `<div class="ev-now"><div class="prog"><i style="--v:${pct}%"></i></div>${e.done ? '' : `<div class="row">${timerBtn}</div>`}</div>` });
       }
       if (e === next) return evRow(e, T, nm, '', { tag: `<span class="ev-tag" data-k="next">다음 · ${fmtDur(D.toMin(e.start) - nm)} 뒤</span>` });
@@ -1158,7 +1163,7 @@ window.A = (function () {
     'close-open': () => openClose(),
     'verse-edit': () => openVerse(),
     'timer-min': el => { ui.timerMin = +el.dataset.m; render(); },
-    'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? 50 : null); },
+    'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? (+el.dataset.m || 50) : null); },
     'timer-pause': () => commit(s => { const t = s.timer; if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now(); }),
     'timer-stop': () => finishTimer(false),
     'timer-show': () => showTimer(),
