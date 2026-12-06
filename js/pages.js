@@ -653,7 +653,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jFreeBlock(t, j)}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jFreeBlock(t, j)}${A.aiTabBtn ? A.aiTabBtn(date, t.id) : ''}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
