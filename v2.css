@@ -104,7 +104,6 @@ textarea.inp:not(.code){min-height:var(--dd-ta-min);line-height:var(--dd-ta-lh)}
 
 /* ---------- 6) 간격 반올림 (규칙 5) · 같은 성격 같은 모양 (규칙 10) ---------- */
 /* Today */
-.nowcard{gap:var(--space-3)}
 .ev{padding:var(--space-2) 0}
 .ev .bd{gap:var(--space-1);padding:var(--space-1) 0}
 .ev .bd b .badge{margin-left:var(--space-1)}
@@ -593,3 +592,13 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 /* 설정 › 받아쓰기 기록 (진단) */
 .srlog-pre{max-height:220px;overflow:auto;margin:var(--space-2) 0;padding:var(--space-2) var(--space-3);border:1px solid var(--dd-jq-line);border-radius:var(--dd-r-xs);background:var(--color-surface);font:500 11px/1.6 var(--font-num);color:var(--color-text-3);white-space:pre-wrap;word-break:break-all}
 .srlog summary .muted{margin-left:6px;font-weight:500}
+
+/* 오늘 일정: 지금 줄을 펼쳐 진행 막대 · 완료 · 집중 타이머를 그 자리에서. 다음 일정엔 표시만 */
+.ev .bd .ev-tag{font:600 var(--fs-micro) var(--font-kr);color:var(--color-text-4)}
+.ev .bd .ev-tag[data-k=now]{color:var(--color-accent-text)}
+.ev-now{grid-column:3 / -1;display:grid;gap:var(--space-3);padding:var(--space-1) 0 var(--space-2)}
+.ev-now .prog{height:4px}
+.ev[data-open=true][data-done=true] .ev-now .prog i{background:var(--color-text-5)}
+.sched-fold{display:flex;align-items:center;gap:var(--space-1);min-height:40px;padding:0 0 0 104px;background:none;border:0;border-bottom:1px solid var(--color-line-3);font:500 var(--fs-caption) var(--font-kr);color:var(--color-text-4);cursor:pointer;text-align:left}
+.sched-fold .ico24{stroke:currentColor}
+.sched-end{margin-top:var(--space-2);font-size:var(--fs-caption);padding-left:104px}

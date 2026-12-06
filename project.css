@@ -136,15 +136,8 @@ button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-
 .verse .ref{font-size:var(--fs-h3);font-weight:700;letter-spacing:-.02em}
 .verse blockquote{margin:0;font-size:16px;line-height:1.7;color:var(--color-text-2);white-space:pre-wrap}
 .verse .src{font-size:12px;color:var(--color-text-5)}
-.nownext{display:grid;gap:12px}
-.nowcard{display:grid;gap:10px;padding:20px;border-radius:var(--r-card);border:1px solid var(--color-line-2)}
-.nowcard .k{font-size:12px;font-weight:600;color:var(--color-text-5)}
-.nowcard .t{font-size:var(--fs-h3);font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
-.nowcard .tm{font:600 13px var(--font-num);color:var(--color-text-4)}
 .prog{height:6px;border-radius:3px;background:var(--color-surface-strong);overflow:hidden}
 .prog i{display:block;height:100%;width:var(--v,0%);background:var(--c,var(--color-accent));border-radius:3px;transition:width var(--dur-s) var(--ease)}
-.nextline{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--color-text-3)}
-.nextline .tm{font:600 13px var(--font-num);color:var(--color-text-5);white-space:nowrap}
 .rate{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
 .ring{--v:0;width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--color-accent) calc(var(--v) * 1%),var(--color-surface-strong) 0);display:grid;place-items:center}
 .ring::before{content:'';grid-area:1/1;width:68px;height:68px;border-radius:50%;background:var(--color-bg)}
