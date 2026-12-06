@@ -447,6 +447,11 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .tk-dock .vo-go:active,.tk-dock .ibtn:active,.tk-live:active{transform:scale(var(--press-scale))}
 
 .tk-detail{gap:var(--space-6)}
+.tk-save{display:flex;align-items:center;gap:var(--space-2);margin:calc(var(--space-1) * -1) 0 var(--space-4);font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
+.tk-save i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--color-success,#1f9d55)}
+.tk-save[data-s=busy] i{background:var(--color-text-5);animation:tk-breath 1.2s var(--ease) infinite}
+.tk-save[data-s=warn] i{background:var(--color-warning,#c27c0e)}
+.tk-sheet .sh-foot>.btn--line{flex:1 1 0}
 .tk-blk h5{display:flex;align-items:baseline;gap:var(--space-2);margin:0 0 var(--space-2);font-size:var(--fs-body);font-weight:700;color:var(--color-text-1)}
 .tk-blk h5 small{font-size:var(--fs-caption);font-weight:500;color:var(--color-text-4)}
 .tk-ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-2)}
