@@ -81,6 +81,7 @@ window.A = (function () {
   function closeSheet(instant) {
     if (!sheetEl) return;
     const s = sheetEl, c = scrimEl; sheetEl = scrimEl = null;
+    if (s._onClose) { const f = s._onClose; s._onClose = null; f(); }   // 시트마다 닫을 때 할 일 (묵상: 바로 저장 · 목록 다시 그리기)
     if (instant) { s.remove(); c.remove(); return; }
     s.classList.remove('on'); c.classList.remove('on');
     setTimeout(() => { s.remove(); c.remove(); }, 320);

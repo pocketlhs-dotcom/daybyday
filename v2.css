@@ -406,7 +406,7 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq-retry{display:none;flex:none;height:28px;padding:0 var(--space-2);margin:-4px calc(var(--space-2) * -1) -4px 0;border:0;background:none;font:600 var(--fs-caption) var(--font-kr);color:var(--color-accent-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .jq[data-st=kb] .jq-retry{display:inline-block}
 .jq-ta{padding-top:var(--space-2)}
-.jqs>#j-saved{margin-top:var(--space-1)}
+.jqs>.jq-saved{margin-top:var(--space-1)}
 #j-saved b{font-weight:700;color:var(--color-text-2)}
 @media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has .jq-b:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
 @media (prefers-reduced-motion:reduce){.jq-w i,.jq.rec .jq-st::before{animation:none !important}}
