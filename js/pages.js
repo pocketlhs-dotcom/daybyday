@@ -518,8 +518,20 @@
   /* =====================================================================
      Settings (#prefs)
      ===================================================================== */
+  // 앱 버전 = 서비스 워커가 쓰는 저장본 이름 (dbd-v3 → v3). 홈 화면 앱 · 브라우저에서만
+  const SW_ON = 'serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost');
+  let appVer = '';
+  function readAppVer(again) {
+    if (!SW_ON || !window.caches) return;
+    caches.keys().then(keys => {
+      const k = keys.filter(x => x.startsWith('dbd-')).pop();
+      if (!k) { if (!again) navigator.serviceWorker.ready.then(() => readAppVer(true)); return; }   // 처음 설치 중이면 끝난 뒤 다시
+      appVer = k.replace('dbd-', ''); const el = $('#app-ver'); if (el) el.textContent = '앱 버전 ' + appVer;
+    }).catch(() => { });
+  }
   views.prefs = function () {
     const s = st(), set = s.settings;
+    setTimeout(() => readAppVer());
     return `<div class="page"><div class="phead"><div><h1>Settings</h1><p>개인 설정 · 시간표 프리셋 · 데이터</p></div></div>
       <div class="grid2" style="align-items:start">
         <section class="sec kcard"><header><h2>기본</h2></header>
@@ -548,7 +560,8 @@
           <div class="row"><button class="btn btn--line btn--sm" data-act="export">JSON 백업 받기</button><button class="btn btn--line btn--sm" data-act="export-copy">백업 복사</button><label class="btn btn--line btn--sm" for="imp">파일에서 복원</label><input type="file" id="imp" accept="application/json,.json" class="sr-only" data-act-change="import-file"></div>
           <details class="more"><summary>붙여 넣어 복원하기</summary><div class="stack-sm"><textarea class="inp code" id="imp-text" placeholder="백업 JSON 을 붙여 넣으세요" aria-label="백업 JSON"></textarea><button class="btn btn--line btn--sm" data-act="import-text">이 내용으로 복원</button></div></details>
           <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
-          <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p></section>
+          <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p>
+          ${SW_ON ? `<div class="row between"><span class="muted num" id="app-ver">앱 버전 ${appVer || '확인 중'}</span><button class="btn btn--line btn--sm" data-act="app-refresh">최신 버전 받기</button></div>` : ''}</section>
         <section class="sec kcard"><header><h2>연동</h2><span class="badge">Phase 3</span></header>
           <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>Google Calendar</b><p>일정마다 연동용 자리(ext)를 이미 두었어요. 연결 기능은 다음 단계에서 붙여요.</p></div><button class="btn btn--line btn--sm" data-act="gcal">연결</button></div>
           <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>AI 일정 제안 · 회고 분석</b><p>지금은 규칙 기반으로 동작하고, 화면에 '규칙 기반'으로 표시해요.</p></div><span class="badge">준비 중</span></div>
@@ -620,6 +633,22 @@
     'import-text': () => doImport($('#imp-text').value),
     'data-sample': () => confirmBox('예시 데이터 넣기', '지금 기록을 지우고 예시 데이터로 바꿔요. 먼저 백업을 받아 두면 안전해요.', '예시로 바꾸기', () => { const s0 = snapshot(); S.replace(D.sampleState()); toast('예시 데이터를 넣었어요', () => restore(s0), 8000); }, true),
     'data-clear': () => confirmBox('모두 지우고 새로 시작', '모든 일정 · 기록 · 통독 진도가 지워져요. 프리셋 7종은 남아요. 먼저 백업을 받아 두세요.', '모두 지우기', () => { const s0 = snapshot(); S.replace(freshState()); toast('새로 시작해요. 오늘부터 한 칸씩.', () => restore(s0), 8000); }, true),
+    'app-refresh': async () => {
+      if (navigator.onLine === false) { toast('인터넷에 연결된 뒤 다시 눌러 주세요'); return; }
+      const ok = await fetch('sw.js', { cache: 'no-store' }).then(r => r.ok, () => false);
+      if (!ok) { toast('지금은 새 버전을 받을 수 없어요. 잠시 뒤 다시 눌러 주세요'); return; }
+      toast('최신 버전을 받는 중이에요');
+      try {   // 기록(이 기기 저장 · 클라우드)은 건드리지 않고, 앱 파일 저장본만 비워요
+        const files = ['./', 'index.html'].concat($$('link[rel=stylesheet][href], script[src]').map(e => e.getAttribute('href') || e.getAttribute('src')));
+        await Promise.all(files.map(u => fetch(u, { cache: 'reload' }).catch(() => null)));
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k.startsWith('dbd-')).map(k => caches.delete(k)));
+        sessionStorage.setItem('dbd-updated', 'manual');
+      } catch (e) { }
+      location.reload();
+    },
     'backup-later': () => commit(s => { s.meta.backupSnooze = Date.now() + 7 * 864e5; }),
     'sync-chip': () => { if (S.status === 'signin') acts.signin(); else go('prefs'); },
     signin: async () => {
@@ -669,6 +698,11 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; } render(); } });
   fromHash();
   startSync();
+  readAppVer();
+  try {   // 새 버전으로 스스로 새로고침했거나 '최신 버전 받기'를 눌렀을 때
+    const up = sessionStorage.getItem('dbd-updated');
+    if (up) { sessionStorage.removeItem('dbd-updated'); setTimeout(() => toast(up === 'manual' ? '최신 버전으로 다시 받았어요' : '새 버전으로 바꿨어요'), 300); }
+  } catch (e) { }
 
   /* ---------- 동기화 시작: Claude 안이면 Claude 저장소, 아니면 Firebase(Google 로그인) ---------- */
   function startSync() {

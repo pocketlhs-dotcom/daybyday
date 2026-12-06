@@ -41,6 +41,25 @@
 <script src="js/pages.js"></script>
 <!-- Google 로그인 + Firestore 동기화 (Claude 안에서 열 때는 쓰지 않음) -->
 <script>if (!window.claude) { const f = document.createElement('script'); f.src = 'js/fire.js'; f.async = true; document.body.append(f); }
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+/* 앱 저장본(서비스 워커): 열 때 · 다시 앞으로 올 때 새 버전을 확인하고, 받으면 화면을 스스로 새로고침.
+   시트가 열려 있거나 입력 · 끌기 중이면 끝날 때까지 기다립니다 */
+if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  let going = false;
+  const reload = () => {
+    if (going) return;
+    const S = window.A && A.S;
+    if (S && S.holdFn && S.holdFn()) { setTimeout(reload, 3000); return; }
+    going = true;
+    try { sessionStorage.setItem('dbd-updated', 'auto'); } catch (e) { }
+    location.reload();
+  };
+  sw.addEventListener('controllerchange', () => { if (had) reload(); });
+  sw.register('sw.js').then(reg => {
+    const check = () => { if (navigator.onLine !== false) reg.update().catch(() => { }); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 36e5);
+  }).catch(() => { });
+}</script>
 </body>
 </html>
