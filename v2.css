@@ -384,3 +384,24 @@ body.voicing .mini-timer{display:none}
 .books>.bk .bk-meta{margin-top:calc(var(--space-3) * -1 + var(--space-1))}
 .book[aria-expanded=true]{background:var(--color-accent-soft)}
 .blk.short{padding-top:0;padding-bottom:0}
+
+/* 집중 타이머 · 진행 중 카드 (오늘 맨 위) */
+.timer.on{border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent) inset}
+.timer.on .face{align-items:flex-end}
+.timer.on .lab{display:grid;justify-items:end;gap:var(--space-1);min-width:0}
+.timer.on .st{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--fs-caption);font-weight:600;color:var(--color-accent-text)}
+.timer.on .nm{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-caption);color:var(--color-text-3)}
+.timer .pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
+.timer.on[data-run=false]{border-color:var(--color-line-2);box-shadow:none}
+.timer.on[data-run=false] .clk{color:var(--color-text-4)}
+.timer.on[data-run=false] .st{color:var(--color-text-4)}
+.timer.on[data-run=false] .pulse{animation:none}
+.timer.on[data-run=false] .prog i{background:var(--color-text-5)}
+.timer .sub{display:flex;justify-content:space-between;margin-top:calc(var(--space-2) * -1);font-size:var(--fs-caption);color:var(--color-text-4)}
+.timer .acts{display:grid;grid-template-columns:1fr 1fr auto;gap:var(--space-2)}
+.timer .acts .btn{min-width:0}
+.timer .hint{margin:0;line-height:1.45;word-break:keep-all}
+.timer .btn .ico24{stroke-width:2}
+.mini-timer[data-run=false]{opacity:.72}
+@keyframes tm-pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.timer .pulse{animation:none}}

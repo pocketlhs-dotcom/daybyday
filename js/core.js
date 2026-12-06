@@ -187,6 +187,7 @@ window.A = (function () {
             <h1 class="date">${dateLabel(T)}</h1>
             <p class="clock num" id="clock"></p>
           </section>
+          ${st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
           ${moodCard(day)}
           <section class="sec" aria-labelledby="h-goals"><header><h2 id="h-goals">오늘의 핵심 목표 3가지</h2><span class="meta num">${goalsDone}/3</span></header>
@@ -212,7 +213,7 @@ window.A = (function () {
           <section class="sec" aria-labelledby="h-tl"><header><h2 id="h-tl">하루 타임라인</h2><span class="meta">길게 눌러 옮기기</span></header>
             <div class="kcard tight" style="max-height:560px;overflow:auto;scrollbar-gutter:stable" id="today-tl">${timelineHTML(day, T)}</div>
           </section>
-          ${timerCard(day)}
+          ${st().timer ? '' : timerCard(day)}
           ${memoCard(day)}
         </div>
       </div></div>`;
@@ -242,7 +243,7 @@ window.A = (function () {
         <p class="t"><i class="dot"></i>${esc(cur.title)}</p><p class="tm num">${cur.start} – ${cur.end}</p>
         <div class="prog"><i style="--v:${pct}%"></i></div>
         <div class="row"><button class="btn ${cur.done ? 'btn--line' : 'btn--primary'} btn--sm" data-act="ev-toggle" data-id="${cur.id}" data-date="${D.today()}">${cur.done ? '완료 취소' : '완료'}</button>
-        <button class="btn btn--line btn--sm" data-act="timer-start" data-id="${cur.id}">집중 타이머</button></div></div>`;
+        ${st().timer ? '<button class="btn btn--ghost btn--sm" data-act="timer-show">집중 중 · 타이머 보기</button>' : `<button class="btn btn--line btn--sm" data-act="timer-start" data-id="${cur.id}">집중 타이머 50분</button>`}</div></div>`;
     }
     if (next) html += `<div class="nextline"><span class="lbl">다음</span><span class="tm">${next.start}</span><span class="cat" data-cat="${next.cat}"><i class="dot"></i></span><b style="font-weight:600;color:var(--color-text-2)">${esc(next.title)}</b><span class="muted">${fmtDur(D.toMin(next.start) - nm)} 뒤</span></div>`;
     return html + '</section>';
@@ -728,21 +729,41 @@ window.A = (function () {
     const ev = t && t.eventId ? D.getDay(t.date || D.today()).events.find(e => e.id === t.eventId) : null;
     const running = t && !t.pausedAt;
     const opts = day.events.filter(e => !e.done);
-    return `<section class="sec" aria-labelledby="h-timer"><header><h2 id="h-timer">집중 타이머</h2><span class="meta num">오늘 ${D.dayStats(day).focus}분</span></header>
+    const name = ev ? ev.title : t && t.label;
+    const head = `<header><h2 id="h-timer">집중 타이머</h2><span class="meta num">오늘 ${D.dayStats(day).focus}분</span></header>`;
+    if (t) return `<section class="sec" id="focus-live" aria-labelledby="h-timer">${head}
+      <div class="kcard timer on" data-run="${running}" role="timer" aria-live="off">
+        <div class="face"><span class="clk num" data-timer="clk">${fmtLeft(timerLeft(t))}</span>
+          <span class="lab"><b class="st"><i class="pulse" aria-hidden="true"></i>${running ? '집중하는 중' : '잠시 멈춤'}</b>${name ? `<span class="nm">${esc(name)}</span>` : ''}</span></div>
+        <div class="prog"><i data-timer="bar" style="--v:${timerPct(t)}%"></i></div>
+        <p class="sub num"><span data-timer="el">${timerElapsedTxt(t)}</span><span>${t.durMin}분 목표</span></p>
+        <div class="acts"><button class="btn btn--tint btn--sm" data-act="timer-pause">${running ? ICON_PAUSE + '일시정지' : ICON_PLAY + '다시 시작'}</button><button class="btn btn--primary btn--sm" data-act="timer-stop">${ICON_STOP}끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>
+        <p class="hint">끝나면 집중 시간이 오늘 기록과 리포트에${ev ? ', 이 일정의 실제 시간에도' : ''} 더해져요. 앱을 닫아도 시간은 계속 흘러요.</p>
+      </div></section>`;
+    return `<section class="sec" aria-labelledby="h-timer">${head}
       <div class="kcard timer">
-        <div class="face"><span class="clk num" data-timer="clk">${t ? '' : D.pad(ui.timerMin || 50) + ':00'}</span><span class="lab">${t ? (running ? '집중하는 중' : '잠시 멈춤') + (ev ? '<br>' + esc(ev.title) : t.label ? '<br>' + esc(t.label) : '') : '시작 전'}</span></div>
-        <div class="prog"><i data-timer="bar" style="--v:0%"></i></div>
-        ${t ? `<div class="row"><button class="btn btn--tint btn--sm" data-act="timer-pause">${running ? '잠시 멈춤' : '다시 시작'}</button><button class="btn btn--line btn--sm" data-act="timer-stop">끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>`
-          : `<div class="seg fill" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
-             <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}">${e.start} ${esc(e.title)}</option>`).join('')}</select>
-             <button class="btn btn--tint btn--block" data-act="timer-start">시작</button>`}
+        <p class="muted">정한 시간 동안 한 가지에 집중해요. 끝나면 집중한 시간이 오늘 기록과 리포트에 쌓여요.</p>
+        <div class="seg fill" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
+        <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}">${e.start} ${esc(e.title)}</option>`).join('')}</select>
+        <button class="btn btn--tint btn--block" data-act="timer-start">${ICON_PLAY}${ui.timerMin || 50}분 집중 시작</button>
       </div></section>`;
   }
+  const ICON_PLAY = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>';
+  const ICON_PAUSE = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
+  const ICON_STOP = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
+  const fmtLeft = ms => D.pad(Math.floor(ms / 60000)) + ':' + D.pad(Math.floor(ms / 1000) % 60);
+  const timerPct = t => Math.min(100, Math.max(0, 100 - timerLeft(t) / (t.durMin * 600)));
+  const timerElapsedTxt = t => '경과 ' + fmtLeft(t.durMin * 60000 - timerLeft(t));
   function startTimer(eventId, min) {
     const T = D.today();
     const ev = eventId ? D.getDay(T).events.find(e => e.id === eventId) : null;
     commit(s => { s.timer = { startAt: Date.now(), durMin: min || ui.timerMin || 50, pausedAt: null, pausedMs: 0, eventId: ev ? ev.id : null, date: T, label: ev ? ev.title : '' }; });
-    toast('집중을 시작했어요. 화면을 닫아도 시간은 이어져요.');
+    showTimer();
+    toast('집중을 시작했어요. 앱을 닫아도 시간은 이어져요.');
+  }
+  function showTimer() {
+    if (ui.view !== 'today') go('today');
+    setTimeout(() => { const el = $('#focus-live'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
   function timerLeft(t) { const now = t.pausedAt || Date.now(); const el = now - t.startAt - t.pausedMs; return Math.max(0, t.durMin * 60000 - el); }
   function finishTimer(auto) {
@@ -763,13 +784,18 @@ window.A = (function () {
     if (!t) { if (mini) mini.remove(); return; }
     const left = timerLeft(t);
     if (left <= 0 && !t.pausedAt) { finishTimer(true); return; }
-    const txt = D.pad(Math.floor(left / 60000)) + ':' + D.pad(Math.floor(left / 1000) % 60);
+    const txt = fmtLeft(left);
     $$('[data-timer=clk]').forEach(el => el.textContent = txt);
-    $$('[data-timer=bar]').forEach(el => el.style.setProperty('--v', (100 - left / (t.durMin * 600)) + '%'));
-    if (ui.view !== 'today') {
-      if (!mini) { mini = document.createElement('button'); mini.id = 'mini-timer'; mini.className = 'mini-timer'; mini.setAttribute('data-act', 'go'); mini.dataset.v = 'today'; document.body.append(mini); }
+    $$('[data-timer=bar]').forEach(el => el.style.setProperty('--v', timerPct(t) + '%'));
+    $$('[data-timer=el]').forEach(el => el.textContent = timerElapsedTxt(t));
+    // 오늘 화면에서도 타이머 카드가 화면 밖이면 떠 있는 작은 타이머를 보여 줌
+    const live = $('#focus-live'); let off = ui.view !== 'today';
+    if (!off && live) { const r = live.getBoundingClientRect(); off = r.bottom < 56 || r.top > innerHeight - 80; }
+    if (off) {
+      if (!mini) { mini = document.createElement('button'); mini.id = 'mini-timer'; mini.className = 'mini-timer'; mini.setAttribute('data-act', 'timer-show'); document.body.append(mini); }
+      mini.dataset.run = !t.pausedAt;
       mini.innerHTML = ICON.timer.replace('ico24', 'ico24" style="width:18px;height:18px') + `<span>${txt}</span>`;
-      mini.setAttribute('aria-label', '집중 타이머 ' + txt + ' 남음');
+      mini.setAttribute('aria-label', '집중 타이머 ' + txt + ' 남음' + (t.pausedAt ? ', 멈춤' : '') + '. 눌러서 보기');
     } else if (mini) mini.remove();
   }
 
@@ -847,6 +873,7 @@ window.A = (function () {
     'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? 50 : null); },
     'timer-pause': () => commit(s => { const t = s.timer; if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now(); }),
     'timer-stop': () => finishTimer(false),
+    'timer-show': () => showTimer(),
     'timer-cancel': () => confirmBox('타이머 취소', '이번 집중 시간은 기록하지 않아요.', '취소하기', () => commit(s => { s.timer = null; }), true),
     'db-pick': el => { CAL[el.dataset.cal].set(el.dataset.d); render(); },
     'db-week': el => { const c = CAL[el.dataset.cal], mx = c.max(); let k = D.addDays(c.get(), +el.dataset.n); if (mx && k > mx) k = mx; c.set(k); render(); },
