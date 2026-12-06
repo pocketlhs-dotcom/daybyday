@@ -10,8 +10,12 @@
 /* ---------- 0) 이 층의 L3 토큰 · 새 값은 토큰부터 (규칙 12 · 퍼블리싱 2.3-7) ---------- */
 :root{
   --tabbar-h:64px;                                  /* L3 예외 (8-2 기본 72): 홈 화면 앱은 아이폰 안전 영역 34가 더해져 64 + 34 = 98 */
-  --dd-r-in:calc(var(--r-card) - var(--space-3));   /* 8 · 카드 안 작은 면: 시간표 블록 · 끌기 자리 · 툴팁 (안쪽 = 바깥 20 − 여백 12, 7-2 · 규칙 11) */
-  --dd-r-xs:var(--space-1);                         /* 4 · 기준의 최소 모서리: 히트맵 칸 · 세로 막대 끝 */
+  /* 모서리 3단계 (사용자 지정 · dbd-v37): 둥글기는 이 세 값만 고치면 앱 전체가 따라옵니다 */
+  --dd-r-s:3px;                                     /* 작은 것: 칩 · 태그 · 배지 · 작은 아이콘 버튼 · 히트맵 칸 */
+  --dd-r-m:5px;                                     /* 중간: 버튼 · 입력 칸 · 목록 줄 · 요일 · 장 버튼 · 시간표 블록 */
+  --dd-r-l:7px;                                     /* 큰 것: 카드 · 시트 · 토스트 · 떠 있는 상자 */
+  --dd-r-in:var(--dd-r-m);                          /* 5 · 카드 안 작은 면: 시간표 블록 · 끌기 자리 · 툴팁 */
+  --dd-r-xs:var(--dd-r-s);                          /* 3 · 가장 작은 모서리: 히트맵 칸 · 세로 막대 끝 */
   --dd-fs-clock:48px;                               /* 집중 타이머 숫자 · S 스케일 display(48) */
   --dd-logo-h:var(--h-24);                          /* 상단 로고 높이 (글자 높이 약 15) */
   --dd-fade:var(--space-8);                         /* 넘치는 탭 끝을 흐리게 하는 폭 (9-4) */
@@ -26,7 +30,7 @@
   --dd-vo-eq:14px;                                  /* 말로 쓰기: 소리 막대 높이 (글자 13 줄과 같은 눈높이) */
   --dd-vo-bar:2px;                                  /* 말로 쓰기: 소리 막대 굵기 · 넘어가기 가는 선 두께 */
   --dd-vo-adv:2400ms;                               /* 말로 쓰기: 말이 멈춘 뒤 다음 질문까지 선이 차는 시간 (pages.js VO_ADV 와 같게) */
-  --dd-vo-r:calc(var(--tap-min) / 2 + var(--space-2));   /* 30 · 질문 카드 모서리 = 오른쪽 아래 '다음' 알약(22) + 여백 8 → 같은 중심 (7-2) */
+  --dd-vo-r:var(--dd-r-l);                          /* 7 · 말로 쓰기 · 대화 아래 띠 모서리 (3단계의 큰 것) */
   --dd-jq-h:54px;                                   /* 회고 · 묵상 질문 카드 머리 높이 (시안 50 → 54: 답답하지 않게 위아래 여유) */
   --dd-jq-lh:1.45;                                  /* 질문 줄 간격 (두 줄이어도 편하게) */
   --dd-jq-b:33px;                                   /* 회고 카드의 연필 · 소리 막대 버튼 (시안 33, 누르는 범위는 44로 넓힘) */
@@ -35,8 +39,8 @@
   --dd-jq-ckx:var(--space-4);                       /* 카드 왼쪽 ~ 체크 16 (시안 13.5 → 여유) */
   --dd-jq-ckgap:var(--space-3);                     /* 체크 ~ 질문 글자 12 (시안 10 → 여유) */
   --dd-jq-gap:12px;                                 /* 카드 사이 (시안 12) */
-  --dd-jq-r:5px;                                    /* 카드 모서리 (시안 5 · 작고 각지게) */
-  --dd-jq-br:var(--dd-r-xs);                        /* 버튼 모서리 4 (시안 5 · 3 → 기준 최소 4로 통일) */
+  --dd-jq-r:var(--dd-r-l);                          /* 7 · 질문 카드 모서리 (3단계의 큰 것) */
+  --dd-jq-br:var(--dd-r-s);                         /* 3 · 질문 카드의 작은 버튼 모서리 */
   --dd-jq-ta:200px;                                 /* 펼친 글 칸 최소 높이 (시안 212 − 위아래 여백) */
   --dd-jq-done:#46D573;                             /* 적은 칸 체크 (시안 초록 · 면 · 선에만, 글자에 쓰지 않음 5-1) */
   --dd-tk-x:var(--space-6);                         /* 중요한 대화 카드 좌우 여백 24 (시안 25) */
@@ -92,13 +96,21 @@
 .timer .clk{font-size:var(--dd-fs-clock)}
 textarea.inp:not(.code){min-height:var(--dd-ta-min);line-height:var(--dd-ta-lh)}
 
-/* ---------- 4) 모서리: 테마 단계(12 · 20 · 알약)와 안쪽 = 바깥 − 여백만 (7-2 · 규칙 11) ---------- */
-.ctag{border-radius:min(var(--r-ctl),5px)}                       /* 키트 배지와 같은 모서리 (규칙 10) */
-.blk,.tl .ghost,.dragtip{border-radius:var(--dd-r-in)}           /* 8 ← 8 (값은 같고 토큰으로) */
-.book,.chs button,.week button{border-radius:var(--r-ctl)}        /* 12 ← 10 · 10 · 12 */
+/* ---------- 4) 모서리 3단계: 작은 것 3 · 중간 5 · 큰 것 7 (사용자 지정 · dbd-v37) ----------
+   테마가 주는 r-* 를 세 단계 토큰으로 묶고, 날값으로 적힌 곳도 여기서 같은 토큰으로 맞춥니다.
+   동그라미여야 하는 것(체크 원 · 점 · 링 · 스위치 · 숫자 배지 · 마이크)과 가는 막대 끝(알약)은 그대로 둡니다. */
+[data-theme]{--r-chip:var(--dd-r-s);--r-ctl:var(--dd-r-m);--r-btn:var(--dd-r-m);--r-card:var(--dd-r-l);--r-sheet:var(--dd-r-l)}
+.badge,.ctag,.demo-tag,.ev .fixed,.jq-opt{border-radius:var(--dd-r-s)}          /* 작은 꼬리표 */
+.catpick button,.memo .x{border-radius:var(--dd-r-s)}                             /* 칩 모양 고르기 · 작은 닫기 버튼 */
+.ibtn,.tagbtn,.vo-go,.tk-live{border-radius:var(--dd-r-m)}                        /* 아이콘 버튼 · 알약 버튼 → 중간 */
+.book,.chs button,.week button,.cal-d{border-radius:var(--dd-r-m)}               /* 책 칸 · 장 버튼 · 요일 칸 · 달력 칸 */
+.brand i{border-radius:var(--dd-r-m)}                                            /* 로고 칸 22 */
+.seg{border-radius:var(--dd-r-l)}.seg button{border-radius:var(--dd-r-m)}        /* 바깥 7 · 안쪽 5 */
+.av,.toast,.mini-timer,.empty .ico{border-radius:var(--dd-r-l)}                   /* 떠 있는 것 · 큰 아이콘 칸 */
+.blk,.tl .ghost,.dragtip{border-radius:var(--dd-r-in)}
 .heat i{border-radius:var(--dd-r-xs)}
-.vbars i{border-radius:var(--dd-r-xs) var(--dd-r-xs) 0 0}         /* 4 4 0 0 ← 5 5 2 2 */
-.prog,.prog i,.hstrip i,.hbar .tr,.hbar .tr i,.legend i,.blk .rz::after{border-radius:var(--r-pill)}  /* 막대 = 알약 ← 2 · 3 · 5 */
+.vbars i{border-radius:var(--dd-r-xs) var(--dd-r-xs) 0 0}
+.prog,.prog i,.hstrip i,.hbar .tr,.hbar .tr i,.legend i,.blk .rz::after{border-radius:var(--r-pill)}  /* 가는 막대 = 알약 */
 
 /* ---------- 5) 상태 색: 고름 · 완료 · 현재 위치 = 강조색, 영역 색은 종류 나누기에만 (5-1 · 5-4 · 5-5) ---------- */
 .chk[aria-checked=true]::before{background:var(--color-accent);border-color:var(--color-accent)}
