@@ -105,6 +105,7 @@ window.DBD = (function () {
       growth: { books: [], insights: [] },
       life: { health: {}, family: [] }, // health: 날짜 → {sleep, exMin, exType, weight}
       timer: null,
+      talks: [],          // 중요한 대화 {id,date,at,title,startedAt,dur(초),text,sent:[할 일 문장],ai:null} · 클라우드엔 달별 문서(t-YYYY-MM)로 따로
       integrations: { gcal: { connected: false, calendarId: null, lastSync: null } }
     };
   }
@@ -142,6 +143,7 @@ window.DBD = (function () {
     out.faith = Object.assign(emptyState().faith, s.faith || {});
     out.growth = Object.assign({ books: [], insights: [] }, s.growth || {});
     out.life = Object.assign({ health: {}, family: [] }, s.life || {});
+    if (!Array.isArray(out.talks)) out.talks = [];
     out.integrations = Object.assign(emptyState().integrations, s.integrations || {});
     out.meta = Object.assign(base.meta, s.meta || {}, { schema: SCHEMA });
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); }
@@ -320,8 +322,13 @@ window.DBD = (function () {
     },
     split(s) {
       const docs = {};
-      const core = Object.assign({}, s); delete core.days;
+      const core = Object.assign({}, s); delete core.days; delete core.talks;
       docs.core = { v: SCHEMA, updatedAt: s.meta.updatedAt, json: JSON.stringify(core) };
+      // 대화 기록은 길어서 core(문서당 1MiB 한도)에 넣지 않고 달별 문서로. 다 지운 달도 빈 목록으로 보내야 다른 기기에서 되살아나지 않습니다
+      const talks = {};
+      (s.talks || []).forEach(t => { const m = String(t.date || '').slice(0, 7) || 'none'; (talks[m] = talks[m] || []).push(t); });
+      for (const k in this.base || {}) if (k.startsWith('t-') && !talks[k.slice(2)]) talks[k.slice(2)] = [];
+      for (const m in talks) docs['t-' + m] = { v: SCHEMA, updatedAt: s.meta.updatedAt, json: JSON.stringify(talks[m]) };
       const months = {};
       for (const k in s.days) { const m = k.slice(0, 7); (months[m] = months[m] || {})[k] = s.days[k]; }
       for (const m in months) docs['m-' + m] = { v: SCHEMA, updatedAt: s.meta.updatedAt, json: JSON.stringify(months[m]) };
@@ -352,9 +359,11 @@ window.DBD = (function () {
     assemble(take, local) {
       const pick = k => take[k] ? take[k].json : local[k] ? local[k].json : null;
       const core = JSON.parse(pick('core') || JSON.stringify(Object.assign({}, this.state, { days: undefined })));
-      core.days = {};
+      core.days = {}; core.talks = [];
       const keys = new Set([...Object.keys(local), ...Object.keys(take)]);
       keys.forEach(k => { if (k.startsWith('m-')) { const j = pick(k); if (j) Object.assign(core.days, JSON.parse(j)); } });
+      keys.forEach(k => { if (k.startsWith('t-')) { const j = pick(k); if (j) core.talks.push(...JSON.parse(j)); } });
+      core.talks.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
       const at = Math.max(core.meta && core.meta.updatedAt || 0, ...Object.values(take).map(d => d.updatedAt || 0));
       const s = migrate(core); s.meta.updatedAt = at; return s;
     },

@@ -200,10 +200,14 @@ button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-
 .blk[data-done=true]{opacity:.55}
 .blk[data-done=true] b{text-decoration:line-through}
 .blk[data-drag=true]{cursor:grabbing;box-shadow:inset 3px 0 0 var(--c),var(--sh-float);z-index:5;opacity:.95}
-.blk .rz{position:absolute;left:0;right:0;bottom:0;height:14px;cursor:ns-resize;touch-action:none}
+.blk .rz{position:absolute;left:0;right:0;bottom:0;height:18px;cursor:ns-resize;touch-action:none}
 .blk .rz::after{content:'';position:absolute;left:50%;bottom:4px;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:var(--c);opacity:0;transition:opacity var(--dur-f)}
 .blk:hover .rz::after,.blk[data-drag=true] .rz::after{opacity:.6}
 @media (hover:none){.blk .rz::after{opacity:.45}}
+/* 짧은 블록(30분 미만): 제목은 가운데, 길이 손잡이는 블록 아래로 살짝 걸쳐 손가락으로 잡히게 */
+.blk.short{overflow:visible;justify-content:center;z-index:3}
+.blk.short .rz{bottom:-10px;height:26px}
+.blk.short .rz::after{bottom:12px}
 .tl .ghost{position:absolute;left:4px;right:4px;border-radius:8px;border:1.5px dashed var(--color-accent);background:var(--color-accent-soft);z-index:1;pointer-events:none;display:none}
 .dragtip{position:fixed;z-index:var(--z-tip);padding:6px 10px;border-radius:8px;background:var(--color-inverse);color:var(--color-on-inverse);font:600 13px var(--font-num);pointer-events:none;transform:translate(-50%,-130%)}
 

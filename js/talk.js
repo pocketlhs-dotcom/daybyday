@@ -1,0 +1,316 @@
+/* DAY BY DAY · 중요한 대화 녹음 · 정리 (무료 · 기기 받아쓰기)
+   오늘 화면 '중요한 대화' 마이크 → 말을 글로 받아 적어 대화 기록(state.talks)에 계속 저장 → 끝내면 규칙으로 정리해 보여 줍니다.
+   · 소리 파일은 만들지도 저장하지도 않습니다 (Firebase 무료 요금제는 파일 저장소를 새로 쓸 수 없고, 문서 한 개는 1MiB 한도)
+   · 글자로 바꾸는 일은 기기 받아쓰기(아이폰 Apple · 크롬 Google)가 합니다. 화면이 꺼지거나 다른 앱으로 가면 멈추므로
+     녹음 중엔 화면 꺼짐을 막고(Wake Lock), 멈추면 '이어 받아쓰기'로 같은 기록에 이어 붙입니다
+   · 정리는 AI 없이 규칙으로: 핵심 문장 · 결정된 것 · 할 일 후보 · 날짜와 숫자 · 자주 나온 말
+   · AI 요약 자리: talk.ai = { text, model, at } 를 채우면 상세 화면 맨 위에 보입니다. 붙일 때 TALK_AI 함수만 넣으면 됩니다 (지금은 비어 있음)
+   흐름: tkStart → tkListen → tkResult(적기 · 2초마다 저장) → [기기가 스스로 끝내면 tkListen 다시] → tkPause / tkStop → openTalk(정리) */
+(function () {
+  const { D, S, st, ui, acts, esc, $, $$, fmtDur, shortDate, ICON, commit, quiet, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore } = A;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const TALK_AI = null;   // 나중에 AI 요약을 붙일 자리: async talk => ({ text, model }) · 월 상한 안에서만 부르도록
+  const TK = window.TK = { on: false, id: null, st: 'idle', rec: null, base: '', done: '', prev: '', text: '', started: 0, tick: 0, fails: 0, wake: null, saveAt: 0, t: {} };
+  const TK_MSG = { start: '마이크 켜는 중', listen: '받아 적는 중', paused: '멈춤 · 눌러서 이어 받아쓰기' };
+  const talks = () => st().talks || (st().talks = []);
+  const byId = id => talks().find(t => t.id === id);
+  const clock = sec => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + D.pad(m) : m) + ':' + D.pad(s); };
+  const durLabel = sec => sec < 60 ? '1분 미만' : fmtDur(sec / 60);
+
+  /* =====================================================================
+     규칙 기반 정리 (AI 없음 · 같은 글이면 항상 같은 결과)
+     ===================================================================== */
+  const RX_TODO = /(해야|하기로|할게요?|할께요?|하겠습니다|하겠어요|해\s?주세요|해\s?줘|해\s?주시|부탁|챙기|준비|보내|드릴게|연락|확인해|정리해|예약|제출|검토|공유|전달|알려\s?주|알려\s?드|올려\s?주|잡아\s?주|까지\s)/;
+  const RX_DECIDE = /(하기로|기로\s?했|기로\s?해|결정|확정|합의|정했|정하자|으로\s?가자|로\s?가죠|로\s?하죠|로\s?하자|진행하죠|진행하자|진행하기로)/;
+  const RX_FACT = /(\d{1,2}\s?월\s?\d{1,2}\s?일|\d{1,2}\s?일까지|[월화수목금토일]요일|오전\s?\d{1,2}\s?시(\s?\d{1,2}\s?분|\s?반)?|오후\s?\d{1,2}\s?시(\s?\d{1,2}\s?분|\s?반)?|\d{1,2}\s?시\s?(\d{1,2}\s?분|반)|내일|모레|다음\s?주(\s?[월화수목금토일]요일)?|이번\s?주(\s?[월화수목금토일]요일)?|다음\s?달|이번\s?달|월말|연말|\d[\d,.]*\s?(억|천만|백만|만\s?원|만원|원|%|퍼센트|명|개월|년))/g;
+  const JOSA = /(에서는|에서|에게|한테|으로는|으로|로는|이랑|부터|까지|처럼|보다|이라도|라도|이나|에는|에도|은|는|이|가|을|를|에|로|와|과|도|만|의|랑|요)$/;
+  const STOP = new Set('그리고 그래서 그런데 근데 이제 진짜 정말 너무 약간 그냥 이거 그거 저거 이건 그건 우리 저희 제가 내가 저는 나는 그러면 그럼 이렇게 그렇게 저렇게 아니 아니요 네네 그래 그쪽 이쪽 뭔가 무슨 어떤 이런 그런 저런 같은 많이 조금 일단 혹시 다시 지금 오늘 사실 계속 정도 하나 부분 생각 얘기 이야기 말씀 경우 때문 다음 이번 그때 거기 여기 저기 그게 이게 저게 하고 해서 하는 있는 없는 있고 없고 했는데 하는데 그러니까 그러니 아마 혹은 또는 및 등 것 거 수 때 좀 뭐 막 또 더 잘 안 못 다 한번 한 두 세'.split(' '));
+  function sentences(text) {
+    let parts = String(text || '').replace(/\r/g, '').replace(/([.?!。？！])\s+/g, '$1\n').split(/\n+/);
+    // 받아쓰기에 마침표가 거의 없으면 말끝(…다 · …요 · …죠 · …까)에서 나눕니다
+    parts = parts.flatMap(p => p.length > 90 ? p.replace(/([가-힣](?:다|요|죠|까))\s+/g, '$1\n').split('\n') : [p]);
+    const out = [];
+    parts.map(p => p.trim()).filter(Boolean).forEach(p => {
+      if (out.length && (out[out.length - 1].length < 10 || p.length < 6)) out[out.length - 1] += ' ' + p; else out.push(p);
+    });
+    return out;
+  }
+  function words(s) {
+    return (s.match(/[가-힣A-Za-z0-9]{2,}/g) || []).map(w => {
+      let x = w; for (let i = 0; i < 2 && x.length > 2 && JOSA.test(x); i++) x = x.replace(JOSA, '');
+      return x;
+    }).filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w) && !/(습니다|어요|아요|에요|예요|해요|었|았|겠|[다고서면데지죠네게니까야])$/.test(w));
+  }
+  function analyze(text) {
+    const ss = sentences(text);
+    const freq = {};
+    const toks = ss.map(s => { const w = words(s); w.forEach(x => { freq[x] = (freq[x] || 0) + 1; }); return w; });
+    const keys = Object.keys(freq).filter(k => freq[k] >= 2).sort((a, b) => freq[b] - freq[a] || b.length - a.length).slice(0, 8);
+    const facts = [...new Set((String(text).match(RX_FACT) || []).map(f => f.replace(/\s+/g, ' ').trim()))].slice(0, 14);
+    const todos = [], decide = [];
+    ss.forEach(s => {
+      if (s.length < 6 || /\?$/.test(s)) return;
+      if (RX_DECIDE.test(s) && decide.length < 6) decide.push(s);
+      if (RX_TODO.test(s.replace(/하기로/g, '')) && todos.length < 10) todos.push(s);   // '…하기로 했다'만 있으면 결정, 맡은 일이 함께 있으면 할 일에도
+    });
+    // 핵심 문장: 자주 나온 말을 많이 품은 문장 + 결정 · 날짜 · 숫자가 있으면 가산 → 원래 순서대로
+    const n = ss.length <= 6 ? Math.min(2, ss.length) : ss.length <= 20 ? 3 : 5;
+    const score = ss.map((s, i) => {
+      const w = toks[i]; if (!w.length || s.length < 12) return { i, v: 0 };
+      let v = w.reduce((a, x) => a + (freq[x] > 1 ? freq[x] : 0), 0) / Math.sqrt(w.length);
+      if (RX_DECIDE.test(s)) v *= 1.4; RX_FACT.lastIndex = 0; if (RX_FACT.test(s)) v *= 1.2; RX_FACT.lastIndex = 0;
+      return { i, v };
+    });
+    const key = score.filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n).sort((a, b) => a.i - b.i).map(x => ss[x.i]);
+    return { ss, keys, facts, todos, decide, key, chars: String(text).replace(/\s/g, '').length };
+  }
+  const autoTitle = (t, a) => a.keys.length ? a.keys.slice(0, 2).join(' · ') + ' 대화' : t.at + ' 대화';
+
+  /* =====================================================================
+     오늘 화면 카드 (core.js 의 오늘 화면이 A.talkCard() 로 부릅니다)
+     ===================================================================== */
+  A.talkCard = function () {
+    const list = talks().filter(t => t.id !== TK.id || !TK.on).slice(0, 3);
+    const mic = SR
+      ? `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : '중요한 대화 녹음하기'}">${ICON.mic}<span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`
+      : `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-label="대화 기록하기 (키보드 받아쓰기)">${ICON.mic}</button>`;
+    return `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><div class="row">${talks().length > 3 ? `<button class="link" data-act="tk-all">모두 ${talks().length}</button>` : ''}${mic}</div></header>
+      ${TK.on ? `<button class="tk-live" data-act="tk-focus"><i class="tk-dot" aria-hidden="true"></i><b>녹음 중</b><span class="num" data-tk-clock>${clock(tkDur())}</span></button>` : ''}
+      ${list.length ? `<div class="tk-list">${list.map(tkRow).join('')}</div>`
+        : TK.on ? '' : `<p class="muted tk-empty">회의 · 상담 · 중요한 대화를 녹음하면 글로 받아 적고 핵심 문장과 할 일을 뽑아 정리해 드려요.</p>`}
+    </section>`;
+  };
+  function tkRow(t) {
+    const a = analyze(t.text), left = a.todos.filter(x => !(t.sent || []).includes(x)).length;
+    return `<button class="tk-row" data-act="tk-open" data-id="${t.id}"><span class="tk-t">${esc(t.title || autoTitle(t, a))}</span>
+      <span class="tk-m num">${t.date === D.today() ? '오늘' : shortDate(t.date)} ${esc(t.at || '')} · ${durLabel(t.dur)}${left ? ` · 할 일 ${left}` : ''}</span>${ICON.right.replace('ico24', 'ico24 s16')}</button>`;
+  }
+
+  /* =====================================================================
+     받아쓰기
+     ===================================================================== */
+  function tkStart(resumeId) {
+    if (document.body.classList.contains('jq-voicing') && !TK.on) return toast('회고 말로 쓰기를 먼저 끝내 주세요');
+    if (!SR) return tkNo(resumeId);
+    let t = resumeId && byId(resumeId);
+    if (!t) {
+      const now = new Date();
+      t = { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: now.getTime(), dur: 0, text: '', sent: [], ai: null };
+      quiet(s => { (s.talks = s.talks || []).unshift(t); });
+    }
+    Object.assign(TK, { on: true, id: t.id, done: '', prev: '', fails: 0, base: t.text.replace(/\s+$/, '') });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    closeSheet(true);
+    document.body.classList.add('voicing', 'tk-on');
+    tkDock(); tkListen(); tkWake(true);
+    clearInterval(TK.t.clock); TK.t.clock = setInterval(tkClock, 1000);
+    render();
+  }
+  // 받아쓰기가 없는 브라우저: 빈 기록을 만들고 글 칸을 열어 키보드 🎤 받아쓰기로
+  function tkNo(resumeId) {
+    let t = resumeId && byId(resumeId);
+    if (!t) { t = { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: Date.now(), dur: 0, text: '', sent: [], ai: null }; commit(s => { (s.talks = s.talks || []).unshift(t); }); }
+    openTalk(t.id, true);
+    toast('이 화면에서는 바로 받아쓰기가 안 돼요. 키보드의 🎤를 누르고 말하면 글로 적혀요', null, 6000);
+  }
+  function tkListen() {
+    tkAbort();
+    const r = new SR(), mine = f => e => { if (TK.rec === r) f(e); };
+    TK.rec = r; TK.started = 0; TK.prev = ''; TK.done = '';
+    r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onstart = mine(() => { clearTimeout(TK.t.dog); TK.started = Date.now(); tkState('listen'); });
+    r.onresult = mine(tkResult);
+    r.onerror = mine(e => tkErr(e.error));
+    r.onend = mine(tkEnd);
+    tkState('start');
+    TK.t.dog = setTimeout(() => { if (TK.rec === r && !TK.started) { tkAbort(); tkState('paused'); toast('마이크가 대답이 없어요. 다시 눌러 이어 받아쓰기를 해 보세요', null, 6000); } }, 5000);
+    try { r.start(); } catch (e) { tkAbort(); tkState('paused'); }
+  }
+  function tkAbort() {
+    const r = TK.rec; TK.rec = null; clearTimeout(TK.t.dog);
+    if (r) { r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { } }
+  }
+  // 결과 목록 → 한 줄 (회고 말로 쓰기와 같은 방식: 앞 결과를 되풀이해 보내는 기기는 바꿔 끼움)
+  function join(res) {
+    let acc = '';
+    for (let i = 0; i < res.length; i++) {
+      const t = ((res[i][0] || {}).transcript || '').replace(/\s+/g, ' ').trim();
+      if (!t) continue;
+      const a = acc.replace(/\s/g, '');
+      acc = a && t.replace(/\s/g, '').startsWith(a) ? t : acc ? acc + ' ' + t : t;
+    }
+    return acc;
+  }
+  function tkResult(e) {
+    const raw = join(e.results), p = TK.prev;
+    // 아이폰: 잠깐 쉬면 앞에 들은 말을 버리고 새로 시작할 때가 있어 앞 말을 굳혀 둡니다
+    if (p.length >= 8 && raw.length < p.length / 2 && raw.slice(0, 3) !== p.slice(0, 3)) TK.done = (TK.done + ' ' + p).trim();
+    TK.prev = raw;
+    const now = (TK.done + ' ' + raw).trim();
+    TK.text = TK.base && now ? TK.base + ' ' + now : TK.base + now;
+    tkWrite(false);
+    document.body.classList.add('vo-talk'); clearTimeout(TK.t.talk); TK.t.talk = setTimeout(() => document.body.classList.remove('vo-talk'), 700);
+  }
+  // 기록에 적기 · 2초마다 저장 (기기가 꺼지거나 앱이 닫혀도 거의 다 남도록)
+  function tkWrite(force) {
+    const t = byId(TK.id); if (!t) return;
+    t.text = TK.text; tkPaintText();
+    if (force || Date.now() - TK.saveAt > 2000) { TK.saveAt = Date.now(); S.save(); }
+  }
+  function tkEnd() {
+    TK.rec = null; clearTimeout(TK.t.dog);
+    if (!TK.on || TK.st === 'paused') return;
+    TK.base = TK.text.replace(/\s+$/, '');   // 지금까지를 굳히고 이어 듣기
+    TK.fails = !TK.started || Date.now() - TK.started < 1500 ? TK.fails + 1 : 0;
+    if (TK.fails >= 3) { tkPause(); toast('받아쓰기가 자꾸 끊겨요. 눌러서 다시 이어 받아쓰기를 해 보세요', null, 6000); return; }
+    tkListen();   // 기기가 듣기를 스스로 끝내면(조용하면 · 아이폰은 1분 안팎) 바로 이어서 듣습니다
+  }
+  function tkErr(err) {
+    if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
+    const msg = {
+      'not-allowed': '마이크를 허용해 주세요. 막혀 있으면 키보드의 🎤 받아쓰기를 써도 돼요',
+      'service-not-allowed': '받아쓰기가 꺼져 있어요. 아이폰은 설정 › 일반 › 키보드 › 받아쓰기를 켜 주세요',
+      'audio-capture': '마이크를 찾지 못했어요. 통화 중이거나 다른 앱이 마이크를 쓰고 있는지 확인해 주세요',
+      network: '받아쓰기에 인터넷 연결이 필요해요',
+      'language-not-supported': '이 기기는 한국어 받아쓰기를 지원하지 않아요'
+    }[err];
+    tkPause(); toast(msg || '받아쓰기가 멈췄어요. 눌러서 이어 받아쓰기를 해 보세요', null, 6000);
+  }
+  function tkPause() {
+    if (!TK.on) return;
+    tkAbort(); TK.base = TK.text.replace(/\s+$/, '');
+    tkState('paused'); tkWrite(true); tkWake(false);
+  }
+  function tkResume() { if (!TK.on) return; TK.fails = 0; tkListen(); tkWake(true); }
+  function tkStop() {
+    if (!TK.on) return;
+    tkAbort(); tkWake(false);
+    clearInterval(TK.t.clock); clearTimeout(TK.t.talk);
+    const t = byId(TK.id), id = TK.id;
+    Object.assign(TK, { on: false, id: null, st: 'idle', text: '', base: '' });
+    document.body.classList.remove('voicing', 'tk-on', 'vo-talk');
+    const d = $('.tk-dock:not(.out)'); if (d) { d.classList.add('out'); d.classList.remove('in'); setTimeout(() => d.remove(), 320); }
+    if (!t) return render();
+    if (!t.text.trim()) { commit(s => { s.talks = s.talks.filter(x => x.id !== id); }); toast('받아 적은 말이 없어 기록을 남기지 않았어요'); return; }
+    t.text = t.text.trim();
+    commit();
+    openTalk(id);
+  }
+  // 녹음 시간: 실제로 듣는 동안만 셉니다
+  function tkDur() { const t = byId(TK.id); return t ? t.dur : 0; }
+  function tkClock() {
+    if (!TK.on) return;
+    const t = byId(TK.id); if (!t) return;
+    if (TK.st === 'listen' || TK.st === 'start') t.dur = (t.dur || 0) + 1;
+    $$('[data-tk-clock]').forEach(el => { el.textContent = clock(t.dur); });
+  }
+  // 화면 꺼짐 막기 (아이폰 홈 화면 앱은 iOS 18.4부터). 안 되는 기기는 조용히 넘어갑니다
+  async function tkWake(on) {
+    try {
+      if (on && !TK.wake && navigator.wakeLock && document.visibilityState === 'visible') { TK.wake = await navigator.wakeLock.request('screen'); TK.wake.addEventListener('release', () => { TK.wake = null; }); }
+      if (!on && TK.wake) { const w = TK.wake; TK.wake = null; await w.release(); }
+    } catch (e) { TK.wake = null; }
+  }
+
+  /* ---------- 녹음 카드 (화면 아래 · 다시 그려도 그대로) ---------- */
+  function tkDock() {
+    let d = $('.tk-dock:not(.out)'); if (d) return d;
+    d = document.createElement('div');
+    d.className = 'tk-dock'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', '대화 녹음');
+    d.innerHTML = `<div class="tk-head"><i class="tk-dot" aria-hidden="true"></i><b>녹음 중</b><span class="num" data-tk-clock>0:00</span></div>
+      <p class="tk-txt" aria-live="off"></p>
+      <div class="vo-bot"><button type="button" class="vo-st" data-act="tk-resume"><span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="vo-msg"></span></button>
+        <button type="button" class="ibtn" data-act="tk-pause" aria-label="잠시 멈추기"><svg class="ico24" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></svg></button>
+        <button type="button" class="vo-go" data-act="tk-stop"><span>끝내고 정리</span><i class="vo-gi n">${ICON.stop}</i></button></div>`;
+    document.body.append(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('in')));
+    document.body.style.setProperty('--vo-h', d.offsetHeight + 'px');
+    return d;
+  }
+  function tkState(s) {
+    TK.st = s;
+    const d = $('.tk-dock:not(.out)'); if (!d) return;
+    d.dataset.st = s;
+    $('.vo-msg', d).textContent = TK_MSG[s] || '';
+    $('[data-act=tk-pause]', d).hidden = s === 'paused';
+    $('.tk-head b', d).textContent = s === 'paused' ? '멈춤' : '녹음 중';
+  }
+  function tkPaintText() {
+    const d = $('.tk-dock:not(.out)'); if (!d) return;
+    const p = $('.tk-txt', d), s = TK.text;
+    p.textContent = s ? (s.length > 160 ? '…' + s.slice(-160) : s) : '말하면 여기에 글로 적혀요';
+    p.classList.toggle('ph', !s);
+  }
+
+  /* =====================================================================
+     대화 기록 보기 · 정리
+     ===================================================================== */
+  function openTalk(id, edit) {
+    const t = byId(id); if (!t) return;
+    const a = analyze(t.text), sent = t.sent || [];
+    const sec = (title, body, sub) => body ? `<section class="tk-blk"><h5>${title}${sub ? `<small>${sub}</small>` : ''}</h5>${body}</section>` : '';
+    const list = arr => `<ul class="tk-ul">${arr.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
+    const todo = a.todos.length ? `<div class="tk-todos">${a.todos.map((s, i) => { const on = sent.includes(s);
+      return `<div class="tk-todo" data-on="${on}"><span>${esc(s)}</span><button type="button" class="btn btn--sm ${on ? 'btn--ghost' : 'btn--tint'}" data-tk-todo="${i}" ${on ? 'disabled' : ''}>${on ? '담음' : '메모로'}</button></div>`; }).join('')}</div>` : '';
+    openSheet(`${sheetHead(t.title || autoTitle(t, a), `${D.parseD(t.date).getMonth() + 1}월 ${D.parseD(t.date).getDate()}일 ${t.at || ''} · ${durLabel(t.dur)} · ${a.chars.toLocaleString('ko-KR')}자`)}
+      <div class="stack tk-detail">
+        ${t.ai && t.ai.text ? sec('AI 요약', `<p class="tk-ai">${esc(t.ai.text)}</p>`, esc(t.ai.model || '')) : ''}
+        ${a.keys.length ? `<div class="chips tk-keys" aria-label="자주 나온 말">${a.keys.map(k => `<span class="chip">${esc(k)}</span>`).join('')}</div>` : ''}
+        ${sec('핵심 문장', a.key.length ? list(a.key) : '')}
+        ${sec('결정된 것', a.decide.length ? list(a.decide) : '')}
+        ${sec('할 일 후보', todo, '누르면 오늘 메모에 담겨요')}
+        ${sec('날짜 · 숫자', a.facts.length ? `<div class="chips">${a.facts.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>` : '')}
+        ${!a.key.length && !a.decide.length && !a.todos.length ? '<p class="muted">아직 정리할 만큼 글이 많지 않아요. 아래 받아 적은 글을 고치거나 더 이어서 녹음해 보세요.</p>' : ''}
+        <div class="fld"><label for="tk-title">제목</label><input class="inp" id="tk-title" value="${esc(t.title)}" placeholder="${esc(autoTitle(t, a))}" autocomplete="off" enterkeyhint="done"></div>
+        <details class="more tk-full" ${edit ? 'open' : ''}><summary>받아 적은 글 전체 · 고치기</summary>
+          <textarea class="inp" id="tk-text" rows="10" ${edit ? 'data-af' : ''} placeholder="여기에 바로 적거나 키보드 🎤로 받아 적어도 돼요">${esc(t.text)}</textarea>
+          <p class="muted" id="tk-saved">고치면 바로 저장돼요. 정리는 다시 열면 새로 뽑아요</p></details>
+      </div>
+      <div class="sh-foot"><button type="button" class="ibtn" id="tk-del" aria-label="이 기록 지우기"><svg class="ico24" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+        <button type="button" class="btn btn--line" id="tk-copy">복사</button>
+        <button type="button" class="btn btn--primary" id="tk-more">${SR ? ICON.mic.replace('ico24', 'ico24 s16') : ''}이어 녹음</button></div>`, el => {
+      el.classList.add('tk-sheet');
+      const save = () => { clearTimeout(TK.t.edit); TK.t.edit = setTimeout(() => { S.save(); const s = $('#tk-saved', el); if (s) s.textContent = '저장됨 · ' + D.fromMin(D.nowMin()); }, 500); };
+      $('#tk-title', el).addEventListener('input', e => { t.title = e.target.value.trim(); save(); });
+      $('#tk-title', el).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+      $('#tk-text', el).addEventListener('input', e => { t.text = e.target.value; save(); });
+      $$('[data-tk-todo]', el).forEach(b => b.addEventListener('click', () => {
+        const s = a.todos[+b.dataset.tkTodo]; if (!s || (t.sent || []).includes(s)) return;
+        quiet(st => { D.getDay(D.today()).notes.push({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type: 'memo', text: '할 일 · ' + s, src: { t: 'talk', ref: t.id } }); (t.sent = t.sent || []).push(s); });
+        b.disabled = true; b.textContent = '담음'; b.classList.replace('btn--tint', 'btn--ghost'); b.closest('.tk-todo').dataset.on = 'true';
+        toast('오늘 메모에 담았어요');
+      }));
+      $('#tk-copy', el).addEventListener('click', async () => {
+        const out = [t.title || autoTitle(t, a), `${t.date} ${t.at || ''}`, '', ...(a.key.length ? ['핵심', ...a.key.map(s => '· ' + s), ''] : []), ...(a.decide.length ? ['결정', ...a.decide.map(s => '· ' + s), ''] : []), ...(a.todos.length ? ['할 일', ...a.todos.map(s => '· ' + s), ''] : []), '전체', t.text].join('\n');
+        try { await navigator.clipboard.writeText(out); toast('정리와 전체 글을 복사했어요'); } catch (e) { const d = $('.tk-full', el); d.open = true; $('#tk-text', el).select(); toast('복사가 막혀 있어 전체 글을 선택해 두었어요'); }
+      });
+      $('#tk-more', el).addEventListener('click', () => { closeSheet(true); tkStart(t.id); });
+      $('#tk-del', el).addEventListener('click', () => { closeSheet(); confirmBox('대화 기록 지우기', `'${t.title || autoTitle(t, a)}' 기록과 받아 적은 글을 지워요.`, '지우기', () => { const b = snapshot(); commit(s => { s.talks = s.talks.filter(x => x.id !== t.id); }); toast('대화 기록을 지웠어요', () => restore(b)); }, true); });
+    });
+  }
+  // 대화 기록 전체 목록
+  function openAll() {
+    const list = talks();
+    openSheet(`${sheetHead('중요한 대화', `기록 ${list.length}개`)}<div class="tk-list">${list.map(tkRow).join('')}</div>`);
+  }
+  A.analyzeTalk = analyze;   // 다른 화면(리포트 · AI 요약)에서 쓸 수 있게
+
+  Object.assign(acts, {
+    'tk-rec': () => TK.on ? tkStop() : tkStart(),
+    'tk-stop': () => tkStop(),
+    'tk-pause': () => tkPause(),
+    'tk-resume': () => { if (TK.on && TK.st === 'paused') tkResume(); },
+    'tk-focus': () => { const d = $('.tk-dock:not(.out)'); if (d && TK.st === 'paused') tkResume(); },
+    'tk-open': el => { closeSheet(true); openTalk(el.dataset.id); },
+    'tk-all': () => openAll()
+  });
+  // 화면이 꺼지거나 다른 앱으로 가면 기기가 받아쓰기를 끊습니다 → 지금까지 저장하고 멈춤으로. 돌아오면 눌러서 이어 받아쓰기
+  document.addEventListener('visibilitychange', () => {
+    if (!TK.on) return;
+    if (document.hidden) { tkPause(); }
+    else if (TK.st === 'paused') toast('화면이 꺼져 받아쓰기가 멈췄어요. 아래 카드를 눌러 이어 받아쓰기를 해 주세요', null, 6000);
+  });
+  window.addEventListener('pagehide', () => { if (TK.on) { tkAbort(); const t = byId(TK.id); if (t) { t.text = TK.text || t.text; S.save(true); } } });
+  // 앱을 다시 열었을 때 녹음 중이던 기록이 비어 있으면 치웁니다
+  setTimeout(() => { const s = st(); if (s && s.talks && s.talks.some(t => !t.text || !t.text.trim())) { s.talks = s.talks.filter(t => (t.text && t.text.trim()) || t.id === TK.id); S.save(); } }, 1500);
+})();

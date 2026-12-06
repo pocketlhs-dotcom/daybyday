@@ -34,18 +34,32 @@
     const curN = D.readCount(cur.id), r = read[cur.id] || {}, done = curN === cur.ch;
     // 다 읽은 책 다음: 뒤로 가며 아직 덜 읽은 첫 책 (끝까지 가면 처음부터)
     const nb = done ? [...Array(BIBLE.books.length - 1)].map((_, k) => BIBLE.books[(cur.order + k + 1) % BIBLE.books.length]).find(b => D.readCount(b.id) < b.ch) : null;
-    const bookBtn = b => { const n = D.readCount(b.id), full = n === b.ch; return `<button class="book" data-act="book" data-id="${b.id}" data-full="${full}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}${full ? '<i class="sr-only"> 다 읽음</i>' : ''}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div>${full ? `<i class="bk-ok" aria-hidden="true">${ICON.check}</i>` : ''}</button>`; };
-    return `<div class="cols aside-first">
-      <div class="flow">
-        <section class="sec bk" aria-labelledby="h-cur">
+    const open = !ui.bookShut;   // 지금 책 장 목록 펼침 (지금 책 카드를 다시 누르면 접힘)
+    const bookBtn = b => { const n = D.readCount(b.id), full = n === b.ch, now = b.id === cur.id; return `<button class="book" data-act="book" data-id="${b.id}" data-full="${full}" ${now ? `aria-current="true" aria-expanded="${open}" aria-controls="bk-panel"` : ''}><b>${b.name}</b><span>${n}/${b.ch}${full ? '<i class="sr-only"> 다 읽음</i>' : ''}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div>${full ? `<i class="bk-ok" aria-hidden="true">${ICON.check}</i>` : ''}</button>`; };
+    // 장 목록: 누른 책 카드가 있는 줄 바로 아래에 펼침 (위로 올라갔다 내려오는 왕복 없이). 줄 끝 위치는 그린 뒤 placeBookPanel 이 맞춤
+    const panel = () => `<section class="sec bk" id="bk-panel" aria-labelledby="h-cur">
           <header><div class="bk-t"><h2 id="h-cur">${cur.name}</h2>${done ? `<span class="badge ok bk-done">${ICON.check}다 읽음</span>` : ''}</div>
-            <div class="bk-tools"><button class="ibtn" data-act="ch-all" data-b="${cur.id}" ${done ? 'disabled' : ''} aria-label="${cur.name} 모두 읽음으로 표시" title="모두 읽음">${ICON.checks}</button><button class="ibtn" data-act="ch-reset" data-b="${cur.id}" ${curN ? '' : 'disabled'} aria-label="${cur.name} 읽음 기록 초기화" title="초기화">${ICON.reset}</button></div></header>
+            <div class="bk-tools"><button class="ibtn" data-act="ch-all" data-b="${cur.id}" ${done ? 'disabled' : ''} aria-label="${cur.name} 모두 읽음으로 표시" title="모두 읽음">${ICON.checks}</button><button class="ibtn" data-act="ch-reset" data-b="${cur.id}" ${curN ? '' : 'disabled'} aria-label="${cur.name} 읽음 기록 초기화" title="초기화">${ICON.reset}</button><button class="ibtn" data-act="book" data-id="${cur.id}" aria-label="${cur.name} 장 목록 접기" title="접기">${ICON.close}</button></div></header>
           <p class="bk-meta num">${curN}/${cur.ch}장 · ${done ? '다 읽은 책이에요' : '장을 눌러 읽음 표시'}</p>
           <div class="chs">${[...Array(cur.ch)].map((_, i) => `<button data-act="ch" data-b="${cur.id}" data-c="${i + 1}" aria-pressed="${!!r[i + 1]}" aria-label="${cur.name} ${i + 1}장${r[i + 1] ? ' 읽음' : ''}">${i + 1}</button>`).join('')}</div>
           ${!done ? `<div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button></div>` : nb ? `<div class="row"><button class="btn btn--line btn--sm" data-act="book" data-id="${nb.id}">다음 책 · ${nb.name}</button></div>` : ''}
-        </section>
-        <section class="sec" aria-labelledby="h-ot"><header><h2 id="h-ot">구약</h2><span class="meta num">${ot}/${BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'OT').map(bookBtn).join('')}</div></section>
-        <section class="sec" aria-labelledby="h-nt"><header><h2 id="h-nt">신약</h2><span class="meta num">${nt}/${BIBLE.total - BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'NT').map(bookBtn).join('')}</div></section>
+        </section>`;
+    const cards = list => list.map(b => bookBtn(b) + (b.id === cur.id && open ? panel() : '')).join('');
+    // 구약 · 신약: 다 읽은 책은 '다 읽은 책 N권' 한 줄로 접어 두고(기본 접힘), 누르면 펼침. 남은 책만 바로 보이게
+    // 지금 책은 다 읽어도 접지 않음 (다 읽은 직후 '다음 책' 버튼이 그 자리에 남도록)
+    const testament = (t, name, n, total) => {
+      const all = BIBLE.books.filter(b => b.t === t), isFull = b => D.readCount(b.id) === b.ch && b.id !== cur.id;
+      const full = all.filter(isFull), rest = all.filter(b => !isFull(b));
+      const fo = !!ui.bookFold[t], fc = full.reduce((a, b) => a + b.ch, 0);
+      const fold = full.length ? `<button class="bk-fold" data-act="book-fold" data-t="${t}" aria-expanded="${fo}" aria-controls="bf-${t}"><i class="bk-fold-ok" aria-hidden="true">${ICON.check}</i><span>다 읽은 책 <b class="num">${full.length}권</b></span><span class="num bk-fold-n">${fc}장</span><i class="bk-fold-chev" aria-hidden="true">${ICON.down}</i></button>
+        <div class="books" id="bf-${t}" ${fo ? '' : 'hidden'}>${cards(full)}</div>` : '';
+      return `<section class="sec" aria-labelledby="h-${t}"><header><h2 id="h-${t}">${name}</h2><span class="meta num">${n}/${total}장</span></header>
+        ${fold}${rest.length ? `<div class="books">${cards(rest)}</div>` : `<p class="note">${name} ${all.length}권을 모두 읽었어요.</p>`}</section>`;
+    };
+    return `<div class="cols aside-first">
+      <div class="flow">
+        ${testament('OT', '구약', ot, BIBLE.otTotal)}
+        ${testament('NT', '신약', nt, BIBLE.total - BIBLE.otTotal)}
       </div>
       <aside class="aside stack">
         <div class="kcard bible-sum"><span class="lbl">${f.round}독째 통독</span>
@@ -148,7 +162,16 @@
 
   Object.assign(acts, {
     'faith-tab': el => { ui.faithTab = el.dataset.v; render(); },
-    book: el => { quiet(s => { s.faith.current = el.dataset.id; }); render.keepScroll = false; render(); },
+    'book-fold': el => { const t = el.dataset.t; ui.bookFold[t] = !ui.bookFold[t]; render(); },
+    // 책 누름: 그 책을 지금 책으로 하고 카드 줄 바로 아래에 장 목록을 펼침. 지금 책을 다시 누르면 접힘.
+    // 위쪽 펼침이 닫히며 화면이 밀려도, 누른 책 카드가 화면에서 같은 자리에 있도록 스크롤을 맞춤
+    book: el => {
+      const id = el.dataset.id, same = id === st().faith.current;
+      const card = $(`.book[data-id="${id}"]`), top = card ? card.getBoundingClientRect().top : null;
+      if (same) ui.bookShut = !ui.bookShut; else { ui.bookShut = false; quiet(s => { s.faith.current = id; }); }
+      ui.bookAnchor = top == null ? null : { id, top };
+      render();
+    },
     ch: el => {
       const b = el.dataset.b, c = +el.dataset.c;
       const r = st().faith.read[b] = st().faith.read[b] || {};
@@ -305,6 +328,7 @@
     if (!SR) return jRecNo(k);
     if (VO.on) jRecStop(true);
     Object.assign(VO, { on: true, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0 });
+    document.body.classList.add('jq-voicing');   // 대화 녹음(talk.js)이 겹쳐 켜지지 않게 보는 표시
     jOpen(k, true, false);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 키보드를 내려 칸이 보이게
     jRecPaint();
@@ -413,7 +437,7 @@
     if (!VO.on) return;
     voAbort(); clearTimeout(VO.t.talk);
     VO.on = false; VO.st = 'idle';
-    document.body.classList.remove('vo-talk');
+    document.body.classList.remove('vo-talk', 'jq-voicing');
     jRecPaint();
     jFlush();
   }
@@ -424,6 +448,22 @@
     if (ui.view !== 'journal' || ui.journalDate !== VO.date || !jTa(VO.k)) return jRecStop();
     jRecPaint();
   };
+  // 통독 장 목록을 누른 책 카드가 있는 줄의 끝으로 옮김 (책 칸 수는 화면 폭마다 달라서 그린 뒤 위치로 판단)
+  const voAfter = render.after;
+  render.after = () => { voAfter(); placeBookPanel(); };
+  function placeBookPanel() {
+    const p = $('#bk-panel'); if (!p) return;
+    const card = p.previousElementSibling; p.style.display = 'none';   // 패널을 뺀 상태에서 같은 줄 카드를 찾음
+    const y = card.offsetTop; let last = card;
+    for (let n = p.nextElementSibling; n && n.offsetTop === y; n = n.nextElementSibling) last = n;
+    last.after(p); p.style.display = '';
+    const a = ui.bookAnchor; ui.bookAnchor = null;
+    if (a) { const c = $(`.book[data-id="${a.id}"]`); if (c) window.scrollBy(0, c.getBoundingClientRect().top - a.top); }
+    // 펼친 장 목록이 아래 탭 막대에 가리면 올려 보여 줌. 단 누른 책 카드가 위로 사라지지 않을 만큼만
+    if (a) { const tb = $('#tabbar'), ct = p.previousElementSibling && $(`.book[data-id="${a.id}"]`);
+      const low = innerHeight - (tb ? tb.getBoundingClientRect().height : 0) - 8, d = Math.min(p.getBoundingClientRect().bottom - low, (ct ? ct.getBoundingClientRect().top : 0) - 96);
+      if (d > 0) window.scrollBy(0, d); }
+  }
   // 받아쓰는 중 그 칸을 누르면: 받아쓰기를 멈추고 손으로 고치게 커서를 둡니다 (누름 안에서 바로 focus 해야 키보드가 올라옴)
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-journal] .jq.rec .jq-ta'); if (!t || !VO.on) return;
@@ -924,7 +964,7 @@
   /* ---------- 동기화 시작: Claude 안이면 Claude 저장소, 아니면 Firebase(Google 로그인) ---------- */
   function startSync() {
     // 입력 중 · 시트 열림 · 끌기 중에는 다른 기기의 변경 반영을 잠시 미룹니다
-    S.holdFn = () => !!(VO.on || document.querySelector('.app-sheet') || document.querySelector('.blk[data-drag=true]') || (document.activeElement && document.activeElement.matches('input,textarea,select')));
+    S.holdFn = () => !!(VO.on || document.body.classList.contains('voicing') || document.querySelector('.app-sheet') || document.querySelector('.blk[data-drag=true]') || (document.activeElement && document.activeElement.matches('input,textarea,select')));
     setInterval(() => S.flushPending(), 1500);
     window.addEventListener('online', () => S.push());
     window.addEventListener('offline', () => { if (S.adapter) S.setStatus('offline'); });
