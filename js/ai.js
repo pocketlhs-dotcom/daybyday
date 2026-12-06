@@ -70,6 +70,7 @@
   const DQ = ['오늘 읽은 말씀', '하나님은 어떤 분으로 드러나는가', '중심 메시지', '삶에 적용할 부분', '드리고 싶은 기도'];
   function jLabel(k, d) {
     const a = d && Array.isArray(d.aiQs) && d.aiQs.find(x => x.k === k); if (a) return a.q + ' (AI 질문)';
+    const fr = { 'free-faith': '오늘의 기록 · 신앙 (질문 없이 스스로 쓴 글)', 'free-insight': '오늘의 기록 · 인사이트 (질문 없이 스스로 쓴 글)', 'free-spouse': '오늘의 기록 · 배우자 (질문 없이 스스로 쓴 글)' }; if (fr[k]) return fr[k];
     const qs = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []);
     const q = qs.find(x => x && x.k === k); return q ? q.q : JQ_LABEL[k] || k;
   }

@@ -632,6 +632,13 @@
     if (!list.length) return '';
     return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
   }
+  // 오늘의 기록 (v51): 질문에 매이지 않고 스스로 느낀 것을 적는 칸. 탭마다 하나 · 같은 카드 · 받아쓰기 · 저장(day.journal['free-<탭>'])
+  // 탭 숫자 · 'n개 중 n개 적음'에는 세지 않아요 (안 적어도 빠진 것이 아니게). AI 인사이트는 정성 기록으로 읽어요
+  const FREE_Q = { faith: '오늘 하나님 앞에서 느낀 것', insight: '오늘 스스로 깨달은 것', spouse: '오늘 배우자와 · 가정에 대해 느낀 것' };
+  function jFreeBlock(t, j) {
+    const k = 'free-' + t.id;
+    return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록</p>${jCard(k, esc(FREE_Q[t.id] || '오늘 느낀 것'), j[k], 'journal', j.via, { ph: '질문과 상관없이, 오늘 느낀 것을 자유롭게 적어요' })}`;
+  }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
     const stt = D.dayStats(day);
@@ -646,7 +653,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jFreeBlock(t, j)}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
