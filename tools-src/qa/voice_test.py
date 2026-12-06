@@ -28,6 +28,7 @@ class FakeSR {
     this.onresult && this.onresult({ results, resultIndex: 0 });
   }
   end() { this.onend && this.onend({}); }
+  addEventListener() { } removeEventListener() { }   // 받아쓰기 기록(audiostart 등)용 · 시험에서는 무시
 }
 window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;
 """

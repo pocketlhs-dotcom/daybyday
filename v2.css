@@ -680,3 +680,9 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .actions.one{grid-template-columns:minmax(0,1fr)}
 .jtabs .tab{padding:0 12px}
 .ev-now .ev-hint{font-size:var(--fs-caption)}
+/* 붙여 넣기 시트 제목 옆 붙여 넣기 아이콘 (작고 각지게 · 누르는 범위 44) */
+.dp-ttl{display:flex;align-items:center;gap:var(--space-2)}
+.dp-clip{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:var(--dd-r-xs);background:var(--color-accent-soft);color:var(--color-accent-text);cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.dp-clip::after{content:'';position:absolute;inset:-7px}
+.dp-clip .ico24{width:17px;height:17px;stroke-width:1.8}
+.dp-clip:active{transform:scale(var(--press-scale))}
