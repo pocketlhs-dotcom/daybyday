@@ -733,6 +733,57 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .pa-lbl{display:block;margin:var(--space-6) 0 var(--space-2)}
 .pa-lbl b{color:var(--color-text-1)}
 .pa-list li em{max-width:11em;white-space:normal;text-align:right;line-height:1.35;word-break:keep-all}
+
+/* AI 브리핑 (dbd-v40): 오늘 화면 맨 위 작은 카드 → 누르면 시트로 전체
+   카드 = 중요한 대화 카드와 같은 면(테두리 · 바탕 · 모서리 큰 것). 머리 줄(별 · 이름 · 시각) / 요약 두 줄까지 / 오른쪽 화살표 또는 작은 버튼 */
+:root{
+  --dd-ai-x:var(--space-4);                         /* 카드 좌우 여백 16 */
+  --dd-ai-y:14px;                                   /* 카드 위아래 여백 (두 줄 요약이 답답하지 않게) */
+  --dd-ai-ico:10px;                                 /* 별 아이콘 (작고 각지게) */
+  --dd-ai-lh:22px;                                  /* 요약 줄 높이 */
+}
+.ai-card{display:flex;align-items:center;gap:var(--space-3);padding:0 var(--dd-ai-x) 0 0;border:1px solid var(--color-line-2);border-radius:var(--r-card);background:var(--color-bg);overflow:hidden}
+.ai-main{position:relative;display:grid;gap:var(--space-1);flex:1;min-width:0;padding:var(--dd-ai-y) 0 var(--dd-ai-y) var(--dd-ai-x);border:0;background:none;color:inherit;text-align:left;font:inherit}
+button.ai-main{cursor:pointer}
+button.ai-main:active{opacity:.72}
+.ai-top{display:flex;align-items:center;gap:6px;min-height:18px}
+.ai-ico{flex:none;width:var(--dd-ai-ico);height:var(--dd-ai-ico);fill:var(--color-accent)}
+.ai-lbl{font-size:var(--fs-caption);font-weight:700;letter-spacing:-.01em;color:var(--color-text-2)}
+.ai-meta{font-size:var(--fs-caption);color:var(--color-text-off);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-meta::before{content:'·';margin-right:6px;color:var(--color-line-hover)}
+.ai-head{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-body);font-weight:500;line-height:var(--dd-ai-lh);color:var(--color-text-1);word-break:keep-all}
+.ai-card.is-off .ai-head,.ai-card.is-busy .ai-head{color:var(--color-text-4)}
+.ai-card.is-err .ai-head{color:var(--color-text-3)}
+.ai-chev{flex:none;display:grid;place-items:center;color:var(--color-text-off);pointer-events:none}
+.ai-go{position:relative;flex:none;height:30px;padding:0 var(--space-3);border:0;border-radius:var(--dd-r-s);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 var(--fs-caption) var(--font-kr);white-space:nowrap;cursor:pointer}
+.ai-go::after{content:'';position:absolute;inset:-7px}  /* 누르는 범위 44 (9-1) */
+.ai-go:active{transform:scale(var(--press-scale))}
+.ai-bar{display:block;height:2px;margin-top:var(--space-2);border-radius:1px;background:linear-gradient(90deg,transparent,var(--color-accent),transparent) 0 0/40% 100% no-repeat,var(--color-line-3);animation:ai-run 1.4s var(--ease) infinite}
+@keyframes ai-run{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
+@media (prefers-reduced-motion:reduce){.ai-bar{animation:none}}
+/* 시트: 첫 줄 요약 크게 → 소제목 + 글 · 목록 (작은 네모 점) */
+.ai-full{display:grid;gap:var(--space-6);margin-top:var(--space-4)}
+.ai-lead{margin:0;font-size:17px;font-weight:600;line-height:1.55;letter-spacing:-.015em;color:var(--color-text-1);word-break:keep-all}
+.ai-sec{display:grid;gap:var(--space-2)}
+.ai-sec h5{margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:-.01em;color:var(--color-text-4)}
+.ai-sec p{margin:0;font-size:15px;line-height:1.7;color:var(--color-text-2);word-break:keep-all}
+.ai-ul{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.ai-ul li{position:relative;padding-left:14px;font-size:15px;line-height:1.6;color:var(--color-text-2);word-break:keep-all}
+.ai-ul li::before{content:'';position:absolute;left:1px;top:.68em;width:4px;height:4px;border-radius:1px;background:var(--color-accent)}
+.ai-foot{margin:0;padding-top:var(--space-4);border-top:1px solid var(--color-line-3);font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-off)}
+/* 설정 */
+.ai-prefs{display:grid;gap:var(--space-4)}
+.ai-prefs>.muted,.ai-help{margin:0;font-size:13px;line-height:1.55}
+.ai-help a{color:var(--color-link);text-decoration:underline;text-underline-offset:2px}
+.ai-keyrow{flex-wrap:nowrap;gap:var(--space-2)}
+.ai-keyrow .inp{flex:1;min-width:0}
+.ai-keyon{display:flex;align-items:center;color:var(--color-text-3);background:var(--color-surface)}
+.ai-keyrow .btn{align-self:stretch;height:auto}
+.ai-ask{display:grid;gap:var(--space-1);margin-top:var(--space-2);padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface);font-size:13px}
+.ai-ask b{font-weight:600;color:var(--color-text-2)}
+.ai-ask p{margin:0;line-height:1.55;color:var(--color-text-4);word-break:keep-all}
+.ai-auto{flex-wrap:nowrap;font-size:14px}
+.ai-pre{max-height:260px;white-space:pre-wrap}
 /* 오늘 외 예시 지우기 · 지워질 것 미리 보기 */
 .clean-list{margin:4px 0 0;display:flex;flex-direction:column}
 .clean-list>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--color-line)}

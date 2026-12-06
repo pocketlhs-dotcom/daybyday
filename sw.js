@@ -5,7 +5,7 @@
    · 배포할 때는 VERSION 만 올리면 됩니다 (안 올리면 기기에 반영되지 않아요) */
 const VERSION = 'dbd-v41';
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
-  'js/bible.js', 'js/data.js', 'js/core.js', 'js/talk.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
+  'js/bible.js', 'js/data.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];
 
