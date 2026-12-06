@@ -877,3 +877,15 @@ button.ai-main:active{opacity:.72}
 .tp-day{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .tp-day .lbl{margin:0}
 .tp-tot{margin-left:auto;font-size:var(--fs-caption)}
+/* 일정 캡처 → 일정 (v50): 제목 옆 사진 아이콘 · 넣은 캡처 미리보기 한 줄 · 날짜별 목록(오른쪽 시간) */
+.dp-ttl .tp-imgbtn{margin-left:calc(var(--space-1) * -1)}
+.tp-img{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:var(--space-3);padding:var(--space-2);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-surface)}
+.tp-img img{display:block;width:56px;height:56px;object-fit:cover;border-radius:var(--dd-r-s);background:var(--color-bg)}
+.tp-img>div{display:grid;gap:2px;min-width:0}
+.tp-img b{font-size:14px;font-weight:600;color:var(--color-text-1)}
+.tp-img .muted{font-size:var(--fs-caption);line-height:1.45}
+.tp-warn{margin:0;padding:var(--space-2) var(--space-3);border-left:2px solid var(--color-line-2);font-size:13px;line-height:1.55}
+.tp-date{display:grid;gap:var(--space-1)}
+.tp-date h5{margin:0;font-size:var(--fs-caption);font-weight:700;color:var(--color-text-3)}
+.tp-time{flex:none;padding-top:2px;font:600 14px var(--font-num);color:var(--color-text-2);white-space:nowrap}
+.tp-when[data-w=clash]{background:var(--color-danger-soft);color:var(--color-danger-text)}
