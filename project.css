@@ -82,6 +82,9 @@ h1,h2,h3,h4,p{margin:0}
 .sync::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--color-text-off)}
 .sync[data-s=cloud]::before{background:var(--color-ok-text)}
 .sync[data-s=busy]::before{background:var(--color-accent)}
+.appver{display:flex;align-items:center;gap:8px;font-size:11px;line-height:1;color:var(--color-text-off);white-space:nowrap;letter-spacing:.01em}
+.appver::before{content:'';width:1px;height:10px;background:var(--color-line-1)}
+.appver[hidden]{display:none}
 button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-family:inherit;min-height:44px}
 .sync[data-s=signin]{color:var(--color-accent);font-weight:600}
 .sync[data-s=signin]::before{background:var(--color-accent)}
