@@ -373,3 +373,13 @@ body.voicing .mini-timer{display:none}
 .bk-fold:active{transform:scale(var(--press-scale))}
 .books[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.bk-fold .bk-fold-chev{transition:none}}
+
+/* ---------- 16) 통독: 장 목록을 누른 책 줄 바로 아래에 펼침 ----------
+   책 칸(.books) 안에서 한 줄 전체를 차지. 지금 책 카드의 테두리(1.5 강조색)와 같은 테두리로 이어져 보이게.
+   머리 아이콘 셋(모두 읽음 · 초기화 · 접기)은 44 누름 범위. 안쪽 여백 12 = 책 카드와 같은 시작선. */
+.books>.bk{grid-column:1/-1;gap:var(--space-3);padding:var(--space-3);border-radius:var(--r-card);box-shadow:inset 0 0 0 1.5px var(--color-accent)}
+.books>.bk>header h2{font-size:var(--fs-h3);line-height:var(--lh-h3)}
+.books>.bk .bk-tools{margin-right:calc(var(--space-3) * -1)}   /* 44 범위(아이콘 20 + 양옆 12)의 오른쪽 끝을 패널 가장자리에 → 아이콘 끝이 안쪽 여백 선(12)에 맞음 */
+.books>.bk .bk-tools .ibtn .ico24{width:20px;height:20px}
+.books>.bk .bk-meta{margin-top:calc(var(--space-3) * -1 + var(--space-1))}
+.book[aria-expanded=true]{background:var(--color-accent-soft)}
