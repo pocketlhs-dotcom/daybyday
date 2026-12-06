@@ -210,7 +210,8 @@
     const bd = back && back.id && st().faith.devotions.find(x => x.id === back.id);
     const date = (bd && bd.date) || (back && back.date) || ui.devoDate || T();
     const items = dvTpl();
-    openSheet(`${sheetHead('카톡 글 붙여 넣기', '나눠 담을 모양을 보고 가져와요')}
+    // 제목 옆 붙여 넣기 아이콘: 카톡에서 전체 복사해 둔 글을 누르기만 하면 아래 칸에 (아이폰은 '붙여넣기' 말풍선을 한 번 더 누름)
+    openSheet(`<div class="sh-head"><div><div class="dp-ttl"><h4>카톡 글 붙여 넣기</h4><button type="button" class="dp-clip" id="dp-clip" aria-label="복사해 둔 글을 아래 칸에 붙여 넣기" title="복사해 둔 글 붙여 넣기">${DV_ICO.paste}</button></div><p class="muted" style="margin-top:2px">아이콘을 누르면 복사해 둔 글이 아래에 들어가요</p></div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
       <form class="form" id="dp-f" autocomplete="off" onsubmit="return false">
         <div class="fld"><label for="dp-d">날짜</label><input class="inp" id="dp-d" type="date" max="${T()}" value="${esc(date)}"></div>
         <div class="fld"><label for="dp-t">묵상 글</label><textarea class="inp dp-t" id="dp-t" rows="8" placeholder="카톡에서 복사한 묵상 글을 그대로 붙여 넣어 주세요&#10;&#10;예: 호세아 9장 완독&#10;[1] 오늘의 마음에 닿은 구절&#10;4절 …&#10;[2] 느낀점 …"></textarea></div>
@@ -226,6 +227,17 @@
           <dl class="qa"><dt>본문</dt><dd>${esc(r.passage) || '<span class="muted">못 찾음 · 가져온 뒤 적어도 돼요</span>'}</dd>${items.map((x, i) => `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(r.vals[i]) || '<span class="muted">비어 있음</span>'}</dd>`).join('')}</dl>`;
       };
       t.addEventListener('input', paint);
+      const hint = msg => { toast(msg, null, 5000); t.focus(); };
+      $('#dp-clip', el).addEventListener('click', async () => {
+        if (!navigator.clipboard || !navigator.clipboard.readText) return hint('여기서는 바로 붙일 수 없어요. 아래 칸을 길게 눌러 붙여 넣어 주세요');
+        let v = '';
+        try { v = await navigator.clipboard.readText(); } catch (e) { return hint('붙여 넣기가 막혔어요. 아래 칸을 길게 눌러 붙여 넣어 주세요'); }
+        if (!String(v || '').trim()) return hint('복사해 둔 글이 없어요. 카톡에서 글을 복사한 뒤 다시 눌러 주세요');
+        const prev = t.value;
+        t.value = v.replace(/\r\n?/g, '\n'); paint();
+        t.scrollTop = 0; pv.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (prev.trim() && prev !== t.value) toast('붙여 넣은 글로 바꿨어요', () => { t.value = prev; paint(); });
+      });
       ok.addEventListener('click', () => {
         const day = $('#dp-d', el).value || T(), r = dvParse(t.value, items);
         const go = () => {
@@ -247,7 +259,6 @@
         else go();
       });
       el._onClose = () => { if (!done) dvBack(back); };
-      setTimeout(() => t.focus(), 80);
     });
   }
 
