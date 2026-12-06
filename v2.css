@@ -39,6 +39,14 @@
   --dd-jq-br:var(--dd-r-xs);                        /* 버튼 모서리 4 (시안 5 · 3 → 기준 최소 4로 통일) */
   --dd-jq-ta:200px;                                 /* 펼친 글 칸 최소 높이 (시안 212 − 위아래 여백) */
   --dd-jq-done:#46D573;                             /* 적은 칸 체크 (시안 초록 · 면 · 선에만, 글자에 쓰지 않음 5-1) */
+  --dd-tk-x:var(--space-6);                         /* 중요한 대화 카드 좌우 여백 24 (시안 25) */
+  --dd-tk-top:var(--space-l20);                     /* 카드 위 ~ 머리 줄 20 (시안 19) */
+  --dd-tk-hb:var(--space-2);                        /* 머리 줄 ~ 구분선 8 (시안 7) */
+  --dd-tk-b:23px;                                   /* 초록 녹음 버튼 (시안 23 · 누르는 범위는 44) */
+  --dd-tk-br:var(--dd-r-xs);                        /* 녹음 버튼 모서리 4 (작은 요소 · 기준 최소) */
+  --dd-tk-row:50px;                                 /* 아랫줄 높이 (시안 50) */
+  --dd-tk-green:#00C600;                            /* 시안 초록 · 아이콘 · 면에만 (글자에 쓰지 않음 5-1) */
+  --dd-tk-green-text:#007A33;                       /* 초록을 글자에 쓸 때 (대비 4.5 이상) */
 }
 [data-theme]{
   --now-line:var(--color-accent);                   /* 지금 시각 = 현재 위치 → 강조색. 빨강은 오류 · 삭제에만 (5-1) */
@@ -46,6 +54,7 @@
   --dd-jq-off:var(--color-line-1);                  /* 회고 빈 칸 체크 (시안 #CCC) */
 }
 [data-theme][data-mode=dark]{
+  --dd-tk-green-text:#45D864;                       /* 다크: 녹음 중 글자 초록을 밝게 (대비 4.5 이상) */
   --color-on-secondary:var(--color-bg);             /* 다크: 밝은 보조 버튼(하루 마무리) 위 글자가 흰색이라 안 보이던 것 → 바탕색 (대비 4.5 이상, 5-1) */
 }
 
@@ -455,18 +464,32 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 /* ---------- 13-2) 중요한 대화 녹음 (오늘 '중요한 대화' 마이크 · 아래 녹음 카드 · 정리 시트) ----------
    녹음 카드는 말로 쓰기 카드와 같은 반전 면 · 같은 아래 줄(상태 · 아이콘 · 알약). 빨간 점 대신 흰 점이 숨 쉬듯 (13 과 같은 규칙)
    목록 줄은 누르는 범위 44 이상 · 제목 한 줄 말줄임 · 오른쪽 화살표 16 (9-7). */
-.tk-sec>header .row{gap:var(--space-1)}
-.tk-sec .vo-mic{margin-right:calc((var(--h-32) - var(--tap-min)) / 2)}
-.tk-empty{font-size:var(--fs-caption);line-height:1.55;word-break:keep-all}
+.tk-card{gap:0;padding:0 var(--dd-tk-x);border:1px solid var(--color-line-2);border-radius:var(--r-card);background:var(--color-bg)}
+.page .tk-card>header{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-4);min-height:0;padding:var(--dd-tk-top) 0 var(--dd-tk-hb);border-bottom:1px solid var(--color-line-2)}
+.page .tk-card>header h2{font-size:var(--fs-body-lg);line-height:var(--dd-tk-b);font-weight:700;letter-spacing:-.02em}
+.tk-all{position:relative;padding:0;border:0;background:none;font:500 var(--fs-caption) var(--font-kr);color:var(--color-text-off);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}
+.tk-all::after{content:'';position:absolute;inset:50% calc(var(--space-2) * -1) auto;height:var(--tap-min);transform:translateY(-50%)}
+.tk-rec{position:relative;flex:none;display:inline-grid;place-items:center;width:var(--dd-tk-b);height:var(--dd-tk-b);margin-left:auto;padding:0;border:0;border-radius:var(--dd-tk-br);background:var(--dd-tk-green);color:#fff;cursor:pointer}
+.tk-rec::after{content:'';position:absolute;inset:calc((var(--dd-tk-b) - var(--tap-min)) / 2)}   /* 누르는 범위 44 (9-1) */
+.tk-rec .tk-wave{width:12px;height:12px;stroke-width:1.3}
+.tk-rec[aria-pressed=true] path{animation:tk-wave .9s var(--ease) infinite;transform-origin:center}
+.tk-rec[aria-pressed=true] path:nth-child(2n){animation-delay:-.45s}
+@keyframes tk-wave{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.45)}}
+.tk-rec:active,.tk-line:active{transform:scale(var(--press-scale))}
+.tk-wave{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.tk-line{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--dd-tk-row);margin:0;padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.tk-line>.tk-wave{color:var(--dd-tk-green)}
+.tk-line .tk-t{flex:0 1 auto;min-width:0;font-size:var(--fs-body);font-weight:600;color:var(--color-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-line .tk-bar{flex:none;width:1px;height:7px;border-radius:1px;background:var(--color-line-hover)}
+.tk-line .tk-m{flex:none;font-size:var(--fs-caption);color:var(--color-text-off);white-space:nowrap}
+.tk-card .tk-line+.tk-line{border-top:1px solid var(--color-line-3)}
+.tk-none{cursor:default}
+.tk-none>.tk-wave{color:var(--color-line-hover)}
+.tk-on .tk-t{color:var(--dd-tk-green-text)}
+.tk-on>.tk-wave path{animation:tk-wave .9s var(--ease) infinite;transform-origin:center}
 .tk-list{display:grid}
-.tk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t i' 'm i';column-gap:var(--space-2);align-items:center;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
-.tk-row:last-child{border-bottom:0}
-.tk-row .tk-t{grid-area:t;font-size:var(--fs-body);font-weight:600;color:var(--color-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-row .tk-m{grid-area:m;margin-top:2px;font-size:var(--fs-caption);color:var(--color-text-4)}
-.tk-row .ico24{grid-area:i;width:16px;height:16px;color:var(--color-text-5)}
-.tk-row:active{transform:scale(var(--press-scale))}
-.tk-live{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-min);padding:0 var(--space-4);border:0;border-radius:var(--r-pill);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 var(--fs-body) var(--font-kr);cursor:pointer}
-.tk-live .num{margin-left:auto;font-family:var(--font-num)}
+.tk-list .tk-line{min-height:var(--dd-tk-row);border-bottom:1px solid var(--color-line-3)}
+.tk-list .tk-line:last-child{border-bottom:0}
 .tk-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;animation:tk-breath 1.6s var(--ease) infinite}
 @keyframes tk-breath{0%,100%{opacity:1}50%{opacity:.25}}
 
@@ -507,7 +530,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .tk-full .muted{margin-top:var(--space-1);font-size:var(--fs-caption)}
 .tk-sheet .sh-foot>.ibtn{flex:none;color:var(--color-text-4)}
 .tk-sheet .sh-foot .btn .ico24{width:16px;height:16px;margin-right:var(--space-1)}
-@media (prefers-reduced-motion:reduce){.tk-dot,.tk-dock .vo-eq i{animation:none !important}}
+@media (prefers-reduced-motion:reduce){.tk-dot,.tk-wave path,.tk-dock .vo-eq i{animation:none !important}}
 
 /* ---------- 14) 통독: 책 머리 (다 읽음 표시 · 모두 읽음 · 초기화) ----------
    제목 옆 '다 읽음' 배지(키트 badge ok), 오른쪽 아이콘 두 개(44 누름 범위, 9-1), 아래 줄에 진도.
@@ -639,7 +662,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .dv-ib .ico24{width:18px;height:18px}
 .dv-read .hd .row{gap:var(--space-1);flex:none}
 .dv-read .qa dt{margin-top:var(--space-1)}
-/* 묵상 글자 한 단계 크게 (v36): 읽는 글·적는 칸 15→17 / 16→17, 행간도 함께 */
+/* 묵상 글자 한 단계 크게 (v37): 읽는 글·적는 칸 15→17 / 16→17, 행간도 함께 */
 .dv-read .qa dt{font-size:14px}
 .dv-read .qa dd{font-size:17px;line-height:1.7}
 [data-qa=devo] .jq-ta{font-size:17px;line-height:26px}

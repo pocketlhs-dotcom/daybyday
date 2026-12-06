@@ -73,22 +73,23 @@
     // 다른 날을 보고 있으면 그날 남긴 대화만 (녹음은 오늘에서만). 없으면 카드를 감춰요
     if (date) {
       const day = talks().filter(t => t.date === date);
-      return day.length ? `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><span class="meta num">${day.length}</span></header><div class="tk-list">${day.map(tkRow).join('')}</div></section>` : '';
+      return day.length ? tkCard(day.slice(0, 3), false, day.length) : '';
     }
-    const list = talks().filter(t => t.id !== TK.id || !TK.on).slice(0, 3);
-    const mic = SR && !srOff()
-      ? `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : '중요한 대화 녹음하기'}">${ICON.mic}<span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`
-      : `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-label="대화 기록하기 (키보드 받아쓰기)">${ICON.mic}</button>`;
-    return `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><div class="row">${talks().length > 3 ? `<button class="link" data-act="tk-all">모두 ${talks().length}</button>` : ''}${mic}</div></header>
-      ${TK.on ? `<button class="tk-live" data-act="tk-focus"><i class="tk-dot" aria-hidden="true"></i><b>녹음 중</b><span class="num" data-tk-clock>${clock(tkDur())}</span></button>` : ''}
-      ${list.length ? `<div class="tk-list">${list.map(tkRow).join('')}</div>`
-        : TK.on ? '' : `<p class="muted tk-empty">회의 · 상담 · 중요한 대화를 녹음하면 글로 받아 적고 핵심 문장과 할 일을 뽑아 정리해 드려요.</p>`}
-    </section>`;
+    const list = talks().filter(t => t.id !== TK.id || !TK.on);
+    return tkCard(list.slice(0, 1), true, talks().length);
   };
+  // 시안(370×100): 머리(제목 · 전체보기 · 오른쪽 초록 녹음 버튼) / 가는 선 / 줄(초록 소리 막대 · 제목 | 날짜 · 길이)
+  const WAVE = '<svg class="tk-wave" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 5.5v3M4 3.5v7M7 1v12M10 3.5v7M13 5.5v3"/></svg>';
+  function tkCard(rows, rec, total) {
+    const btn = !rec ? '' : `<button type="button" class="tk-rec" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : SR && !srOff() ? '중요한 대화 녹음하기' : '대화 기록하기 (키보드 받아쓰기)'}">${WAVE}</button>`;
+    const live = rec && TK.on ? `<button type="button" class="tk-line tk-on" data-act="tk-focus">${WAVE}<span class="tk-t">녹음 중</span><i class="tk-bar" aria-hidden="true"></i><span class="tk-m num" data-tk-clock>${clock(tkDur())}</span></button>` : '';
+    const body = rows.map(tkRow).join('') || (live ? '' : `<p class="tk-line tk-none">${WAVE}<span class="tk-m">녹음한 대화가 아직 없어요</span></p>`);
+    return `<section class="sec tk-card" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2>${total ? `<button type="button" class="tk-all" data-act="tk-all" aria-label="중요한 대화 전체보기 (${total}개)">전체보기</button>` : ''}${btn}</header>${live}${body}</section>`;
+  }
   function tkRow(t) {
     const a = analyze(t.text), left = a.todos.filter(x => !(t.sent || []).includes(x)).length;
-    return `<button class="tk-row" data-act="tk-open" data-id="${t.id}"><span class="tk-t">${esc(t.title || autoTitle(t, a))}</span>
-      <span class="tk-m num">${t.date === D.today() ? '오늘' : shortDate(t.date)} ${esc(t.at || '')} · ${durLabel(t.dur)}${left ? ` · 할 일 ${left}` : ''}</span>${ICON.right.replace('ico24', 'ico24 s16')}</button>`;
+    return `<button type="button" class="tk-line" data-act="tk-open" data-id="${t.id}">${WAVE}<span class="tk-t">${esc(t.title || autoTitle(t, a))}</span><i class="tk-bar" aria-hidden="true"></i>
+      <span class="tk-m num">${t.date === D.today() ? '오늘' : shortDate(t.date)} ${esc(t.at || '')}, ${durLabel(t.dur)}${left ? `, 할 일 ${left}` : ''}</span></button>`;
   }
 
   /* =====================================================================
