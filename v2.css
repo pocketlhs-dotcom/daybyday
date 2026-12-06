@@ -733,3 +733,10 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .pa-lbl{display:block;margin:var(--space-6) 0 var(--space-2)}
 .pa-lbl b{color:var(--color-text-1)}
 .pa-list li em{max-width:11em;white-space:normal;text-align:right;line-height:1.35;word-break:keep-all}
+/* 오늘 외 예시 지우기 · 지워질 것 미리 보기 */
+.clean-list{margin:4px 0 0;display:flex;flex-direction:column}
+.clean-list>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--color-line)}
+.clean-list>div:last-child{border-bottom:0}
+.clean-list dt{font-size:15px;color:var(--color-text-2)}
+.clean-list dd{margin:0;font-size:15px;font-weight:600;color:var(--color-text-1)}
+.clean-note{margin-top:12px;font-size:13px;line-height:1.6;color:var(--color-text-4)}
