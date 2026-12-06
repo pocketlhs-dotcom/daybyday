@@ -177,8 +177,6 @@ window.A = (function () {
     $$('.tl', main).forEach(bindTimeline);
     const pk = $('.pe-pick [aria-pressed=true]', main);   // 프리셋 편집: 고른 프리셋 칩이 보이게
     if (pk) pk.parentNode.scrollLeft = pk.offsetLeft - pk.parentNode.offsetLeft - 16;
-    const ttl = $('#today-tl');
-    if (ttl) { const tl = $('.tl', ttl), a = +tl.dataset.a, d = D.getDay(D.today()); const nm = D.nowMin(); const first = d.events.length ? D.toMin(d.events[0].start) : nm; const target = (nm >= first ? nm - 60 : first - 30); ttl.scrollTop = Math.max(0, (target - a) * PX); }
     tickClock(); tickTimer(); S.setStatus(S.status);
     document.title = (NAV.find(n => n[0] === ui.view) || NAV[0])[2] + ' · DAY BY DAY';
     if (render.after) render.after();   // 다시 그린 뒤 이어 붙일 일 (회고 말로 쓰기의 현재 질문 표시 등)
@@ -228,25 +226,19 @@ window.A = (function () {
               <button class="chk" role="checkbox" aria-checked="${!!g.done}" aria-label="목표 ${i + 1} 완료" data-act="goal-toggle" data-i="${i}"></button>
               <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${['가장 중요한 한 가지', '두 번째로 중요한 일', '마음을 담을 일'][i]}" aria-label="목표 ${i + 1}" enterkeyhint="done"></div>`).join('')}</div>
           </section>
-          ${nowNext(cur, next, nm)}
-          ${window.A && A.talkCard ? A.talkCard() : ''}
+          ${todaySched(evs, T, nm, cur, next)}
           <section class="sec" aria-labelledby="h-rate"><header><h2 id="h-rate">하루 계획 실행률</h2><span class="meta">완료한 일정 시간 기준</span></header>
             <div class="rate kcard"><div class="ring" style="--v:${stt.rate || 0}"><b class="num">${stt.rate == null ? '–' : stt.rate}<small>${stt.rate == null ? '' : '%'}</small></b></div>
               <dl><div><dt>완료</dt><dd class="num">${stt.doneCount}<small>/${stt.count}</small></dd></div><div><dt>실행 시간</dt><dd class="num">${fmtH(stt.done)}<small>시간</small></dd></div><div><dt>집중</dt><dd class="num">${stt.focus}<small>분</small></dd></div></dl></div>
           </section>
-          <section class="sec" aria-labelledby="h-sched"><header><h2 id="h-sched">오늘 일정 체크</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>
-            ${evs.length ? `<div class="sched">${evs.map(e => evRow(e, T, nm)).join('')}</div>` : emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}
-          </section>
           ${habitCard(day)}
+          ${window.A && A.talkCard ? A.talkCard() : ''}
           <section class="actions" aria-label="하루 다시 짜기와 마무리">
             <button class="btn btn--line btn--lg" data-act="reset-open">남은 일정 다시 짜기</button>
             <button class="btn btn--secondary btn--lg" data-act="close-open">${day.closedAt ? '마무리 다시 보기' : '하루 마무리'}</button>
           </section>
         </div>
         <div class="aside flow">
-          <section class="sec" aria-labelledby="h-tl"><header><h2 id="h-tl">하루 타임라인</h2><span class="meta">길게 눌러 옮기기</span></header>
-            <div class="kcard tight" style="max-height:560px;overflow:auto;scrollbar-gutter:stable" id="today-tl">${timelineHTML(day, T)}</div>
-          </section>
           ${st().timer ? '' : timerCard(day)}
           ${memoCard(day)}
         </div>
@@ -268,27 +260,35 @@ window.A = (function () {
       <div class="row"><span class="lbl" style="min-width:56px">컨디션</span><div class="seg" role="group" aria-label="컨디션">${[1, 2, 3, 4, 5].map(n => `<button aria-pressed="${day.condition === n}" data-act="cond" data-n="${n}" aria-label="${cond[n]}">${n}</button>`).join('')}</div></div>
     </section>`;
   }
-  function nowNext(cur, next, nm) {
-    if (!cur && !next) return `<section class="nowcard"><span class="k">지금</span><p class="t">남은 일정이 없어요</p><p class="muted">오늘 하루도 수고했어요. 회고로 마무리해 보세요.</p></section>`;
-    let html = '<section class="nownext" aria-label="지금과 다음 일정">';
-    if (cur) {
-      const s0 = D.toMin(cur.start), e0 = D.toMin(cur.end), pct = Math.round((nm - s0) / (e0 - s0) * 100);
-      html += `<div class="nowcard cat" data-cat="${cur.cat}"><span class="k">지금 · ${e0 - nm}분 남음</span>
-        <p class="t"><i class="dot"></i>${esc(cur.title)}</p><p class="tm num">${cur.start} – ${cur.end}</p>
-        <div class="prog"><i style="--v:${pct}%"></i></div>
-        <div class="row"><button class="btn ${cur.done ? 'btn--line' : 'btn--primary'} btn--sm" data-act="ev-toggle" data-id="${cur.id}" data-date="${D.today()}">${cur.done ? '완료 취소' : '완료'}</button>
-        ${st().timer ? '<button class="btn btn--ghost btn--sm" data-act="timer-show">집중 중 · 타이머 보기</button>' : `<button class="btn btn--line btn--sm" data-act="timer-start" data-id="${cur.id}">집중 타이머 50분</button>`}</div></div>`;
-    }
-    if (next) html += `<div class="nextline"><span class="lbl">다음</span><span class="tm">${next.start}</span><span class="cat" data-cat="${next.cat}"><i class="dot"></i></span><b style="font-weight:600;color:var(--color-text-2)">${esc(next.title)}</b><span class="muted">${fmtDur(D.toMin(next.start) - nm)} 뒤</span></div>`;
-    return html + '</section>';
+  // 오늘 일정: 시간순 목록 하나로. 지금 일정은 줄 안에서 펼쳐(남은 시간 · 진행 · 완료 · 집중 타이머), 다음 일정엔 표시.
+  // 끝나고 체크까지 한 일정은 접어 두어 목록이 '지금' 근처에서 시작해요. 시간표를 끌어 옮기는 일은 플래너 탭에서.
+  // (전에는 '지금 카드' · '오늘 일정 체크' · '하루 타임라인' 세 곳에 같은 일정이 나왔어요)
+  function todaySched(evs, T, nm, cur, next) {
+    const head = `<header><h2 id="h-sched">오늘 일정</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>`;
+    if (!evs.length) return `<section class="sec" aria-labelledby="h-sched">${head}${emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}</section>`;
+    const past = evs.filter(e => e.done && D.toMin(e.end) <= nm && e !== cur);
+    const fold = past.length && !ui.showPast;
+    const rows = evs.filter(e => !(fold && past.includes(e))).map(e => {
+      if (e === cur) {
+        const s0 = D.toMin(e.start), e0 = D.toMin(e.end), pct = Math.round((nm - s0) / (e0 - s0) * 100);
+        const tm = st().timer;
+        const timerBtn = tm ? `<button class="btn btn--ghost btn--sm" data-act="timer-show">${tm.eventId === e.id ? '집중 중 · ' : ''}타이머 보기</button>` : `<button class="btn btn--line btn--sm" data-act="timer-start" data-id="${e.id}">집중 타이머 50분</button>`;
+        return evRow(e, T, nm, '', { tag: `<span class="ev-tag" data-k="now">지금 · ${fmtDur(e0 - nm)} 남음</span>`, below: `<div class="ev-now"><div class="prog"><i style="--v:${pct}%"></i></div>${e.done ? '' : `<div class="row">${timerBtn}</div>`}</div>` });
+      }
+      if (e === next) return evRow(e, T, nm, '', { tag: `<span class="ev-tag" data-k="next">다음 · ${fmtDur(D.toMin(e.start) - nm)} 뒤</span>` });
+      return evRow(e, T, nm);
+    }).join('');
+    const toggle = past.length ? `<button class="sched-fold" data-act="past-toggle" aria-expanded="${!fold}">${fold ? `끝난 일정 ${past.length}개 보기` : '끝난 일정 접기'}${(fold ? ICON.down : ICON.up).replace('ico24', 'ico24 s16')}</button>` : '';
+    const doneAll = !cur && !next ? `<p class="sched-end muted">남은 일정이 없어요. 오늘 하루도 수고했어요.</p>` : '';
+    return `<section class="sec" aria-labelledby="h-sched">${head}<div class="sched">${toggle}${rows}</div>${doneAll}</section>`;
   }
-  function evRow(e, date, nm, extra = '') {
+  function evRow(e, date, nm, extra = '', o = {}) {
     const isNow = date === D.today() && D.toMin(e.start) <= nm && nm < D.toMin(e.end);
-    return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}" data-now="${isNow}">
+    return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}" data-now="${isNow}"${o.below ? ' data-open="true"' : ''}>
       <span class="tm">${e.start}<small>${e.end}</small></span>
       <button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>
       <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}"><b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
-        <span>${catTag(e.cat)}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span></button>${extra}
+        <span>${catTag(e.cat)}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
     </div>`;
   }
   function habitCard(day) {
@@ -1146,6 +1146,7 @@ window.A = (function () {
     'cal-month': el => calGo(+el.dataset.n),
     'cal-pick': el => { CAL[ui.calKind].set(el.dataset.d); closeSheet(); render(); },
     'cal-today': () => { CAL[ui.calKind].set(D.today()); closeSheet(); render(); },
+    'past-toggle': () => { ui.showPast = !ui.showPast; render(); },
     'pl-mode': el => { ui.plannerMode = el.dataset.m; render(); },
     'preset-edit': el => editPreset(el.dataset.id),
     'pe-pick': el => editPreset(el.dataset.id),
