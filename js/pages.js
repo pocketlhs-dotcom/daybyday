@@ -325,7 +325,7 @@
 
   function jRec(k) {
     if (window.TK && TK.on) return toast('대화 녹음을 먼저 끝내 주세요');
-    if (!SR) return jRecNo(k);
+    if (!SR || A.srOff()) return jRecNo(k);
     if (VO.on) jRecStop(true);
     Object.assign(VO, { on: true, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0 });
     document.body.classList.add('jq-voicing');   // 대화 녹음(talk.js)이 겹쳐 켜지지 않게 보는 표시
@@ -335,10 +335,15 @@
     voListen();
   }
   // 받아쓰기가 없는 브라우저: 그 칸을 펼치고 커서 → 키보드의 받아쓰기(🎤)로 안내
+  // 받아쓰기를 쓸 수 없는 곳(받아쓰기 없는 브라우저 · 아이폰 홈 화면 앱처럼 막힌 곳): 그 칸을 펼치고 커서 → 키보드의 🎤 받아쓰기
+  // 누름 안에서 바로 focus 해야 키보드가 올라옵니다. 안내는 칸 아래 한 줄로, 알림은 처음 한 번만
+  let jNoTold = false;
   function jRecNo(k) {
-    jOpen(k, true, true);
-    toast('이 화면에서는 바로 받아쓰기가 안 돼요. 키보드의 🎤를 누르고 말하면 글로 적혀요', null, 6000);
+    if (VO.on) jRecStop();
+    jOpen(k, true, true); jHint(k);
+    if (!jNoTold) { jNoTold = true; toast('키보드의 🎤를 누르고 말하면 이 칸에 적혀요', null, 5000); }
   }
+  function jHint(k) { const c = jCardEl(k), s = c && $('.jq-st', c); if (s) { s.textContent = '키보드의 🎤를 누르고 말하면 여기에 적혀요'; c.dataset.st = 'kb'; } }
   // 지금 받아쓰는 칸 표시 (다시 그린 뒤에도 같은 모습으로)
   function jRecPaint() {
     $$('[data-journal] .jq').forEach(c => {
@@ -424,14 +429,10 @@
   }
   function voErr(err) {
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
-    const msg = {
-      'not-allowed': '마이크를 허용해 주세요. 막혀 있으면 키보드의 🎤 받아쓰기를 써도 돼요',
-      'service-not-allowed': '받아쓰기가 꺼져 있어요. 아이폰은 설정 › 일반 › 키보드 › 받아쓰기를 켜 주세요',
-      'audio-capture': '마이크를 찾지 못했어요',
-      network: '받아쓰기에 인터넷 연결이 필요해요',
-      'language-not-supported': '이 기기는 한국어 받아쓰기를 지원하지 않아요'
-    }[err];
-    jRecStop(); toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 6000);
+    const k = VO.k, msg = A.srFail(err);
+    jRecStop();
+    if (A.srOff()) jHint(k);   // 막힌 게 기억되면 칸 아래에도 키보드 🎤 안내를 남깁니다
+    toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 7000);
   }
   function jRecStop() {
     if (!VO.on) return;

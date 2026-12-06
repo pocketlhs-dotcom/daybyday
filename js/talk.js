@@ -7,7 +7,7 @@
    · AI 요약 자리: talk.ai = { text, model, at } 를 채우면 상세 화면 맨 위에 보입니다. 붙일 때 TALK_AI 함수만 넣으면 됩니다 (지금은 비어 있음)
    흐름: tkStart → tkListen → tkResult(적기 · 2초마다 저장) → [기기가 스스로 끝내면 tkListen 다시] → tkPause / tkStop → openTalk(정리) */
 (function () {
-  const { D, S, st, ui, acts, esc, $, $$, fmtDur, shortDate, ICON, commit, quiet, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore } = A;
+  const { D, S, st, ui, acts, esc, $, $$, fmtDur, shortDate, ICON, commit, quiet, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore, srOff, srFail } = A;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const TALK_AI = null;   // 나중에 AI 요약을 붙일 자리: async talk => ({ text, model }) · 월 상한 안에서만 부르도록
   const TK = window.TK = { on: false, id: null, st: 'idle', rec: null, base: '', done: '', prev: '', text: '', started: 0, tick: 0, fails: 0, wake: null, saveAt: 0, t: {} };
@@ -91,7 +91,7 @@
      ===================================================================== */
   function tkStart(resumeId) {
     if (document.body.classList.contains('jq-voicing') && !TK.on) return toast('회고 말로 쓰기를 먼저 끝내 주세요');
-    if (!SR) return tkNo(resumeId);
+    if (!SR || srOff()) return tkNo(resumeId);
     let t = resumeId && byId(resumeId);
     if (!t) {
       const now = new Date();
@@ -111,7 +111,7 @@
     let t = resumeId && byId(resumeId);
     if (!t) { t = { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: Date.now(), dur: 0, text: '', sent: [], ai: null }; commit(s => { (s.talks = s.talks || []).unshift(t); }); }
     openTalk(t.id, true);
-    toast('이 화면에서는 바로 받아쓰기가 안 돼요. 키보드의 🎤를 누르고 말하면 글로 적혀요', null, 6000);
+    toast('키보드의 🎤를 누르고 말하면 글로 적혀요', null, 5000);
   }
   function tkListen() {
     tkAbort();
@@ -167,21 +167,15 @@
   }
   function tkErr(err) {
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
-    const msg = {
-      'not-allowed': '마이크를 허용해 주세요. 막혀 있으면 키보드의 🎤 받아쓰기를 써도 돼요',
-      'service-not-allowed': '받아쓰기가 꺼져 있어요. 아이폰은 설정 › 일반 › 키보드 › 받아쓰기를 켜 주세요',
-      'audio-capture': '마이크를 찾지 못했어요. 통화 중이거나 다른 앱이 마이크를 쓰고 있는지 확인해 주세요',
-      network: '받아쓰기에 인터넷 연결이 필요해요',
-      'language-not-supported': '이 기기는 한국어 받아쓰기를 지원하지 않아요'
-    }[err];
-    tkPause(); toast(msg || '받아쓰기가 멈췄어요. 눌러서 이어 받아쓰기를 해 보세요', null, 6000);
+    const msg = srFail(err);   // 권한 · 서비스 막힘은 기억해 두고 다음부터 바로 글 칸(키보드 🎤)으로
+    tkPause(); toast(msg || '받아쓰기가 멈췄어요. 눌러서 이어 받아쓰기를 해 보세요', null, 7000);
   }
   function tkPause() {
     if (!TK.on) return;
     tkAbort(); TK.base = TK.text.replace(/\s+$/, '');
     tkState('paused'); tkWrite(true); tkWake(false);
   }
-  function tkResume() { if (!TK.on) return; TK.fails = 0; tkListen(); tkWake(true); }
+  function tkResume() { if (!TK.on) return; if (srOff()) return toast('키보드의 🎤를 누르고 말하면 글로 적혀요', null, 5000); TK.fails = 0; tkListen(); tkWake(true); }
   function tkStop() {
     if (!TK.on) return;
     tkAbort(); tkWake(false);

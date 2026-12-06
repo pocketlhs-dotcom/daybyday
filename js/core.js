@@ -92,8 +92,34 @@ window.A = (function () {
       <div class="sh-foot"><button class="btn btn--line" data-act="close-sheet">취소</button><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" id="cf-ok" style="flex:1">${esc(okLabel)}</button></div>`,
     el => $('#cf-ok', el).addEventListener('click', () => { closeSheet(); onOk(); }));
   }
+  /* ---------- 기기 받아쓰기 막힘 기억 (회고 · 대화 녹음 공통) ----------
+     아이폰 홈 화면 앱은 WebKit 이 받아쓰기(SpeechRecognition)를 열어 주지 않아, Safari 에서 마이크를 허용해 둬도
+     누를 때마다 not-allowed · service-not-allowed 로 끝납니다 (WebKit 225298). 한 번 막히면 이 실행 방식(홈 화면 앱 / 브라우저)에서는
+     기억해 두고(14일), 다음부터는 바로 글 칸을 열어 키보드의 🎤 받아쓰기로 갑니다. 같은 안내를 되풀이해 띄우지 않습니다. */
+  const SR_KEY = 'dbd-sr-off';
+  const srMode = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 'app' : 'web';
+  const srIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function srOff() {
+    try { const v = JSON.parse(localStorage.getItem(SR_KEY) || 'null'); return !!(v && v.mode === srMode() && Date.now() - v.at < 14 * 864e5); } catch (e) { return false; }
+  }
+  // 받아쓰기 오류 → 알맞은 안내 한 줄. 권한 · 서비스 막힘이면 기억해 둡니다
+  function srFail(err) {
+    const app = srMode() === 'app', ios = srIOS();
+    if (err === 'not-allowed' || err === 'service-not-allowed') {
+      try { localStorage.setItem(SR_KEY, JSON.stringify({ mode: srMode(), err, at: Date.now() })); } catch (e) { }
+      if (ios && app) return '홈 화면 앱에서는 아이폰이 바로 받아쓰기를 막아 둬요. 다음부터 누르면 글 칸이 열리니 키보드의 🎤를 눌러 말해 주세요';
+      if (err === 'service-not-allowed') return ios ? '받아쓰기가 꺼져 있어요. 설정 › 일반 › 키보드 › 받아쓰기 활성화를 켜 주세요. 그 전엔 키보드의 🎤를 써 주세요' : '이 브라우저에서 받아쓰기를 쓸 수 없어요. 키보드의 🎤 받아쓰기를 써 주세요';
+      return ios ? '마이크가 막혀 있어요. 설정 › Safari › 마이크를 확인하고, 그 전엔 키보드의 🎤를 써 주세요' : '마이크가 막혀 있어요. 주소창의 사이트 설정에서 마이크를 허용해 주세요';
+    }
+    return {
+      'audio-capture': '마이크를 찾지 못했어요. 통화 중이거나 다른 앱이 마이크를 쓰고 있는지 확인해 주세요',
+      network: '받아쓰기에 인터넷 연결이 필요해요',
+      'language-not-supported': '이 기기는 한국어 받아쓰기를 지원하지 않아요. 키보드의 🎤를 써 주세요'
+    }[err] || '';
+  }
   function toast(msg, undo, ms = 4200) {
     const box = $('#toasts');
+    if (!undo && [...box.children].some(c => c.textContent === msg)) return;   // 같은 안내가 떠 있으면 겹쳐 쌓지 않음
     const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
     t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">되돌리기</button>' : ''}`;
     if (undo) $('button', t).addEventListener('click', () => { undo(); t.remove(); });
@@ -1025,6 +1051,6 @@ window.A = (function () {
   };
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, pop, cheer, snapshot, restore, emptyBox,
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srFail, pop, cheer, snapshot, restore, emptyBox,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
