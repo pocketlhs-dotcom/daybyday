@@ -784,6 +784,7 @@
       const k = keys.filter(x => x.startsWith('dbd-')).pop();
       if (!k) { if (!again) navigator.serviceWorker.ready.then(() => readAppVer(true)); return; }   // 처음 설치 중이면 끝난 뒤 다시
       appVer = k.replace('dbd-', ''); const el = $('#app-ver'); if (el) el.textContent = '앱 버전 ' + appVer;
+      const top = $('#top-ver'); if (top) { top.textContent = appVer; top.hidden = false; }   // 상단 '동기화됨 | v12'
     }).catch(() => { });
   }
   views.prefs = function () {
