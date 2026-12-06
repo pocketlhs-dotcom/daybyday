@@ -753,7 +753,7 @@ button.ai-main:active{opacity:.72}
 .ai-meta::before{content:'·';margin-right:6px;color:var(--color-line-hover)}
 .ai-head{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-body);font-weight:500;line-height:var(--dd-ai-lh);color:var(--color-text-1);word-break:keep-all}
 .ai-card.is-off .ai-head,.ai-card.is-busy .ai-head{color:var(--color-text-4)}
-.ai-card.is-err .ai-head{color:var(--color-text-3)}
+.ai-card.is-err .ai-head{display:block;color:var(--color-text-3);font-size:14px;line-height:1.55}
 .ai-chev{flex:none;display:grid;place-items:center;color:var(--color-text-off);pointer-events:none}
 .ai-go{position:relative;flex:none;height:30px;padding:0 var(--space-3);border:0;border-radius:var(--dd-r-s);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 var(--fs-caption) var(--font-kr);white-space:nowrap;cursor:pointer}
 .ai-go::after{content:'';position:absolute;inset:-7px}  /* 누르는 범위 44 (9-1) */
@@ -775,10 +775,14 @@ button.ai-main:active{opacity:.72}
 .ai-prefs{display:grid;gap:var(--space-4)}
 .ai-prefs>.muted,.ai-help{margin:0;font-size:13px;line-height:1.55}
 .ai-help a{color:var(--color-link);text-decoration:underline;text-underline-offset:2px}
-.ai-keyrow{flex-wrap:nowrap;gap:var(--space-2)}
-.ai-keyrow .inp{flex:1;min-width:0}
-.ai-keyon{display:flex;align-items:center;color:var(--color-text-3);background:var(--color-surface)}
-.ai-keyrow .btn{align-self:stretch;height:auto}
+.ai-keyrow{display:grid;gap:var(--space-2)}
+.ai-keybtn{justify-content:flex-end;gap:var(--space-2)}
+.ai-keyon{display:flex;align-items:center;gap:var(--space-2);overflow:hidden;white-space:nowrap;color:var(--color-text-3);background:var(--color-surface)}
+.ai-keyon b{flex:none;font:600 var(--fs-caption) var(--font-kr);color:var(--color-ok-text)}
+.ai-chk{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:var(--dd-r-s);font-size:13px;line-height:1.5;word-break:keep-all;background:var(--color-surface);color:var(--color-text-3)}
+.ai-chk[data-s=ok]{background:var(--color-ok-bg);color:var(--color-ok-text)}
+.ai-chk[data-s=err]{background:var(--color-bad-bg);color:var(--color-bad-text)}
+.ai-prefs details.more .inp{margin-top:var(--space-2)}
 .ai-ask{display:grid;gap:var(--space-1);margin-top:var(--space-2);padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface);font-size:13px}
 .ai-ask b{font-weight:600;color:var(--color-text-2)}
 .ai-ask p{margin:0;line-height:1.55;color:var(--color-text-4);word-break:keep-all}
