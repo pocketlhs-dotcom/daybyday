@@ -236,9 +236,10 @@
   const J_KB = '여기서는 키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
   const jStKey = rec => rec ? VO.st : !SR ? 'nosr' : A.srOff() ? 'kb' : '';
   const jStMsg = rec => rec ? VO_MSG[VO.st] || '' : (!SR || A.srOff()) ? J_KB : '';
-  function jCard(k, q, v) {
+  function jCard(k, q, v, via) {
+    const how = jHas(v) ? (via && via[k]) || 't' : '';   // 어떻게 적었는지: t 글 · v 말 · tv 둘 다 (예전 기록은 글로)
     const open = ui.jOpen === k, rec = VO.on && VO.k === k;
-    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
+    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
       <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="jq-${k}">${J_CK}<span>${q}</span></button>
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
@@ -258,9 +259,9 @@
       ${dateBar('journal')}
       <div class="cols">
         <form class="jqs" data-journal="${date}" onsubmit="return false">
-          ${JQ.map(([k, q]) => jCard(k, q, j[k])).join('')}
+          ${JQ.map(([k, q]) => jCard(k, q, j[k], j.via)).join('')}
           <details class="more" ${JX.some(([k]) => j[k]) || JX.some(([k]) => ui.jOpen === k) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="jqs">
-            ${JX.map(([k, q]) => jCard(k, q, j[k])).join('')}</div></details>
+            ${JX.map(([k, q]) => jCard(k, q, j[k], j.via)).join('')}</div></details>
           <p class="muted" id="j-saved">${jSavedText(j)}</p>
         </form>
         <aside class="aside stack">
@@ -273,7 +274,7 @@
           ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link past" data-act="j-go" data-d="${k}"><span class="num">${shortDate(k)}</span>${esc((st().days[k].journal.grateful || st().days[k].journal.learned || '').slice(0, 34))}</button>`).join('')}</div>` : ''}
         </aside></div></div>`;
   };
-  let jTimer = null, jDirty = false, jSavedAt = '';
+  let jTimer = null, jDirty = false, jSavedAt = '', jKbVoice = null;   // jKbVoice: 막대로 열어 키보드 🎤로 받아쓰는 칸
   const jPaintSaved = () => { const s = $('#j-saved'), f = $('[data-journal]'); if (!s || !f) return; const d = st().days[f.dataset.journal]; s.innerHTML = jSavedText((d && d.journal) || {}); };
   function jFlush() {   // 기다리는 저장을 바로 (카드 접기 · 받아쓰기 끝 · 앱 닫기)
     clearTimeout(jTimer); jTimer = null;
@@ -283,8 +284,11 @@
   binds.journal = el => {
     const date = el.closest('[data-journal]').dataset.journal;
     const day = D.getDay(date);
-    day.journal = Object.assign(day.journal || {}, { [el.dataset.k]: el.value, savedAt: Date.now() });
-    const c = el.closest('.jq'); if (c) c.classList.toggle('has', jHas(el.value));
+    const k = el.dataset.k, j = day.journal = Object.assign(day.journal || {}, { [k]: el.value, savedAt: Date.now() });
+    // 글로 적었는지 말로 적었는지 칸마다 기억 → 연필 · 소리 막대 중 쓴 쪽이 파랗게. 막대로 시작한 키보드 🎤 받아쓰기도 말로 칩니다
+    const via = j.via = Object.assign({}, j.via), m = (VO.on && VO.k === k) || jKbVoice === k ? 'v' : 't';
+    if (!jHas(el.value)) delete via[k]; else if (!(via[k] || '').includes(m)) via[k] = ((via[k] || '') + m).split('').sort().join('');
+    const c = el.closest('.jq'); if (c) { c.classList.toggle('has', jHas(el.value)); c.dataset.how = via[k] || ''; }
     jGrow(el); jPaintSaved();
     jDirty = true; clearTimeout(jTimer); jTimer = setTimeout(jFlush, 500);
   };
@@ -300,6 +304,7 @@
       c.classList.toggle('open', o);
       $('.jq-q', c).setAttribute('aria-expanded', o);
     });
+    if (jKbVoice && !(on && jKbVoice === k)) jKbVoice = null;
     ui.jOpen = on ? k : null;
     if (!on) { jFlush(); return; }
     const c = jCardEl(k), t = jTa(k); if (!c || !t) return;
@@ -311,7 +316,7 @@
   Object.assign(acts, {
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = el.dataset.k, c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
-    'jq-write': el => { const k = el.dataset.k; if (VO.on && VO.k === k) jRecStop(); jOpen(k, true, true); },
+    'jq-write': el => { const k = el.dataset.k; jKbVoice = null; if (VO.on && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(el.dataset.k); },
     'jq-rec': el => { const k = el.dataset.k; if (VO.on && VO.k === k) return jRecStop(); jRec(k); }
   });
@@ -345,7 +350,7 @@
   let jNoTold = false;
   function jRecNo(k) {
     if (VO.on) jRecStop();
-    jOpen(k, true, true); jHint(k);
+    jOpen(k, true, true); jKbVoice = k; jHint(k);
     if (!jNoTold) { jNoTold = true; toast('키보드의 🎤를 누르고 말하면 이 칸에 적혀요', null, 5000); }
   }
   function jHint() { jRecPaint(); }
@@ -436,7 +441,7 @@
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
     const k = VO.k, msg = A.srFail(err);
     jRecStop();
-    jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정합니다
+    jKbVoice = k; jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정하고, 이어서 키보드 🎤로 적는 글은 말로 칩니다
     toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 7000);
   }
   function jRecStop() {
