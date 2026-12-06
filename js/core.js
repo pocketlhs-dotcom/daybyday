@@ -410,7 +410,7 @@ window.A = (function () {
         const ev = list().find(x => x.id === blk.dataset.id);
         if (!ev) return;
         const mode = e.target.classList.contains('rz') ? 'resize' : 'move';
-        drag = { blk, ev, date, pid, list, open, mode, y0: e.clientY, x0: e.clientX, s0: D.toMin(ev.start), e0: D.toMin(ev.end), active: false, moved: false, pid: e.pointerId, ns: null, ne: null, type: e.pointerType };
+        drag = { blk, ev, date, ps: pid, list, open, mode, y0: e.clientY, x0: e.clientX, s0: D.toMin(ev.start), e0: D.toMin(ev.end), active: false, moved: false, pid: e.pointerId, ns: null, ne: null, type: e.pointerType };
         if (e.pointerType === 'mouse' || mode === 'resize') { if (mode === 'resize') startDrag(); }
         else drag.lp = setTimeout(() => { if (drag && !drag.moved) startDrag(); }, 320);
       });
@@ -453,6 +453,10 @@ window.A = (function () {
         const re = drag.s0 + dur0 + dmin, me = near(re, drag.s0 + minDur, 1440);
         if (me != null) { ne = me; mag = true; }
         else ne = Math.min(1440, drag.s0 + Math.max(minDur, Math.round((re - drag.s0) / sn) * sn));
+        if (drag.ps) {   // 프리셋에서는 다음 블록을 덮지 않게 그 시작에서 멈춰요
+          const nx = Math.min(1440, ...drag.list().filter(x => x.id !== drag.ev.id && D.toMin(x.start) >= drag.s0 + 15).map(x => D.toMin(x.start)));
+          if (ne > nx) { ne = nx; mag = true; }
+        }
       }
       if (mag && (drag.ns !== ns || drag.ne !== ne)) { try { navigator.vibrate && navigator.vibrate(6); } catch (e) { } }
       drag.tip.dataset.mag = mag;
@@ -473,9 +477,15 @@ window.A = (function () {
       if (d.tip) d.tip.remove();
       if (d.active) {
         d.blk.dataset.drag = 'false';
-        if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0)) {
+        if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0) && d.ps) {
+          const room = makeRoom(d.list(), { id: d.ev.id, start: D.fromMin(d.ns), end: D.fromMin(d.ne) });
+          if (!room.ok) { render(); toast(`'${room.blocker.title}'을 덮게 돼서 여기에 놓을 수 없어요`); return; }
           const before = snapshot();
-          commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); if (!d.pid && (d.mode === 'resize' || d.ev.est === d.e0 - d.s0)) d.ev.est = d.ne - d.ns; D.sortEv(d.list()); });
+          commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); room.plan.forEach(([x, a, b]) => { x.start = a; x.end = b; }); D.sortEv(d.list()); });
+          toast(`${d.ev.title} · ${d.ev.start} – ${d.ev.end}${room.plan.length ? ` · ${room.plan.map(([x]) => `'${x.title}'`).join(', ')} 줄임` : ''}`, () => restore(before));
+        } else if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0)) {
+          const before = snapshot();
+          commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); if (!d.ps && (d.mode === 'resize' || d.ev.est === d.e0 - d.s0)) d.ev.est = d.ne - d.ns; D.sortEv(d.list()); });
           const c = clashWith(d.list(), d.ev);
           toast(`${d.ev.title} · ${d.ev.start} – ${d.ev.end}${c ? ` · '${c.title}'과 겹쳐요` : ''}`, () => restore(before), c ? 6000 : 4200);
         } else render();
@@ -511,8 +521,12 @@ window.A = (function () {
         const s0 = D.toMin(f.start.value); let e0 = D.toMin(f.end.value); if (f.end.value === '23:59') e0 = 1440;
         if (e0 <= s0) { f.end.classList.add('is-err'); toast('종료 시간이 시작보다 늦어야 해요'); return; }
         const data = { title: f.title.value.trim() || '제목 없음', start: D.fromMin(s0), end: D.fromMin(e0), cat, pri: $('#pb-pri', el).getAttribute('aria-checked') === 'true' ? 1 : 2, fixed: $('#pb-fx', el).getAttribute('aria-checked') === 'true' };
+        const room = makeRoom(p.blocks, Object.assign({ id: id || '_new' }, data));
+        if (!room.ok) { f.start.classList.add('is-err'); f.end.classList.add('is-err'); toast(`'${room.blocker.title}'(${room.blocker.start}–${room.blocker.end})을 덮게 돼요. 시간을 바꿔 주세요`); return; }
         closeSheet();
-        commit(s => { const q = s.presets.find(z => z.id === pid); if (!q) return; const t = b0 && q.blocks.find(z => z.id === id); if (t) Object.assign(t, data); else q.blocks.push(Object.assign({ id: D.uid('b') }, data)); D.sortEv(q.blocks); });
+        const before = snapshot();
+        commit(s => { const q = s.presets.find(z => z.id === pid); if (!q) return; room.plan.forEach(([x, a, b]) => { const t = q.blocks.find(z => z === x || (x.id && z.id === x.id)); if (t) { t.start = a; t.end = b; } }); const t = b0 && q.blocks.find(z => z.id === id); if (t) Object.assign(t, data); else q.blocks.push(Object.assign({ id: D.uid('b') }, data)); D.sortEv(q.blocks); });
+        if (room.plan.length) toast(`겹치지 않게 ${room.plan.map(([x]) => `'${x.title}'`).join(', ')}을 줄였어요`, () => restore(before));
       });
       if (b0) $('#pb-del', el).addEventListener('click', () => { const before = snapshot(); closeSheet(); commit(s => { const q = s.presets.find(z => z.id === pid); q.blocks = q.blocks.filter(z => z.id !== id); }); toast(`'${b0.title}' 블록을 지웠어요`, () => restore(before)); });
     });
@@ -531,62 +545,85 @@ window.A = (function () {
   const overlap = (x, y) => D.toMin(x.start) < D.toMin(y.end) && D.toMin(y.start) < D.toMin(x.end);
   const sameThing = (x, y) => (x.title || '').trim() === (y.title || '').trim() && overlap(x, y);
   const KEEP_SRC = ['project', 'recurring', 'carry'];
-  function planApply(p, day, mode) {
-    const evs = day.events, rows = [];
-    let keep, del;
-    if (mode === 'replace') {
-      keep = evs.filter(e => e.done || (e.src && KEEP_SRC.includes(e.src.t)));
-      del = evs.filter(e => !keep.includes(e));
-    } else { keep = evs.slice(); del = []; }
-    const add = [], had = new Set();
-    p.blocks.forEach(b => {
-      const dup = keep.find(e => sameThing(e, b)) || add.find(x => sameThing(x, b));
-      const hit = mode === 'fill' && !dup && (keep.find(e => overlap(e, b)) || add.find(x => overlap(x, b)));
-      if (dup) had.add(dup);   // 같은 일정은 다시 넣지 않고, 남아 있는 쪽에 '이미 있어요'로 표시
-      else if (hit) rows.push({ k: 'skip', e: b, why: `'${hit.title}'과 겹쳐서 건너뜀` });
-      else { add.push(b); rows.push({ k: 'add', e: b }); }
+  // 프리셋 블록끼리 겹치면 맞춰요: 앞 블록을 다음 블록 시작에서 끝내고(15분 이상 남을 때), 아니면 뒤 블록을 앞 블록 끝으로 밀어요.
+  // 이름이 같고 겹치는 블록은 하나로. 원본은 건드리지 않고 고친 사본과 고친 곳 수를 돌려줘요.
+  function tidyBlocks(blocks) {
+    const src = blocks.map(b => Object.assign({}, b)).sort((x, y) => D.toMin(x.start) - D.toMin(y.start) || D.toMin(x.end) - D.toMin(y.end));
+    const res = []; let n = 0;
+    src.forEach(b => {
+      const prev = res[res.length - 1];
+      if (prev && sameThing(prev, b)) { n++; if (D.toMin(b.end) > D.toMin(prev.end)) prev.end = b.end; return; }
+      if (prev && D.toMin(b.start) < D.toMin(prev.end)) {
+        n++;
+        if (D.toMin(b.start) - D.toMin(prev.start) >= 15) prev.end = b.start;
+        else { const len = D.toMin(b.end) - D.toMin(b.start), s0 = D.toMin(prev.end); if (s0 + 15 > 1440) return; b.start = D.fromMin(s0); b.end = D.fromMin(Math.min(1440, s0 + len)); }
+      }
+      res.push(b);
     });
-    keep.forEach(e => rows.push({ k: 'keep', e, why: had.has(e) ? (e.done ? '완료 · 이미 있어요' : '이미 있어요') : mode === 'replace' ? (e.done ? '완료해서 남겨요' : '반복 · 프로젝트') : '' }));
-    del.forEach(e => rows.push({ k: 'del', e }));
-    rows.sort((x, y) => D.toMin(x.e.start) - D.toMin(y.e.start) || D.toMin(x.e.end) - D.toMin(y.e.end));
-    return { add, del, keep, rows };
+    return { blocks: res, n };
   }
-  function applyPreset(p, date, mode) {
-    const d = D.getDay(date), before = snapshot(), pl = planApply(p, d, mode);
+  // 이미 찬 시간(occ)을 피해 블록이 들어갈 가장 긴 빈 구간. 15분보다 짧으면 null
+  function fitBlock(b, occ) {
+    let free = [[D.toMin(b.start), D.toMin(b.end)]];
+    occ.forEach(o => {
+      const os = D.toMin(o.start), oe = D.toMin(o.end);
+      free = free.flatMap(([s, e]) => oe <= s || os >= e ? [[s, e]] : [[s, Math.min(e, os)], [Math.max(s, oe), e]].filter(([x, y]) => y > x));
+    });
+    const best = free.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
+    return best && best[1] - best[0] >= 15 ? Object.assign({}, b, { start: D.fromMin(best[0]), end: D.fromMin(best[1]) }) : null;
+  }
+  // 적용 계획: 그날을 프리셋 모양으로. 이름 · 시간이 같은 일정은 손대지 않고 그대로(완료 · 메모 유지),
+  // 완료 · 반복 · 프로젝트 · 내일로 보낸 일정도 남겨요. 남는 일정과 겹치는 프리셋 블록은 빈 시간에 맞추거나 건너뛰어서, 결과에는 겹침이 없어요.
+  function planApply(p, day) {
+    const tb = tidyBlocks(p.blocks);
+    const fixed = day.events.filter(e => e.done || (e.src && KEEP_SRC.includes(e.src.t)));   // 기록 · 따로 잡은 일정은 그대로
+    const pool = day.events.filter(e => !fixed.includes(e));
+    const reuse = [], add = [], rows = [];
+    tb.blocks.forEach(b => {
+      if (fixed.some(e => sameThing(e, b))) return;   // 이미 있음
+      const f = fitBlock(b, fixed.concat(reuse, add));
+      const ex = pool.find(e => !reuse.includes(e) && evKey(e) === evKey(b));
+      if (f && ex && f.start === b.start && f.end === b.end) reuse.push(ex);   // 똑같은 일정은 손대지 않음 (메모 등 유지)
+      else if (f && (f.start !== b.start || f.end !== b.end)) { add.push(f); rows.push({ k: 'add', e: f, why: '넣어요 · 겹치지 않게 맞춤' }); }
+      else if (f) { add.push(b); rows.push({ k: 'add', e: b }); }
+      else { const hit = fixed.concat(reuse, add).find(o => overlap(o, b)); rows.push({ k: 'skip', e: b, why: `'${hit.title}'과 겹쳐 뺌` }); }
+    });
+    const keep = fixed.concat(reuse), del = pool.filter(e => !reuse.includes(e));
+    del.forEach(e => rows.push({ k: 'del', e }));
+    rows.sort((x, y) => D.toMin(x.e.start) - D.toMin(y.e.start) || (x.k === 'del' ? -1 : 1));
+    return { add, del, keep, rows, tidied: tb.n };
+  }
+  function applyPreset(p, date) {
+    const d = D.getDay(date), before = snapshot(), pl = planApply(p, d);
     commit(() => {
-      d.events = (mode === 'replace' ? pl.keep : d.events).concat(pl.add.map(b => D.eventFrom(b, { t: 'preset', ref: p.id })));
+      d.events = pl.keep.concat(pl.add.map(b => D.eventFrom(b, { t: 'preset', ref: p.id })));
       d.presetId = p.id; D.sortEv(d.events);
     });
-    const bits = [`${pl.add.length}개 넣음`]; if (pl.del.length) bits.push(`${pl.del.length}개 뺌`);
-    toast(`'${p.name}' 적용 · ${bits.join(' · ')}`, () => restore(before), 6000);
+    toast(`'${p.name}' 적용했어요`, () => restore(before), 6000);
   }
-  const KLABEL = { add: '넣어요', del: '빼요', keep: '그대로', skip: '건너뜀' };
+  const KLABEL = { add: '넣어요', del: '빼요', skip: '건너뜀' };
   function applyRows(pl) {
-    return `<ul class="pa-list">${pl.rows.map(r => `<li data-k="${r.k}" class="cat" data-cat="${r.e.cat || 'life'}" data-done="${!!r.e.done}"><span class="num">${r.e.start}–${r.e.end}</span><b>${esc(r.e.title)}</b><em>${r.why ? esc(r.why) : KLABEL[r.k]}</em></li>`).join('')}</ul>`;
+    return `<ul class="pa-list">${pl.rows.map(r => `<li data-k="${r.k}" class="cat" data-cat="${r.e.cat || 'life'}"><span class="num">${r.e.start}–${r.e.end}</span><b>${esc(r.e.title)}</b><em>${r.why ? esc(r.why) : KLABEL[r.k]}</em></li>`).join('')}</ul>`;
   }
+  // 프리셋 적용 시트: 프리셋 고르기 → 바뀌는 것만 보기 → 적용. (바꾸기/채우기 선택은 없앴어요)
   function askApply(p0, date) {
     const s = st(), d = D.getDay(date);
     let p = p0 || s.presets.find(x => x.id === d.presetId) || s.presets.find(x => x.id === s.settings.weekdayPreset[D.parseD(date).getDay()]) || s.presets[0];
     if (!p) return;
-    let mode = 'replace';
     openSheet(`${sheetHead('프리셋 적용', dateLabel(date))}
       <div class="chips pe-pick" role="group" aria-label="적용할 프리셋" id="pa-pick">${s.presets.map(x => `<button type="button" class="chip" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}${x.id === d.presetId ? '<small>지금</small>' : ''}</button>`).join('')}</div>
-      <div id="pa-mode-wrap"></div>
       <div id="pa-body"></div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="pa-go">적용</button></div>`, sh => {
       const paint = () => {
-        const has = d.events.length > 0;
-        $('#pa-mode-wrap', sh).innerHTML = has ? `<div class="seg pa-mode" role="group" aria-label="적용 방법"><button type="button" data-m="replace" aria-pressed="${mode === 'replace'}">프리셋으로 바꾸기</button><button type="button" data-m="fill" aria-pressed="${mode === 'fill'}">빈 시간만 채우기</button></div>
-          <p class="muted pa-hint">${mode === 'replace' ? '완료한 일정과 반복 · 프로젝트 일정은 남기고, 나머지를 프리셋으로 바꿔요. 같은 일정은 두 번 넣지 않아요.' : '지금 일정은 그대로 두고, 비어 있는 시간에만 프리셋 블록을 넣어요.'}</p>` : '';
-        const pl = planApply(p, d, has ? mode : 'replace');
-        const n = k => pl.rows.filter(r => r.k === k).length;
-        $('#pa-body', sh).innerHTML = `<p class="pa-sum num">${['add', 'del', 'keep', 'skip'].filter(k => n(k)).map(k => `<span data-k="${k}">${KLABEL[k]} <b>${n(k)}</b></span>`).join('')}</p>${applyRows(pl)}`;
-        const go = $('#pa-go', sh); go.disabled = !pl.add.length && !pl.del.length; go.textContent = go.disabled ? '바뀌는 게 없어요' : `'${p.name}' 적용`;
+        const pl = planApply(p, d), kept = pl.keep.length, changed = pl.rows.length;
+        $('#pa-body', sh).innerHTML = `<p class="pa-lead">${changed ? `이날이 <b>'${esc(p.name)}'</b> 시간표로 바뀌어요.` : `이미 <b>'${esc(p.name)}'</b> 시간표 그대로예요.`}</p>
+          <p class="muted pa-hint">${kept ? `같은 일정 · 완료한 일정 ${kept}개는 그대로 둬요. ` : ''}겹치는 일정은 생기지 않아요.${pl.tidied ? ` 프리셋 안에서 겹친 블록 ${pl.tidied}곳은 맞춰서 넣어요.` : ''}</p>
+          ${changed ? `<span class="lbl pa-lbl">바뀌는 일정 <b class="num">${changed}</b></span>${applyRows(pl)}` : ''}`;
+        const go = $('#pa-go', sh); go.disabled = !pl.add.length && !pl.del.length; go.textContent = go.disabled ? '바뀌는 게 없어요' : '적용';
       };
       paint();
       $('#pa-pick', sh).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; p = s.presets.find(x => x.id === b.dataset.id) || p; $$('#pa-pick .chip', sh).forEach(x => x.setAttribute('aria-pressed', x === b)); paint(); });
-      $('#pa-mode-wrap', sh).addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; paint(); });
-      $('#pa-go', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, d.events.length ? mode : 'replace'); });
+      $('#pa-go', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date); });
     });
   }
   // 그날 일정에서 '똑같은 일정'(이름 · 시작 · 끝이 같음) 묶음과, 시간이 겹치는 서로 다른 일정 묶음을 찾아요
@@ -663,6 +700,18 @@ window.A = (function () {
         if (t === 'ok') { commit(() => { const dd = D.getDay(date); dd.ovOk = (dd.ovOk || []).concat(is.sig(g)); }); return openTidy(date); }
       });
     });
+  }
+  // 프리셋 블록 하나(me)가 들어갈 자리를 만들어요: 겹치는 옆 블록은 15분 이상 남는 쪽으로 줄이고, 그럴 수 없으면(통째로 덮음) 막아요
+  function makeRoom(list, me) {
+    const ms = D.toMin(me.start), mt = D.toMin(me.end), plan = [];
+    for (const x of list) {
+      if (x === me || (x.id && x.id === me.id) || !overlap(x, me)) continue;
+      const xs = D.toMin(x.start), xe = D.toMin(x.end);
+      if (xs < ms && ms - xs >= 15) plan.push([x, x.start, me.start]);
+      else if (xe > mt && xe - mt >= 15) plan.push([x, me.end, x.end]);
+      else return { ok: false, blocker: x };
+    }
+    return { ok: true, plan };
   }
   // 옮기거나 늘린 뒤 다른 블록과 겹치면 알려 줘요
   const clashWith = (list, ev) => list.find(x => x !== ev && x.id !== ev.id && overlap(x, ev));
@@ -845,6 +894,7 @@ window.A = (function () {
         <section class="sec" aria-label="프리셋 시간표">
           <div class="chips pe-pick" role="group" aria-label="편집할 프리셋">${s.presets.map(x => `<button class="chip" data-act="pe-pick" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}</button>`).join('')}<button class="chip" data-act="pe-new">${ICON.plus.replace('ico24', 'ico24" style="width:16px;height:16px')}새 프리셋</button></div>
           <div class="fld"><label for="pe-name" class="lbl">프리셋 이름</label><input class="inp" id="pe-name" data-bind="pe-name" data-id="${p.id}" value="${esc(p.name)}" enterkeyhint="done" maxlength="30"></div>
+          ${(n => n ? `<div class="pl-issue" role="status"><span class="pl-issue-ico" aria-hidden="true">${ICON.layers}</span><p><b>겹친 블록 ${n}곳</b><small>앞 블록을 다음 블록 시작에서 끝내 맞춰요</small></p><button class="btn btn--line btn--sm" data-act="pe-tidy" data-id="${p.id}">맞추기</button></div>` : '')(tidyBlocks(p.blocks).n)}
           <div class="kcard tight">${timelineHTML({ events: p.blocks }, 'ps:' + p.id)}</div>
           <p class="muted">빈 칸을 누르면 블록이 생기고, 블록을 누르면 이름 · 시간 · 색을 고쳐요. 길게 눌러 옮기고(PC는 끌기) 아래 끝을 끌면 길이가 바뀌어요.</p>
         </section>
@@ -1186,6 +1236,7 @@ window.A = (function () {
     'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); setTimeout(() => { const n = $('#pe-name'); if (n) { n.focus(); n.select(); } }, 60); },
     'pl-apply': () => askApply(null, ui.date),
     'pl-tidy': el => openTidy(el.dataset.date),
+    'pe-tidy': el => { const before = snapshot(); commit(s => { const q = s.presets.find(x => x.id === el.dataset.id); if (q) q.blocks = tidyBlocks(q.blocks).blocks; }); toast('겹친 블록을 맞췄어요', () => restore(before)); },
     'pe-apply': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (p) askApply(p, ui.date); },
     'pe-dup': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: p.name + ' 복사본', builtin: false, blocks: p.blocks.map(b => Object.assign(D.clone(b), { id: D.uid('b') })) })); editPreset(id); toast('복제했어요. 이름을 바꿔 보세요.'); },
     'pe-del': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; confirmBox('프리셋 삭제', `'${p.name}' 프리셋을 지워요. 이미 채운 날의 일정은 그대로 남아요.`, '삭제', () => { const before = snapshot(); ui.presetEdit = null; commit(s => { s.presets = s.presets.filter(x => x.id !== p.id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === p.id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(before)); }, true); },
