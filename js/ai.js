@@ -23,7 +23,9 @@
   const setCfg = (o, opt) => commit(s => { s.settings.ai = Object.assign(cfg(), formVals(), o); }, opt);
   const modelOf = c => (c.model || '').trim() || PROV[c.provider].def;
   const LS = p => 'dbd-ai-key-' + p;
-  const getKey = p => { try { return localStorage.getItem(LS(p)) || ''; } catch (e) { return ''; } };
+  // 붙여 넣은 키 다듬기: 앞뒤 공백 · 줄바꿈 · 보이지 않는 글자(zero-width) · 따옴표 · 'Bearer ' / 'x-api-key:' 같은 이름표를 빼요
+  const cleanKey = v => String(v || '').replace(/[\u200B-\u200D\u2060\uFEFF\u00A0"'`\u201C\u201D\u2018\u2019]/g, '').replace(/^\s*(authorization:\s*)?(bearer\s+|x-api-key:\s*)/i, '').replace(/\s+/g, '');
+  const getKey = p => { try { return cleanKey(localStorage.getItem(LS(p))); } catch (e) { return ''; } };
   const setKey = (p, v) => { try { v ? localStorage.setItem(LS(p), v) : localStorage.removeItem(LS(p)); } catch (e) { } };
   const ready = () => { const c = cfg(); return c.on && !!getKey(c.provider); };
 
@@ -138,7 +140,7 @@
     const m = String(msg || '');
     if (/CORS requests are not allowed/i.test(m)) return '이 키의 조직은 브라우저에서 바로 부르는 걸 막아 두었어요(데이터 보관 0 · 암호화 키 설정). 다른 워크스페이스나 개인 조직의 키가 필요해요.';
     if (/workspace/i.test(m)) return "워크스페이스를 알려 줘야 하는 키예요. 설정 → AI 브리핑 → '워크스페이스 ID'에 wrkspc_ 로 시작하는 ID를 넣어 주세요.";
-    if (/credit balance|billing|purchase credits/i.test(m)) return '크레딧이 없거나 결제가 아직 반영되지 않았어요. 콘솔 → Billing 에서 잔액을 확인해 주세요. 충전 직후라면 몇 분 뒤 다시 해 주세요.';
+    if (/credit balance|billing|purchase credits/i.test(m)) return '충전 잔액이 다 됐어요. 콘솔 → Billing 에서 충전하면 다시 돼요. (방금 충전했다면 몇 분 뒤 다시 해 주세요)';
     if (/expired/i.test(m)) return '키가 만료됐어요. 콘솔에서 새 키를 만들어 넣어 주세요.';
     if (status === 401) return '키가 맞지 않아요. 콘솔에서 복사한 키 전체를 다시 넣어 주세요.';
     if (status === 403) return '이 키에 권한이 없어요. 콘솔에서 키의 권한(워크스페이스)을 확인해 주세요.';
@@ -163,19 +165,34 @@
   }
   const post = (url, headers, body) => req('POST', url, headers, body);
   const get = (url, headers) => req('GET', url, headers, null, 20000);
-  function claudeHeaders(key, c) {
-    const h = { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+  // 키 보내는 법: 공식 문서(Developer API keys)는 'Authorization: Bearer 키'를 기본으로, 'x-api-key'를 예전 방식으로 둡니다.
+  // Bearer 로 먼저 보내고, 401 이면 x-api-key 로 한 번 더. 되는 쪽을 이 기기에 기억해요 (localStorage dbd-ai-auth)
+  const authWay = () => { try { return localStorage.getItem('dbd-ai-auth') === 'x' ? 'x' : 'b'; } catch (e) { return 'b'; } };
+  const setAuthWay = w => { try { localStorage.setItem('dbd-ai-auth', w); } catch (e) { } };
+  function claudeHeaders(key, c, way = authWay()) {
+    const h = { 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+    if (way === 'x') h['x-api-key'] = key; else h.authorization = 'Bearer ' + key;
     if (c && c.ws) h['anthropic-workspace-id'] = c.ws;   // 워크스페이스가 정해지지 않은 개인 키만 필요
     return h;
   }
+  async function claudeTry(run) {
+    const first = authWay();
+    try { return await run(first); }
+    catch (e) {
+      if (e.status !== 401) throw e;
+      const other = first === 'x' ? 'b' : 'x';
+      try { const r = await run(other); setAuthWay(other); return r; }
+      catch (e2) { if (e2.status === 401) throw new AiErr('키를 받아 주지 않았어요. 콘솔 → API keys 에서 이 키가 켜져 있는지(Active) 확인하고, 안 되면 새 키를 만들어 넣어 주세요. (401 · ' + String(e2.raw || e.raw || '').slice(0, 80) + ')'); throw e2; }
+    }
+  }
   const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
   async function callClaude(key, model, sys, input, noFb) {
-    const headers = Object.assign({ 'content-type': 'application/json' }, claudeHeaders(key, cfg()));
+    const headers = way => Object.assign({ 'content-type': 'application/json' }, claudeHeaders(key, cfg(), way), !noFb && FALLBACK_OK.test(model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {});
     const body = { model, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } } };
     // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
-    if (!noFb && FALLBACK_OK.test(model)) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
+    if (!noFb && FALLBACK_OK.test(model)) body.fallbacks = 'default';
     let j;
-    try { j = await post('https://api.anthropic.com/v1/messages', headers, body); }
+    try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body)); }
     catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true); throw e; }
     if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
     if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
@@ -295,7 +312,7 @@
   };
   // 키 저장: 칸에서 나갈 때(change) · 아래 '저장' 둘 다. 저장하면 바로 연결 확인
   function saveKey(raw, quietOk) {
-    const v = String(raw || '').trim().replace(/\s+/g, ''); if (!v) return false;
+    const v = cleanKey(raw); if (!v) return false;
     const p = cfg().provider;
     if (p === 'claude' ? !/^sk-ant-/.test(v) : /^sk-ant-/.test(v)) { AI.check = { s: 'err', msg: `${PROV[p].label} 키가 아닌 것 같아요. ${p === 'claude' ? 'sk-ant- 로 시작하는' : 'sk- 로 시작하는'} 키를 붙여 넣어 주세요.` }; paintKey(); return false; }
     setKey(p, v);
@@ -307,7 +324,7 @@
     const c = cfg(), key = getKey(c.provider); if (!key) return;
     AI.check = { s: 'busy' }; paintKey();
     try {
-      if (c.provider === 'claude') await get('https://api.anthropic.com/v1/models?limit=1', claudeHeaders(key, c));
+      if (c.provider === 'claude') await claudeTry(way => get('https://api.anthropic.com/v1/models?limit=1', claudeHeaders(key, c, way)));
       else await get('https://api.openai.com/v1/models', { authorization: 'Bearer ' + key });
       AI.check = { s: 'ok', msg: `연결됐어요. ${c.on ? '오늘 화면에서 \'지금 분석\'을 눌러 보세요.' : '위 스위치로 AI 브리핑을 켜면 시작해요.'}` };
     } catch (e) { AI.check = { s: 'err', msg: e instanceof AiErr ? e.message : '연결을 확인하지 못했어요.' }; }
