@@ -41,6 +41,9 @@ window.A = (function () {
     speaker: '<svg class="ico24" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path class="on" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/><path class="off" d="M16 10l4 4M20 10l-4 4"/></svg>',
     check: '<svg class="ico24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     checks: '<svg class="ico24" viewBox="0 0 24 24"><path d="M2.5 12.5l5 5L18 7"/><path d="M21.5 10.5l-7 7-1.5-1.5"/></svg>',
+    edit: '<svg class="ico24" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L9 19H5v-4z"/></svg>',
+    trash: '<svg class="ico24" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></svg>',
+    layers: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="8" rx="1.5"/><rect x="9" y="12" width="11" height="8" rx="1.5"/></svg>',
     reset: '<svg class="ico24" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>'
   };
   const NAV = [
@@ -345,10 +348,12 @@ window.A = (function () {
     const nowl = date === D.today() && nm >= a && nm <= b ? `<i class="nowl" style="top:${(nm - a) * PX}px"></i>` : '';
     const blocks = lanes(day.events).map(x => {
       const e = x.e, top = (x.s - a) * PX, h = Math.max(22, (x.t - x.s) * PX - 2);
-      const w = 100 / x.cols;
-      return `<div class="blk cat${h < 40 ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지"
-        style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + 4px);width:calc(${w}% - 8px)">
-        <b>${esc(e.title)}</b>${h > 34 ? `<small>${e.start} – ${e.end}</small>` : ''}<span class="rz" aria-hidden="true"></span></div>`;
+      const w = 100 / x.cols, short = h < 40;
+      // 짧은 블록(30분 미만)은 제목과 시간을 한 줄에. 나란히 겹쳐 좁을 땐 시작 시각만
+      const tm = short ? (x.cols > 1 ? e.start : `${e.start}–${e.end}`) : `${e.start} – ${e.end}`;
+      return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}" data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
+        style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + ${x.col ? 2 : 4}px);width:calc(${w}% - ${x.cols > 1 ? 6 : 8}px)">
+        <b>${esc(e.title)}</b><small>${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
     }).join('');
     return `<div class="tl" data-date="${date}" data-a="${a}" style="height:${H + 8}px"><div class="hours">${hours}</div><div class="lane" style="height:${H}px">${grid}${nowl}<i class="ghost"></i>${blocks}</div></div>`;
   }
@@ -428,7 +433,8 @@ window.A = (function () {
         if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0)) {
           const before = snapshot();
           commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); if (!d.pid && (d.mode === 'resize' || d.ev.est === d.e0 - d.s0)) d.ev.est = d.ne - d.ns; D.sortEv(d.list()); });
-          toast(`${d.ev.title} · ${d.ev.start} – ${d.ev.end}`, () => restore(before));
+          const c = clashWith(d.list(), d.ev);
+          toast(`${d.ev.title} · ${d.ev.start} – ${d.ev.end}${c ? ` · '${c.title}'과 겹쳐요` : ''}`, () => restore(before), c ? 6000 : 4200);
         } else render();
       } else if (!d.moved && e.type === 'pointerup') d.open(d.ev.id);
     };
@@ -475,25 +481,148 @@ window.A = (function () {
     ui.presetEdit = id; render.keepScroll = false;
     if (ui.view === 'planner') { render(); scrollTo(0, 0); } else go('planner');
   }
+  /* ---------- 프리셋 적용 · 중복 · 겹침 ----------
+     전에는 '바꾸기'가 완료한 일정을 남겨 둔 채 프리셋 블록을 전부 다시 넣어서, 같은 '말씀 읽기'가 두 개씩 생겼어요.
+     '기존에 더하기'는 겹침을 따지지 않고 그대로 얹었고요. 이제는 적용 전에 무엇이 들어오고 빠지는지 먼저 보여 줘요. */
+  const evKey = e => (e.title || '').trim() + '|' + e.start + '|' + e.end;
+  const overlap = (x, y) => D.toMin(x.start) < D.toMin(y.end) && D.toMin(y.start) < D.toMin(x.end);
+  const sameThing = (x, y) => (x.title || '').trim() === (y.title || '').trim() && overlap(x, y);
+  const KEEP_SRC = ['project', 'recurring', 'carry'];
+  function planApply(p, day, mode) {
+    const evs = day.events, rows = [];
+    let keep, del;
+    if (mode === 'replace') {
+      keep = evs.filter(e => e.done || (e.src && KEEP_SRC.includes(e.src.t)));
+      del = evs.filter(e => !keep.includes(e));
+    } else { keep = evs.slice(); del = []; }
+    const add = [], had = new Set();
+    p.blocks.forEach(b => {
+      const dup = keep.find(e => sameThing(e, b)) || add.find(x => sameThing(x, b));
+      const hit = mode === 'fill' && !dup && (keep.find(e => overlap(e, b)) || add.find(x => overlap(x, b)));
+      if (dup) had.add(dup);   // 같은 일정은 다시 넣지 않고, 남아 있는 쪽에 '이미 있어요'로 표시
+      else if (hit) rows.push({ k: 'skip', e: b, why: `'${hit.title}'과 겹쳐서 건너뜀` });
+      else { add.push(b); rows.push({ k: 'add', e: b }); }
+    });
+    keep.forEach(e => rows.push({ k: 'keep', e, why: had.has(e) ? (e.done ? '완료 · 이미 있어요' : '이미 있어요') : mode === 'replace' ? (e.done ? '완료해서 남겨요' : '반복 · 프로젝트') : '' }));
+    del.forEach(e => rows.push({ k: 'del', e }));
+    rows.sort((x, y) => D.toMin(x.e.start) - D.toMin(y.e.start) || D.toMin(x.e.end) - D.toMin(y.e.end));
+    return { add, del, keep, rows };
+  }
   function applyPreset(p, date, mode) {
-    const d = D.getDay(date), before = snapshot();
+    const d = D.getDay(date), before = snapshot(), pl = planApply(p, d, mode);
     commit(() => {
-      const add = p.blocks.map(b => D.eventFrom(b, { t: 'preset', ref: p.id }));
-      if (mode === 'replace') d.events = d.events.filter(e => e.done || (e.src && e.src.t !== 'preset' && e.src.t !== 'manual')).concat(add);
-      else d.events = d.events.concat(add);
+      d.events = (mode === 'replace' ? pl.keep : d.events).concat(pl.add.map(b => D.eventFrom(b, { t: 'preset', ref: p.id })));
       d.presetId = p.id; D.sortEv(d.events);
     });
-    toast(`'${p.name}' 적용`, () => restore(before));
+    const bits = [`${pl.add.length}개 넣음`]; if (pl.del.length) bits.push(`${pl.del.length}개 뺌`);
+    toast(`'${p.name}' 적용 · ${bits.join(' · ')}`, () => restore(before), 6000);
   }
-  function askApply(p, date) {
-    const d = D.getDay(date);
-    if (!d.events.length) return applyPreset(p, date, 'replace');
-    openSheet(`${sheetHead(`'${esc(p.name)}' 적용`, dateLabel(date))}<p style="font-size:15px;color:var(--color-text-3);line-height:1.6">이미 일정이 ${d.events.length}개 있어요. 바꾸면 완료한 일정과 프로젝트 · 반복 일정은 남겨 두고 나머지를 프리셋으로 바꿔요.</p>
-      <div class="sh-foot"><button class="btn btn--line" id="pa-add">기존에 더하기</button><button class="btn btn--primary" id="pa-rep">프리셋으로 바꾸기</button></div>`, sh => {
-      $('#pa-add', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, 'add'); });
-      $('#pa-rep', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, 'replace'); });
+  const KLABEL = { add: '넣어요', del: '빼요', keep: '그대로', skip: '건너뜀' };
+  function applyRows(pl) {
+    return `<ul class="pa-list">${pl.rows.map(r => `<li data-k="${r.k}" class="cat" data-cat="${r.e.cat || 'life'}" data-done="${!!r.e.done}"><span class="num">${r.e.start}–${r.e.end}</span><b>${esc(r.e.title)}</b><em>${r.why ? esc(r.why) : KLABEL[r.k]}</em></li>`).join('')}</ul>`;
+  }
+  function askApply(p0, date) {
+    const s = st(), d = D.getDay(date);
+    let p = p0 || s.presets.find(x => x.id === d.presetId) || s.presets.find(x => x.id === s.settings.weekdayPreset[D.parseD(date).getDay()]) || s.presets[0];
+    if (!p) return;
+    let mode = 'replace';
+    openSheet(`${sheetHead('프리셋 적용', dateLabel(date))}
+      <div class="chips pe-pick" role="group" aria-label="적용할 프리셋" id="pa-pick">${s.presets.map(x => `<button type="button" class="chip" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}${x.id === d.presetId ? '<small>지금</small>' : ''}</button>`).join('')}</div>
+      <div id="pa-mode-wrap"></div>
+      <div id="pa-body"></div>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="pa-go">적용</button></div>`, sh => {
+      const paint = () => {
+        const has = d.events.length > 0;
+        $('#pa-mode-wrap', sh).innerHTML = has ? `<div class="seg pa-mode" role="group" aria-label="적용 방법"><button type="button" data-m="replace" aria-pressed="${mode === 'replace'}">프리셋으로 바꾸기</button><button type="button" data-m="fill" aria-pressed="${mode === 'fill'}">빈 시간만 채우기</button></div>
+          <p class="muted pa-hint">${mode === 'replace' ? '완료한 일정과 반복 · 프로젝트 일정은 남기고, 나머지를 프리셋으로 바꿔요. 같은 일정은 두 번 넣지 않아요.' : '지금 일정은 그대로 두고, 비어 있는 시간에만 프리셋 블록을 넣어요.'}</p>` : '';
+        const pl = planApply(p, d, has ? mode : 'replace');
+        const n = k => pl.rows.filter(r => r.k === k).length;
+        $('#pa-body', sh).innerHTML = `<p class="pa-sum num">${['add', 'del', 'keep', 'skip'].filter(k => n(k)).map(k => `<span data-k="${k}">${KLABEL[k]} <b>${n(k)}</b></span>`).join('')}</p>${applyRows(pl)}`;
+        const go = $('#pa-go', sh); go.disabled = !pl.add.length && !pl.del.length; go.textContent = go.disabled ? '바뀌는 게 없어요' : `'${p.name}' 적용`;
+      };
+      paint();
+      $('#pa-pick', sh).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; p = s.presets.find(x => x.id === b.dataset.id) || p; $$('#pa-pick .chip', sh).forEach(x => x.setAttribute('aria-pressed', x === b)); paint(); });
+      $('#pa-mode-wrap', sh).addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; paint(); });
+      $('#pa-go', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, d.events.length ? mode : 'replace'); });
     });
   }
+  // 그날 일정에서 '똑같은 일정'(이름 · 시작 · 끝이 같음) 묶음과, 시간이 겹치는 서로 다른 일정 묶음을 찾아요
+  function dayIssues(day) {
+    const evs = day.events || [], byKey = {};
+    evs.forEach(e => (byKey[evKey(e)] = byKey[evKey(e)] || []).push(e));
+    const dups = Object.values(byKey).filter(g => g.length > 1);
+    const seen = new Set(), uniq = evs.filter(e => { const k = evKey(e); if (seen.has(k)) return false; seen.add(k); return true; });
+    const groups = []; let cur = null, end = -1;
+    uniq.slice().sort((x, y) => D.toMin(x.start) - D.toMin(y.start)).forEach(e => {
+      if (cur && D.toMin(e.start) < end) { cur.push(e); end = Math.max(end, D.toMin(e.end)); }
+      else { if (cur && cur.length > 1) groups.push(cur); cur = [e]; end = D.toMin(e.end); }
+    });
+    if (cur && cur.length > 1) groups.push(cur);
+    const ok = day.ovOk || [], sig = g => g.map(evKey).sort().join('~');
+    return { dups, overlaps: groups.filter(g => !ok.includes(sig(g))), sig };
+  }
+  function mergeDups(date) {
+    const before = snapshot(); let n = 0;
+    commit(() => {
+      const d = D.getDay(date);
+      dayIssues(d).dups.forEach(g => {
+        const keep = g.find(e => e.done) || g[0];
+        g.forEach(e => {
+          if (e === keep) return;
+          if (e.done && !keep.done) { keep.done = true; keep.doneAt = e.doneAt; }
+          if (keep.act == null && e.act != null) keep.act = e.act;
+          if (e.memo && !(keep.memo || '').includes(e.memo)) keep.memo = [keep.memo, e.memo].filter(Boolean).join('\n');
+          if (e.pri < keep.pri) keep.pri = e.pri;
+          if (e.fixed) keep.fixed = true;
+          n++;
+        });
+        d.events = d.events.filter(e => e === keep || !g.includes(e));
+      });
+    });
+    toast(`똑같은 일정 ${n}개를 합쳤어요`, () => restore(before), 6000);
+  }
+  function issueBanner(day, date) {
+    const is = dayIssues(day), nd = is.dups.reduce((t, g) => t + g.length - 1, 0), no = is.overlaps.length;
+    if (!nd && !no) return '';
+    const msg = [nd ? `똑같은 일정 ${nd}개` : '', no ? `시간이 겹친 곳 ${no}곳` : ''].filter(Boolean).join(' · ');
+    return `<div class="pl-issue" role="status"><span class="pl-issue-ico" aria-hidden="true">${ICON.layers}</span><p><b>${msg}</b><small>${nd ? '합쳐도 완료 표시와 메모는 남아요' : '겹친 일정을 한눈에 보고 정리해요'}</small></p><button class="btn btn--line btn--sm" data-act="pl-tidy" data-date="${date}">정리하기</button></div>`;
+  }
+  function openTidy(date) {
+    const d = D.getDay(date), is = dayIssues(d);
+    if (!is.dups.length && !is.overlaps.length) { closeSheet(); return; }
+    const row = e => `<li class="cat" data-cat="${e.cat}" data-done="${e.done}"><span class="num">${e.start}–${e.end}</span><b>${esc(e.title)}</b><em>${e.done ? '완료' : ''}</em>
+      <span class="td-acts"><button type="button" class="ibtn" data-td="edit" data-id="${e.id}" aria-label="${esc(e.title)} 고치기">${ICON.edit}</button><button type="button" class="ibtn" data-td="del" data-id="${e.id}" aria-label="${esc(e.title)} 지우기">${ICON.trash}</button></span></li>`;
+    openSheet(`${sheetHead('일정 정리', dateLabel(date))}
+      ${is.dups.length ? `<section class="td-sec"><h5>똑같은 일정 <b class="num">${is.dups.reduce((t, g) => t + g.length - 1, 0)}</b>개</h5>
+        <p class="muted">이름과 시간이 같은 일정이에요. 하나로 합치면 완료 표시 · 실제 소요 · 메모는 남은 하나에 모아 둬요.</p>
+        <ul class="pa-list">${is.dups.map(g => `<li class="cat" data-cat="${g[0].cat}"><span class="num">${g[0].start}–${g[0].end}</span><b>${esc(g[0].title)}</b><em>${g.length}개${g.some(e => e.done) ? ' · 완료 있음' : ''}</em></li>`).join('')}</ul>
+        <button type="button" class="btn btn--tint btn--sm" data-td="merge">하나로 합치기</button></section>` : ''}
+      ${is.overlaps.map((g, i) => `<section class="td-sec" data-g="${i}"><h5>${g[0].start}부터 겹쳐요</h5>
+        <ul class="pa-list td-list">${g.map(row).join('')}</ul>
+        <div class="row"><button type="button" class="btn btn--line btn--sm" data-td="seq" data-g="${i}">차례로 놓기</button><button type="button" class="btn btn--line btn--sm" data-td="ok" data-g="${i}">이대로 둘게요</button></div></section>`).join('')}
+      <div class="sh-foot"><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`, sh => {
+      sh.addEventListener('click', e => {
+        const b = e.target.closest('[data-td]'); if (!b) return;
+        const t = b.dataset.td, g = b.dataset.g != null ? is.overlaps[+b.dataset.g] : null;
+        if (t === 'merge') { mergeDups(date); return openTidy(date); }
+        if (t === 'edit') return openEvent(date, b.dataset.id);
+        if (t === 'del') {
+          const before = snapshot(), ev = d.events.find(x => x.id === b.dataset.id); if (!ev) return;
+          commit(() => { D.getDay(date).events = D.getDay(date).events.filter(x => x.id !== ev.id); });
+          toast(`'${ev.title}'을 지웠어요`, () => restore(before)); return openTidy(date);
+        }
+        if (t === 'seq') {
+          // 겹친 일정을 시작 순서대로 이어 붙여요 (길이는 그대로)
+          const before = snapshot();
+          commit(() => { let at = D.toMin(g[0].start); g.slice().sort((x, y) => D.toMin(x.start) - D.toMin(y.start) || x.done - y.done).forEach(e => { const len = D.dur(e); e.start = D.fromMin(Math.min(at, 1440 - len)); e.end = D.fromMin(Math.min(1440, at + len)); at += len; }); D.sortEv(D.getDay(date).events); });
+          toast('겹친 일정을 차례로 놓았어요', () => restore(before)); return openTidy(date);
+        }
+        if (t === 'ok') { commit(() => { const dd = D.getDay(date); dd.ovOk = (dd.ovOk || []).concat(is.sig(g)); }); return openTidy(date); }
+      });
+    });
+  }
+  // 옮기거나 늘린 뒤 다른 블록과 겹치면 알려 줘요
+  const clashWith = (list, ev) => list.find(x => x !== ev && x.id !== ev.id && overlap(x, ev));
 
   /* ---------- 일정 편집 시트 ---------- */
   function openEvent(date, id, prefill = {}) {
@@ -549,7 +678,8 @@ window.A = (function () {
           D.sortEv(d.events);
         });
         closeSheet();
-        toast(ev ? '일정을 고쳤어요' : (rep !== 'none' && rep !== 'keep' ? '반복 일정을 만들었어요' : '일정을 추가했어요'));
+        const dd = D.getDay(date), me = ev ? dd.events.find(z => z.id === ev.id) : dd.events.find(z => z.title === data.title && z.start === data.start && z.end === data.end), c = me && clashWith(dd.events, me);
+        toast((ev ? '일정을 고쳤어요' : (rep !== 'none' && rep !== 'keep' ? '반복 일정을 만들었어요' : '일정을 추가했어요')) + (c ? ` · '${c.title}'과 시간이 겹쳐요` : ''));
       });
       if (ev) {
         $('#ev-del', el).addEventListener('click', () => { const before = snapshot(); closeSheet(); commit(() => { const d = D.getDay(date); d.events = d.events.filter(z => z.id !== ev.id); }); toast('일정을 지웠어요', () => restore(before)); });
@@ -695,12 +825,13 @@ window.A = (function () {
         <button class="btn btn--primary btn--sm" data-act="ev-new" data-date="${date}">일정 추가</button></div>
       ${dateBar('planner')}
       <div class="toolbar">
-        <select class="inp grow" style="max-width:320px" data-act-change="pl-preset" aria-label="프리셋 적용"><option value="">프리셋 적용…${preset ? ' (지금: ' + esc(preset.name) + ')' : ''}</option>${s.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+        <button class="inp grow pl-apply" data-act="pl-apply" aria-label="프리셋 적용${preset ? ' · 지금 ' + esc(preset.name) : ''}"><span class="lbl">프리셋</span><b>${preset ? esc(preset.name) : '적용하기'}</b>${ICON.down}</button>
         <button class="ibtn pl-pe" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}" aria-label="프리셋 편집" title="프리셋 편집">${ICON.tpl}</button>
         <div class="seg" role="group" aria-label="보기"><button aria-pressed="${ui.plannerMode === 'timeline'}" data-act="pl-mode" data-m="timeline">타임라인</button><button aria-pressed="${ui.plannerMode === 'list'}" data-act="pl-mode" data-m="list">목록</button></div>
       </div>
       <div class="cols">
         <section class="sec" aria-label="시간표">
+          ${issueBanner(day, date)}
           ${day.events.length ? (ui.plannerMode === 'timeline'
             ? `<div class="kcard tight">${timelineHTML(day, date)}</div><p class="muted">빈 칸을 누르면 그 시간에 일정이 생기고, 블록을 길게 누르면 옮길 수 있어요(PC는 끌기). 아래 끝을 끌면 길이가 바뀌어요. 끌기 단위 ${s.settings.snap}분.</p>`
             : `<div class="sched">${day.events.map((e, i) => listRow(e, date, i, day.events.length)).join('')}</div>`)
@@ -1006,6 +1137,8 @@ window.A = (function () {
     'pe-pick': el => editPreset(el.dataset.id),
     'pe-done': () => { ui.presetEdit = null; render.keepScroll = false; render(); scrollTo(0, 0); },
     'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); setTimeout(() => { const n = $('#pe-name'); if (n) { n.focus(); n.select(); } }, 60); },
+    'pl-apply': () => askApply(null, ui.date),
+    'pl-tidy': el => openTidy(el.dataset.date),
     'pe-apply': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (p) askApply(p, ui.date); },
     'pe-dup': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: p.name + ' 복사본', builtin: false, blocks: p.blocks.map(b => Object.assign(D.clone(b), { id: D.uid('b') })) })); editPreset(id); toast('복제했어요. 이름을 바꿔 보세요.'); },
     'pe-del': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; confirmBox('프리셋 삭제', `'${p.name}' 프리셋을 지워요. 이미 채운 날의 일정은 그대로 남아요.`, '삭제', () => { const before = snapshot(); ui.presetEdit = null; commit(s => { s.presets = s.presets.filter(x => x.id !== p.id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === p.id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(before)); }, true); },
