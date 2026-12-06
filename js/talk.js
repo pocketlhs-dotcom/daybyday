@@ -69,7 +69,12 @@
   /* =====================================================================
      오늘 화면 카드 (core.js 의 오늘 화면이 A.talkCard() 로 부릅니다)
      ===================================================================== */
-  A.talkCard = function () {
+  A.talkCard = function (date) {
+    // 다른 날을 보고 있으면 그날 남긴 대화만 (녹음은 오늘에서만). 없으면 카드를 감춰요
+    if (date) {
+      const day = talks().filter(t => t.date === date);
+      return day.length ? `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><span class="meta num">${day.length}</span></header><div class="tk-list">${day.map(tkRow).join('')}</div></section>` : '';
+    }
     const list = talks().filter(t => t.id !== TK.id || !TK.on).slice(0, 3);
     const mic = SR
       ? `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : '중요한 대화 녹음하기'}">${ICON.mic}<span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`

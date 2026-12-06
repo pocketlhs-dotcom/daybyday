@@ -632,3 +632,8 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .sched-fold{display:flex;align-items:center;gap:var(--space-1);min-height:40px;padding:0 0 0 104px;background:none;border:0;border-bottom:1px solid var(--color-line-3);font:500 var(--fs-caption) var(--font-kr);color:var(--color-text-4);cursor:pointer;text-align:left}
 .sched-fold .ico24{stroke:currentColor}
 .sched-end{margin-top:var(--space-2);font-size:var(--fs-caption);padding-left:104px}
+
+/* 홈 날짜 고르기: 오늘이 아닌 날을 볼 때 '지난 날 · 3일 전' / '앞날 · 내일' 표시 */
+.hello .away{display:flex;align-items:center;gap:var(--space-2);min-height:22px}
+.hello .away .badge{font-size:var(--fs-micro)}
+.actions.one{grid-template-columns:minmax(0,1fr)}

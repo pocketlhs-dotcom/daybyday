@@ -181,6 +181,8 @@ window.A = (function () {
     document.title = (NAV.find(n => n[0] === ui.view) || NAV[0])[2] + ' · DAY BY DAY';
     if (render.after) render.after();   // 다시 그린 뒤 이어 붙일 일 (회고 말로 쓰기의 현재 질문 표시 등)
   }
+  // 홈(오늘 화면)에서 보고 있는 날. 앱을 다시 열면 늘 오늘(저장하지 않아요)
+  const homeDate = () => ui.homeDate || D.today();
   function go(view) {
     if (!views[view]) view = 'today';
     if (location.hash !== '#' + view) { try { location.hash = view; return; } catch (e) { } }
@@ -199,11 +201,14 @@ window.A = (function () {
       <div class="row"><button class="btn btn--ghost btn--sm" data-act="backup-later">다음 주에</button><button class="btn btn--tint btn--sm" data-act="export">백업 받기</button></div></div>`;
   }
   views.today = function () {
-    const s = st(), T = D.today(), day = D.getDay(T), nm = D.nowMin();
+    const s = st(), T = homeDate(), isT = T === D.today(), day = D.getDay(T), nm = D.nowMin();
     const stt = D.dayStats(day);
     const evs = day.events;
-    const cur = evs.find(e => D.toMin(e.start) <= nm && nm < D.toMin(e.end));
-    const next = evs.find(e => D.toMin(e.start) > nm && !e.done);
+    // '지금 · 다음' 과 집중 타이머처럼 지금 시각에 묶인 것은 오늘에서만
+    const cur = isT ? evs.find(e => D.toMin(e.start) <= nm && nm < D.toMin(e.end)) : null;
+    const next = isT ? evs.find(e => D.toMin(e.start) > nm && !e.done) : null;
+    const away = isT ? '' : T < D.today() ? `지난 날 · ${awayLabel(T)}` : `앞날 · ${awayLabel(T)}`;
+    const ofDay = isT ? '오늘의 ' : '';
     const goalsDone = day.goals.filter(g => g.text && g.done).length;
     const preset = s.presets.find(p => p.id === day.presetId);
     const hello = s.settings.name ? `${esc(s.settings.name)}님, ` : '';
@@ -211,17 +216,18 @@ window.A = (function () {
     return `<div class="page">
       ${s.meta.sample ? '<p class="sample-note">지금 보이는 일정과 기록은 예시 데이터예요. 설정 → 데이터에서 비우고 시작할 수 있어요.</p>' : ''}
       ${backupNudge(s)}
+      ${dateBar('home')}
       <div class="cols">
         <div class="flow">
-          <section class="hello" aria-label="오늘">
-            <p class="muted">${hello}${greet}${preset ? ' · ' + esc(preset.name) : ''}</p>
+          <section class="hello" aria-label="${isT ? '오늘' : '고른 날'}">
+            ${isT ? `<p class="muted">${hello}${greet}${preset ? ' · ' + esc(preset.name) : ''}</p>` : `<p class="away" data-past="${T < D.today()}"><span class="badge ${T < D.today() ? '' : 'info'}">${away}</span>${preset ? `<span class="muted">${esc(preset.name)}</span>` : ''}</p>`}
             <h1 class="date">${dateLabel(T)}</h1>
-            <p class="clock num" id="clock"></p>
+            ${isT ? '<p class="clock num" id="clock"></p>' : `<p class="muted">${T < D.today() ? '그날 기록을 보고, 빠뜨린 체크를 고칠 수 있어요.' : '미리 잡아 둔 일정과 목표를 볼 수 있어요.'}</p>`}
           </section>
-          ${st().timer ? timerCard(day) : ''}
+          ${isT && st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
-          ${moodCard(day)}
-          <section class="sec" aria-labelledby="h-goals"><header><h2 id="h-goals">오늘의 핵심 목표 3가지</h2><span class="meta num">${goalsDone}/3</span></header>
+          ${moodCard(day, ofDay)}
+          <section class="sec" aria-labelledby="h-goals"><header><h2 id="h-goals">${ofDay}핵심 목표 3가지</h2><span class="meta num">${goalsDone}/3</span></header>
             <div class="goals">${day.goals.map((g, i) => `<div class="goal" data-done="${!!g.done}">
               <button class="chk" role="checkbox" aria-checked="${!!g.done}" aria-label="목표 ${i + 1} 완료" data-act="goal-toggle" data-i="${i}"></button>
               <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${['가장 중요한 한 가지', '두 번째로 중요한 일', '마음을 담을 일'][i]}" aria-label="목표 ${i + 1}" enterkeyhint="done"></div>`).join('')}</div>
@@ -231,15 +237,17 @@ window.A = (function () {
             <div class="rate kcard"><div class="ring" style="--v:${stt.rate || 0}"><b class="num">${stt.rate == null ? '–' : stt.rate}<small>${stt.rate == null ? '' : '%'}</small></b></div>
               <dl><div><dt>완료</dt><dd class="num">${stt.doneCount}<small>/${stt.count}</small></dd></div><div><dt>실행 시간</dt><dd class="num">${fmtH(stt.done)}<small>시간</small></dd></div><div><dt>집중</dt><dd class="num">${stt.focus}<small>분</small></dd></div></dl></div>
           </section>
-          ${habitCard(day)}
-          ${window.A && A.talkCard ? A.talkCard() : ''}
-          <section class="actions" aria-label="하루 다시 짜기와 마무리">
+          ${habitCard(day, ofDay)}
+          ${window.A && A.talkCard ? A.talkCard(isT ? null : T) : ''}
+          ${isT ? `<section class="actions" aria-label="하루 다시 짜기와 마무리">
             <button class="btn btn--line btn--lg" data-act="reset-open">남은 일정 다시 짜기</button>
             <button class="btn btn--secondary btn--lg" data-act="close-open">${day.closedAt ? '마무리 다시 보기' : '하루 마무리'}</button>
-          </section>
+          </section>` : T < D.today() ? `<section class="actions one" aria-label="마무리">
+            <button class="btn btn--secondary btn--lg" data-act="close-open">${day.closedAt ? '마무리 다시 보기' : '이날 마무리하기'}</button>
+          </section>` : ''}
         </div>
         <div class="aside flow">
-          ${st().timer ? '' : timerCard(day)}
+          ${isT && !st().timer ? timerCard(day) : ''}
           ${memoCard(day)}
         </div>
       </div></div>`;
@@ -247,15 +255,15 @@ window.A = (function () {
   function verseCard(day) {
     const v = day.verse;
     return `<section class="verse" aria-label="오늘의 말씀">
-      <div class="row between"><span class="lbl">오늘의 말씀</span><button class="link" data-act="verse-edit">바꾸기 · 본문 적기</button></div>
+      <div class="row between"><span class="lbl">${homeDate() === D.today() ? '오늘의 말씀' : '그날의 말씀'}</span><button class="link" data-act="verse-edit">바꾸기 · 본문 적기</button></div>
       <p class="ref">${esc(verseRef(v)) || '말씀을 정해 주세요'}</p>
       ${v && v.text ? `<blockquote>${esc(v.text)}</blockquote><p class="src">${esc(v.source || st().settings.bibleVersion)}</p>`
         : `<p class="muted">본문은 성경에서 직접 옮겨 적어 두세요. 앱이 성경 문구를 만들어 넣지 않아요.</p>`}
     </section>`;
   }
-  function moodCard(day) {
+  function moodCard(day, ofDay = '오늘의 ') {
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    return `<section class="sec" aria-labelledby="h-mood"><header><h2 id="h-mood">오늘의 마음과 컨디션</h2>${day.condition ? `<span class="meta">${cond[day.condition]}</span>` : ''}</header>
+    return `<section class="sec" aria-labelledby="h-mood"><header><h2 id="h-mood">${ofDay}마음과 컨디션</h2>${day.condition ? `<span class="meta">${cond[day.condition]}</span>` : ''}</header>
       <div class="chips" role="group" aria-label="마음 상태">${D.MOODS.map(m => `<button class="chip" aria-pressed="${day.mood === m}" data-act="mood" data-m="${m}">${m}</button>`).join('')}</div>
       <div class="row"><span class="lbl" style="min-width:56px">컨디션</span><div class="seg" role="group" aria-label="컨디션">${[1, 2, 3, 4, 5].map(n => `<button aria-pressed="${day.condition === n}" data-act="cond" data-n="${n}" aria-label="${cond[n]}">${n}</button>`).join('')}</div></div>
     </section>`;
@@ -264,9 +272,9 @@ window.A = (function () {
   // 끝나고 체크까지 한 일정은 접어 두어 목록이 '지금' 근처에서 시작해요. 시간표를 끌어 옮기는 일은 플래너 탭에서.
   // (전에는 '지금 카드' · '오늘 일정 체크' · '하루 타임라인' 세 곳에 같은 일정이 나왔어요)
   function todaySched(evs, T, nm, cur, next) {
-    const head = `<header><h2 id="h-sched">오늘 일정</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>`;
+    const head = `<header><h2 id="h-sched">${T === D.today() ? '오늘 일정' : '일정'}</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>`;
     if (!evs.length) return `<section class="sec" aria-labelledby="h-sched">${head}${emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}</section>`;
-    const past = evs.filter(e => e.done && D.toMin(e.end) <= nm && e !== cur);
+    const past = T === D.today() ? evs.filter(e => e.done && D.toMin(e.end) <= nm && e !== cur) : [];   // 다른 날은 접지 않고 다 보여요
     const fold = past.length && !ui.showPast;
     const rows = evs.filter(e => !(fold && past.includes(e))).map(e => {
       if (e === cur) {
@@ -279,7 +287,7 @@ window.A = (function () {
       return evRow(e, T, nm);
     }).join('');
     const toggle = past.length ? `<button class="sched-fold" data-act="past-toggle" aria-expanded="${!fold}">${fold ? `끝난 일정 ${past.length}개 보기` : '끝난 일정 접기'}${(fold ? ICON.down : ICON.up).replace('ico24', 'ico24 s16')}</button>` : '';
-    const doneAll = !cur && !next ? `<p class="sched-end muted">남은 일정이 없어요. 오늘 하루도 수고했어요.</p>` : '';
+    const doneAll = T === D.today() && !cur && !next ? `<p class="sched-end muted">남은 일정이 없어요. 오늘 하루도 수고했어요.</p>` : '';
     return `<section class="sec" aria-labelledby="h-sched">${head}<div class="sched">${toggle}${rows}</div>${doneAll}</section>`;
   }
   function evRow(e, date, nm, extra = '', o = {}) {
@@ -291,11 +299,11 @@ window.A = (function () {
         <span>${catTag(e.cat)}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
     </div>`;
   }
-  function habitCard(day) {
+  function habitCard(day, ofDay = '오늘의 ') {
     const hs = st().habits.filter(h => h.active);
-    if (!hs.length) return `<section class="sec"><header><h2>오늘의 습관</h2></header>${emptyBox('습관이 아직 없어요', '매일 지키고 싶은 작은 습관을 더해 보세요.', 'go', '습관 더하기', 'data-v="life"')}</section>`;
+    if (!hs.length) return `<section class="sec"><header><h2>${ofDay}습관</h2></header>${emptyBox('습관이 아직 없어요', '매일 지키고 싶은 작은 습관을 더해 보세요.', 'go', '습관 더하기', 'data-v="life"')}</section>`;
     const n = hs.filter(h => day.habits[h.id]).length;
-    return `<section class="sec" aria-labelledby="h-hb"><header><h2 id="h-hb">오늘의 습관</h2><span class="meta num">${n}/${hs.length}</span></header>
+    return `<section class="sec" aria-labelledby="h-hb"><header><h2 id="h-hb">${ofDay}습관</h2><span class="meta num">${n}/${hs.length}</span></header>
       <div class="habits">${hs.map(h => `<button class="hb cat" data-cat="${h.cat}" aria-pressed="${!!day.habits[h.id]}" data-act="habit" data-id="${h.id}"><span class="chk" role="presentation" aria-checked="${!!day.habits[h.id]}"></span>${esc(h.name)}</button>`).join('')}</div></section>`;
   }
   function memoCard(day) {
@@ -714,9 +722,8 @@ window.A = (function () {
     });
     toast('이날부터 반복을 멈췄어요', () => restore(before));
   }
-  function carryOver(date, ids) {
+  function carryOver(date, ids, to = D.addDays(date, 1)) {
     const before = snapshot();
-    const to = D.addDays(date, 1);
     commit(s => {
       const d = D.getDay(date);
       const moving = d.events.filter(e => ids.includes(e.id));
@@ -724,7 +731,7 @@ window.A = (function () {
       if (s.days[to]) { moving.forEach(e => { s.days[to].events.push(Object.assign(D.eventFrom(e, { t: 'carry', ref: date }))); }); D.sortEv(s.days[to].events); }
       else { s.carry = (s.carry || []).concat(moving.map(e => ({ to, from: date, ev: { title: e.title, start: e.start, end: e.end, cat: e.cat, pri: e.pri, fixed: false, memo: e.memo } }))); }
     });
-    toast(`${ids.length}개를 내일로 보냈어요`, () => restore(before));
+    toast(`${ids.length}개를 ${to === D.today() ? '오늘로' : '내일로'} 보냈어요`, () => restore(before));
   }
 
   function toggleEvent(date, id, btn) {
@@ -740,15 +747,17 @@ window.A = (function () {
     else render();
   }
 
-  /* ---------- 날짜 바 · 달력 (플래너 · 회고 · 묵상 공통) ----------
+  /* ---------- 날짜 바 · 달력 (홈 · 플래너 · 회고 · 묵상 공통) ----------
      큰 '12월' + 달력 아이콘 → 한 달 달력에서 날짜 고르기. 기록 있는 날은 점, 오늘은 강조 글자, 고른 날은 채움 */
   const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && k !== 'via' && String(d.journal[k] || '').trim()));
   const CAL = {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
+    home: { get: () => homeDate(), set: k => { ui.homeDate = k === D.today() ? null : k; }, has: k => { const d = st().days[k]; return !!(d && ((d.events && d.events.length) || (d.goals && d.goals.some(g => g.text)) || (d.notes && d.notes.length) || d.mood || hasJournal(d))); }, mark: '기록이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() },
     devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() }
   };
   const ymOf = k => k.slice(0, 7);
+  const awayLabel = k => { const n = Math.round((D.parseD(k) - D.parseD(D.today())) / 864e5); return n === -1 ? '어제' : n === 1 ? '내일' : n < 0 ? `${-n}일 전` : `${n}일 뒤`; };
   const shiftYM = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + D.pad(d.getMonth() + 1); };
   const dayBtn = (kind, k, cls, extra) => {
     const c = CAL[kind], mx = c.max(), has = c.has(k), d = D.parseD(k);
@@ -965,15 +974,15 @@ window.A = (function () {
 
   /* ---------- 하루 마무리 ---------- */
   function openClose() {
-    const T = D.today(), d = D.getDay(T), stt = D.dayStats(d);
+    const T = homeDate(), d = D.getDay(T), stt = D.dayStats(d);
     const left = d.events.filter(e => !e.done);
     const choice = {}; left.forEach(e => choice[e.id] = 'carry');
     openSheet(`${sheetHead('하루 마무리', dateLabel(T))}
       <div class="stack">
         <div class="kpis"><div class="kpi"><span>실행률</span><b class="num">${stt.rate == null ? '–' : stt.rate}<small>%</small></b></div><div class="kpi"><span>완료</span><b class="num">${stt.doneCount}<small>/${stt.count}</small></b></div><div class="kpi"><span>집중</span><b class="num">${stt.focus}<small>분</small></b></div><div class="kpi"><span>목표</span><b class="num">${d.goals.filter(g => g.text && g.done).length}<small>/3</small></b></div></div>
-        <p class="note">오늘 해낸 것에 먼저 눈을 두어요. 못 한 일은 실패가 아니라 다음 계획의 재료예요.</p>
+        <p class="note">${T === D.today() ? '오늘' : '이날'} 해낸 것에 먼저 눈을 두어요. 못 한 일은 실패가 아니라 다음 계획의 재료예요.</p>
         ${left.length ? `<section class="sec"><header><h2 style="font-size:16px">남은 일 정리</h2><span class="meta">${left.length}개</span></header><div class="diff" id="left">${left.map(e => `<div class="ev cat" data-cat="${e.cat}" style="grid-template-columns:minmax(0,1fr) auto"><div class="bd" style="cursor:default"><b>${esc(e.title)}</b><span class="num">${e.start} · ${fmtDur(D.dur(e))}</span></div>
-          <div class="seg" role="group"><button type="button" data-oid="${e.id}" data-c="carry" aria-pressed="true">내일로</button><button type="button" data-oid="${e.id}" data-c="drop" aria-pressed="false">삭제</button><button type="button" data-oid="${e.id}" data-c="keep" aria-pressed="false">두기</button></div></div>`).join('')}</div></section>` : '<p class="muted">계획한 일을 모두 마쳤어요. 수고했어요.</p>'}
+          <div class="seg" role="group"><button type="button" data-oid="${e.id}" data-c="carry" aria-pressed="true">${T < D.today() ? '오늘로' : '내일로'}</button><button type="button" data-oid="${e.id}" data-c="drop" aria-pressed="false">삭제</button><button type="button" data-oid="${e.id}" data-c="keep" aria-pressed="false">두기</button></div></div>`).join('')}</div></section>` : '<p class="muted">계획한 일을 모두 마쳤어요. 수고했어요.</p>'}
       </div>
       <div class="sh-foot"><button class="btn btn--line" data-act="close-sheet">나중에</button><button class="btn btn--primary" id="cl-ok">정리하고 회고 쓰기</button></div>`, el => {
       $$('#left [data-oid]', el).forEach(b => b.addEventListener('click', () => { choice[b.dataset.oid] = b.dataset.c; $$(`#left [data-oid="${b.dataset.oid}"]`, el).forEach(x => x.setAttribute('aria-pressed', x === b)); }));
@@ -981,7 +990,7 @@ window.A = (function () {
         closeSheet();
         const carry = left.filter(e => choice[e.id] === 'carry').map(e => e.id);
         quiet(() => { d.events = d.events.filter(e => choice[e.id] !== 'drop'); d.closedAt = Date.now(); });
-        if (carry.length) carryOver(T, carry);
+        if (carry.length) carryOver(T, carry, T < D.today() ? D.today() : D.addDays(T, 1));   // 지난 날을 마무리할 땐 오늘로
         ui.journalDate = T; go('journal');
       });
     });
@@ -1026,6 +1035,7 @@ window.A = (function () {
     toast('집중을 시작했어요. 앱을 닫아도 시간은 이어져요.');
   }
   function showTimer() {
+    if (ui.homeDate) { ui.homeDate = null; if (ui.view === 'today') render(); }
     if (ui.view !== 'today') go('today');
     setTimeout(() => { const el = $('#focus-live'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
@@ -1053,7 +1063,7 @@ window.A = (function () {
     $$('[data-timer=bar]').forEach(el => el.style.setProperty('--v', timerPct(t) + '%'));
     $$('[data-timer=el]').forEach(el => el.textContent = timerElapsedTxt(t));
     // 오늘 화면에서도 타이머 카드가 화면 밖이면 떠 있는 작은 타이머를 보여 줌
-    const live = $('#focus-live'); let off = ui.view !== 'today';
+    const live = $('#focus-live'); let off = ui.view !== 'today' || !live;
     if (!off && live) { const r = live.getBoundingClientRect(); off = r.bottom < 56 || r.top > innerHeight - 80; }
     if (off) {
       if (!mini) { mini = document.createElement('button'); mini.id = 'mini-timer'; mini.className = 'mini-timer'; mini.setAttribute('data-act', 'timer-show'); document.body.append(mini); }
@@ -1088,9 +1098,9 @@ window.A = (function () {
     return { book: b.id, ch, vs: f.vs.value.trim().replace(/[^0-9,\-–\s]/g, ''), text: f.text.value.trim(), source: f.source.value.trim() };
   }
   function openVerse() {
-    const T = D.today(), d = D.getDay(T), v = d.verse || { book: 'PSA', ch: 1 };
+    const T = homeDate(), d = D.getDay(T), v = d.verse || { book: 'PSA', ch: 1 };
     const saved = st().faith.verses;
-    openSheet(`${sheetHead('오늘의 말씀')}
+    openSheet(`${sheetHead(T === D.today() ? '오늘의 말씀' : '그날의 말씀', T === D.today() ? '' : dateLabel(T))}
       <form class="form" id="vf">${verseFields(v)}
         ${saved.length ? `<div class="fld"><span class="lbl">기억하고 싶은 구절에서 고르기</span><div class="chips">${saved.map(x => `<button type="button" class="chip" data-pick="${x.id}">${esc(verseRef(x))}</button>`).join('')}</div></div>` : ''}
         <div class="row"><button type="button" class="btn btn--line btn--sm" id="vf-save">기억할 구절에도 저장</button></div>
@@ -1111,9 +1121,9 @@ window.A = (function () {
       e.preventDefault();
       openSheet(`${sheetHead('더보기')}<div class="stack-sm">${NAV.filter(n => ['projects', 'growth', 'life', 'report', 'prefs'].includes(n[0])).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', report: '주간 · 월간 · 연간 리포트', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
     },
-    'goal-toggle': el => { const d = D.getDay(D.today()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
-    mood: el => commit(() => { const d = D.getDay(D.today()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
-    cond: el => commit(() => { const d = D.getDay(D.today()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
+    'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
+    mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
+    cond: el => commit(() => { const d = D.getDay(homeDate()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
     'ev-toggle': el => toggleEvent(el.dataset.date, el.dataset.id, el),
     'ev-edit': el => openEvent(el.dataset.date, el.dataset.id),
     'ev-new': el => {
@@ -1125,11 +1135,11 @@ window.A = (function () {
     },
     'ev-move': el => { commit(() => swapEvents(el.dataset.date, el.dataset.id, +el.dataset.dir)); },
     habit: el => {
-      const d = D.getDay(D.today()), id = el.dataset.id; d.habits[id] = !d.habits[id]; S.save();
+      const d = D.getDay(homeDate()), id = el.dataset.id; d.habits[id] = !d.habits[id]; S.save();
       if (d.habits[id]) { pop($('.chk', el)); toast(cheer()); setTimeout(render, 380); } else render();
     },
     'memo-type': el => { ui.memoType = el.dataset.t; $$('[data-act=memo-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); },
-    'memo-del': el => { const before = snapshot(); commit(() => { const d = D.getDay(D.today()); d.notes = d.notes.filter(n => n.id !== el.dataset.id); }); toast('메모를 지웠어요', () => restore(before)); },
+    'memo-del': el => { const before = snapshot(); commit(() => { const d = D.getDay(homeDate()); d.notes = d.notes.filter(n => n.id !== el.dataset.id); }); toast('메모를 지웠어요', () => restore(before)); },
     'reset-open': () => openReset(),
     'close-open': () => openClose(),
     'verse-edit': () => openVerse(),
@@ -1184,13 +1194,13 @@ window.A = (function () {
     }
   };
   const binds = {
-    goal: el => quiet(() => { D.getDay(D.today()).goals[+el.dataset.i].text = el.value; }),
+    goal: el => quiet(() => { D.getDay(homeDate()).goals[+el.dataset.i].text = el.value; }),
     'pe-name': el => quiet(s => { const p = s.presets.find(x => x.id === el.dataset.id); if (p) p.name = el.value.trim() || '이름 없는 프리셋'; })
   };
   const forms = {
     memo: f => {
       const text = f.t.value.trim(); if (!text) return;
-      const type = ui.memoType || 'memo', T = D.today();
+      const type = ui.memoType || 'memo', T = homeDate();
       commit(s => { D.getDay(T).notes.push({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }); if (type === 'insight') s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' }); });
       const inp = $('[data-form=memo] input'); if (inp) inp.focus();
     }
