@@ -3,7 +3,7 @@ window.A = (function () {
   const D = DBD, S = D.Store;
   const st = () => S.state;
   const ui = { view: 'today', date: D.today(), plannerMode: 'timeline', faithTab: 'read', reportMode: 'week', reportAnchor: D.today(),
-    projFilter: 'all', projectId: null, journalDate: D.today(), journalTab: 'faith', growthTab: 'books', lifeTab: 'habits', prayerTab: 'praying', bookFold: { OT: false, NT: false }, bookShut: false, bookAnchor: null };
+    projFilter: 'all', projectId: null, journalDate: D.today(), devoDate: D.today(), journalTab: 'faith', growthTab: 'books', lifeTab: 'habits', prayerTab: 'praying', bookFold: { OT: false, NT: false }, bookShut: false, bookAnchor: null };
   const views = {}, acts = {};
 
   /* ---------- 작은 도구 ---------- */
@@ -740,12 +740,13 @@ window.A = (function () {
     else render();
   }
 
-  /* ---------- 날짜 바 · 달력 (플래너 · 회고 공통) ----------
+  /* ---------- 날짜 바 · 달력 (플래너 · 회고 · 묵상 공통) ----------
      큰 '12월' + 달력 아이콘 → 한 달 달력에서 날짜 고르기. 기록 있는 날은 점, 오늘은 강조 글자, 고른 날은 채움 */
   const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && k !== 'via' && String(d.journal[k] || '').trim()));
   const CAL = {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
-    journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() }
+    journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() },
+    devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() }
   };
   const ymOf = k => k.slice(0, 7);
   const shiftYM = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + D.pad(d.getMonth() + 1); };
