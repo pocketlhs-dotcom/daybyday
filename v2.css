@@ -383,3 +383,4 @@ body.voicing .mini-timer{display:none}
 .books>.bk .bk-tools .ibtn .ico24{width:20px;height:20px}
 .books>.bk .bk-meta{margin-top:calc(var(--space-3) * -1 + var(--space-1))}
 .book[aria-expanded=true]{background:var(--color-accent-soft)}
+.blk.short{padding-top:0;padding-bottom:0}
