@@ -885,7 +885,7 @@
     theme: el => commit(s => { s.settings.theme = el.dataset.v; }),
     snap: el => commit(s => { s.settings.snap = +el.dataset.v; }),
     'auto-preset': el => commit(s => { s.settings.autoApplyPreset = !s.settings.autoApplyPreset; }),
-    'preset-new': () => presetSheet(null), 'preset-edit': el => presetSheet(el.dataset.id),
+    'preset-new': () => acts['pe-new'](), 'preset-list': el => presetSheet(el.dataset.id),
     'rec-del': el => { const s0 = snapshot(); commit(s => { const r = s.recurring.find(x => x.id === el.dataset.id); s.recurring = s.recurring.filter(x => x.id !== el.dataset.id); for (const k in s.days) if (k > T()) s.days[k].events = s.days[k].events.filter(e => !(e.src && e.src.ref === r.id && !e.done)); }); toast('반복 일정을 지웠어요', () => restore(s0)); },
     export: async () => {
       const name = 'daybyday-backup-' + T() + '.json', data = backupJSON();

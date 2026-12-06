@@ -390,3 +390,10 @@ body:has(.app-sheet) .toasts{top:calc(16px + env(safe-area-inset-top));bottom:au
 .acct .who p{font-size:13px;color:var(--color-text-5);margin-top:2px}
 .gbtn{display:inline-flex;align-items:center;gap:8px}
 .gbtn svg{width:18px;height:18px}
+
+/* 프리셋 편집 모드 (플래너) */
+.pe-pick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pe-pick::-webkit-scrollbar{display:none}
+.pe-pick .chip{flex:none}
+.pe-bar{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;gap:2px}
+.pe-bar i{background:var(--c)}

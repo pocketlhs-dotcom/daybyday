@@ -170,6 +170,8 @@ window.A = (function () {
     if (render.keepScroll) window.scrollTo(0, y);
     render.keepScroll = true;
     $$('.tl', main).forEach(bindTimeline);
+    const pk = $('.pe-pick [aria-pressed=true]', main);   // 프리셋 편집: 고른 프리셋 칩이 보이게
+    if (pk) pk.parentNode.scrollLeft = pk.offsetLeft - pk.parentNode.offsetLeft - 16;
     const ttl = $('#today-tl');
     if (ttl) { const tl = $('.tl', ttl), a = +tl.dataset.a, d = D.getDay(D.today()); const nm = D.nowMin(); const first = d.events.length ? D.toMin(d.events[0].start) : nm; const target = (nm >= first ? nm - 60 : first - 30); ttl.scrollTop = Math.max(0, (target - a) * PX); }
     tickClock(); tickTimer(); S.setStatus(S.status);
@@ -353,21 +355,25 @@ window.A = (function () {
   document.addEventListener('touchmove', e => { if (drag && drag.active) e.preventDefault(); }, { passive: false });
   function bindTimeline(tl) {
     const date = tl.dataset.date, a = +tl.dataset.a, lane = $('.lane', tl);
+    // 같은 타임라인이 '그날 일정'과 '프리셋 블록'(data-date="ps:<id>") 둘 다 다뤄요
+    const pid = date.startsWith('ps:') ? date.slice(3) : null;
+    const list = () => pid ? ((st().presets.find(x => x.id === pid) || {}).blocks || []) : D.getDay(date).events;
+    const open = (id, pre) => pid ? openBlock(pid, id, pre) : openEvent(date, id, pre);
     const snap = () => st().settings.snap || 30;
     lane.addEventListener('click', e => {
       if (e.target !== lane && !e.target.classList.contains('gl')) return;
       const r = lane.getBoundingClientRect();
       const m = a + Math.floor((e.clientY - r.top) / PX / 30) * 30;
-      openEvent(date, null, { start: D.fromMin(m), end: D.fromMin(m + 60) });
+      open(null, { start: D.fromMin(m), end: D.fromMin(Math.min(1440, m + 60)) });
     });
     $$('.blk', tl).forEach(blk => {
-      blk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEvent(date, blk.dataset.id); } });
+      blk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(blk.dataset.id); } });
       blk.addEventListener('pointerdown', e => {
         if (e.button > 0) return;
-        const day = D.getDay(date), ev = day.events.find(x => x.id === blk.dataset.id);
+        const ev = list().find(x => x.id === blk.dataset.id);
         if (!ev) return;
         const mode = e.target.classList.contains('rz') ? 'resize' : 'move';
-        drag = { blk, ev, date, mode, y0: e.clientY, x0: e.clientX, s0: D.toMin(ev.start), e0: D.toMin(ev.end), active: false, moved: false, pid: e.pointerId, ns: null, ne: null, type: e.pointerType };
+        drag = { blk, ev, date, pid, list, open, mode, y0: e.clientY, x0: e.clientX, s0: D.toMin(ev.start), e0: D.toMin(ev.end), active: false, moved: false, pid: e.pointerId, ns: null, ne: null, type: e.pointerType };
         if (e.pointerType === 'mouse' || mode === 'resize') { if (mode === 'resize') startDrag(); }
         else drag.lp = setTimeout(() => { if (drag && !drag.moved) startDrag(); }, 320);
       });
@@ -420,13 +426,72 @@ window.A = (function () {
         d.blk.dataset.drag = 'false';
         if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0)) {
           const before = snapshot();
-          commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); if (d.mode === 'resize' || d.ev.est === d.e0 - d.s0) d.ev.est = d.ne - d.ns; D.sortEv(D.getDay(d.date).events); });
+          commit(() => { d.ev.start = D.fromMin(d.ns); d.ev.end = D.fromMin(d.ne); if (!d.pid && (d.mode === 'resize' || d.ev.est === d.e0 - d.s0)) d.ev.est = d.ne - d.ns; D.sortEv(d.list()); });
           toast(`${d.ev.title} · ${d.ev.start} – ${d.ev.end}`, () => restore(before));
         } else render();
-      } else if (!d.moved && e.type === 'pointerup') openEvent(d.date, d.ev.id);
+      } else if (!d.moved && e.type === 'pointerup') d.open(d.ev.id);
     };
     tl.addEventListener('pointerup', end);
     tl.addEventListener('pointercancel', e => { if (drag && drag.active) end(e); else if (drag) { clearTimeout(drag.lp); drag = null; } });
+  }
+
+  /* ---------- 프리셋 블록 시트: 이름 · 시간 · 색만 빠르게 ---------- */
+  function openBlock(pid, id, prefill = {}) {
+    const p = st().presets.find(x => x.id === pid); if (!p) return;
+    const b0 = id ? p.blocks.find(x => x.id === id) : null;
+    const b = Object.assign({ title: '', start: '09:00', end: '10:00', cat: 'life', pri: 2, fixed: false }, b0 ? D.clone(b0) : prefill);
+    openSheet(`${sheetHead(b0 ? '블록 고치기' : '블록 추가', `'${esc(p.name)}' 프리셋`)}
+      <form class="form" id="pbf" autocomplete="off">
+        <div class="fld"><label for="pb-t">이름</label><input class="inp" id="pb-t" name="title" value="${esc(b.title)}" required placeholder="예: 말씀 읽기" enterkeyhint="done" data-af></div>
+        <div class="two"><div class="fld"><label for="pb-s">시작</label><input class="inp num" type="time" id="pb-s" name="start" value="${b.start}" step="300" required></div>
+          <div class="fld"><label for="pb-e">종료</label><input class="inp num" type="time" id="pb-e" name="end" value="${b.end === '24:00' ? '23:59' : b.end}" step="300" required></div></div>
+        <div class="chips" id="pb-dur">${[30, 60, 90, 120].map(m => `<button type="button" class="chip" data-dur="${m}">${fmtDur(m)}</button>`).join('')}</div>
+        <div class="fld"><span class="lbl">색 · 카테고리</span><div class="catpick" role="group" aria-label="카테고리">${D.CATS.map(c => `<button type="button" class="cat" data-cat="${c.id}" aria-pressed="${b.cat === c.id}"><i class="dot"></i>${c.label}</button>`).join('')}</div></div>
+        <div class="row"><button type="button" class="sw" role="switch" aria-checked="${b.pri === 1}" id="pb-pri" aria-label="중요"></button><span style="font-size:14px">중요</span>
+          <button type="button" class="sw" role="switch" aria-checked="${!!b.fixed}" id="pb-fx" aria-label="고정" style="margin-left:var(--space-3)"></button><span style="font-size:14px">고정</span></div>
+        <div class="sh-foot">${b0 ? '<button type="button" class="btn btn--danger" id="pb-del">삭제</button>' : ''}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary" type="submit">${b0 ? '저장' : '추가'}</button></div>
+      </form>`, el => {
+      const f = $('#pbf', el);
+      let cat = b.cat;
+      $$('.catpick button', el).forEach(x => x.addEventListener('click', () => { cat = x.dataset.cat; $$('.catpick button', el).forEach(y => y.setAttribute('aria-pressed', y === x)); }));
+      $$('.sw', el).forEach(x => x.addEventListener('click', () => x.setAttribute('aria-checked', x.getAttribute('aria-checked') !== 'true')));
+      $$('#pb-dur button', el).forEach(x => x.addEventListener('click', () => { f.end.value = D.fromMin(Math.min(1439, D.toMin(f.start.value) + +x.dataset.dur)); }));
+      f.addEventListener('submit', x => {
+        x.preventDefault();
+        const s0 = D.toMin(f.start.value); let e0 = D.toMin(f.end.value); if (f.end.value === '23:59') e0 = 1440;
+        if (e0 <= s0) { f.end.classList.add('is-err'); toast('종료 시간이 시작보다 늦어야 해요'); return; }
+        const data = { title: f.title.value.trim() || '제목 없음', start: D.fromMin(s0), end: D.fromMin(e0), cat, pri: $('#pb-pri', el).getAttribute('aria-checked') === 'true' ? 1 : 2, fixed: $('#pb-fx', el).getAttribute('aria-checked') === 'true' };
+        closeSheet();
+        commit(s => { const q = s.presets.find(z => z.id === pid); if (!q) return; const t = b0 && q.blocks.find(z => z.id === id); if (t) Object.assign(t, data); else q.blocks.push(Object.assign({ id: D.uid('b') }, data)); D.sortEv(q.blocks); });
+      });
+      if (b0) $('#pb-del', el).addEventListener('click', () => { const before = snapshot(); closeSheet(); commit(s => { const q = s.presets.find(z => z.id === pid); q.blocks = q.blocks.filter(z => z.id !== id); }); toast(`'${b0.title}' 블록을 지웠어요`, () => restore(before)); });
+    });
+  }
+  // 프리셋 편집 모드로 들어가기 (설정 · 플래너 어디서든)
+  function editPreset(id) {
+    const p = st().presets.find(x => x.id === id); if (!p) return;
+    if (p.blocks.some(b => !b.id)) quiet(() => p.blocks.forEach(b => { if (!b.id) b.id = D.uid('b'); }));
+    ui.presetEdit = id; render.keepScroll = false;
+    if (ui.view === 'planner') { render(); scrollTo(0, 0); } else go('planner');
+  }
+  function applyPreset(p, date, mode) {
+    const d = D.getDay(date), before = snapshot();
+    commit(() => {
+      const add = p.blocks.map(b => D.eventFrom(b, { t: 'preset', ref: p.id }));
+      if (mode === 'replace') d.events = d.events.filter(e => e.done || (e.src && e.src.t !== 'preset' && e.src.t !== 'manual')).concat(add);
+      else d.events = d.events.concat(add);
+      d.presetId = p.id; D.sortEv(d.events);
+    });
+    toast(`'${p.name}' 적용`, () => restore(before));
+  }
+  function askApply(p, date) {
+    const d = D.getDay(date);
+    if (!d.events.length) return applyPreset(p, date, 'replace');
+    openSheet(`${sheetHead(`'${esc(p.name)}' 적용`, dateLabel(date))}<p style="font-size:15px;color:var(--color-text-3);line-height:1.6">이미 일정이 ${d.events.length}개 있어요. 바꾸면 완료한 일정과 프로젝트 · 반복 일정은 남겨 두고 나머지를 프리셋으로 바꿔요.</p>
+      <div class="sh-foot"><button class="btn btn--line" id="pa-add">기존에 더하기</button><button class="btn btn--primary" id="pa-rep">프리셋으로 바꾸기</button></div>`, sh => {
+      $('#pa-add', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, 'add'); });
+      $('#pa-rep', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date, 'replace'); });
+    });
   }
 
   /* ---------- 일정 편집 시트 ---------- */
@@ -591,7 +656,35 @@ window.A = (function () {
   }
 
   /* ---------- Planner ---------- */
+  function presetEditView(p) {
+    const s = st();
+    p.blocks.forEach(b => { if (!b.id) b.id = D.uid('b'); });   // 목록 편집으로 저장된 블록도 끌 수 있게
+    const tot = p.blocks.reduce((t, b) => t + D.toMin(b.end) - D.toMin(b.start), 0), cats = {};
+    p.blocks.forEach(b => cats[b.cat] = (cats[b.cat] || 0) + D.toMin(b.end) - D.toMin(b.start));
+    const used = [1, 2, 3, 4, 5, 6, 0].filter(w => s.settings.weekdayPreset[w] === p.id).map(w => D.WEEKDAYS[w]);
+    return `<div class="page">
+      <div class="phead"><div><h1>Planner</h1><p>프리셋 편집 · 바꾸는 대로 바로 저장돼요</p></div>
+        <button class="btn btn--primary btn--sm" data-act="pe-done">완료</button></div>
+      <div class="cols">
+        <section class="sec" aria-label="프리셋 시간표">
+          <div class="chips pe-pick" role="group" aria-label="편집할 프리셋">${s.presets.map(x => `<button class="chip" data-act="pe-pick" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}</button>`).join('')}<button class="chip" data-act="pe-new">${ICON.plus.replace('ico24', 'ico24" style="width:16px;height:16px')}새 프리셋</button></div>
+          <div class="fld"><label for="pe-name" class="lbl">프리셋 이름</label><input class="inp" id="pe-name" data-bind="pe-name" data-id="${p.id}" value="${esc(p.name)}" enterkeyhint="done" maxlength="30"></div>
+          <div class="kcard tight">${timelineHTML({ events: p.blocks }, 'ps:' + p.id)}</div>
+          <p class="muted">빈 칸을 누르면 블록이 생기고, 블록을 누르면 이름 · 시간 · 색을 고쳐요. 길게 눌러 옮기고(PC는 끌기) 아래 끝을 끌면 길이가 바뀌어요.</p>
+        </section>
+        <aside class="aside stack">
+          <div class="kcard stack-sm"><span class="lbl">이 프리셋</span>
+            <p class="num" style="font-size:15px;font-weight:600">${p.blocks.length}개 · ${fmtH(tot)}시간${p.blocks.length ? ` · ${p.blocks[0].start}–${p.blocks[p.blocks.length - 1].end}` : ''}</p>
+            ${tot ? `<div class="pe-bar">${Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, v]) => `<i class="cat" data-cat="${c}" style="flex:${v}"></i>`).join('')}</div>` : ''}
+            <p class="muted">${used.length ? used.join(' · ') + '요일 기본 프리셋이에요.' : '요일 기본 프리셋은 설정에서 고를 수 있어요.'}</p>
+            <button class="btn btn--tint btn--sm" data-act="pe-apply" data-id="${p.id}" ${p.blocks.length ? '' : 'disabled'}>${dateLabel(ui.date)}에 적용</button></div>
+          <div class="kcard soft stack-sm"><span class="lbl">더 하기</span>
+            <div class="row"><button class="btn btn--line btn--sm" data-act="preset-list" data-id="${p.id}">목록으로 편집</button><button class="btn btn--line btn--sm" data-act="pe-dup" data-id="${p.id}">복제</button><button class="btn btn--danger btn--sm" data-act="pe-del" data-id="${p.id}">삭제</button></div></div>
+        </aside>
+      </div></div>`;
+  }
   views.planner = function () {
+    if (ui.presetEdit) { const pe = st().presets.find(x => x.id === ui.presetEdit); if (pe) return presetEditView(pe); ui.presetEdit = null; }
     const s = st(), date = ui.date, day = D.getDay(date), ws = D.weekStart(date), T = D.today();
     const stt = D.dayStats(day);
     const week = [...Array(7)].map((_, i) => D.addDays(ws, i));
@@ -602,6 +695,7 @@ window.A = (function () {
       ${dateBar('planner')}
       <div class="toolbar">
         <select class="inp grow" style="max-width:320px" data-act-change="pl-preset" aria-label="프리셋 적용"><option value="">프리셋 적용…${preset ? ' (지금: ' + esc(preset.name) + ')' : ''}</option>${s.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+        <button class="btn btn--line btn--sm" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}">프리셋 편집</button>
         <div class="seg" role="group" aria-label="보기"><button aria-pressed="${ui.plannerMode === 'timeline'}" data-act="pl-mode" data-m="timeline">타임라인</button><button aria-pressed="${ui.plannerMode === 'list'}" data-act="pl-mode" data-m="list">목록</button></div>
       </div>
       <div class="cols">
@@ -615,11 +709,11 @@ window.A = (function () {
           <div class="kcard"><div class="stack-sm"><span class="lbl">이날 요약</span>
             <div class="sum"><span class="big num" style="border:0;padding:0">${stt.rate == null ? '–' : stt.rate}<u>%</u></span><span>일정<b>${stt.count}</b></span><span>계획<b>${fmtH(stt.planned)}h</b></span></div>
             <div class="hbars" style="margin-top:8px">${catBars(stt.cat, stt.planned)}</div></div></div>
-          <div class="kcard soft stack-sm"><span class="lbl">프리셋 고치기</span>${preset
-            ? `<p class="muted">이날은 '${esc(preset.name)}' 프리셋이에요. 시간표를 끌어서 다듬은 뒤 덮어쓰면 다음부터 그대로 채워져요.</p>
-              <div class="row"><button class="btn btn--tint btn--sm" data-act="preset-overwrite" data-date="${date}" data-id="${preset.id}">지금 시간표로 덮어쓰기</button><button class="btn btn--line btn--sm" data-act="preset-edit" data-id="${preset.id}">항목 편집</button></div>`
-            : `<p class="muted">지금 시간표를 프리셋으로 남겨 두고 다른 날에 그대로 적용할 수 있어요.</p>`}
-            <div class="row"><button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">새 프리셋으로 저장</button><a class="btn btn--line btn--sm" href="#prefs" style="text-decoration:none">프리셋 관리</a></div></div>
+          <div class="kcard soft stack-sm"><span class="lbl">프리셋</span>${preset
+            ? `<p class="muted">이날은 '${esc(preset.name)}' 프리셋이에요. 프리셋 편집에서 블록을 바로 끌고 눌러 고칠 수 있어요.</p>
+              <div class="row"><button class="btn btn--tint btn--sm" data-act="preset-edit" data-id="${preset.id}">'${esc(preset.name)}' 편집</button><button class="btn btn--line btn--sm" data-act="preset-overwrite" data-date="${date}" data-id="${preset.id}">이날 시간표로 덮어쓰기</button></div>`
+            : `<p class="muted">지금 시간표를 프리셋으로 남겨 두면 다른 날에 그대로 적용할 수 있어요.</p>`}
+            <div class="row"><button class="btn btn--line btn--sm" data-act="preset-from-day" data-date="${date}">새 프리셋으로 저장</button></div></div>
           ${date >= T ? '' : `<div class="kcard soft stack-sm"><span class="lbl">지난 날</span><p class="muted">지난 날의 완료 체크와 실제 소요 시간도 고칠 수 있어요. 리포트에 바로 반영돼요.</p></div>`}
         </aside>
       </div></div>`;
@@ -910,6 +1004,13 @@ window.A = (function () {
     'cal-pick': el => { CAL[ui.calKind].set(el.dataset.d); closeSheet(); render(); },
     'cal-today': () => { CAL[ui.calKind].set(D.today()); closeSheet(); render(); },
     'pl-mode': el => { ui.plannerMode = el.dataset.m; render(); },
+    'preset-edit': el => editPreset(el.dataset.id),
+    'pe-pick': el => editPreset(el.dataset.id),
+    'pe-done': () => { ui.presetEdit = null; render.keepScroll = false; render(); scrollTo(0, 0); },
+    'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); setTimeout(() => { const n = $('#pe-name'); if (n) { n.focus(); n.select(); } }, 60); },
+    'pe-apply': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (p) askApply(p, ui.date); },
+    'pe-dup': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: p.name + ' 복사본', builtin: false, blocks: p.blocks.map(b => Object.assign(D.clone(b), { id: D.uid('b') })) })); editPreset(id); toast('복제했어요. 이름을 바꿔 보세요.'); },
+    'pe-del': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; confirmBox('프리셋 삭제', `'${p.name}' 프리셋을 지워요. 이미 채운 날의 일정은 그대로 남아요.`, '삭제', () => { const before = snapshot(); ui.presetEdit = null; commit(s => { s.presets = s.presets.filter(x => x.id !== p.id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === p.id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(before)); }, true); },
     'preset-overwrite': el => {
       const d = D.getDay(el.dataset.date), p = st().presets.find(x => x.id === el.dataset.id);
       if (!p) return;
@@ -931,24 +1032,14 @@ window.A = (function () {
   const changes = {
     'pl-preset': el => {
       const pid = el.value; if (!pid) return;
-      const p = st().presets.find(x => x.id === pid), date = ui.date, d = D.getDay(date);
+      const p = st().presets.find(x => x.id === pid);
       el.value = '';
-      const apply = mode => { const before = snapshot(); commit(() => {
-        const add = p.blocks.map(b => D.eventFrom(b, { t: 'preset', ref: p.id }));
-        if (mode === 'replace') d.events = d.events.filter(e => e.done || (e.src && e.src.t !== 'preset' && e.src.t !== 'manual')).concat(add);
-        else d.events = d.events.concat(add);
-        d.presetId = p.id; D.sortEv(d.events);
-      }); toast(`'${p.name}' 적용`, () => restore(before)); };
-      if (!d.events.length) return apply('replace');
-      openSheet(`${sheetHead(`'${p.name}' 적용`)}<p style="font-size:15px;color:var(--color-text-3);line-height:1.6">이미 일정이 ${d.events.length}개 있어요. 바꾸면 완료한 일정과 프로젝트 · 반복 일정은 남겨 두고 나머지를 프리셋으로 바꿔요.</p>
-        <div class="sh-foot"><button class="btn btn--line" id="pa-add">기존에 더하기</button><button class="btn btn--primary" id="pa-rep">프리셋으로 바꾸기</button></div>`, sh => {
-        $('#pa-add', sh).addEventListener('click', () => { closeSheet(); apply('add'); });
-        $('#pa-rep', sh).addEventListener('click', () => { closeSheet(); apply('replace'); });
-      });
+      if (p) askApply(p, ui.date);
     }
   };
   const binds = {
-    goal: el => quiet(() => { D.getDay(D.today()).goals[+el.dataset.i].text = el.value; })
+    goal: el => quiet(() => { D.getDay(D.today()).goals[+el.dataset.i].text = el.value; }),
+    'pe-name': el => quiet(s => { const p = s.presets.find(x => x.id === el.dataset.id); if (p) p.name = el.value.trim() || '이름 없는 프리셋'; })
   };
   const forms = {
     memo: f => {
@@ -961,5 +1052,5 @@ window.A = (function () {
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
     commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srFail, srRetry, pop, cheer, snapshot, restore, emptyBox,
-    applyMode, tickClock, tickTimer, openEvent, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
+    applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
