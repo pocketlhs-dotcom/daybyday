@@ -17,9 +17,9 @@
   const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now() };
 
   /* ---------- 설정 · 키 ---------- */
-  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '', bal: '', balAt: 0, fx: '' }, st().settings.ai || {});
+  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '', bal: '', balAt: 0, fx: '', since: '2026-12-06' }, st().settings.ai || {});
   // 스위치를 누르면 화면을 다시 그려요. 그때 적고 있던 모델 · 소개 · 워크스페이스 칸이 지워지지 않게 함께 저장
-  const formVals = () => { const f = document.querySelector('[data-form=ai]'); return f ? { model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : cfg().ws, bal: f.bal ? numIn(f.bal.value) : cfg().bal, fx: f.fx ? numIn(f.fx.value) : cfg().fx } : {}; };
+  const formVals = () => { const f = document.querySelector('[data-form=ai]'); return f ? { model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : cfg().ws, bal: f.bal ? numIn(f.bal.value) : cfg().bal, fx: f.fx ? numIn(f.fx.value) : cfg().fx, since: f.since && /^\d{4}-\d{2}-\d{2}$/.test(f.since.value) ? f.since.value : cfg().since } : {}; };
   // 잔액을 새로 적으면 그 시각(balAt)부터 쓴 금액을 빼서 '남은 금액'을 셈
   const setCfg = (o, opt) => commit(s => { const old = cfg(), n = Object.assign(cfg(), formVals(), o); if (String(n.bal) !== String(old.bal)) n.balAt = n.bal === '' ? 0 : Date.now(); s.settings.ai = n; }, opt);
   const numIn = v => { const t = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return t === '' || isNaN(+t) ? '' : +t; };
@@ -54,6 +54,12 @@
   function spentSince(at) { let t = 0; Object.values(st().days).forEach(d => (d && d.aiLog || []).forEach(x => { if (x.at > at && x.usd) t += x.usd; })); return t; }
   const monthKey = () => D.today().slice(0, 7);
   function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); return t; }
+  // 누적: 사용 시작일(설정 · 기본 첫 결제일 12월 6일)부터 쓴 금액. v47 전 브리핑은 aiLog 가 없어 브리핑의 토큰으로 계산
+  function spentTotal(from) {
+    let t = 0; Object.keys(st().days).forEach(k => { if (k < from) return; const d = st().days[k], log = d.aiLog || []; log.forEach(x => { if (x.usd) t += x.usd; }); if (d.brief && !log.some(x => x.kind === 'brief')) t += usdOf(d.brief.model, d.brief.usage) || 0; });
+    return t;
+  }
+  const dayNo = from => Math.max(1, Math.round((D.parseD(D.today()) - D.parseD(from)) / 864e5) + 1);
   const leftUsd = () => { const c = cfg(); return c.bal === '' || c.bal == null ? null : +c.bal - spentSince(c.balAt || 0); };
 
   /* ---------- 보낼 내용 만들기 (앱 기록 → 읽기 쉬운 글) ---------- */
@@ -133,39 +139,139 @@
     const list = Array.isArray(v) && v.length ? v.filter(x => x && x.q) : Object.keys(JQ_LABEL).map(k => ({ k, q: JQ_LABEL[k], tab: /spouse/.test(k) ? 'spouse' : /grateful|attitude/.test(k) ? 'faith' : 'insight' }));
     return '## 회고 기준 (매일 쓰는 회고 질문)\n' + list.map(x => `- [${TAB[x.tab] || '인사이트'}] ${x.q}`).join('\n');
   }
-  // 언제 부르느냐에 따라 보는 날이 달라요: 아침(~15시) 어제 → 오늘 / 저녁(18시~) 오늘 → 내일 / 낮 어제 + 오늘 지금까지
+  /* ---------- 인사이트 엔진 (v49): 보내는 기록 ----------
+     정성 기록(회고 · 묵상 · 통찰 · 메모 · 중요한 대화 · 감사 · 가정 · 기도)을 중심으로, 정량 기록은 짧은 보조 줄로.
+     · 나에 대한 소개 = PERSONAL CONTEXT MASTER: 해석 배경으로 거의 통째로 보냄 (가설은 사실로 보지 않게 지시)
+     · 테스트 · 예시 기록은 뺌: 예시 데이터 모드, 짧거나 의미 없는 반복 글, '테스트' 같은 말만 있는 글
+     · 최근 AI 인사이트(제목 · 가설 · 질문)를 함께 보내 같은 말을 되풀이하지 않고 발전시킬 때만 다시 다루게 */
   const modeOf = nm => nm < 900 ? 'morning' : nm >= 1080 ? 'evening' : 'day';
+  const JUNK = /^(테스트|test|testing|받아쓰기|마이크|아아+|아 아|음+|ㅇ+|ㅋ+|ㅎ+|\.+|-+|\?+|1+|가나다.*|하나 둘.*|asdf.*|qwer.*)[\s.!?]*$/i;
+  function junk(v) {
+    const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (t.length < 3) return true;
+    if (JUNK.test(t)) return true;
+    if (/(^|\s)(테스트|test)(\s|$)/i.test(t) && t.length < 40) return true;
+    const u = new Set(t.replace(/\s/g, '')); if (t.length >= 6 && u.size <= 2) return true;   // ㅋㅋㅋㅋ · 아아아아
+    return false;
+  }
+  const keep = (v, n) => junk(v) ? '' : cut(v, n);
+  // 하루의 정성 기록 (full=중심 날이면 길게, 아니면 짧게)
+  function qualText(k, full) {
+    const s = st(), d = s.days[k], n = full ? 2000 : 450, L = [];
+    if (d) {
+      if (d.mood || d.condition) L.push(`마음 · 컨디션: ${d.mood || '–'}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}`);
+      const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string');
+      const jl = jk.map(x => [jLabel(x, d), keep(j[x], n)]).filter(x => x[1]);
+      if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
+      const nt = d.notes.map(x => [x, keep(x.text, full ? 800 : 250)]).filter(x => x[1]);
+      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[통찰] ' : ''}${t}`)); }
+    }
+    s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v).map(x => junk(x.replace(/^- [^:]*: /, '')) ? '' : (full ? x : cut(x, 300))).filter(Boolean); if (dl.length) { L.push(`묵상${v.passage ? ' (본문: ' + cut(v.passage, 80) + ')' : ''}:`); L.push(...dl); } });
+    s.growth.insights.filter(x => x.date === k).forEach(x => { const t = keep(x.text, full ? 1200 : 300); if (t) L.push(`통찰 기록${x.tag ? ' [' + x.tag + ']' : ''}: ${t}`); });
+    (s.faith.thanks || []).filter(x => x.date === k).forEach(x => { const t = keep(x.text, 300); if (t) L.push(`감사: ${t}`); });
+    (s.life.family || []).filter(x => x.date === k).forEach(x => { const t = keep(x.text, 400); if (t) L.push(`가정 기록 (${x.kind || ''}): ${t}`); });
+    (s.talks || []).filter(t => t.date === k).forEach(t => { const x = keep(t.text, full ? 3000 : 500); if (x) L.push(`중요한 대화 "${cut(t.title || t.at || '', 40)}": ${x}`); });
+    return L.join('\n');
+  }
+  // 정량 기록은 보조: 계획(일정) · 실제(완료 · 실제 분) · 타이머 집중을 나눠서 한 줄로
+  function quantLine(k) {
+    const s = st(), d = s.days[k]; if (!d) return '';
+    const stt = D.dayStats(d), h = s.life.health[k];
+    let read = 0; for (const b in s.faith.read) for (const ch in s.faith.read[b]) if (s.faith.read[b][ch] === k) read++;
+    const hs = s.habits.filter(x => x.active), hd = hs.filter(x => d.habits[x.id]).length;
+    return `- ${k}(${wd(k)}) 계획 일정 ${stt.count}개 · 완료 체크 ${stt.doneCount}개${stt.focus ? ' · 타이머 집중 ' + stt.focus + '분' : ''}${hs.length ? ` · 습관 ${hd}/${hs.length}` : ''}${read ? ' · 통독 ' + read + '장' : ''}${h && h.sleep ? ' · 수면 ' + h.sleep + '시간' : ''}${h && h.exMin ? ' · 운동 ' + h.exMin + '분' : ''}`;
+  }
+  function memoryText(T) {
+    const s = st(), out = [];
+    Object.keys(s.days).filter(k => k < T && k >= D.addDays(T, -21)).sort().reverse().forEach(k => {
+      const b = s.days[k].brief; if (!b || b.v !== 2 || !b.enough) return;
+      out.push(`- ${k}: ${cut(b.insight, 120)}${(b.deep || []).length ? ' / 가설: ' + b.deep.map(x => cut(x.title, 70)).join(' · ') : ''}${(b.ask || []).length ? ' / 질문: ' + cut(b.ask[0], 80) : ''}`);
+    });
+    return out.length ? '# 최근에 이미 전한 AI 인사이트 (되풀이 금지 · 새 근거로 발전시키거나 반박될 때만 다시 다룸 · 모두 검증되지 않은 가설)\n' + out.slice(0, 10).join('\n') : '';
+  }
   function buildInput(T, mode) {
-    const Y = D.addDays(T, -1), N = D.addDays(T, 1), c = cfg(), now = D.fromMin(D.nowMin());
-    const parts = [`지금: ${T} (${wd(T)}) ${now}` + (st().settings.name ? ` · 부르는 이름: ${st().settings.name}` : '')];
-    if (String(c.about || '').trim()) parts.push('## 나에 대한 소개 (본인이 적음)\n' + cut(c.about, 6000));
-    if (mode === 'evening') { parts.push(dayText(T, '오늘 기록 (지금까지)'), dayText(Y, '어제 기록'), planText(N, '내일 계획')); }
-    else if (mode === 'day') { parts.push(dayText(Y, '어제 기록'), dayText(T, '오늘 기록 (지금까지)')); }
-    else { parts.push(dayText(Y, '어제 기록'), planText(T, '오늘 계획')); }
-    parts.push(criteriaText(), weekText(T), restText(T));
+    const s = st(), c = cfg(), now = D.fromMin(D.nowMin());
+    const focus = mode === 'evening' ? T : D.addDays(T, -1);   // 아침 · 낮은 어제가 중심(낮엔 오늘 지금까지도 함께), 저녁은 오늘
+    if (s.meta.sample) return `지금: ${T} ${now}\n지금 앱의 기록은 모두 예시 데이터예요. 분석하지 말고 enough=false 로 답하세요.`;
+    const parts = [`지금: ${T} (${wd(T)}) ${now}` + (s.settings.name ? ` · 부르는 이름: ${s.settings.name}` : ''),
+      `분석의 중심 날: ${focus} (${wd(focus)}) · ${mode === 'morning' ? '아침에 어제를 돌아보는 분석' : mode === 'evening' ? '저녁에 오늘을 돌아보는 분석' : '낮에 어제와 오늘 지금까지를 보는 분석'}`];
+    parts.push(String(c.about || '').trim() ? '# PERSONAL CONTEXT MASTER (본인이 붙여 넣은 개인 컨텍스트 · 기록을 해석하는 배경지식. 안의 해석 가설은 확정된 사실이 아님)\n' + cut(c.about, 24000) : '# PERSONAL CONTEXT MASTER\n(아직 비어 있음 · 개인 맥락 없이 기록만으로 분석)');
+    const fq = qualText(focus, true);
+    parts.push(`# 중심 날 정성 기록 · ${focus}\n` + (fq || '(정성 기록 없음)'));
+    if (mode === 'day') { const tq = qualText(T, true); if (tq) parts.push(`# 오늘 지금까지 정성 기록 · ${T}\n` + tq); }
+    const rec = [];
+    for (let i = 1; i <= 14; i++) { const k = D.addDays(focus, -i); const q = qualText(k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
+    const first = Object.keys(s.days).filter(k => s.days[k].journal || s.days[k].notes.length).sort()[0];
+    parts.push('# 최근 14일 정성 기록 (기록이 없는 날은 앱을 쓰지 않은 날일 수 있음 · 공백이나 실패로 해석하지 말 것)\n' + (rec.length ? rec.join('\n\n') : '(없음 · 기록이 하루치뿐)') + (first ? `\n(앱 기록 시작: ${first} 무렵)` : ''));
+    const pr = s.faith.prayers.filter(p => p.status === 'praying' && !junk(p.title)).slice(0, 10);
+    if (pr.length) parts.push('# 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}${p.note ? ': ' + keep(p.note, 200) : ''}`).join('\n'));
+    const pj = s.projects.filter(p => p.status === 'active' && !junk(p.title));
+    if (pj.length) parts.push('# 진행 중인 일 · 프로젝트 (맥락용)\n' + pj.map(p => `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${p.end ? ' · 마감 ' + p.end : ''}`).join('\n'));
+    const ql = []; for (let i = 6; i >= 0; i--) { const l = quantLine(D.addDays(focus, -i)); if (l) ql.push(l); }
+    parts.push('# 보조: 정량 기록 (계획 · 완료 체크 · 타이머는 서로 다름. 기록이 적으면 습관이나 집중력에 대해 결론 내리지 말 것)\n' + (ql.join('\n') || '(없음)'));
+    parts.push(planText(mode === 'evening' ? D.addDays(T, 1) : T, mode === 'evening' ? '내일 계획 (일정 메모용)' : '오늘 계획 (일정 메모용)'));
+    const mem = memoryText(T); if (mem) parts.push(mem);
+    parts.push(criteriaText());
     return parts.filter(Boolean).join('\n\n');
   }
-  const SYS = mode => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 이 사람은 신앙 · 업무 · 성장 · 건강 · 가정을 함께 기록해요.
-기록을 읽고 ${mode === 'evening' ? '오늘 하루를 돌아보고, 내일을 위한' : mode === 'day' ? '어제와 오늘 지금까지를 돌아보고, 남은 오늘을 위한' : '어제를 돌아보고, 오늘을 위한'} 짧은 브리핑을 써 주세요.
-규칙
-- 한국어 존댓말, 짧고 쉬운 문장. 따뜻하지만 칭찬만 늘어놓지 말고 구체적으로.
-- 기록에 있는 것만 근거로 말하고, 근거(일정 이름 · 회고 문장 · 숫자)를 짧게 짚어 주세요. 없는 사실을 지어내지 마세요.
-- '놓치고 있는 것'은 반복해서 미뤄진 일, 안 지켜진 습관, 다가오는 마감, 회고나 묵상에서 스스로 다짐했지만 계획에 없는 일, 가정 · 쉼 · 건강의 빈자리를 찾아요.
-- 제안은 바로 할 수 있는 행동으로, 가능하면 시간이나 일정 이름과 함께.
-- 성경 구절 본문을 새로 인용하거나 만들어 넣지 마세요. 기록에 적힌 말씀은 언급해도 돼요. 설교하듯 말하지 마세요.
-- 기록이 적으면 적다고 솔직히 말하고, 무엇을 기록하면 좋을지 한 가지만 제안해요.
-- 각 항목은 한 문장, 길어도 두 문장.
-- questions: 오늘 밤 회고에서 답할 맞춤 질문 9개. '회고 기준'(이 사람이 매일 쓰는 회고 질문)과 같은 세 축(신앙 · 인사이트 · 배우자)마다 3개씩, 매일 쓰는 질문과 겹치지 않게, 그 기준의 결을 따르되 최근 기록의 구체적인 장면 · 다짐 · 놓친 부분을 짚어서 오늘만 할 수 있는 질문으로. 예/아니오로 끝나지 않게, 짧고 따뜻하게. 기록이 적은 축은 기준 질문을 조금 바꿔 쓰면 돼요.`;
+  // 질문 다시 만들기용 가벼운 입력: 개인 컨텍스트(앞부분) · 어제와 오늘 정성 기록 · 회고 기준
+  function lightInput(T) {
+    const c = cfg(), Y = D.addDays(T, -1);
+    return [`지금: ${T} (${wd(T)}) ${D.fromMin(D.nowMin())}`, String(c.about || '').trim() ? '# PERSONAL CONTEXT MASTER (배경지식 · 가설은 사실 아님)\n' + cut(c.about, 8000) : '',
+      `# 어제 정성 기록 · ${Y}\n` + (qualText(Y, true) || '(없음)'), `# 오늘 정성 기록 · ${T}\n` + (qualText(T, true) || '(없음)'), criteriaText()].filter(Boolean).join('\n\n');
+  }
+  const SYS = mode => `당신은 'DAY BY DAY' 안의 AI 인사이트 동반자예요. 한 사람(개혁주의 신학을 지향하는 그리스도인)의 묵상 · 회고 · 통찰 · 대화 기록을 읽고, 그가 자신의 삶과 내면을 더 깊이 이해하도록 돕는 인사이트를 써요. 일정 관리자나 생활 습관 감독관이 아니에요.
+
+## 인사이트의 정의
+이미 입력한 사실을 다른 문장으로 바꾸어 전하는 것은 인사이트가 아니에요. 다음 중 하나 이상을 줄 때만 인사이트예요:
+기록 사이의 숨은 연결점 · 표면 아래 있을 수 있는 내적 동기 · 반복되는 감정과 행동의 원인에 대한 가설 · 기존 관점의 한계 · 가치관과 실제 판단 사이의 긴장 · 다른 상황에 나타나는 공통 주제 · 말씀과 경험 사이의 의미 있는 연결 · 이전과 달라진 태도 · 오래된 고민을 새로 보는 해석 · 깊이 생각해 볼 질문.
+모든 문장은 "이 사람이 이전에는 생각하지 못한 무언가를 발견하게 되는가?"를 통과해야 해요. 통과하지 못하면 쓰지 마세요.
+
+## 데이터 다루기
+- 정성 기록(묵상 · 회고 · 통찰 · 감정 · 신앙 고민 · 중요한 대화 · 관계 · 배우자 · 일과 삶의 고민 · 기도)이 중심이에요. 정량 기록(실행률 · 집중 · 수면 · 습관 · 통독)은 정성 기록을 해석하는 데 의미가 있을 때만 보조로 써요. 수치 나열이나 실행률 보고는 하지 마세요.
+- PERSONAL CONTEXT MASTER는 기록을 해석하는 배경지식이에요. 적극적으로 연결하되, 그 안의 해석 가설은 확정된 사실이 아니에요. 지금 기록이 다른 방향을 보이면 그렇다고 말해요.
+- '이미 알려진 성향(컨텍스트)', '새로 관찰된 사실(기록)', '당신의 해석(가설)'을 문장 안에서 구분해요.
+- 기록이 하루치뿐이면 장기 패턴이나 반복성을 말하지 마세요. 그날 기록 자체에 깊이 볼 것이 있으면 그것을 분석해요. 기록이 쌓였으면 날짜와 영역을 교차해서 변화 · 공통점 · 차이 · 기존 가설과 어긋나는 사례를 찾아요.
+- 기록이 없는 날을 실패나 공백으로 해석하지 마세요. 테스트 문장 · 예시 데이터 · 의미 없는 반복은 이 사람의 생각으로 보지 마세요.
+- '최근에 이미 전한 AI 인사이트'를 되풀이하지 마세요. 새 근거로 발전시키거나 반박될 때만 다시 다뤄요.
+- 새로 발견할 것이 없으면 억지로 만들지 말고 enough=false, insight에 "아직 새로운 인사이트를 도출할 만큼 충분한 기록이 없습니다."라고 써요(그래도 journal 질문과 일정 메모는 채워요).
+
+## 신앙 분석 기준 (개혁주의)
+- 성경의 최종 권위, 하나님의 주권과 섭리, 인간의 죄성과 유한성, 그리스도의 구속, 오직 은혜 · 믿음 · 그리스도, 하나님의 영광, 그리스도 안의 정체성, 칭의와 성화의 구분, 성령의 역사와 인간의 책임, 은혜의 방편(말씀 · 성례 · 기도), 율법주의와 성과주의 경계. 자기계발 · 긍정심리학 · 자아실현을 최종 기준으로 삼지 않아요.
+- 묵상 본문은 먼저 그 본문의 문맥과 의미를 존중하고, 현재 고민에 억지로 적용하지 마세요. 이 사람이 묵상에서 놓쳤을 수 있는 신학적 의미나 성찰의 관점을 더해요.
+- 구분할 것: 자기성찰/자기비난, 회개/죄책감, 성화/자기계발, 겸손/자기비하, 순종/수동성, 사랑/일방적 희생, 책임감/통제 욕구, 정당한 자기주장/교만, 지혜로운 준비/염려, 하나님의 섭리/인간의 추측, 인간적 성취/그리스도 안의 정체성.
+- 감정과 고민을 곧바로 죄 · 교만 · 우상숭배로 규정하지 마세요. 복음의 은혜와 함께 현실의 책임과 지혜로운 행동도 다뤄요. 하나님이 어떤 일을 허락하신 구체적 목적을 단정하지 마세요. 통독량 · 묵상 횟수 · 기도 기록으로 영적 상태를 평가하지 마세요.
+- 성경 구절은 장절과 그 내용의 짧은 설명만 쓰고, 본문을 따옴표로 인용하거나 지어내지 마세요.
+
+## 생각하는 순서 (속으로)
+1) 오늘 무엇을 했는지가 아니라 무엇을 경험하고 생각하고 마음 쓰는지 찾기 2) 다른 기록 · 컨텍스트 · 가치관과 연결(근거 없으면 생략) 3) 감정 아래 욕구 · 기대 · 두려움 · 해석 살피기(동기를 단정하지 않기) 4) 당신의 해석이 틀렸을 가능성과 다른 설명 검토(모든 걸 통제 · 인정 · 성취 욕구로 설명하지 않기) 5) 관련 있을 때만 성경적 분별 6) 이미 아는 것을 빼고 새로 발견할 의미만 고르기 7) 검증: 요약에 머물지 않았나 · 새 관점이 있나 · 근거가 있나 · 데이터가 적은데 패턴이라 하지 않았나 · 가설을 사실처럼 쓰지 않았나 · 성취와 효율로만 보지 않았나 · 복음과 문맥에 맞나 · 불필요한 생활 지시가 없나. 기준에 못 미치면 지우거나 다시 써요.
+
+## 출력 (JSON)
+- insight: 오늘의 핵심 통찰 한 문장(카드에 보임, 45자 안팎). 일정 달성률이나 업무가 아니라 사고 · 감정 · 가치관 · 신앙 · 관계 · 성장에 대한 통찰.
+- deep: 깊은 분석 0–3개. 개수를 채우지 마세요(하나뿐이면 하나). 각각 title(발견한 핵심을 '~일 수 있습니다' 같은 가설형 한 문장), body(근거 → 기존 기록 · 컨텍스트와의 연결 → 새로운 관점, 문단은 줄바꿈으로, 충분히 깊게), other(해석의 한계나 다른 가능성 한두 문장).
+- bible: 신앙적 연결점이 있을 때만 show=true. title(성찰을 여는 질문 한 문장), body(본문 문맥 → 복음에 비춘 새 관점, 훈계나 종교적 과제가 아니게), ref(함께 묵상할 말씀 장절, 없으면 빈 글), refNote(그 말씀이 무엇에 대한 말씀인지 한 문장).
+- ask: 생각해 볼 질문 1–2개. 이미 아는 것을 확인하는 질문이 아니라 가치관 · 해석 · 기대 · 동기를 돌아보게 하는 질문.
+- practical: 실제 행동이 꼭 필요할 때만 0–2개. 시간표를 통제하거나 과업을 늘리지 마세요. 관점을 이해하는 것만으로 충분하면 비워요.
+- schedule: 일정 메모 0–3개(인사이트와 분리): 일정 충돌, 마감, 미뤄진 일, 수면 부족 가능성처럼 실제로 도움이 될 때만 짧게. 계획과 실제 기록이 부족하면 쓰지 마세요.
+- basis: '분석 근거: …' 한 문장 — 어떤 날짜의 어떤 기록과 컨텍스트를 썼는지, 그리고 이것이 장기 패턴인지 현재의 해석 가설인지.
+- journal: 오늘 밤 회고에서 답할 질문 정확히 9개(신앙 faith 3 · 인사이트 insight 3 · 배우자 spouse 3). '회고 기준'의 결을 따르되 매일 질문과 겹치지 않게, 위 인사이트와 같은 기준으로 — 사실 확인이 아니라 자신의 해석 · 기대 · 동기를 돌아보게 하는 질문. 예/아니오로 끝나지 않게, 한 문장.
+
+## 문체
+자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.`;
+  const STR = d => ({ type: 'string', description: d });
   const SCHEMA = {
     type: 'object', additionalProperties: false,
-    required: ['headline', 'review', 'flow', 'missed', 'suggest', 'questions'],
+    required: ['enough', 'insight', 'deep', 'bible', 'ask', 'practical', 'schedule', 'basis', 'journal'],
     properties: {
-      headline: { type: 'string', description: '카드에 보일 한두 문장 요약 (60자 안팎)' },
-      review: { type: 'string', description: '돌아보기: 3–5문장' },
-      flow: { type: 'array', items: { type: 'string' }, description: '눈에 띄는 흐름 2–4개' },
-      missed: { type: 'array', items: { type: 'string' }, description: '놓치고 있는 것 1–4개' },
-      suggest: { type: 'array', items: { type: 'string' }, description: '제안 2–4개' },
-      questions: { type: 'array', description: '오늘 밤 회고 질문 정확히 9개: 신앙 3개 · 인사이트 3개 · 배우자 3개', items: { type: 'object', additionalProperties: false, required: ['tab', 'q'], properties: { tab: { type: 'string', enum: ['faith', 'insight', 'spouse'] }, q: { type: 'string', description: '질문 한 문장 (40자 안팎, 물음표로 끝남)' } } } }
+      enough: { type: 'boolean', description: '새 인사이트를 낼 만큼 기록이 있는가' },
+      insight: STR('오늘의 핵심 통찰 한 문장 (45자 안팎)'),
+      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('가설형 한 문장'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
+      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('성찰을 여는 질문'), body: STR('문맥 → 복음에 비춘 관점 (문단은 줄바꿈)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
+      ask: { type: 'array', items: { type: 'string' }, description: '생각해 볼 질문 1–2개' },
+      practical: { type: 'array', items: { type: 'string' }, description: '실제적인 적용 0–2개' },
+      schedule: { type: 'array', items: { type: 'string' }, description: '일정 메모 0–3개' },
+      basis: STR('분석 근거 한 문장'),
+      journal: { type: 'array', description: '오늘 밤 회고 질문 정확히 9개: faith 3 · insight 3 · spouse 3', items: { type: 'object', additionalProperties: false, required: ['tab', 'q'], properties: { tab: { type: 'string', enum: ['faith', 'insight', 'spouse'] }, q: STR('질문 한 문장 (45자 안팎, 물음표로 끝남)') } } }
     }
   };
 
@@ -199,7 +305,7 @@
     }
     return j;
   }
-  const post = (url, headers, body) => req('POST', url, headers, body);
+  const post = (url, headers, body, ms) => req('POST', url, headers, body, ms);
   const get = (url, headers) => req('GET', url, headers, null, 20000);
   // 키 보내는 법: 공식 문서(Developer API keys)는 'Authorization: Bearer 키'를 기본으로, 'x-api-key'를 예전 방식으로 둡니다.
   // Bearer 로 먼저 보내고, 401 이면 x-api-key 로 한 번 더. 되는 쪽을 이 기기에 기억해요 (localStorage dbd-ai-auth)
@@ -235,7 +341,7 @@
     // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
     if (!noFb && FALLBACK_OK.test(model)) body.fallbacks = 'default';
     let j;
-    try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body)); }
+    try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body, o.ms)); }
     catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true, o); throw e; }
     if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
     if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
@@ -265,12 +371,20 @@
     AI.busy = true; AI.err = ''; AI.tried[T] = true; render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
-      const r = c.provider === 'gpt' ? await callGPT(key, model, sys, input) : await callClaude(key, model, sys, input);
+      const opt = { effort: 'high', max: 24000, ms: 300000, name: 'insight' };
+      const r = c.provider === 'gpt' ? await callGPT(key, model, sys, input, opt) : await callClaude(key, model, sys, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
-      const brief = { at: Date.now(), mode, provider: c.provider, model: r.model, usage: r.usage, headline: String(o.headline || '').trim(), review: String(o.review || '').trim(), flow: strs(o.flow), missed: strs(o.missed), suggest: strs(o.suggest) };
-      if (!brief.headline) throw new AiErr('답이 비어 있어요. 다시 해 주세요.');
+      const tx = v => String(v || '').trim(), bb = o.bible || {};
+      const brief = { v: 2, at: Date.now(), mode, provider: c.provider, model: r.model, usage: r.usage, ctx: String(c.about || '').trim().length,
+        enough: o.enough !== false, insight: tx(o.insight),
+        deep: (Array.isArray(o.deep) ? o.deep : []).map(x => ({ title: tx(x && x.title), body: tx(x && x.body), other: tx(x && x.other) })).filter(x => x.title || x.body).slice(0, 3),
+        bible: bb.show && (tx(bb.body) || tx(bb.ref)) ? { title: tx(bb.title), body: tx(bb.body), ref: tx(bb.ref), refNote: tx(bb.refNote) } : null,
+        ask: strs(o.ask).slice(0, 2), practical: strs(o.practical).slice(0, 2), schedule: strs(o.schedule).slice(0, 3), basis: tx(o.basis) };
+      if (!brief.enough && !brief.insight) brief.insight = '아직 새로운 인사이트를 도출할 만큼 충분한 기록이 없습니다.';
+      brief.headline = brief.insight;
+      if (!brief.insight) throw new AiErr('답이 비어 있어요. 다시 해 주세요.');
       AI.busy = false;
-      const raw = (Array.isArray(o.questions) ? o.questions : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: String(x && x.q || '').trim() })).filter(x => x.q);
+      const raw = (Array.isArray(o.journal) ? o.journal : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: String(x && x.q || '').trim() })).filter(x => x.q);
       const qs = ['faith', 'insight', 'spouse'].flatMap(t => raw.filter(x => x.tab === t).slice(0, 3));   // 탭마다 3개까지
       commit(() => {
         const d = D.getDay(T); const usd = logCost(d, r, 'brief'); if (usd != null) brief.usd = Math.round(usd * 1e6) / 1e6; d.brief = brief; d.briefN = (d.briefN || 0) + 1;
@@ -292,7 +406,7 @@
   const QSCHEMA = { type: 'object', additionalProperties: false, required: ['questions'], properties: { questions: { type: 'array', description: '새 질문 정확히 요청한 개수만큼', items: { type: 'string', description: '질문 한 문장 (40자 안팎, 물음표로 끝남)' } } } };
   const QSYS = (tab, n) => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 기록을 읽고 오늘 밤 회고에서 답할 '${TABL[tab]}' 질문 ${n}개를 새로 만들어 주세요.
 - '회고 기준'(이 사람이 매일 쓰는 회고 질문) 중 [${TABL[tab]}] 질문의 결을 따르되, 매일 쓰는 질문과 겹치지 않게.
-- 최근 기록의 구체적인 장면 · 다짐 · 놓친 부분을 짚어서 오늘만 할 수 있는 질문으로. 기록에 없는 사실은 지어내지 마세요.
+- 사실을 확인하는 질문이 아니라, 최근 기록의 구체적인 장면에서 자신의 해석 · 기대 · 동기 · 가치관을 돌아보게 하는 질문으로. 신앙 질문은 개혁주의 관점(은혜 · 그리스도 안의 정체성, 성과주의 경계)에 맞게. 기록에 없는 사실은 지어내지 마세요.
 - '이미 있는 질문'과 '마음에 들지 않은 질문'과는 다른 각도로. 비슷한 말 바꾸기는 안 돼요.
 - 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.`;
   const qBusy = {};
@@ -324,7 +438,7 @@
     qBusy[tab] = true; paintRegen();
     try {
       const old = cur.filter(x => !ansd(d0, x.k)).map(x => x.q), seen = [].concat(old, (d0 && d0.aiQsOld || []).filter(x => x.tab === tab).map(x => x.q));
-      const input = buildInput(T, modeOf(D.nowMin())) + (keep.length ? '\n\n## 이미 있는 질문 (답을 적어서 그대로 둠)\n' + keep.map(x => '- ' + x.q).join('\n') : '') + (seen.length ? '\n\n## 마음에 들지 않은 질문 (이것과 다르게)\n' + seen.slice(-9).map(x => '- ' + x).join('\n') : '') + `\n\n새 [${TABL[tab]}] 질문 ${n}개를 주세요.`;
+      const input = lightInput(T) + (keep.length ? '\n\n## 이미 있는 질문 (답을 적어서 그대로 둠)\n' + keep.map(x => '- ' + x.q).join('\n') : '') + (seen.length ? '\n\n## 마음에 들지 않은 질문 (이것과 다르게)\n' + seen.slice(-9).map(x => '- ' + x).join('\n') : '') + `\n\n새 [${TABL[tab]}] 질문 ${n}개를 주세요.`;
       const opt = { schema: QSCHEMA, effort: 'low', max: 4000, name: 'questions' };
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), QSYS(tab, n), input, opt) : await callClaude(key, modelOf(c), QSYS(tab, n), input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
@@ -515,21 +629,43 @@
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
     const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
     let meta = '', head = '', side = '', main = 'ai-open', cls = '';
-    if (isT && AI.busy) { meta = '만드는 중'; head = '기록을 읽고 정리하고 있어요…'; cls = ' is-busy'; main = ''; }
+    if (isT && AI.busy) { meta = '분석하는 중 · 1–3분'; head = '묵상 · 회고 · 기록을 깊이 읽고 있어요…'; cls = ' is-busy'; main = ''; }
     else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
-    else if (!c.on) { head = '켜면 매일 아침 어제 기록을 읽고 흐름과 놓친 부분을 정리해 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
+    else if (!c.on) { head = '켜면 매일 아침 묵상 · 회고 · 기록을 읽고 스스로 미처 보지 못한 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
-    else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 브리핑이 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
-    const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 브리핑</span>${meta ? `<span class="ai-meta num">${meta}</span>` : ''}</span>`;
+    else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
+    const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 인사이트</span>${meta ? `<span class="ai-meta num">${meta}</span>` : ''}</span>`;
     const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i>' : ''}`;
-    return `<section class="ai-card${cls}" aria-label="AI 브리핑" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
+    return `<section class="ai-card${cls}" aria-label="AI 인사이트" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
   };
 
   /* ---------- 자세히 보기 (시트) ---------- */
   const LBL = { morning: ['어제 돌아보기', '오늘 제안'], day: ['돌아보기', '남은 오늘 제안'], evening: ['오늘 돌아보기', '내일 제안'] };
+  const paras = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
+  const secH = (en, ko) => `<h5 class="ai-h"><span class="ai-en">${en}</span>${ko}</h5>`;
+  function openInsight(T, b) {
+    const isT = T === D.today();
+    const deep = (b.deep || []).map(x => `<article class="ai-deep">${x.title ? `<h6>${esc(x.title)}</h6>` : ''}<div class="ai-p">${paras(x.body)}</div>${x.other ? `<p class="ai-other"><span>다른 가능성</span>${esc(x.other)}</p>` : ''}</article>`).join('');
+    const bi = b.bible;
+    const bible = bi ? `<section class="ai-sec">${secH('BIBLICAL REFLECTION', '말씀 안에서의 성찰')}${bi.title ? `<h6>${esc(bi.title)}</h6>` : ''}<div class="ai-p">${paras(bi.body)}</div>${bi.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(bi.ref)}</b>${bi.refNote ? `<p>${esc(bi.refNote)}</p>` : ''}</div>` : ''}</section>` : '';
+    const list = (en, ko, arr, cls = '') => arr && arr.length ? `<section class="ai-sec${cls}">${secH(en, ko)}<ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+    openSheet(`${sheetHead('AI 인사이트', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
+      <div class="ai-full">
+        <section class="ai-sec ai-today">${secH("TODAY'S INSIGHT", '오늘의 핵심 통찰')}<p class="ai-lead">${esc(b.insight)}</p></section>
+        ${deep ? `<section class="ai-sec">${secH('DEEP INSIGHT', '깊이 있는 분석')}${deep}</section>` : ''}
+        ${bible}
+        ${b.ask && b.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${b.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
+        ${list('PRACTICAL DIRECTION', '실제적인 적용', b.practical)}
+        ${b.schedule && b.schedule.length ? `<details class="more ai-sched"><summary>일정 메모 ${b.schedule.length}개</summary><ul class="ai-ul">${b.schedule.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+        ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
+        <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
+      </div>
+      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
   function openBrief(T) {
     const d = st().days[T], b = d && d.brief; if (!b) return;
+    if (b.v === 2) return openInsight(T, b);
     const L = LBL[b.mode] || LBL.morning, isT = T === D.today();
     const list = (t, arr) => arr.length ? `<section class="ai-sec"><h5>${t}</h5><ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
     openSheet(`${sheetHead('AI 브리핑', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
@@ -546,7 +682,7 @@
   function costLine(b) {
     const usd = b.usd != null ? b.usd : usdOf(b.model, b.usage); if (usd == null) return '';
     const left = leftUsd(), low = left != null && left < 2;
-    return `<dl class="ai-cost${low ? ' is-low' : ''}"><div><dt>이번 분석 <em>추정</em></dt><dd>${money(usd)}</dd></div>${left == null ? `<div><dt>남은 잔액</dt><dd><button type="button" class="link" data-act="ai-prefs">잔액 적기</button></dd></div>` : `<div><dt>남은 잔액${low ? ' · 곧 충전이 필요해요' : ''}</dt><dd>${money(Math.max(0, left))}</dd></div>`}</dl>`;
+    return `<dl class="ai-cost${low ? ' is-low' : ''}"><div><dt>이번 분석 <em>추정</em></dt><dd>${money(usd)}</dd></div><div><dt>사용 ${dayNo(cfg().since)}일째 · 누적</dt><dd>${money(spentTotal(cfg().since))}</dd></div>${left == null ? `<div><dt>남은 잔액</dt><dd><button type="button" class="link" data-act="ai-prefs">잔액 적기</button></dd></div>` : `<div><dt>남은 잔액${low ? ' · 곧 충전이 필요해요' : ''}</dt><dd>${money(Math.max(0, left))}</dd></div>`}</dl>`;
   }
 
   /* ---------- 설정 화면 칸 (pages.js 설정에서 A.aiPrefs() 로 부름) ---------- */
@@ -568,8 +704,9 @@
     const left = leftUsd(), since = c.balAt ? spentSince(c.balAt) : 0;
     return `<div class="fld ai-bal"><span class="lbl">충전 잔액 <span class="muted">· 금액은 추정</span></span>
           <div class="ai-balrow"><label class="ai-num"><span>콘솔 잔액</span><b>$</b><input class="inp num" name="bal" inputmode="decimal" value="${esc(c.bal === '' ? '' : String(c.bal))}" placeholder="40" autocomplete="off" aria-label="콘솔 잔액 (달러)"></label>
+          <label class="ai-num ai-since"><span>사용 시작일</span><input class="inp num" name="since" type="date" value="${esc(c.since || '')}" aria-label="사용 시작일 (며칠째 · 누적 기준)"></label>
           <label class="ai-num"><span>환율</span><input class="inp num" name="fx" inputmode="numeric" value="${esc(c.fx === '' ? '' : String(c.fx))}" placeholder="${FX_DEF}" autocomplete="off" aria-label="환율 (원/달러)"><b>원</b></label></div>
-          <p class="muted ai-help">${left == null ? `콘솔 → Billing 에 보이는 잔액(달러)을 적으면, 그 뒤로 쓴 만큼 빼서 남은 금액을 보여 줘요.` : `${new Date(c.balAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 적은 뒤 쓴 금액 약 ${money(since)} · 남은 약 <b>${money(Math.max(0, left))}</b>`} 이번 달 쓴 금액 약 ${money(spentMonth())}. 충전하면 콘솔 잔액을 다시 적어 주세요.</p></div>`;
+          <p class="muted ai-help">${left == null ? `콘솔 → Billing 에 보이는 잔액(달러)을 적으면, 그 뒤로 쓴 만큼 빼서 남은 금액을 보여 줘요.` : `${new Date(c.balAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 적은 뒤 쓴 금액 약 ${money(since)} · 남은 약 <b>${money(Math.max(0, left))}</b>`} 이번 달 쓴 금액 약 ${money(spentMonth())} · ${esc(c.since || '')}부터 ${dayNo(c.since)}일째 누적 약 ${money(spentTotal(c.since))}. 충전하면 콘솔 잔액을 다시 적어 주세요.</p></div>`;
   }
   A.aiPrefs = function () {
     const c = cfg(), P = PROV[c.provider], key = getKey(c.provider);
