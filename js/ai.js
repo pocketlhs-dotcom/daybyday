@@ -758,6 +758,151 @@
     openSheet(tpInput(''), tpMount);
   }
 
+  /* ---------- 회고 탭별 AI 인사이트 (v52) ----------
+     회고 탭(신앙 · 인사이트 · 배우자) 맨 아래 버튼 → 그 날짜 그 탭의 회고를 출발점으로 생각을 한 단계 더 깊고 넓게.
+     1순위: 그 탭 회고(질문 + 답 · 오늘의 기록) / 2순위: 최근 묵상 · 통찰 · 중요한 대화 · 다른 탭 회고 · 지난 같은 탭 회고 · 이전 탭 인사이트 / 3순위: PERSONAL CONTEXT MASTER
+     그 탭에 기록이 없으면 부르지 않아요. 결과는 그날 기록(day.tabIns[탭])에 저장, 금액은 day.aiLog(kind 'tab-<탭>') */
+  const TABN = { faith: { en: 'FAITH INSIGHT', ko: '신앙' }, insight: { en: 'DEEP THINKING INSIGHT', ko: '인사이트' }, spouse: { en: 'RELATIONSHIP INSIGHT', ko: '배우자' } };
+  const TAB_SEC = { faith: ['깊이 있는 신앙적 성찰', '말씀과 삶의 연결'], insight: ['생각의 확장', '다르게 바라보기', '발전 가능성'], spouse: ['내 마음에 대한 이해', '다른 관점', '사랑에 대한 성찰'] };
+  const JQ_TAB = { grateful: 'faith', attitude: 'faith', valuable: 'insight', learned: 'insight', improve: 'insight', work: 'insight', fix: 'insight', concern: 'insight', spouseThx: 'spouse', spouse: 'spouse' };
+  function tabOfKey(k, d) {
+    if (/^free-/.test(k)) return k.slice(5);
+    const a = d && Array.isArray(d.aiQs) && d.aiQs.find(x => x.k === k); if (a) return a.tab;
+    const q = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []).find(x => x && x.k === k);
+    return q && q.tab ? q.tab : JQ_TAB[k] || 'insight';
+  }
+  // 그 날 그 탭의 질문 + 답 (테스트 글 제외)
+  function tabQA(k, tab, n) {
+    const d = st().days[k]; if (!d || !d.journal) return [];
+    const j = d.journal;
+    return Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string' && tabOfKey(x, d) === tab).map(x => [jLabel(x, d), keep(j[x], n)]).filter(x => x[1]);
+  }
+  const tabHas = (k, tab) => tabQA(k, tab, 9999).length > 0;
+  function tabInput(date, tab) {
+    const s = st(), c = cfg(), P = [];
+    P.push(`분석 대상: ${date} (${wd(date)}) · ${TABN[tab].ko} 탭 회고`);
+    P.push(`# 1순위 · ${date} ${TABN[tab].ko} 회고 (질문 → 답)\n` + tabQA(date, tab, 3000).map(([q, a]) => `- (${q})\n  ${a}`).join('\n'));
+    const R = [];
+    const other = Object.keys(TABN).filter(t => t !== tab).map(t => { const qa = tabQA(date, t, 600); return qa.length ? `[${TABN[t].ko} 탭]\n` + qa.map(([q, a]) => `- (${q}) ${a}`).join('\n') : ''; }).filter(Boolean);
+    if (other.length) R.push(`## 같은 날 다른 탭 회고 (현재 주제와 관련 있을 때만 참고)\n` + other.join('\n'));
+    const dv = []; for (let i = 0; i <= 7; i++) { const k = D.addDays(date, -i); s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v).filter(x => !junk(x.replace(/^- [^:]*: /, ''))).map(x => cut(x, i ? 400 : 1200)); if (dl.length) dv.push(`- ${k}${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}\n  ` + dl.join('\n  ')); }); }
+    if (dv.length) R.push('## 최근 묵상\n' + dv.join('\n'));
+    const ins = s.growth.insights.filter(x => x.date <= date && x.date >= D.addDays(date, -14) && !junk(x.text)).slice(0, 8);
+    if (ins.length) R.push('## 최근 개인 인사이트\n' + ins.map(x => `- ${x.date} ${cut(x.text, 400)}`).join('\n'));
+    const tk = (s.talks || []).filter(t => t.date <= date && t.date >= D.addDays(date, -7) && !junk(t.text)).slice(0, 3);
+    if (tk.length) R.push('## 중요한 대화\n' + tk.map(t => `- ${t.date} "${cut(t.title || '', 40)}": ${cut(t.text, 1200)}`).join('\n'));
+    const past = []; for (let i = 1; i <= 21; i++) { const k = D.addDays(date, -i), qa = tabQA(k, tab, 350); if (qa.length) past.push(`- ${k}: ` + qa.map(([q, a]) => `(${q}) ${a}`).join(' / ')); }
+    if (past.length) R.push(`## 지난 ${TABN[tab].ko} 회고 (최근 3주 · 유사한 고민 · 달라진 점을 찾을 때)\n` + past.slice(0, 12).join('\n'));
+    const prev = []; for (let i = 1; i <= 30; i++) { const k = D.addDays(date, -i), x = s.days[k] && s.days[k].tabIns && s.days[k].tabIns[tab]; if (x && x.enough) prev.push(`- ${k}: ${cut(x.core, 120)}`); }
+    if (prev.length) R.push(`## 이전 ${TABN[tab].ko} AI 인사이트 (되풀이 금지 · 발전시킬 때만)\n` + prev.slice(0, 6).join('\n'));
+    P.push('# 2순위 · 관련된 다른 기록\n' + (R.join('\n\n') || '(없음)'));
+    P.push(String(c.about || '').trim() ? '# 3순위 · PERSONAL CONTEXT MASTER (배경지식 · 그 안의 해석 가설은 정답이 아님)\n' + cut(c.about, 24000) : '# 3순위 · PERSONAL CONTEXT MASTER\n(비어 있음)');
+    return P.join('\n\n');
+  }
+  const TSYS_COMMON = `당신은 'DAY BY DAY' 회고 페이지의 탭별 AI 인사이트예요. 이 기능은 요약이나 문장 정돈이 아니라, 이 사람이 기록한 생각을 출발점으로 그 생각을 한 단계 더 깊고 넓게 발전시키는 기능이에요. 이 사람은 이미 자기가 쓴 내용을 알아요. 재진술과 일반적인 조언은 최소로, 혼자서는 발견하기 어려웠던 의미와 관점을 주세요.
+
+## 데이터
+1순위: 이 날 이 탭의 회고(질문과 실제 답, 오늘의 기록). 2순위: 최근 묵상 · 개인 인사이트 · 중요한 대화 · 다른 탭 회고 · 지난 같은 탭 회고 · 이전 AI 분석 — 현재 주제를 더 깊이 이해하는 데 필요할 때만. 3순위: PERSONAL CONTEXT MASTER — 반드시 읽고 신앙관 · 성격 · 가치관 · 업무 배경 · 관계 태도 · 반복 고민 · 조언 선호를 해석에 실제로 써요. 다만 모든 것을 통제 · 인정 · 성취 욕구로 귀결시키지 마세요. 프로필은 배경이지 정답이 아니에요.
+
+## 공통 원칙
+- 기록을 그대로 반복하거나 바꿔 말하지 마세요. 근거가 필요할 때만 짧게 인용해요.
+- 하나의 주제를 충분히 깊게. 여러 개의 피상적 분석보다 하나의 깊은 분석. 개수를 채우지 마세요.
+- 탐색할 것: 생각 이면의 전제, 감정의 근본 이유, 서로 다른 고민의 공통점, 가치관과 행동 사이의 긴장, 다른 가능한 해석, 더 근본적인 질문, 고려하지 못한 가능성, 생각을 발전시킬 새 관점.
+- 무조건 동의도, 문제 찾기식 비판도 하지 마세요. 이미 성숙하고 타당한 생각이면 왜 의미 있는지, 어디까지 확장할 수 있는지 설명해요.
+- 기록된 사실 · 이 사람의 해석 · 알려진 성향 · 당신의 새 가설을 구분해요. 타인의 의도나 내면 동기를 확정하지 마세요.
+- 일정 달성률 · 미완료 과업 · 집중 시간은 말하지 마세요. 불필요한 과제나 의무를 주지 마세요. 이전 AI 인사이트를 되풀이하지 마세요.
+- 기록이 하나뿐이어도 의미가 있으면 깊이 분석해요. 단, 반복 패턴이 확인된 것처럼 말하지 마세요. 기록이 쌓였으면 과거와 교차해서 달라진 점 · 기존 해석에 맞지 않는 사례 · 새로 형성되는 가치관을 찾아요.
+- 의미 있는 인사이트가 없으면 형식적인 결과를 만들지 말고 enough=false, core에 그렇다고 짧게 써요. 개인 컨텍스트만으로 그날 일어나지 않은 일이나 감정을 만들지 마세요.
+- 성경 구절은 장절과 내용 설명만, 본문을 따옴표로 인용하거나 지어내지 마세요. 확인되지 않은 시장 정보나 통계를 사실처럼 쓰지 마세요.
+
+## 품질 검증 (속으로)
+재진술에 머물지 않았나 · 이 탭에 맞는 분석 방향인가 · 개인 컨텍스트를 필요한 만큼 썼나 · 새 관점이 있나 · 뻔한 조언은 없나 · 확인되지 않은 동기나 사실을 단정하지 않았나 · 이전 인사이트 반복은 없나 · 신앙 분석이 성경 문맥과 복음에 맞나 · 불필요한 과제가 없나 · 길이보다 내용의 질인가. 못 미치면 지우거나 다시 써요.
+
+## 문체
+자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.`;
+  const TSYS_TAB = {
+    faith: `## 이 탭: 신앙 — FAITH INSIGHT
+역할: 신앙 고민 · 묵상 · 회고를 성경과 개혁주의 신학에 기반해 깊이 해석하는 성찰의 보조자. 신앙생활을 평가하거나 종교적 의무를 주는 관리자가 아니에요. 말씀과 삶의 연결점을 찾아 하나님 앞에서 마음과 생각을 더 깊이 돌아보게 도와요.
+핵심 방향: 신앙적 주제의 본질 · 관련 본문의 본래 의미 · 현재 생각에서 확장하거나 분별할 부분 · 하나님의 주권 · 은혜 · 인간의 책임 · 성화와의 관계 · 노력이나 성과 중심으로 해석하고 있지 않은지 · 복음의 관점에서 새로 보기 · 이전 묵상과 현재 고민의 연결.
+신학 기준: 성경의 최종 권위, 하나님의 주권과 섭리, 인간의 죄성과 유한성, 십자가와 구속, 오직 은혜 · 믿음 · 그리스도, 그리스도 안의 정체성, 칭의와 성화의 구분, 성령의 역사와 신자의 책임, 은혜의 방편(말씀 · 성례 · 기도), 하나님의 영광, 율법주의 · 자기 의 · 신앙적 성과주의 경계. 필요하면 웨스트민스터 신앙고백 · 소요리문답 · 하이델베르크 요리문답을 참고하되 성경과 같은 권위를 두지 않아요.
+주의: 부정적 감정을 모두 죄로, 고민을 모두 교만 · 우상숭배로 귀결시키지 않기. 하나님의 구체적 뜻이나 사건의 목적 단정하지 않기. 순종을 수동성이나 무조건적 인내로 설명하지 않기. 구절을 문맥에서 떼지 않기. 묵상에 신학적으로 보완할 부분이 있으면 정직하게. 통독량 · 기도 시간을 성숙의 기준으로 삼지 않기. 회개/자기비난, 겸손/자기비하 구분. 은혜와 노력을 대립시키지 않기. '더 기도하고 묵상하라'로 끝내지 않기.
+섹션(필요한 것만): '깊이 있는 신앙적 성찰'(생각을 성경적 · 신학적으로 확장), '말씀과 삶의 연결'(관련 본문을 문맥에 따라 설명하고 현재와 연결, ref에 장절).`,
+    insight: `## 이 탭: 인사이트 — DEEP THINKING INSIGHT
+역할: 사고를 확장하고 복잡한 문제의 본질을 발견하며 새로운 관점과 지적 자극을 주는 사고의 파트너. 심리 분석에 국한하지 않고 사업 · 전략 · 조직 · 인간관계 · 인생 방향 · 철학 · 독서 · 아이디어 등 기록한 주제에 맞춰 유연하게.
+핵심 방향: 인사이트의 핵심 · 그 생각의 전제와 그 전제가 옳은지 · 생각하지 못한 다른 관점 · 개별 사례에서 일반 원리 · 다른 분야 개념과의 연결 · 발전시키면 생기는 가능성 · 문제 정의 자체를 바꿀 필요 · 업무와 삶에 적용할 의미.
+방법(필요할 때): 근본 원인 분석, 구조적 사고, 전제 검증, 반대 관점, 다른 분야와의 개념 연결, 원인과 결과 재구성, 단기 현상과 장기 구조 구분, 이해관계자별 관점, 새로운 사업적 가능성, 기존 지식과 경험의 확장. 예: 'AI로 내 업무 가치가 줄어드는 것 같다' → 'AI 역량을 키우라'가 아니라 어떤 가치가 실제로 줄고 어떤 역량이 오히려 희소해지는지, 경험을 어떻게 재구성하고 역할을 새로 정의할 수 있는지.
+주의: 모든 주제를 감정 · 심리 성향으로만 보지 않기. 업무 인사이트는 업무 구조와 시장 변화를 충분히. 근거 없는 주장 · 확인되지 않은 통계 금지. 자기계발 조언 반복 금지. 모든 생각을 실행 과제로 바꾸지 않기. 이미 아는 개념 설명에 머무르지 않기.
+섹션(필요한 것만): '생각의 확장', '다르게 바라보기'(전제 검토 · 대안 관점), '발전 가능성'(업무 · 삶 · 새 아이디어에 주는 의미).`,
+    spouse: `## 이 탭: 배우자 — RELATIONSHIP INSIGHT
+역할: 배우자와의 관계를 더 깊이 이해하고 사랑 · 책임 · 존중으로 건강한 부부관계를 이루도록 돕는 성찰의 파트너. 배우자의 행동을 평가하거나 잘못을 찾지 않아요. 자신의 관점과 배우자의 가능한 관점을 함께 봐요.
+핵심 방향: 관계에서 중요하게 여기는 가치 · 감정 이면의 기대와 필요 · 상대 행동에 붙인 해석과 사실의 구분 · 배우자 관점에서 다르게 느껴졌을 가능성 · 실제 관계의 문제인지 기대의 충돌인지 · 합리성과 공정성이 관계에서 작동하는 방식 · 긍정적 변화 · 성경적으로 사랑 · 섬김 · 책임 이해.
+성경적 기준: 그리스도께서 교회를 사랑하신 것 같은 사랑, 서로 존중, 자기 유익만 구하지 않음, 진실과 온유, 책임과 섬김, 건강한 경계, 연약함 이해, 용서와 화해, 부부 공동체와 개인 인격 존중. 사랑은 효율 · 기여도 · 손익 · 보상으로만 설명할 수 없지만, 사랑과 희생을 이유로 일방적 요구나 건강하지 않은 관계를 정당화하지도 않아요.
+긍정적 기록도 깊이: 사랑받는다고 느끼는 순간, 친밀감을 만드는 요소, 배우자의 어떤 점을 귀하게 여기는지, 함께한 시간의 의미, 달라진 관계 태도, 함께할 때의 정서적 안정. 문제가 없어도 사랑을 더 깊이 이해하게 도와요.
+주의: 기록만으로 배우자의 성격 · 의도 단정 금지, 배우자 심리 진단 금지, 일방적으로 편들지 않기, 모든 갈등을 통제 욕구나 교만으로 해석하지 않기, 남편의 역할을 권위와 통제로 설명하지 않기, 문제가 없는데 개선점 만들지 않기, '대화하라 · 사과하라'로 끝내지 않기.
+섹션(필요한 것만): '내 마음에 대한 이해', '다른 관점'(배우자의 가능한 관점 · 다른 해석), '사랑에 대한 성찰'(필요할 때 성경적 가치와 연결).`
+  };
+  const tabSchema = tab => ({
+    type: 'object', additionalProperties: false, required: ['enough', 'core', 'sections', 'ref', 'refNote', 'ask', 'basis'],
+    properties: {
+      enough: { type: 'boolean' },
+      core: STR('핵심 통찰 한 문장 (50자 안팎)'),
+      sections: { type: 'array', description: '필요한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: TAB_SEC[tab] }, body: STR('충분히 깊게, 문단은 줄바꿈') } } },
+      ref: STR('함께 묵상할 말씀 장절 (신앙 · 관련 있을 때만, 없으면 빈 글)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)'),
+      ask: { type: 'array', items: { type: 'string' }, description: '더 깊이 생각해 볼 질문 1–2개' },
+      basis: STR('분석 근거: 어떤 날짜의 어떤 기록 · 컨텍스트를 썼는지, 장기 패턴인지 현재 가설인지 한 문장')
+    }
+  });
+  const tabBusy = {};
+  A.aiTabBtn = function (date, tab) {
+    if (!cfg().on || !TABN[tab]) return '';
+    const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab], on = tabBusy[date + tab];
+    return `<div class="jq-tabai">${x ? `<button type="button" class="jq-tabai-card" data-act="ai-tab-open" data-date="${date}" data-tab="${tab}"><span class="ai-top">${SPARK}<span class="ai-lbl">${TABN[tab].ko} AI 인사이트</span><span class="ai-meta num">${hm(x.at)}</span></span><span class="ai-head">${esc(x.core)}</span></button>` : ''}
+      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '다시 분석' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
+  };
+  const paintTabBtn = (date, tab) => { const w = document.querySelector(`.jpane[data-pane="${tab}"] .jq-tabai`); if (w) w.outerHTML = A.aiTabBtn(date, tab); };
+  async function runTab(date, tab, force) {
+    const c = cfg(), key = getKey(c.provider);
+    if (!c.on) return askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (tabBusy[date + tab]) return;
+    A.jFlush && A.jFlush();
+    if (!tabHas(date, tab)) return toast('아직 분석할 회고 기록이 없습니다.', null, 4000);
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 분석할 수 있어요');
+    const d0 = st().days[date], n = (d0 && d0.tabInsN && d0.tabInsN[tab]) || 0;
+    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 탭을 이미 ${n}번 분석했어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
+    tabBusy[date + tab] = Date.now(); paintTabBtn(date, tab);
+    try {
+      const opt = { schema: tabSchema(tab), effort: 'high', max: 16000, ms: 300000, name: 'tab_insight' };
+      const sys = TSYS_COMMON + '\n\n' + TSYS_TAB[tab], input = tabInput(date, tab);
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), sys, input, opt) : await callClaude(key, modelOf(c), sys, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tx = v => String(v || '').trim();
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새로운 인사이트를 찾을 만큼의 기록이 아니에요.',
+        sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 3), ref: tx(o.ref), refNote: tx(o.refNote), ask: strs(o.ask).slice(0, 2), basis: tx(o.basis) };
+      delete tabBusy[date + tab];
+      commit(() => { const d = D.getDay(date); const u = logCost(D.getDay(D.today()), r, 'tab-' + tab); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; d.tabIns = Object.assign({}, d.tabIns, { [tab]: res }); d.tabInsN = Object.assign({}, d.tabInsN, { [tab]: n + 1 }); });
+      openTab(date, tab);
+    } catch (e) {
+      delete tabBusy[date + tab]; paintTabBtn(date, tab);
+      toast(e instanceof AiErr ? e.message : '분석하지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(e instanceof AiErr)) console.warn('AI 탭 인사이트', e);
+    }
+  }
+  function openTab(date, tab) {
+    const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab]; if (!x) return;
+    const N = TABN[tab];
+    openSheet(`${sheetHead(`${N.ko} AI 인사이트`, `${dateLabel(date)} 회고 · ${hm(x.at)}에 만듦`)}
+      <div class="ai-full">
+        <section class="ai-sec ai-today">${secH(N.en, '핵심 통찰')}<p class="ai-lead">${esc(x.core)}</p></section>
+        ${x.sections.map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div>${tab === 'faith' && s0.h === '말씀과 삶의 연결' && x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}</section>`).join('')}
+        ${x.ref && !(tab === 'faith' && x.sections.some(s0 => s0.h === '말씀과 삶의 연결')) ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
+        ${x.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', tab === 'faith' ? '더 깊이 생각해 볼 질문' : '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
+        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
+        <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
     if (T !== D.today() || AI.busy || document.hidden) return;
@@ -910,6 +1055,9 @@
     'ai-rerun': () => { closeSheet(); makeBrief(true); },
     'ai-q-regen': el => regenQs(el.dataset.tab),
     'tp-open': () => tpOpen(),
+    'ai-tab-run': el => runTab(el.dataset.date, el.dataset.tab),
+    'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
+    'ai-tab-rerun': el => { closeSheet(); runTab(el.dataset.date, el.dataset.tab); },
     'tp-last': () => { const d = st().days[D.today()]; if (d && d.aiPaste) tpShow(d.aiPaste, TP.res !== d.aiPaste); },
     'ai-prefs': () => openPrefs(),
     'ai-on': () => { if (cfg().on) { setCfg({ on: false }); toast('AI 브리핑을 껐어요. 이제 아무것도 보내지 않아요'); } else askOn(); },

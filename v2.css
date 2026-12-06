@@ -890,3 +890,15 @@ button.ai-main:active{opacity:.72}
 .tp-date h5{margin:0;font-size:var(--fs-caption);font-weight:700;color:var(--color-text-3)}
 .tp-time{flex:none;padding-top:2px;font:600 14px var(--font-num);color:var(--color-text-2);white-space:nowrap}
 .tp-when[data-w=clash]{background:var(--color-danger-soft);color:var(--color-danger-text)}
+/* 회고 탭별 AI 인사이트 (v53): 탭 맨 아래 · 오늘의 기록 아래 */
+.jq-tabai{display:grid;gap:var(--space-2);margin-top:var(--space-5)}
+.jq-tabai-go{display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--space-2);row-gap:2px;width:100%;min-height:44px;padding:10px var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-bg);color:var(--color-text-2);font:600 14px var(--font-kr);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-tabai-go .ai-ico{flex:none;width:13px;height:13px;fill:var(--color-accent)}
+.jq-tabai-go:active,.jq-tabai-card:active{transform:scale(var(--press-scale))}
+.jq-tabai-go.is-busy{color:var(--color-text-4);cursor:default}
+.jq-tabai-go.is-busy .ai-ico{animation:ai-spin 1.6s linear infinite}
+.jq-tabai-sub{flex-basis:100%;padding-left:21px;font:500 12px var(--font-kr);color:var(--color-text-4)}
+.jq-tabai-card{display:grid;gap:var(--space-1);width:100%;padding:var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-bg);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-tabai-card .ai-ico{width:12px;height:12px;fill:var(--color-accent)}
+@keyframes ai-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.jq-tabai-go.is-busy .ai-ico{animation:none}}
