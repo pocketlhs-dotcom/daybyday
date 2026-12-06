@@ -593,6 +593,39 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .srlog-pre{max-height:220px;overflow:auto;margin:var(--space-2) 0;padding:var(--space-2) var(--space-3);border:1px solid var(--dd-jq-line);border-radius:var(--dd-r-xs);background:var(--color-surface);font:500 11px/1.6 var(--font-num);color:var(--color-text-3);white-space:pre-wrap;word-break:break-all}
 .srlog summary .muted{margin-left:6px;font-weight:500}
 
+/* ---------- 묵상: 날짜별 보기 · 붙여 넣기 · 복사 · 항목 고치기 ---------- */
+.jq-opt{display:inline-block;margin-left:var(--space-2);padding:0 var(--space-1);border:1px solid var(--dd-jq-line);border-radius:var(--dd-r-xs);font:500 11px/16px var(--font-kr);font-style:normal;color:var(--color-text-5);vertical-align:1px;white-space:nowrap}
+.dv-tools{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:calc(var(--space-1) * -1)}
+.dv-tools .btn{--bh:32px;padding:0 var(--space-3);border-radius:var(--dd-r-xs);font-size:13px}
+.dv-tools .btn .ico24,.dt-add .ico24{width:16px;height:16px;margin-right:var(--space-1);stroke-width:1.8}
+.dv-ib .ico24{width:18px;height:18px}
+.dv-read .hd .row{gap:var(--space-1);flex:none}
+.dv-read .qa dt{margin-top:var(--space-1)}
+.empty .row{flex-wrap:wrap;gap:var(--space-2)}
+.dv-recent{display:grid}
+.dv-rc{display:grid;grid-template-columns:var(--space-12) minmax(0,1fr);grid-template-areas:"t b" "t s";column-gap:var(--space-3);row-gap:2px;align-items:baseline;width:100%;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;text-align:left;cursor:pointer;color:var(--color-text-1);-webkit-tap-highlight-color:transparent}
+.dv-rc:last-child{border-bottom:0}
+.dv-rc time{grid-area:t;font:600 13px var(--font-num);color:var(--color-text-5)}
+.dv-rc b{grid-area:b;font:700 15px/1.4 var(--font-kr);letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-rc span{grid-area:s;font-size:var(--fs-caption);line-height:1.45;color:var(--color-text-4);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-rc span:empty{display:none}
+.dp-t{min-height:160px;line-height:var(--dd-ta-lh)}
+.dp-prev{display:grid;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r)}
+.dp-prev:empty{display:none}
+.dp-prev .qa dd{margin-bottom:var(--space-2);font-size:14px}
+.dt-list{display:grid;gap:var(--space-2)}
+.dt-list{gap:0}
+.dt-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-1) var(--space-2);align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--dd-jq-line)}
+.dt-row:first-child{padding-top:0}
+.dt-c{grid-column:2;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
+.dt-c .dt-opt{margin-right:auto;padding-left:0}
+.dt-c .ibtn{width:36px;height:36px}
+.dt-c .ibtn .ico24{width:18px;height:18px}
+.dt-n{min-width:26px;font:600 13px var(--font-num);color:var(--color-text-5)}
+.dt-opt{display:flex;align-items:center;gap:var(--space-1);min-height:var(--tap-min);padding:0 var(--space-1);font-size:var(--fs-caption);color:var(--color-text-3);cursor:pointer;white-space:nowrap}
+.dt-opt input{width:16px;height:16px;margin:0;accent-color:var(--color-accent)}
+.dt-row .ibtn:disabled{opacity:.3}
+@media (hover:hover){.dv-rc:hover b{color:var(--color-accent-text)}}
 /* 오늘 일정: 지금 줄을 펼쳐 진행 막대 · 완료 · 집중 타이머를 그 자리에서. 다음 일정엔 표시만 */
 .ev .bd .ev-tag{font:600 var(--fs-micro) var(--font-kr);color:var(--color-text-4)}
 .ev .bd .ev-tag[data-k=now]{color:var(--color-accent-text)}
