@@ -250,7 +250,7 @@
 ## 출력 (JSON)
 - insight: 오늘의 핵심 통찰 한 문장(카드에 보임, 45자 안팎). 일정 달성률이나 업무가 아니라 사고 · 감정 · 가치관 · 신앙 · 관계 · 성장에 대한 통찰.
 - deep: 깊은 분석 0–3개. 개수를 채우지 마세요(하나뿐이면 하나). 각각 title(발견한 핵심을 '~일 수 있습니다' 같은 가설형 한 문장), body(근거 → 기존 기록 · 컨텍스트와의 연결 → 새로운 관점, 문단은 줄바꿈으로, 충분히 깊게), other(해석의 한계나 다른 가능성 한두 문장).
-- bible: 신앙적 연결점이 있을 때만 show=true. title(성찰을 여는 질문 한 문장), body(본문 문맥 → 복음에 비춘 새 관점, 훈계나 종교적 과제가 아니게), ref(함께 묵상할 말씀 장절, 없으면 빈 글), refNote(그 말씀이 무엇에 대한 말씀인지 한 문장).
+- bible: 신앙적 연결점이 있을 때만 show=true. title(성찰의 요지를 쉬운 말로 담은 평서문 한 문장 · 질문형 금지), body(본문 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 새 관점, 훈계나 종교적 과제가 아니게), ref(함께 묵상할 말씀 장절, 없으면 빈 글), refNote(그 말씀이 무엇에 대한 말씀인지 한 문장).
 - ask: 생각해 볼 질문 1–2개. 이미 아는 것을 확인하는 질문이 아니라 가치관 · 해석 · 기대 · 동기를 돌아보게 하는 질문.
 - practical: 실제 행동이 꼭 필요할 때만 0–2개. 시간표를 통제하거나 과업을 늘리지 마세요. 관점을 이해하는 것만으로 충분하면 비워요.
 - schedule: 일정 메모 0–3개(인사이트와 분리): 일정 충돌, 마감, 미뤄진 일, 수면 부족 가능성처럼 실제로 도움이 될 때만 짧게. 계획과 실제 기록이 부족하면 쓰지 마세요.
@@ -269,17 +269,21 @@ ${KO_STYLE}`;
 - 명사를 늘어놓지 말고 동사로 풀어요. 예: '관계 회복에 대한 기대감의 표출' → '관계가 다시 가까워지기를 바라는 마음'.
 - 추상어(본질 · 구조 · 차원 · 측면 · 맥락)는 꼭 필요할 때만 쓰고, 쓰면 바로 뒤에 기록 속 구체적인 장면으로 풀어 줘요.
 - 가설은 '~일 수도 있습니다', '~처럼 보입니다' 정도로 한 번만 표시하고, 같은 문단에서 단서를 거듭 달지 않아요.
-- 제목과 핵심 문장은 짧고 또렷하게, 쉼표 하나 이내로.
-- 다 쓴 뒤 소리 내어 읽듯 한 번 더 읽고, 걸리는 문장은 고쳐 써요.`;
+- 압축하지 말고 풀어서 써요. '바른 의지함', '신뢰가 새다', '하나님이 여신 길' 같은 줄임말 · 비유 · 신앙 관용구를 설명 없이 쓰지 않아요. 비유가 꼭 필요하면 바로 뒤에 무슨 뜻인지 평범한 말로 한 번 더 써요.
+- 신학 용어(칭의 · 성화 · 은혜의 방편 등)는 꼭 필요할 때만 쓰고, 쓰면 같은 문장이나 다음 문장에서 쉬운 말로 풀어요.
+- 쉬운 단어로. 처음 읽는 사람이 한 번에 뜻을 알 수 있어야 해요. 두 번 읽어야 이해되는 문장은 실패예요.
+- 결론을 먼저 말하고 근거를 뒤에. 문단을 바꿀 때는 첫 문장에서 앞 문단과 어떻게 이어지는지(그래서 · 그런데 · 이것이 오늘 기록과 닿는 지점은) 드러내요. 성경 설명에서 이 사람의 기록으로 넘어갈 때 건너뛰지 말고, 어떤 기록의 어떤 문장과 연결되는지 짚어요.
+- 제목과 핵심 문장은 질문이 아니라 평서문으로, 짧고 또렷하게, 쉼표 하나 이내로. '~일까요, ~일까요?' 같은 양자택일 질문 제목은 쓰지 않아요.
+- 다 쓴 뒤 각 문장을 '이 사람이 처음 읽고 바로 뜻을 알까?'로 점검하고, 아니면 더 쉬운 말로 다시 써요.`;
   const STR = d => ({ type: 'string', description: d });
   const SCHEMA = {
     type: 'object', additionalProperties: false,
     required: ['enough', 'insight', 'deep', 'bible', 'ask', 'practical', 'schedule', 'basis', 'journal'],
     properties: {
       enough: { type: 'boolean', description: '새 인사이트를 낼 만큼 기록이 있는가' },
-      insight: STR('오늘의 핵심 통찰 한 문장 (45자 안팎)'),
-      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('가설형 한 문장'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
-      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('성찰을 여는 질문'), body: STR('문맥 → 복음에 비춘 관점 (문단은 줄바꿈)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
+      insight: STR('오늘의 핵심 통찰 한 문장 (평서문, 쉬운 말, 45자 안팎)'),
+      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('이 분석의 요지를 쉬운 말로 한 문장 (평서문, 40자 안팎, 가설이면 \'~일 수 있습니다\')'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
+      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('이 성찰의 요지를 쉬운 말로 한 문장 (질문형 금지, 40자 안팎)'), body: STR('본문의 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 관점 (문단은 줄바꿈, 문단 사이 연결을 드러내기)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
       ask: { type: 'array', items: { type: 'string' }, description: '생각해 볼 질문 1–2개' },
       practical: { type: 'array', items: { type: 'string' }, description: '실제적인 적용 0–2개' },
       schedule: { type: 'array', items: { type: 'string' }, description: '일정 메모 0–3개' },
@@ -860,7 +864,7 @@ ${KO_STYLE}`;
     type: 'object', additionalProperties: false, required: ['enough', 'core', 'sections', 'ref', 'refNote', 'ask', 'basis'],
     properties: {
       enough: { type: 'boolean' },
-      core: STR('핵심 통찰 한 문장 (50자 안팎)'),
+      core: STR('핵심 통찰 한 문장 (평서문, 쉬운 말, 50자 안팎)'),
       sections: { type: 'array', description: '필요한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: TAB_SEC[tab] }, body: STR('충분히 깊게, 문단은 줄바꿈') } } },
       ref: STR('함께 묵상할 말씀 장절 (신앙 · 관련 있을 때만, 없으면 빈 글)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)'),
       ask: { type: 'array', items: { type: 'string' }, description: '더 깊이 생각해 볼 질문 1–2개' },
