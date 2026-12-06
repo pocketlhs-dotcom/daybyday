@@ -31,13 +31,18 @@
     let tot = 0, ot = 0; BIBLE.books.forEach(b => { const n = D.readCount(b.id); tot += n; if (b.t === 'OT') ot += n; });
     const nt = tot - ot, todayN = D.chaptersOn(T());
     const cur = BIBLE.byId[f.current] || BIBLE.books.find(b => D.readCount(b.id) < b.ch) || BIBLE.books[0];
-    const curN = D.readCount(cur.id), r = read[cur.id] || {};
-    const bookBtn = b => { const n = D.readCount(b.id); return `<button class="book" data-act="book" data-id="${b.id}" data-full="${n === b.ch}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div></button>`; };
+    const curN = D.readCount(cur.id), r = read[cur.id] || {}, done = curN === cur.ch;
+    // 다 읽은 책 다음: 뒤로 가며 아직 덜 읽은 첫 책 (끝까지 가면 처음부터)
+    const nb = done ? [...Array(BIBLE.books.length - 1)].map((_, k) => BIBLE.books[(cur.order + k + 1) % BIBLE.books.length]).find(b => D.readCount(b.id) < b.ch) : null;
+    const bookBtn = b => { const n = D.readCount(b.id), full = n === b.ch; return `<button class="book" data-act="book" data-id="${b.id}" data-full="${full}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}${full ? '<i class="sr-only"> 다 읽음</i>' : ''}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div>${full ? `<i class="bk-ok" aria-hidden="true">${ICON.check}</i>` : ''}</button>`; };
     return `<div class="cols aside-first">
       <div class="flow">
-        <section class="sec" aria-labelledby="h-cur"><header><h2 id="h-cur">${cur.name}</h2><span class="meta num">${curN}/${cur.ch}장 · 장을 눌러 읽음 표시</span></header>
+        <section class="sec bk" aria-labelledby="h-cur">
+          <header><div class="bk-t"><h2 id="h-cur">${cur.name}</h2>${done ? `<span class="badge ok bk-done">${ICON.check}다 읽음</span>` : ''}</div>
+            <div class="bk-tools"><button class="ibtn" data-act="ch-all" data-b="${cur.id}" ${done ? 'disabled' : ''} aria-label="${cur.name} 모두 읽음으로 표시" title="모두 읽음">${ICON.checks}</button><button class="ibtn" data-act="ch-reset" data-b="${cur.id}" ${curN ? '' : 'disabled'} aria-label="${cur.name} 읽음 기록 초기화" title="초기화">${ICON.reset}</button></div></header>
+          <p class="bk-meta num">${curN}/${cur.ch}장 · ${done ? '다 읽은 책이에요' : '장을 눌러 읽음 표시'}</p>
           <div class="chs">${[...Array(cur.ch)].map((_, i) => `<button data-act="ch" data-b="${cur.id}" data-c="${i + 1}" aria-pressed="${!!r[i + 1]}" aria-label="${cur.name} ${i + 1}장${r[i + 1] ? ' 읽음' : ''}">${i + 1}</button>`).join('')}</div>
-          <div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button>${curN < cur.ch ? '' : `<span class="badge ok">${cur.name} 다 읽음</span>`}</div>
+          ${!done ? `<div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button></div>` : nb ? `<div class="row"><button class="btn btn--line btn--sm" data-act="book" data-id="${nb.id}">다음 책 · ${nb.name}</button></div>` : ''}
         </section>
         <section class="sec" aria-labelledby="h-ot"><header><h2 id="h-ot">구약</h2><span class="meta num">${ot}/${BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'OT').map(bookBtn).join('')}</div></section>
         <section class="sec" aria-labelledby="h-nt"><header><h2 id="h-nt">신약</h2><span class="meta num">${nt}/${BIBLE.total - BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'NT').map(bookBtn).join('')}</div></section>
@@ -154,6 +159,25 @@
       setTimeout(render, 300);
     },
     'ch-next': el => { const b = BIBLE.byId[el.dataset.b], r = st().faith.read[b.id] = st().faith.read[b.id] || {}; for (let c = 1; c <= b.ch; c++) if (!r[c]) { r[c] = T(); markHabit('통독'); S.save(); render(); toast(`${b.name} ${c}장 읽음`); return; } const nb = BIBLE.books[b.order + 1]; if (nb) commit(s => { s.faith.current = nb.id; }); },
+    // 책 한 권 모두 읽음 표시 (이미 읽은 장의 날짜는 그대로) · 되돌리기 가능
+    'ch-all': el => {
+      const bk = BIBLE.byId[el.dataset.b], b = snapshot();
+      const r = st().faith.read[bk.id] = st().faith.read[bk.id] || {};
+      let n = 0; for (let c = 1; c <= bk.ch; c++) if (!r[c]) { r[c] = T(); n++; }
+      if (!n) return;
+      markHabit('통독'); S.save(); render();
+      toast(`${bk.name} ${n}장을 읽음으로 표시했어요`, () => restore(b), 6000);
+    },
+    // 책 한 권 읽음 기록 초기화 · 확인 시트(빨간 결정 버튼) + 되돌리기
+    'ch-reset': el => {
+      const bk = BIBLE.byId[el.dataset.b], n = D.readCount(bk.id);
+      if (!n) return;
+      confirmBox(`${bk.name} 초기화`, `읽음 표시한 ${n}장을 지워요. 다른 책과 지난 회차 기록은 그대로예요.`, '초기화', () => {
+        const b = snapshot();
+        commit(s => { delete s.faith.read[bk.id]; });
+        toast(`${bk.name} 읽음 기록을 지웠어요`, () => restore(b), 6000);
+      }, true);
+    },
     'new-round': () => confirmBox('새 회차 시작', '지금까지의 통독 기록은 회차 기록으로 남기고, 진도를 처음부터 다시 시작해요.', '시작하기', () => commit(s => { s.faith.rounds.push({ n: s.faith.round, finishedAt: T() }); s.faith.round++; s.faith.read = {}; s.faith.current = 'GEN'; })),
     'devo-new': () => devoSheet(null), 'devo-edit': el => devoSheet(el.dataset.id),
     'prayer-tab': el => { ui.prayerTab = el.dataset.v; render(); },

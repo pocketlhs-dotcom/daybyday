@@ -341,3 +341,18 @@ body.voicing .main{padding-bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + va
 body.voicing .toasts{bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--space-6) + env(safe-area-inset-bottom))}
 body.voicing .mini-timer{display:none}
 @media (prefers-reduced-motion:reduce){.vo-eq i,.vo-mic[aria-pressed=true]::after{animation:none !important}.vo-dock.counting .vo-line{transition:none}}
+
+/* ---------- 14) 통독: 책 머리 (다 읽음 표시 · 모두 읽음 · 초기화) ----------
+   제목 옆 '다 읽음' 배지(키트 badge ok), 오른쪽 아이콘 두 개(44 누름 범위, 9-1), 아래 줄에 진도.
+   아래 책 목록은 다 읽은 책 오른쪽 위에 체크 (색만으로 구분하지 않게). */
+.bk>header{min-height:var(--tap-min)}
+.bk-t{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}   /* 좁은 폭(320)에서 긴 책 이름은 자르지 않고 배지가 아래 줄로 */
+.bk-t h2{white-space:nowrap}
+.bk-done{flex:none;gap:var(--space-1)}
+.bk-done .ico24{width:14px;height:14px;stroke-width:2}
+.bk-tools{display:flex;align-items:center;flex:none}
+.bk-meta{margin-top:calc(var(--space-2) * -1);font-size:var(--fs-caption);color:var(--color-text-5)}   /* 제목과 4 (sec 간격 12 − 8) */
+.book{position:relative}
+.book .bk-ok{position:absolute;top:var(--space-3);right:var(--space-3);display:inline-grid;color:var(--color-accent-text)}
+.book .bk-ok .ico24{width:14px;height:14px;stroke-width:2}
+.book[data-full=true] b{padding-right:calc(14px + var(--space-1))}   /* 긴 책 이름이 체크 밑으로 들어가지 않게 */
