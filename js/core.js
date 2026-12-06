@@ -406,18 +406,30 @@ window.A = (function () {
       // 끌기 단위로 맞추기: 옮길 때는 시작 시각을 단위 눈금(예: :00 · :30)에, 길이를 바꿀 때는 '길이'를 단위의 배수로.
       // 이전엔 원래 끝 시각에 단위를 더해서, 한 번 15분으로 틀어지면 45 · 75분처럼 어긋난 채로만 늘어났어요.
       const sn = snap(), minDur = Math.max(sn, 15), dmin = dy / PX, dur0 = drag.e0 - drag.s0;
-      let ns = drag.s0, ne = drag.e0;
+      // 자석: 단위 눈금보다 '옆 블록의 시작 · 끝'을 먼저 봐요. 손가락이 그 가장자리 12분(약 19px) 안에 오면 딱 붙여서
+      // 07:40처럼 눈금에 안 맞는 블록 옆에도 빈틈 없이 이어져요. (전에는 30분 단위로만 움직여 20분 같은 틈이 남았어요)
+      const MAG = 12, edges = [];
+      drag.list().forEach(x => { if (x.id !== drag.ev.id) edges.push(D.toMin(x.start), D.toMin(x.end)); });
+      const near = (v, lo = 0, hi = 1440) => { let best = null; edges.forEach(m => { if (m >= lo && m <= hi && Math.abs(m - v) <= MAG && (best == null || Math.abs(m - v) < Math.abs(best - v))) best = m; }); return best; };
+      let ns = drag.s0, ne = drag.e0, mag = false;
       if (drag.mode === 'move') {
-        ns = Math.round((drag.s0 + dmin) / sn) * sn; ne = ns + dur0;
+        const rs = drag.s0 + dmin, ms = near(rs, 0, 1440 - dur0), me = near(rs + dur0, dur0, 1440);
+        if (ms != null && (me == null || Math.abs(ms - rs) <= Math.abs(me - dur0 - rs))) { ns = ms; mag = true; }
+        else if (me != null) { ns = me - dur0; mag = true; }
+        else ns = Math.round(rs / sn) * sn;
+        ne = ns + dur0;
         if (ns < 0) { ne -= ns; ns = 0; } if (ne > 1440) { ns -= ne - 1440; ne = 1440; }
       } else {
-        const dur = Math.max(minDur, Math.round((dur0 + dmin) / sn) * sn);
-        ne = Math.min(1440, drag.s0 + dur);
+        const re = drag.s0 + dur0 + dmin, me = near(re, drag.s0 + minDur, 1440);
+        if (me != null) { ne = me; mag = true; }
+        else ne = Math.min(1440, drag.s0 + Math.max(minDur, Math.round((re - drag.s0) / sn) * sn));
       }
+      if (mag && (drag.ns !== ns || drag.ne !== ne)) { try { navigator.vibrate && navigator.vibrate(6); } catch (e) { } }
+      drag.tip.dataset.mag = mag;
       drag.ns = ns; drag.ne = ne;
       drag.blk.style.top = (ns - a) * PX + 'px';
       drag.blk.style.height = Math.max(22, (ne - ns) * PX - 2) + 'px';
-      drag.tip.textContent = D.fromMin(ns) + ' – ' + D.fromMin(ne);
+      drag.tip.textContent = D.fromMin(ns) + ' – ' + D.fromMin(ne) + (mag ? ' · 딱 붙음' : '');
       drag.tip.style.left = e.clientX + 'px'; drag.tip.style.top = e.clientY + 'px';
       // 가장자리 가까이에서 자동 스크롤
       const sc = drag.blk.closest('#today-tl');

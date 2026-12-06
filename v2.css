@@ -585,3 +585,6 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .blk.short b{flex:0 1 auto;min-width:0}
 .blk.short small{flex:none}
 .blk:not(.short) small{overflow:hidden;text-overflow:ellipsis}
+
+/* 끌기 안내: 옆 블록에 자석처럼 붙으면 강조색 */
+.dragtip[data-mag=true]{background:var(--color-accent);color:var(--color-on-accent)}
