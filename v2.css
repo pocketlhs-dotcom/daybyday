@@ -770,7 +770,26 @@ button.ai-main:active{opacity:.72}
 .ai-ul{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .ai-ul li{position:relative;padding-left:14px;font-size:15px;line-height:1.6;color:var(--color-text-2);word-break:keep-all}
 .ai-ul li::before{content:'';position:absolute;left:1px;top:.68em;width:4px;height:4px;border-radius:1px;background:var(--color-accent)}
-.ai-foot{margin:0;padding-top:var(--space-4);border-top:1px solid var(--color-line-3);font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-off)}
+.ai-foot{display:grid;gap:var(--space-2);margin:0;padding-top:var(--space-4);border-top:1px solid var(--color-line-3);font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-off)}
+.ai-foot p{margin:0}
+/* 금액 줄 (v47): 원화 크게 · 달러 작게 · 끝에 '추정' 작은 꼬리표. 잔액 2달러 아래면 경고색 */
+.ai-cost{display:grid;gap:var(--space-1);margin:0;color:var(--color-text-3)}
+.ai-cost>div{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:24px}
+.ai-cost dt{display:flex;align-items:center;gap:6px;min-width:0}
+.ai-cost dd{margin:0;font-family:var(--font-num);font-weight:600;color:var(--color-text-2);white-space:nowrap}
+.ai-cost .link{font-size:var(--fs-caption)}
+.ai-usd{font-weight:500;color:var(--color-text-off)}
+.ai-cost em{flex:none;padding:0 5px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);font:600 11px/16px var(--font-kr);font-style:normal;color:var(--color-text-4)}
+.ai-foot .nw{white-space:nowrap}
+.ai-cost.is-low dt,.ai-cost.is-low dd{color:var(--color-danger-text)}
+.ai-balrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.ai-num{display:flex;align-items:center;gap:6px;min-width:0;padding:0 var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-bg)}
+.ai-num>span{flex:none;font-size:var(--fs-caption);color:var(--color-text-4)}
+.ai-num>b{flex:none;font:500 14px var(--font-num);color:var(--color-text-3)}
+.ai-num .inp{flex:1;min-width:0;height:40px;padding:0;border:0;background:none;text-align:right}
+.ai-num .inp:focus{outline:none;box-shadow:none}
+.ai-num:focus-within{border-color:var(--color-accent)}
+.ai-bal .ai-help b{color:var(--color-text-2)}
 /* 설정 */
 .ai-prefs{display:grid;gap:var(--space-4)}
 .ai-prefs>.muted,.ai-help{margin:0;font-size:13px;line-height:1.55}

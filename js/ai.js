@@ -17,10 +17,12 @@
   const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now() };
 
   /* ---------- 설정 · 키 ---------- */
-  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '' }, st().settings.ai || {});
+  const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '', bal: '', balAt: 0, fx: '' }, st().settings.ai || {});
   // 스위치를 누르면 화면을 다시 그려요. 그때 적고 있던 모델 · 소개 · 워크스페이스 칸이 지워지지 않게 함께 저장
-  const formVals = () => { const f = document.querySelector('[data-form=ai]'); return f ? { model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : cfg().ws } : {}; };
-  const setCfg = (o, opt) => commit(s => { s.settings.ai = Object.assign(cfg(), formVals(), o); }, opt);
+  const formVals = () => { const f = document.querySelector('[data-form=ai]'); return f ? { model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : cfg().ws, bal: f.bal ? numIn(f.bal.value) : cfg().bal, fx: f.fx ? numIn(f.fx.value) : cfg().fx } : {}; };
+  // 잔액을 새로 적으면 그 시각(balAt)부터 쓴 금액을 빼서 '남은 금액'을 셈
+  const setCfg = (o, opt) => commit(s => { const old = cfg(), n = Object.assign(cfg(), formVals(), o); if (String(n.bal) !== String(old.bal)) n.balAt = n.bal === '' ? 0 : Date.now(); s.settings.ai = n; }, opt);
+  const numIn = v => { const t = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return t === '' || isNaN(+t) ? '' : +t; };
   const modelOf = c => (c.model || '').trim() || PROV[c.provider].def;
   const LS = p => 'dbd-ai-key-' + p;
   // 붙여 넣은 키 다듬기: 앞뒤 공백 · 줄바꿈 · 보이지 않는 글자(zero-width) · 따옴표 · 'Bearer ' / 'x-api-key:' 같은 이름표를 빼요
@@ -28,6 +30,31 @@
   const getKey = p => { try { return cleanKey(localStorage.getItem(LS(p))); } catch (e) { return ''; } };
   const setKey = (p, v) => { try { v ? localStorage.setItem(LS(p), v) : localStorage.removeItem(LS(p)); } catch (e) { } };
   const ready = () => { const c = cfg(); return c.on && !!getKey(c.provider); };
+
+  /* ---------- 비용 (추정) ----------
+     앱은 콘솔 잔액을 읽을 수 없어요. 그래서 부를 때마다 받은 토큰 수 × 공식 단가(달러 / 100만 토큰)로 금액을 계산해
+     그날 기록(day.aiLog)에 쌓고(동기화돼서 폰 · PC 합계가 같음), 설정에 적은 콘솔 잔액에서 그 뒤로 쓴 만큼 빼서 보여 줘요.
+     단가: platform.claude.com/docs/en/about-claude/pricing (2026-12 확인). 생각(thinking) 토큰도 쓴 양(output)에 들어가 같은 값으로 계산.
+     ChatGPT 는 단가표를 넣지 않아서 금액 없이 토큰만 보여요. */
+  const PRICE = [['claude-opus-5-5', 4, 20], ['claude-opus-5', 5, 25], ['claude-fable-5-2', 8, 40], ['claude-fable-5-1', 10, 50], ['claude-sonnet-5-5', 2, 10], ['claude-sonnet-5', 2, 10], ['claude-haiku-4-5', 1, 5]];
+  const FX_DEF = 1320;   // 원/달러 기본값 (2026-12 초 시세 근처). 설정에서 바꿀 수 있어요
+  function usdOf(model, u) {
+    if (!u) return null;
+    const m = String(model || ''), i = u.in || 0, o = u.out || 0;
+    if (/^claude-haiku-5-5/.test(m)) { const big = i > 100000; return (i * (big ? 0.5 : 0.1) + o * (big ? 2.5 : 0.5)) / 1e6; }
+    const p = PRICE.find(x => m === x[0] || m.startsWith(x[0] + '-2')) || PRICE.find(x => m.startsWith(x[0]));
+    return p ? (i * p[1] + o * p[2]) / 1e6 : null;
+  }
+  const fxOf = () => +cfg().fx || FX_DEF;
+  const won = usd => '₩' + Math.round(usd * fxOf()).toLocaleString('ko-KR');
+  const dol = usd => usd > 0 && usd < 0.01 ? '<$0.01' : '$' + (Math.round(usd * 100) / 100).toFixed(2);
+  const money = usd => `${won(usd)} <span class="ai-usd">(${dol(usd)})</span>`;
+  // 한 번 부른 값을 그날 기록에 남김 (commit 안에서)
+  function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-40); return usd; }
+  function spentSince(at) { let t = 0; Object.values(st().days).forEach(d => (d && d.aiLog || []).forEach(x => { if (x.at > at && x.usd) t += x.usd; })); return t; }
+  const monthKey = () => D.today().slice(0, 7);
+  function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); return t; }
+  const leftUsd = () => { const c = cfg(); return c.bal === '' || c.bal == null ? null : +c.bal - spentSince(c.balAt || 0); };
 
   /* ---------- 보낼 내용 만들기 (앱 기록 → 읽기 쉬운 글) ---------- */
   const cut = (v, n) => { const t = String(v == null ? '' : v).replace(/\s+\n/g, '\n').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
@@ -246,7 +273,7 @@
       const raw = (Array.isArray(o.questions) ? o.questions : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: String(x && x.q || '').trim() })).filter(x => x.q);
       const qs = ['faith', 'insight', 'spouse'].flatMap(t => raw.filter(x => x.tab === t).slice(0, 3));   // 탭마다 3개까지
       commit(() => {
-        const d = D.getDay(T); d.brief = brief; d.briefN = (d.briefN || 0) + 1;
+        const d = D.getDay(T); const usd = logCost(d, r, 'brief'); if (usd != null) brief.usd = Math.round(usd * 1e6) / 1e6; d.brief = brief; d.briefN = (d.briefN || 0) + 1;
         // 오늘의 회고 질문: 이미 답을 적은 질문이 있으면 그대로 두고(답이 질문과 함께 남게), 아니면 새 질문으로
         const j = d.journal || {}, answered = (d.aiQs || []).some(x => String(j[x.k] || '').trim());
         if (qs.length && !answered) { const n = {}; d.aiQs = qs.map(x => ({ k: 'ai-' + x.tab + '-' + (n[x.tab] = (n[x.tab] || 0) + 1), q: x.q, tab: x.tab, at: brief.at })); }
@@ -303,7 +330,7 @@
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const fresh = (Array.isArray(o.questions) ? o.questions : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, n);
       if (!fresh.length) throw new AiErr('새 질문을 받지 못했어요. 다시 해 주세요.');
-      delete qBusy[tab];
+      delete qBusy[tab]; let qUsd = null;
       commit(() => {
         const d = D.getDay(T), all = Array.isArray(d.aiQs) ? d.aiQs : [], now = Date.now();
         const nowKeep = all.filter(x => x.tab === tab && ansd(d, x.k)), drop = all.filter(x => x.tab === tab && !ansd(d, x.k));
@@ -312,9 +339,9 @@
         const add = fresh.map(q => ({ k: `ai-${tab}-${++mx}`, q, tab, at: now }));
         d.aiQsOld = (d.aiQsOld || []).concat(drop.map(x => ({ k: x.k, q: x.q, tab }))).slice(-30);
         d.aiQs = ['faith', 'insight', 'spouse'].flatMap(t => t === tab ? nowKeep.concat(add) : all.filter(x => x.tab === t));
-        d.aiQn = Object.assign({}, d.aiQn, { [tab]: cnt + 1 });
+        d.aiQn = Object.assign({}, d.aiQn, { [tab]: cnt + 1 }); qUsd = logCost(d, r, 'q-' + tab);
       });
-      toast(`${TABL[tab]} 질문을 새로 만들었어요`);
+      toast(`${TABL[tab]} 질문을 새로 만들었어요` + (qUsd != null ? ` · 약 ${won(qUsd)}` : ''));
     } catch (e) {
       delete qBusy[tab]; paintRegen();
       toast(e instanceof AiErr ? e.message : '새 질문을 만들지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -367,9 +394,16 @@
         <p class="ai-lead">${esc(b.headline)}</p>
         ${b.review ? `<section class="ai-sec"><h5>${L[0]}</h5><p>${esc(b.review)}</p></section>` : ''}
         ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
-        <p class="ai-foot num">${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · 읽은 양 ${b.usage.in.toLocaleString('ko-KR')} · 쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰` : ''}</p>
+        <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
       <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+
+  // 시트 아래 금액 줄: 이번 분석 · 남은 잔액(추정). 잔액을 안 적었으면 적는 곳으로
+  function costLine(b) {
+    const usd = b.usd != null ? b.usd : usdOf(b.model, b.usage); if (usd == null) return '';
+    const left = leftUsd(), low = left != null && left < 2;
+    return `<dl class="ai-cost${low ? ' is-low' : ''}"><div><dt>이번 분석 <em>추정</em></dt><dd>${money(usd)}</dd></div>${left == null ? `<div><dt>남은 잔액</dt><dd><button type="button" class="link" data-act="ai-prefs">잔액 적기</button></dd></div>` : `<div><dt>남은 잔액${low ? ' · 곧 충전이 필요해요' : ''}</dt><dd>${money(Math.max(0, left))}</dd></div>`}</dl>`;
   }
 
   /* ---------- 설정 화면 칸 (pages.js 설정에서 A.aiPrefs() 로 부름) ---------- */
@@ -386,6 +420,14 @@
   }
   // 키 칸만 다시 그려요 (설정 화면 전체를 다시 그리면 적고 있던 소개 · 모델 칸이 지워져요)
   function paintKey() { const el = $('.ai-keyfld'); if (el) { el.innerHTML = keyFld(cfg()); const w = $('.ai-wsd'); if (w && AI.check && /워크스페이스/.test(AI.check.msg || '')) w.open = true; } else if (ui.view === 'prefs') render(); }
+  function balFld(c) {
+    if (c.provider !== 'claude') return '';
+    const left = leftUsd(), since = c.balAt ? spentSince(c.balAt) : 0;
+    return `<div class="fld ai-bal"><span class="lbl">충전 잔액 <span class="muted">· 금액은 추정</span></span>
+          <div class="ai-balrow"><label class="ai-num"><span>콘솔 잔액</span><b>$</b><input class="inp num" name="bal" inputmode="decimal" value="${esc(c.bal === '' ? '' : String(c.bal))}" placeholder="40" autocomplete="off" aria-label="콘솔 잔액 (달러)"></label>
+          <label class="ai-num"><span>환율</span><input class="inp num" name="fx" inputmode="numeric" value="${esc(c.fx === '' ? '' : String(c.fx))}" placeholder="${FX_DEF}" autocomplete="off" aria-label="환율 (원/달러)"><b>원</b></label></div>
+          <p class="muted ai-help">${left == null ? `콘솔 → Billing 에 보이는 잔액(달러)을 적으면, 그 뒤로 쓴 만큼 빼서 남은 금액을 보여 줘요.` : `${new Date(c.balAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 적은 뒤 쓴 금액 약 ${money(since)} · 남은 약 <b>${money(Math.max(0, left))}</b>`} 이번 달 쓴 금액 약 ${money(spentMonth())}. 충전하면 콘솔 잔액을 다시 적어 주세요.</p></div>`;
+  }
   A.aiPrefs = function () {
     const c = cfg(), P = PROV[c.provider], key = getKey(c.provider);
     return `<section class="sec kcard ai-prefs" id="ai-prefs"><header><h2>AI 브리핑</h2><button class="sw" role="switch" aria-checked="${c.on}" data-act="ai-on" aria-label="AI 브리핑 켜기"></button></header>
@@ -395,6 +437,7 @@
         <div class="fld ai-keyfld">${keyFld(c)}</div>
         <div class="fld"><label for="ai-model">모델 <span class="muted">· 비우면 ${esc(P.def)}</span></label><input class="inp num" id="ai-model" name="model" value="${esc(c.model)}" placeholder="${esc(P.def)}" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
         ${c.provider === 'claude' ? `<details class="more ai-wsd"${c.ws || (AI.check && /워크스페이스/.test(AI.check.msg || '')) ? ' open' : ''}><summary>워크스페이스 ID <span class="muted">· 연결 확인에서 필요하다고 할 때만</span></summary><input class="inp num" id="ai-ws" name="ws" value="${esc(c.ws || '')}" placeholder="wrkspc_…" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="워크스페이스 ID"><p class="muted ai-help">콘솔 → Settings → Workspaces 에서 쓰는 워크스페이스(보통 Default)를 열면 주소나 화면에 wrkspc_ 로 시작하는 ID가 있어요.</p></details>` : ''}
+        ${balFld(c)}
         <div class="fld"><label for="ai-about">나에 대한 소개</label><textarea class="inp" id="ai-about" name="about" rows="5" placeholder="ChatGPT에 아래 질문을 하고 받은 답을 붙여 넣어 주세요. 브리핑이 이 소개와 앱 기록을 함께 읽어요.">${esc(c.about)}</textarea>
           <div class="ai-ask"><div class="row between"><b>ChatGPT에 물어볼 질문</b><button type="button" class="link" data-act="ai-ask-copy">복사</button></div><p>${esc(ABOUT_ASK)}</p></div></div>
         <button class="btn btn--primary btn--sm">저장</button>
@@ -448,7 +491,7 @@
       // 값을 먼저 다 읽고(키 저장 뒤 화면을 다시 그리면 칸이 바뀌어요) → 설정 저장 → 키 저장 · 연결 확인
       const c = cfg(), had = !!getKey(c.provider);
       const v = { k: f.k ? f.k.value.trim() : '', model: f.model.value.trim(), about: f.about.value, ws: f.ws ? f.ws.value.trim() : (c.ws || '') };
-      setCfg({ model: v.model, about: v.about, ws: v.ws }, { render: false });
+      setCfg({ model: v.model, about: v.about, ws: v.ws });
       if (v.k) { if (saveKey(v.k, true)) toast('키와 설정을 저장했어요'); return; }
       if (had && v.ws !== (c.ws || '')) checkKey();
       toast('저장했어요');
