@@ -3,7 +3,7 @@ window.A = (function () {
   const D = DBD, S = D.Store;
   const st = () => S.state;
   const ui = { view: 'today', date: D.today(), plannerMode: 'timeline', faithTab: 'read', reportMode: 'week', reportAnchor: D.today(),
-    projFilter: 'all', projectId: null, journalDate: D.today(), growthTab: 'books', lifeTab: 'habits', prayerTab: 'praying' };
+    projFilter: 'all', projectId: null, journalDate: D.today(), growthTab: 'books', lifeTab: 'habits', prayerTab: 'praying', bookFold: { OT: false, NT: false } };
   const views = {}, acts = {};
 
   /* ---------- 작은 도구 ---------- */

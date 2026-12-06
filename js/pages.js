@@ -35,6 +35,15 @@
     // 다 읽은 책 다음: 뒤로 가며 아직 덜 읽은 첫 책 (끝까지 가면 처음부터)
     const nb = done ? [...Array(BIBLE.books.length - 1)].map((_, k) => BIBLE.books[(cur.order + k + 1) % BIBLE.books.length]).find(b => D.readCount(b.id) < b.ch) : null;
     const bookBtn = b => { const n = D.readCount(b.id), full = n === b.ch; return `<button class="book" data-act="book" data-id="${b.id}" data-full="${full}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}${full ? '<i class="sr-only"> 다 읽음</i>' : ''}</span><div class="prog"><i style="--v:${n / b.ch * 100}%"></i></div>${full ? `<i class="bk-ok" aria-hidden="true">${ICON.check}</i>` : ''}</button>`; };
+    // 구약 · 신약: 다 읽은 책은 '다 읽은 책 N권' 한 줄로 접어 두고(기본 접힘), 누르면 펼침. 남은 책만 바로 보이게
+    const testament = (t, name, n, total) => {
+      const all = BIBLE.books.filter(b => b.t === t), full = all.filter(b => D.readCount(b.id) === b.ch), rest = all.filter(b => D.readCount(b.id) < b.ch);
+      const open = !!ui.bookFold[t], fc = full.reduce((a, b) => a + b.ch, 0);
+      const fold = full.length ? `<button class="bk-fold" data-act="book-fold" data-t="${t}" aria-expanded="${open}" aria-controls="bf-${t}"><i class="bk-fold-ok" aria-hidden="true">${ICON.check}</i><span>다 읽은 책 <b class="num">${full.length}권</b></span><span class="num bk-fold-n">${fc}장</span><i class="bk-fold-chev" aria-hidden="true">${ICON.down}</i></button>
+        <div class="books" id="bf-${t}" ${open ? '' : 'hidden'}>${full.map(bookBtn).join('')}</div>` : '';
+      return `<section class="sec" aria-labelledby="h-${t}"><header><h2 id="h-${t}">${name}</h2><span class="meta num">${n}/${total}장</span></header>
+        ${fold}${rest.length ? `<div class="books">${rest.map(bookBtn).join('')}</div>` : `<p class="note">${name} ${all.length}권을 모두 읽었어요.</p>`}</section>`;
+    };
     return `<div class="cols aside-first">
       <div class="flow">
         <section class="sec bk" aria-labelledby="h-cur">
@@ -44,8 +53,8 @@
           <div class="chs">${[...Array(cur.ch)].map((_, i) => `<button data-act="ch" data-b="${cur.id}" data-c="${i + 1}" aria-pressed="${!!r[i + 1]}" aria-label="${cur.name} ${i + 1}장${r[i + 1] ? ' 읽음' : ''}">${i + 1}</button>`).join('')}</div>
           ${!done ? `<div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button></div>` : nb ? `<div class="row"><button class="btn btn--line btn--sm" data-act="book" data-id="${nb.id}">다음 책 · ${nb.name}</button></div>` : ''}
         </section>
-        <section class="sec" aria-labelledby="h-ot"><header><h2 id="h-ot">구약</h2><span class="meta num">${ot}/${BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'OT').map(bookBtn).join('')}</div></section>
-        <section class="sec" aria-labelledby="h-nt"><header><h2 id="h-nt">신약</h2><span class="meta num">${nt}/${BIBLE.total - BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'NT').map(bookBtn).join('')}</div></section>
+        ${testament('OT', '구약', ot, BIBLE.otTotal)}
+        ${testament('NT', '신약', nt, BIBLE.total - BIBLE.otTotal)}
       </div>
       <aside class="aside stack">
         <div class="kcard bible-sum"><span class="lbl">${f.round}독째 통독</span>
@@ -148,6 +157,7 @@
 
   Object.assign(acts, {
     'faith-tab': el => { ui.faithTab = el.dataset.v; render(); },
+    'book-fold': el => { const t = el.dataset.t; ui.bookFold[t] = !ui.bookFold[t]; render(); },
     book: el => { quiet(s => { s.faith.current = el.dataset.id; }); render.keepScroll = false; render(); },
     ch: el => {
       const b = el.dataset.b, c = +el.dataset.c;
