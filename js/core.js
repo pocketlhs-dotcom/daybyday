@@ -107,14 +107,14 @@ window.A = (function () {
   const srIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const srOff = () => !!srBlocked;
   const srRetry = () => { srBlocked = null; };
-  /* 받아쓰기 기록: 누름 · 시작 · 오류 · 끝을 이 기기에 최근 40줄만 남깁니다(설정 › 받아쓰기 기록에서 보고 복사).
+  /* 받아쓰기 기록: 누름 · 시작 · 오류 · 끝을 이 기기에 최근 80줄만 남깁니다(설정 › 받아쓰기 기록에서 보고 복사).
      아이폰에서만 생기는 문제를 여기서 재현할 수 없을 때 단서가 됩니다. 글 내용은 남기지 않음 */
   const SR_LOG = 'dbd-srlog';
   function srLog(ev, info) {
     try {
       const a = JSON.parse(localStorage.getItem(SR_LOG) || '[]'), d = new Date();
       a.push(`${D.pad(d.getMonth() + 1)}-${D.pad(d.getDate())} ${D.pad(d.getHours())}:${D.pad(d.getMinutes())}:${D.pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')} ${ev}${info ? ' ' + info : ''}`);
-      localStorage.setItem(SR_LOG, JSON.stringify(a.slice(-40)));
+      localStorage.setItem(SR_LOG, JSON.stringify(a.slice(-80)));
     } catch (e) { }
   }
   const srLogGet = () => { try { return JSON.parse(localStorage.getItem(SR_LOG) || '[]'); } catch (e) { return []; } };
