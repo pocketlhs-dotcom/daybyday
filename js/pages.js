@@ -372,7 +372,8 @@
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(jAt(el)); },
-    'jq-rec': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k) return jRecStop(); jRec(k); }
+    // 듣는 중이면 멈춤. 멈춘 상태('막대를 누르면 다시 들어요')에서 누르면 그 칸을 다시 듣습니다
+    'jq-rec': el => { const k = jAt(el); if (VO.on && VO.qa === jQa && VO.k === k && VO.st !== 'paused') return jRecStop(); jRec(k); }
   });
 
   /* ---------- 칸마다 말로 쓰기 (무료 · 기기 받아쓰기) ----------
@@ -381,7 +382,8 @@
      받아쓰는 중에 칸을 누르면 받아쓰기를 멈추고 바로 손으로 고칠 수 있게 커서를 둡니다.
      소리 파일은 만들지도 저장하지도 않습니다. 글자로 바꾸는 일은 기기 받아쓰기(아이폰 Apple · 크롬 Google)가 합니다. */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const VO = { on: false, qa: '', date: '', k: '', st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, fails: 0, t: {} };
+  const VO = { on: false, qa: '', date: '', k: '', st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, fails: 0, retried: false, abortAt: 0, t: {} };
+  const VO_GAP = 450;   // 키보드 내려감 · 앞 받아쓰기가 마이크를 놓는 데 기다리는 시간(ms)
   const VO_MSG = { start: '마이크 켜는 중…', listen: '듣는 중 · 말하는 대로 아래에 적혀요 · "다음"이면 다음 질문', paused: '멈췄어요 · 막대를 누르면 다시 들어요' };
   const VO_NEXT = /^(다음(\s*질문)?(으로)?|넘어가(자|줘|기|요)?|넘어갈게요?|패스|건너뛰(기|자|어)|스킵)[\s.!?。…]*$/;
   const VO_END = /^(그만(할게요?|하자|해)?|종료|끝(내자|내기|낼게요?|이에요|이야)?|마칠게요?|마치자|이상(입니다|이에요)?|회고\s*끝)[\s.!?。…]*$/;
@@ -391,12 +393,19 @@
     if (window.TK && TK.on) return toast('대화 녹음을 먼저 끝내 주세요');
     if (!SR || A.srOff()) return jRecNo(k);
     if (VO.on) jRecStop(true);
-    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0 });
+    // 글을 적던 중(키보드가 올라와 있음)이거나 방금 다른 칸의 받아쓰기를 끊었으면, 아이폰은 바로 다시 켜면 마이크가 대답하지 않습니다.
+    // 키보드가 내려가고 앞 받아쓰기가 마이크를 놓을 때까지 잠깐 기다렸다 켭니다 (그동안 '마이크 켜는 중…')
+    const ae = document.activeElement, typing = !!(ae && ae.matches && ae.matches('input,textarea,select'));
+    const wait = typing || Date.now() - VO.abortAt < VO_GAP ? VO_GAP : 0;
+    Object.assign(VO, { on: true, qa: jQa, date: ui.journalDate, k, heard: false, at: Date.now(), fails: 0, retried: false });
     document.body.classList.add('jq-voicing');   // 대화 녹음(talk.js)이 겹쳐 켜지지 않게 보는 표시
     jOpen(k, true, false);
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 키보드를 내려 칸이 보이게
+    if (ae && ae.blur) ae.blur();   // 키보드를 내려 칸이 보이게
     jRecPaint();
-    voListen();
+    if (!wait) return voListen();
+    voState('start');
+    const qa = VO.qa;
+    VO.t.wait = setTimeout(() => { if (VO.on && VO.qa === qa && VO.k === k && !VO.rec) voListen(); }, wait);
   }
   // 받아쓰기가 없는 브라우저: 그 칸을 펼치고 커서 → 키보드의 받아쓰기(🎤)로 안내
   // 받아쓰기를 쓸 수 없는 곳(받아쓰기 없는 브라우저 · 아이폰 홈 화면 앱처럼 막힌 곳): 그 칸을 펼치고 커서 → 키보드의 🎤 받아쓰기
@@ -441,7 +450,8 @@
   }
   function voAbort() {
     const r = VO.rec; VO.rec = null;
-    ['dog', 'sil'].forEach(k => clearTimeout(VO.t[k]));
+    ['dog', 'sil', 'wait'].forEach(k => clearTimeout(VO.t[k]));
+    if (r) VO.abortAt = Date.now();
     if (r) { r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { } }
   }
   // 결과 목록 → 한 줄. 앞 결과를 되풀이해 보내는 기기(안드로이드 크롬)는 이어 붙이지 않고 바꿉니다
@@ -494,6 +504,13 @@
   }
   function voErr(err) {
     if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
+    // 켜자마자 마이크를 못 잡은 경우(앞 받아쓰기 · 키보드가 아직 마이크를 쥐고 있음)는 한 번 더 기다렸다 다시 켭니다
+    if (err === 'audio-capture' && !VO.retried && !VO.heard && Date.now() - VO.at < 4000) {
+      VO.retried = true; voAbort(); voState('start');
+      const { qa, k } = VO;
+      VO.t.wait = setTimeout(() => { if (VO.on && VO.qa === qa && VO.k === k && !VO.rec) voListen(); }, VO_GAP * 2);
+      return;
+    }
     const k = VO.k, msg = A.srFail(err);
     jRecStop();
     jKbVoice = VO.qa + ':' + k; jHint(k);   // 막히면 칸 위쪽에 키보드 🎤 안내를 고정하고, 이어서 키보드 🎤로 적는 글은 말로 칩니다
