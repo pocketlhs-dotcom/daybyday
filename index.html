@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DAY BY DAY">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%229%22 fill=%22%231D1D1F%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%225%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<meta name="description" content="하루를 주도적으로 설계하고 신앙 · 일 · 성장 · 가정을 함께 기록하는 개인 삶 관리 앱">
+<title>DAY BY DAY</title>
+<!-- 통합 디자인 기준: 표면 S 서비스 · 테마 T2 기본 블루 · 키트 00_통합키트 v1.2
+     1. 밸런스 → 2. 테마(색 · 모양) → 3. 에셋 → 4. 프로젝트 CSS -->
+<link rel="preload" href="fonts/Pretendard-SemiBold-sub.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="project.css">
+</head>
+<!-- 뷰어가 <html> 에 data-theme=dark|light 를 걸 수 있어, 키트 테마는 body 에 겁니다 -->
+<body class="kit" data-theme="t2" data-mode="light">
+<div class="app">
+  <nav class="side" id="side" aria-label="메뉴"></nav>
+  <main class="main">
+    <div class="topbar"><span class="brand"><i></i>DAY BY DAY</span><button type="button" class="sync" id="sync" data-s="local" data-act="sync-chip">이 기기에 저장</button></div>
+    <div id="view"><p class="muted" style="padding:32px 0">불러오는 중…</p></div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="주요 메뉴"></nav>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<noscript><p style="padding:24px">DAY BY DAY 는 자바스크립트가 켜져 있어야 동작해요.</p></noscript>
+<script src="js/bible.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/pages.js"></script>
+<!-- Google 로그인 + Firestore 동기화 (Claude 안에서 열 때는 쓰지 않음) -->
+<script>if (!window.claude) { const f = document.createElement('script'); f.src = 'js/fire.js'; f.async = true; document.body.append(f); }
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

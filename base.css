@@ -1,0 +1,76 @@
+/* =====================================================================
+   통합 키트 v1.2 · 밸런스 (base.css) · 2026-12-03
+   층: L1 기반. 간격 · 높이 · 글자 · 움직임 · 쌓임 · 레이아웃 틀.
+   이 파일에는 색 값이 하나도 없습니다. 프로젝트가 바뀌어도 고치지 않습니다.
+   불러오는 순서: base.css → theme.css → kit.css → project.css
+   (창고 UI 키트 v3의 ui-base → ui-color → ui-table → 프로젝트 CSS 와 같은 구성)
+   문서: 통합_디자인_기준.md 5 ~ 8장 · 퍼블리싱_기준.md 2장
+   ===================================================================== */
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url('fonts/Pretendard-Regular.woff2') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url('fonts/Pretendard-Medium.woff2') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:600;font-display:swap;src:url('fonts/Pretendard-SemiBold.woff2') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url('fonts/Pretendard-Bold.woff2') format('woff2')}
+
+:root{
+  /* 간격 9단계 (+ 레이아웃 전용 20 · 40) */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-6:24px;
+  --space-8:32px; --space-12:48px; --space-16:64px; --space-20:80px;
+  --space-l20:20px; --space-l40:40px;
+
+  /* 높이 사다리 */
+  --h-20:20px; --h-24:24px; --h-28:28px; --h-32:32px; --h-36:36px;
+  --h-40:40px; --h-44:44px; --h-48:48px; --h-52:52px;
+  --tap-min:44px;
+
+  /* 서비스 글자 스케일 (S) */
+  --fs-display:48px; --fs-h1:34px; --fs-h2:24px; --fs-h3:19px;
+  --fs-body-lg:17px; --fs-body:15px; --fs-caption:13px; --fs-micro:12px;
+  --lh-display:1.1; --lh-h1:1.2; --lh-h2:1.3; --lh-h3:1.4; --lh-body:1.55; --lh-caption:1.45; --lh-micro:1.4;
+  /* 업무 글자 스케일 (W) */
+  --fs-w-title:21px; --fs-w-tab:17px; --fs-w-body:15px; --fs-w-table:14px;
+  --fs-w-tool:13px; --fs-w-meta:12px; --fs-w-min:11px;
+
+  /* 서체 (테마가 영문 · 숫자 서체를 바꿀 수 있음) */
+  --font-kr:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --font-num:var(--font-kr);
+  --font-disp:var(--font-kr);
+
+  /* 움직임 */
+  --dur-f:150ms; --dur-b:250ms; --dur-s:400ms;
+  --ease:cubic-bezier(.25,.1,.25,1); --ease-sheet:cubic-bezier(.32,.72,0,1);
+  --press-scale:.97;
+
+  /* 쌓임 순서 */
+  --z-table:10; --z-topbar:10; --z-sticky-head:30; --z-scrim:40; --z-modal:50;
+  --z-pop:55; --z-toast:60; --z-tip:70;
+
+  /* 레이아웃 틀 */
+  --mobile-gutter:16px; --header-h:56px; --tabbar-h:72px;
+  --wrap:1200px; --wrap-shop:1240px; --wrap-read:720px;
+  --side-w:240px; --aside-w:300px; --topbar-h:52px;
+  --grid-gap:20px;
+
+  /* 모서리 공통 (누르는 것 · 카드 모서리는 테마가 정함) */
+  --r-pill:999px;
+}
+
+/* 서비스 스케일: 767px 이하에서 제목만 줄임 */
+@media (max-width:767px){
+  :root{ --fs-display:34px; --fs-h1:30px; --fs-h2:22px; --fs-h3:17px; }
+}
+
+/* 바탕 규칙 */
+*,*::before,*::after{ box-sizing:border-box; }
+*{ min-width:0; }
+body{
+  margin:0;
+  font-family:var(--font-kr); letter-spacing:var(--ls,-0.02em);
+  color:var(--color-text-1); background:var(--color-bg);
+  word-break:keep-all; overflow-wrap:break-word; -webkit-font-smoothing:antialiased;
+}
+.num{ font-family:var(--font-num); font-variant-numeric:tabular-nums; letter-spacing:0; }
+:focus-visible{ outline:2px solid var(--color-focus); outline-offset:2px; }
+.sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}

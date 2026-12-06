@@ -1,0 +1,720 @@
+/* DAY BY DAY · Faith · Journal · Projects · Growth · Life · Report · Settings + 시작 */
+(function () {
+  const { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON,
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, pop, cheer, snapshot, restore, emptyBox, verseFields, bindVerseFields, readVerse, bookOptions, catBars } = A;
+
+  const seg = (name, cur, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button aria-pressed="${cur === v}" data-act="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const tabs = (name, cur, items) => `<div class="subtabs"><div class="tabs" role="tablist">${items.map(([v, l, n]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="${name}" data-v="${v}">${l}${n != null ? `<b>${n}</b>` : ''}</button>`).join('')}</div></div>`;
+  const foot = (ok, extra = '') => `<div class="sh-foot">${extra}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">${ok}</button></div>`;
+  const field = (id, label, val = '', o = {}) => o.area
+    ? `<div class="fld"><label for="${id}">${label}</label><textarea class="inp" id="${id}" name="${o.name || id}" rows="${o.rows || 3}" placeholder="${esc(o.ph || '')}">${esc(val)}</textarea></div>`
+    : `<div class="fld"><label for="${id}">${label}</label><input class="inp ${o.num ? 'num' : ''}" id="${id}" name="${o.name || id}" type="${o.type || 'text'}" value="${esc(val)}" placeholder="${esc(o.ph || '')}" ${o.req ? 'required' : ''} ${o.af ? 'data-af' : ''} ${o.type === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''}></div>`;
+  const formSheet = (title, sub, body, ok, onSubmit, extraFoot) => openSheet(`${sheetHead(title, sub)}<form class="form" id="sf" autocomplete="off">${body}${foot(ok, extraFoot)}</form>`, el => {
+    const f = $('#sf', el); f.addEventListener('submit', e => { e.preventDefault(); if (onSubmit(f, el) !== false) closeSheet(); }); return el;
+  });
+  const T = () => D.today();
+
+  /* =====================================================================
+     Faith · Daily Bread
+     ===================================================================== */
+  views.faith = function () {
+    const f = st().faith;
+    const praying = f.prayers.filter(p => p.status === 'praying').length;
+    const t = ui.faithTab;
+    const body = { read: faithRead, devo: faithDevo, prayer: faithPrayer, verse: faithVerse, thanks: faithThanks, sermon: faithSermon }[t] || faithRead;
+    return `<div class="page"><div class="phead"><div><h1>Daily Bread</h1><p>말씀 · 묵상 · 기도. 점수 없이, 기록만 차곡차곡.</p></div></div>
+      ${tabs('faith-tab', t, [['read', '통독'], ['devo', '묵상', f.devotions.length], ['prayer', '기도', praying], ['verse', '말씀', f.verses.length], ['thanks', '감사'], ['sermon', '설교']])}
+      ${body()}</div>`;
+  };
+  function faithRead() {
+    const f = st().faith, read = f.read;
+    let tot = 0, ot = 0; BIBLE.books.forEach(b => { const n = D.readCount(b.id); tot += n; if (b.t === 'OT') ot += n; });
+    const nt = tot - ot, todayN = D.chaptersOn(T());
+    const cur = BIBLE.byId[f.current] || BIBLE.books.find(b => D.readCount(b.id) < b.ch) || BIBLE.books[0];
+    const curN = D.readCount(cur.id), r = read[cur.id] || {};
+    const bookBtn = b => { const n = D.readCount(b.id); return `<button class="book" data-act="book" data-id="${b.id}" data-full="${n === b.ch}" ${b.id === cur.id ? 'aria-current="true"' : ''}><b>${b.name}</b><span>${n}/${b.ch}</span><div class="prog"><i style="--v:${n / b.ch * 100}%;--c:var(--cat-faith)"></i></div></button>`; };
+    return `<div class="cols aside-first">
+      <div class="stack" style="gap:var(--space-6)">
+        <section class="sec" aria-labelledby="h-cur"><header><h2 id="h-cur">${cur.name}</h2><span class="meta num">${curN}/${cur.ch}장 · 장을 눌러 읽음 표시</span></header>
+          <div class="chs">${[...Array(cur.ch)].map((_, i) => `<button data-act="ch" data-b="${cur.id}" data-c="${i + 1}" aria-pressed="${!!r[i + 1]}" aria-label="${cur.name} ${i + 1}장${r[i + 1] ? ' 읽음' : ''}">${i + 1}</button>`).join('')}</div>
+          <div class="row"><button class="btn btn--line btn--sm" data-act="ch-next" data-b="${cur.id}">다음 장 읽음</button>${curN < cur.ch ? '' : `<span class="badge ok">${cur.name} 다 읽음</span>`}</div>
+        </section>
+        <section class="sec" aria-labelledby="h-ot"><header><h2 id="h-ot">구약</h2><span class="meta num">${ot}/${BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'OT').map(bookBtn).join('')}</div></section>
+        <section class="sec" aria-labelledby="h-nt"><header><h2 id="h-nt">신약</h2><span class="meta num">${nt}/${BIBLE.total - BIBLE.otTotal}장</span></header><div class="books">${BIBLE.books.filter(b => b.t === 'NT').map(bookBtn).join('')}</div></section>
+      </div>
+      <aside class="aside stack">
+        <div class="kcard bible-sum"><span class="lbl">${f.round}독째 통독</span>
+          <div class="sum"><span class="big num" style="border:0;padding:0">${(tot / BIBLE.total * 100).toFixed(1)}<u>%</u></span><span>읽은 장<b>${tot}</b></span><span>남은 장<b>${BIBLE.total - tot}</b></span></div>
+          <div class="bar" style="--v:${ot / BIBLE.otTotal * 100}%"><div><span>구약</span><b>${ot}/${BIBLE.otTotal}</b></div><i></i></div>
+          <div class="bar" style="--v:${nt / (BIBLE.total - BIBLE.otTotal) * 100}%"><div><span>신약</span><b>${nt}/${BIBLE.total - BIBLE.otTotal}</b></div><i></i></div>
+          <p class="muted">오늘 읽은 장 <b class="num" style="color:var(--color-text-1)">${todayN}</b> · 하루 3–4장이면 약 1년에 한 번 통독해요.</p>
+          ${tot === BIBLE.total ? '<button class="btn btn--primary btn--sm" data-act="new-round">새 회차 시작</button>' : ''}
+        </div>
+        ${f.rounds.length ? `<div class="kcard soft"><span class="lbl">지난 통독</span>${f.rounds.map(r => `<p class="muted">${r.n}독 · ${esc(r.finishedAt)} 완료</p>`).join('')}</div>` : ''}
+        <p class="note">영적 성숙을 숫자로 재지 않아요. 진도는 읽은 분량을 기억하기 위한 표시예요.</p>
+      </aside></div>`;
+  }
+  function faithDevo() {
+    const list = st().faith.devotions.slice().sort((a, b) => b.date.localeCompare(a.date));
+    return `<section class="sec"><header><h2>묵상 기록</h2><button class="btn btn--primary btn--sm" data-act="devo-new">오늘 묵상 쓰기</button></header>
+      ${list.length ? `<div>${list.map(d => `<article class="entry"><div class="hd"><h3>${esc(d.passage || '본문 미기록')}</h3><time>${dateLabel(d.date, { noWd: true })}</time></div>
+        <details class="more"><summary>${esc((d.q4 || d.q3 || '').slice(0, 60)) || '펼쳐 보기'}</summary><dl class="qa">${DQ.map((q, i) => d['q' + (i + 1)] ? `<dt>${q}</dt><dd>${esc(d['q' + (i + 1)])}</dd>` : '').join('')}</dl>
+        <div class="row"><button class="btn btn--line btn--sm" data-act="devo-edit" data-id="${d.id}">고치기</button></div></details></article>`).join('')}</div>`
+        : emptyBox('아직 묵상 기록이 없어요', '오늘 읽은 말씀으로 다섯 가지 질문에 답해 보세요.', 'devo-new', '묵상 쓰기')}</section>`;
+  }
+  const DQ = ['오늘 읽은 말씀은 무엇인가?', '본문에서 하나님은 어떤 분으로 드러나는가?', '본문의 중심 메시지는 무엇인가?', '나의 삶에 적용할 부분은 무엇인가?', '오늘 하나님께 드리고 싶은 기도는 무엇인가?'];
+  function devoSheet(id) {
+    const f = st().faith, d = id ? f.devotions.find(x => x.id === id) : null;
+    const todayVerse = D.getDay(T()).verse;
+    const base = d || { date: T(), passage: lastReadLabel() || verseRef(todayVerse), q1: '', q2: '', q3: '', q4: '', q5: '' };
+    formSheet(d ? '묵상 고치기' : '오늘의 묵상', dateLabel(base.date), `
+      <div class="two">${field('dv-d', '날짜', base.date, { type: 'date', name: 'date' })}${field('dv-p', '본문', base.passage, { name: 'passage', ph: '예: 출애굽기 24장' })}</div>
+      ${DQ.map((q, i) => field('dv-q' + (i + 1), (i + 1) + '. ' + q, base['q' + (i + 1)], { area: true, name: 'q' + (i + 1), rows: i === 0 ? 2 : 3 })).join('')}`,
+    '저장', fm => {
+      const o = { date: fm.date.value || T(), passage: fm.passage.value.trim() }; for (let i = 1; i <= 5; i++) o['q' + i] = fm['q' + i].value.trim();
+      commit(s => { if (d) Object.assign(d, o); else s.faith.devotions.push(Object.assign({ id: D.uid('v') }, o)); });
+      toast('묵상을 저장했어요');
+    }, d ? `<button type="button" class="btn btn--danger" id="dv-del">삭제</button>` : '');
+    if (d) $('#dv-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.devotions = s.faith.devotions.filter(x => x.id !== id); }); toast('묵상을 지웠어요', () => restore(b)); });
+  }
+  function lastReadLabel() {
+    const r = st().faith.read, t = T(); const hits = [];
+    for (const b in r) for (const c in r[b]) if (r[b][c] === t) hits.push([BIBLE.byId[b].order, b, +c]);
+    if (!hits.length) return '';
+    hits.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+    const b = BIBLE.byId[hits[0][1]], cs = hits.filter(h => h[1] === b.id).map(h => h[2]);
+    return b.name + ' ' + (cs.length > 1 ? cs[0] + '–' + cs[cs.length - 1] : cs[0]) + '장';
+  }
+  function faithPrayer() {
+    const all = st().faith.prayers, t = ui.prayerTab;
+    const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
+    return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
+      ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>` : ''}
+      ${list.length ? `<div>${list.map(p => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(p.title)}</b>
+        <p>${p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.answer ? ' · ' + esc(p.answer) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`}</p></div>
+        <div class="row">${p.status === 'praying' ? `<button class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>` : ''}<button class="ibtn" data-act="prayer-edit" data-id="${p.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
+        : emptyBox(t === 'praying' ? '기도 제목을 적어 보세요' : '아직 기록한 응답이 없어요', t === 'praying' ? '가족, 일, 사람을 위해 기도할 것들을 모아 두어요.' : '응답받은 기도를 기록하면 감사의 기억이 쌓여요.')}</section>`;
+  }
+  function faithVerse() {
+    const list = st().faith.verses;
+    return `<section class="sec"><header><h2>기억하고 싶은 말씀</h2><button class="btn btn--primary btn--sm" data-act="verse-new">구절 추가</button></header>
+      <p class="note">본문은 성경에서 직접 옮겨 적어요. 앱은 성경 문구를 만들어 넣지 않고, 권 · 장 수는 66권 정보로 확인해요.</p>
+      ${list.length ? `<div>${list.map(v => `<article class="entry"><div class="hd"><h3>${esc(verseRef(v))}</h3><button class="link" data-act="verse-item" data-id="${v.id}">고치기</button></div>
+        ${v.text ? `<p style="color:var(--color-text-2)">${esc(v.text)}</p><span class="muted">${esc(v.source || '')}</span>` : '<span class="muted">본문 아직 안 적음</span>'}${v.note ? `<p class="muted">${esc(v.note)}</p>` : ''}</article>`).join('')}</div>`
+        : emptyBox('아직 저장한 구절이 없어요', '마음에 남은 말씀을 모아 두면 오늘의 말씀으로 다시 꺼낼 수 있어요.', 'verse-new', '구절 추가')}</section>`;
+  }
+  function verseSheet(id) {
+    const v = id ? st().faith.verses.find(x => x.id === id) : { book: 'PSA', ch: 1, vs: '', text: '', note: '' };
+    formSheet(id ? '구절 고치기' : '구절 추가', '', verseFields(v, true), '저장', fm => {
+      const o = Object.assign(readVerse(fm), { note: fm.note.value.trim() });
+      commit(s => { if (id) Object.assign(v, o); else s.faith.verses.unshift(Object.assign({ id: D.uid('s'), date: T() }, o)); });
+    }, id ? `<button type="button" class="btn btn--danger" id="vs-del">삭제</button>` : '');
+    bindVerseFields(document.querySelector('.app-sheet'));
+    if (id) $('#vs-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.verses = s.faith.verses.filter(x => x.id !== id); }); toast('구절을 지웠어요', () => restore(b)); });
+  }
+  function faithThanks() {
+    const list = st().faith.thanks.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const by = {}; list.forEach(t => (by[t.date] = by[t.date] || []).push(t));
+    return `<section class="sec"><header><h2>감사 제목</h2><span class="meta num">모두 ${list.length}개</span></header>
+      <form class="memo-in" data-form="thanks"><input class="inp" name="t" placeholder="오늘 감사한 것 한 가지" aria-label="감사 제목" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>
+      ${list.length ? Object.keys(by).map(k => `<div class="stack-sm" style="margin-top:8px"><span class="lbl">${dateLabel(k)}</span>${by[k].map(t => `<div class="memo" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(t.text)}</span><button class="x" data-act="thanks-del" data-id="${t.id}" aria-label="지우기">${ICON.close.replace('ico24', 'ico24" style="width:16px;height:16px')}</button></div>`).join('')}</div>`).join('')
+        : emptyBox('감사한 일을 하나씩 적어 보세요', '작은 감사가 모여 한 해의 기억이 돼요.')}</section>`;
+  }
+  function faithSermon() {
+    const list = st().faith.sermons.slice().sort((a, b) => b.date.localeCompare(a.date));
+    return `<section class="sec"><header><h2>주일 설교 기록</h2><button class="btn btn--primary btn--sm" data-act="sermon-new">설교 기록</button></header>
+      ${list.length ? `<div>${list.map(m => `<article class="entry"><div class="hd"><h3>${esc(m.title)}</h3><time>${dateLabel(m.date, { noWd: true })}</time></div>
+        <span class="muted">${esc(m.passage)}${m.preacher ? ' · ' + esc(m.preacher) : ''}</span>${m.notes ? `<p>${esc(m.notes)}</p>` : ''}${m.apply ? `<p class="note">${esc(m.apply)}</p>` : ''}
+        <div class="row"><button class="link" data-act="sermon-edit" data-id="${m.id}">고치기</button></div></article>`).join('')}</div>`
+        : emptyBox('설교 기록이 없어요', '주일 설교의 본문과 핵심, 한 주의 적용을 남겨 보세요.', 'sermon-new', '설교 기록')}</section>`;
+  }
+  function sermonSheet(id) {
+    const m = id ? st().faith.sermons.find(x => x.id === id) : { date: T(), title: '', passage: '', preacher: '', notes: '', apply: '' };
+    formSheet(id ? '설교 고치기' : '주일 설교 기록', '', `
+      <div class="two">${field('sm-d', '날짜', m.date, { type: 'date', name: 'date' })}${field('sm-pr', '설교자', m.preacher, { name: 'preacher' })}</div>
+      ${field('sm-t', '제목', m.title, { name: 'title', req: true, af: true })}${field('sm-p', '본문', m.passage, { name: 'passage', ph: '예: 출애굽기 16장' })}
+      ${field('sm-n', '핵심 내용', m.notes, { area: true, name: 'notes', rows: 5 })}${field('sm-a', '이번 주 적용', m.apply, { area: true, name: 'apply', rows: 2 })}`, '저장', fm => {
+      const o = { date: fm.date.value || T(), title: fm.title.value.trim(), passage: fm.passage.value.trim(), preacher: fm.preacher.value.trim(), notes: fm.notes.value.trim(), apply: fm.apply.value.trim() };
+      commit(s => { if (id) Object.assign(m, o); else s.faith.sermons.push(Object.assign({ id: D.uid('m'), church: '' }, o)); });
+    }, id ? `<button type="button" class="btn btn--danger" id="sm-del">삭제</button>` : '');
+    if (id) $('#sm-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.sermons = s.faith.sermons.filter(x => x.id !== id); }); toast('설교 기록을 지웠어요', () => restore(b)); });
+  }
+  function markHabit(word) { const h = st().habits.find(h => h.active && h.name.includes(word)); if (h) D.getDay(T()).habits[h.id] = true; }
+
+  Object.assign(acts, {
+    'faith-tab': el => { ui.faithTab = el.dataset.v; render(); },
+    book: el => { quiet(s => { s.faith.current = el.dataset.id; }); render.keepScroll = false; render(); },
+    ch: el => {
+      const b = el.dataset.b, c = +el.dataset.c;
+      const r = st().faith.read[b] = st().faith.read[b] || {};
+      if (r[c]) { delete r[c]; S.save(); render(); return; }
+      r[c] = T(); markHabit('통독'); S.save(); pop(el);
+      const bk = BIBLE.byId[b];
+      if (Object.keys(r).length === bk.ch) toast(`${bk.name}을(를) 다 읽었어요`);
+      setTimeout(render, 300);
+    },
+    'ch-next': el => { const b = BIBLE.byId[el.dataset.b], r = st().faith.read[b.id] = st().faith.read[b.id] || {}; for (let c = 1; c <= b.ch; c++) if (!r[c]) { r[c] = T(); markHabit('통독'); S.save(); render(); toast(`${b.name} ${c}장 읽음`); return; } const nb = BIBLE.books[b.order + 1]; if (nb) commit(s => { s.faith.current = nb.id; }); },
+    'new-round': () => confirmBox('새 회차 시작', '지금까지의 통독 기록은 회차 기록으로 남기고, 진도를 처음부터 다시 시작해요.', '시작하기', () => commit(s => { s.faith.rounds.push({ n: s.faith.round, finishedAt: T() }); s.faith.round++; s.faith.read = {}; s.faith.current = 'GEN'; })),
+    'devo-new': () => devoSheet(null), 'devo-edit': el => devoSheet(el.dataset.id),
+    'prayer-tab': el => { ui.prayerTab = el.dataset.v; render(); },
+    'prayer-answer': el => { const p = st().faith.prayers.find(x => x.id === el.dataset.id); formSheet('응답 기록', p.title, `${field('pa-d', '날짜', T(), { type: 'date', name: 'date' })}${field('pa-n', '어떻게 응답하셨나요', '', { area: true, name: 'note', af: true })}`, '기록', fm => { commit(() => { p.status = 'answered'; p.answeredAt = fm.date.value || T(); p.answer = fm.note.value.trim(); }); toast('응답을 기록했어요. 감사해요.'); }); },
+    'prayer-edit': el => {
+      const p = st().faith.prayers.find(x => x.id === el.dataset.id);
+      formSheet('기도 제목', '', `${field('pe-t', '제목', p.title, { name: 'title', req: true })}${field('pe-c', '분류', p.cat, { name: 'cat', ph: '가정 · 일 · 사람' })}${field('pe-d', '자세히', p.detail, { area: true, name: 'detail' })}
+        ${p.status === 'answered' ? field('pe-a', '응답', p.answer, { area: true, name: 'answer' }) : ''}`, '저장', fm => commit(() => { p.title = fm.title.value.trim(); p.cat = fm.cat.value.trim(); p.detail = fm.detail.value.trim(); if (fm.answer) p.answer = fm.answer.value.trim(); }),
+      `<button type="button" class="btn btn--danger" id="pe-del">삭제</button>${p.status === 'answered' ? '<button type="button" class="btn btn--line" id="pe-back">기도 중으로</button>' : ''}`);
+      $('#pe-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.prayers = s.faith.prayers.filter(x => x.id !== p.id); }); toast('기도 제목을 지웠어요', () => restore(b)); });
+      const bk = $('#pe-back'); if (bk) bk.addEventListener('click', () => { closeSheet(); commit(() => { p.status = 'praying'; p.answeredAt = null; }); });
+    },
+    'verse-new': () => verseSheet(null), 'verse-item': el => verseSheet(el.dataset.id),
+    'thanks-del': el => { const b = snapshot(); commit(s => { s.faith.thanks = s.faith.thanks.filter(x => x.id !== el.dataset.id); }); toast('지웠어요', () => restore(b)); },
+    'sermon-new': () => sermonSheet(null), 'sermon-edit': el => sermonSheet(el.dataset.id)
+  });
+  forms.prayer = f => { const t = f.t.value.trim(); if (!t) return; commit(s => s.faith.prayers.push({ id: D.uid('r'), title: t, detail: '', cat: '', createdAt: T(), status: 'praying' })); };
+  forms.thanks = f => { const t = f.t.value.trim(); if (!t) return; commit(s => s.faith.thanks.push({ id: D.uid('k'), date: T(), text: t })); const i = $('[data-form=thanks] input'); if (i) i.focus(); };
+
+  /* =====================================================================
+     Journal · 일간 회고
+     ===================================================================== */
+  const JQ = [['grateful', '오늘 하나님께 감사한 것은?'], ['valuable', '오늘 가장 가치 있게 사용한 시간은?'], ['learned', '오늘 새롭게 깨달은 것은?'], ['attitude', '오늘 나의 마음과 태도는 어떠했는가?'], ['improve', '내일 한 가지 개선한다면 무엇인가?']];
+  const JX = [['work', '업무에서의 실질적인 성과'], ['spouse', '배우자와의 관계 · 대화'], ['fix', '개선이 필요한 부분'], ['concern', '앞으로의 고민과 방향성']];
+  views.journal = function () {
+    const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
+    const stt = D.dayStats(day);
+    const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
+    const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
+    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div>
+        <div class="row"><button class="ibtn" data-act="j-day" data-n="-1" aria-label="전날">${ICON.left}</button><button class="btn btn--line btn--sm" data-act="j-today" ${date === T() ? 'disabled' : ''}>오늘</button><button class="ibtn" data-act="j-day" data-n="1" ${date >= T() ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div></div>
+      <div class="cols">
+        <form class="stack" data-journal="${date}" style="gap:var(--space-6)" onsubmit="return false">
+          ${JQ.map(([k, q]) => `<div class="fld"><label for="jq-${k}" style="font-size:16px;color:var(--color-text-1)">${q}</label><textarea class="inp" id="jq-${k}" data-bind="journal" data-k="${k}" rows="3">${esc(j[k] || '')}</textarea></div>`).join('')}
+          <details class="more" ${JX.some(([k]) => j[k]) ? 'open' : ''}><summary>조금 더 적기 · 업무 성과 · 배우자 · 고민</summary><div class="stack" style="margin-top:8px">
+            ${JX.map(([k, q]) => `<div class="fld"><label for="jx-${k}">${q}</label><textarea class="inp" id="jx-${k}" data-bind="journal" data-k="${k}" rows="2">${esc(j[k] || '')}</textarea></div>`).join('')}</div></details>
+          <p class="muted" id="j-saved">${j.savedAt ? '자동 저장됨' : '적는 대로 자동 저장돼요'}</p>
+        </form>
+        <aside class="aside stack">
+          <div class="kcard stack-sm"><span class="lbl">이날의 기록</span>
+            <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><span>실행률</span><b class="num">${stt.rate == null ? '–' : stt.rate}<small>%</small></b></div><div class="kpi"><span>집중</span><b class="num">${stt.focus}<small>분</small></b></div></div>
+            <p class="muted">마음 <b style="color:var(--color-text-2)">${esc(day.mood || '기록 없음')}</b> · 컨디션 <b style="color:var(--color-text-2)">${day.condition ? cond[day.condition] : '기록 없음'}</b></p>
+            ${day.goals.some(g => g.text) ? `<div class="stack-sm">${day.goals.filter(g => g.text).map(g => `<span style="font-size:14px;color:${g.done ? 'var(--color-text-2)' : 'var(--color-text-5)'}">${g.done ? '✓' : '○'} ${esc(g.text)}</span>`).join('')}</div>` : ''}
+            ${day.notes.length ? `<details class="more"><summary>메모 ${day.notes.length}개</summary>${day.notes.map(n => `<p class="muted">${esc(n.at)} ${esc(n.text)}</p>`).join('')}</details>` : ''}
+          </div>
+          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link" style="text-align:left;font-weight:500;color:var(--color-text-2)" data-act="j-go" data-d="${k}"><span class="num" style="color:var(--color-text-5);margin-right:8px">${shortDate(k)}</span>${esc((st().days[k].journal.grateful || st().days[k].journal.learned || '').slice(0, 34))}</button>`).join('')}</div>` : ''}
+        </aside></div></div>`;
+  };
+  let jTimer = null;
+  binds.journal = el => {
+    const date = el.closest('[data-journal]').dataset.journal;
+    const day = D.getDay(date);
+    day.journal = Object.assign(day.journal || {}, { [el.dataset.k]: el.value, savedAt: Date.now() });
+    clearTimeout(jTimer); jTimer = setTimeout(() => { S.save(); const s = $('#j-saved'); if (s) s.textContent = '자동 저장됨 · ' + D.fromMin(D.nowMin()); }, 500);
+  };
+  Object.assign(acts, {
+    'j-day': el => { ui.journalDate = D.addDays(ui.journalDate, +el.dataset.n); if (ui.journalDate > T()) ui.journalDate = T(); render(); },
+    'j-today': () => { ui.journalDate = T(); render(); },
+    'j-go': el => { ui.journalDate = el.dataset.d; render.keepScroll = false; render(); }
+  });
+
+  /* =====================================================================
+     Projects
+     ===================================================================== */
+  const STATUS = { active: '진행 중', planned: '준비', hold: '보류', done: '완료' };
+  views.projects = function () {
+    if (ui.projectId) { const p = st().projects.find(x => x.id === ui.projectId); if (p) return projectDetail(p); ui.projectId = null; }
+    const all = st().projects, f = ui.projFilter;
+    const list = all.filter(p => f === 'all' || p.type === f).sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.end || '').localeCompare(b.end || ''));
+    return `<div class="page"><div class="phead"><div><h1>Projects</h1><p>회사 업무와 개인 프로젝트를 나눠서</p></div><button class="btn btn--primary btn--sm" data-act="proj-new">새 프로젝트</button></div>
+      ${seg('proj-filter', f, [['all', '전체 ' + all.length], ['work', '회사 ' + all.filter(p => p.type === 'work').length], ['personal', '개인 ' + all.filter(p => p.type === 'personal').length]])}
+      ${list.length ? `<div class="pgrid">${list.map(p => { const pr = D.projectProgress(p), nm = p.milestones.find(m => !m.done); const dd = p.end ? Math.round((D.parseD(p.end) - D.parseD(T())) / 864e5) : null;
+        return `<button class="pcard cat" data-cat="${p.cat || (p.type === 'work' ? 'work' : 'biz')}" data-act="proj-open" data-id="${p.id}">
+          <div class="row between"><span class="badge ${p.type === 'work' ? '' : 'info'}">${p.type === 'work' ? '회사' : '개인'}</span><span class="badge ${p.status === 'done' ? 'ok' : p.status === 'hold' ? 'warn' : ''}">${STATUS[p.status]}</span></div>
+          <h3>${esc(p.title)}</h3><p>${esc(p.goal)}</p>
+          <div class="bar" style="--v:${pr}%"><div><span>진행률</span><b>${pr}%</b></div><i></i></div>
+          <p class="muted">${nm ? `다음 마일스톤 · ${esc(nm.title)} (${shortDate(nm.due)})` : '마일스톤을 모두 지났어요'}${dd != null && p.status !== 'done' ? ` · D${dd >= 0 ? '-' + dd : '+' + (-dd)}` : ''}</p></button>`; }).join('')}</div>`
+        : emptyBox('프로젝트가 없어요', '목표 · 기간 · 마일스톤을 정하고 태스크를 오늘 시간표로 바로 옮겨 보세요.', 'proj-new', '새 프로젝트')}</div>`;
+  };
+  function projectDetail(p) {
+    const pr = D.projectProgress(p);
+    return `<div class="page"><div><button class="link" data-act="proj-back">← 프로젝트 목록</button></div>
+      <div class="phead"><div><span class="badge ${p.type === 'work' ? '' : 'info'}">${p.type === 'work' ? '회사' : '개인'}</span><h1 style="margin-top:8px;font-size:var(--fs-h2)">${esc(p.title)}</h1><p>${esc(p.goal)}</p></div><button class="btn btn--line btn--sm" data-act="proj-edit" data-id="${p.id}">정보 고치기</button></div>
+      <div class="cols"><div class="stack" style="gap:var(--space-6)">
+        <section class="sec"><header><h2>세부 태스크</h2><span class="meta num">${p.tasks.filter(t => t.done).length}/${p.tasks.length}</span></header>
+          <form class="memo-in" data-form="task" data-p="${p.id}"><input class="inp" name="t" placeholder="새 태스크" aria-label="새 태스크" autocomplete="off"><button class="btn btn--tint" style="height:48px">추가</button></form>
+          <div>${p.tasks.map(t => `<div class="ms" data-done="${t.done}"><button class="chk" role="checkbox" aria-checked="${t.done}" aria-label="${esc(t.title)} 완료" data-act="task-toggle" data-p="${p.id}" data-id="${t.id}"></button><div><b>${esc(t.title)}</b><br><small>${t.est ? '예상 ' + fmtDur(t.est) : ''}${t.doneAt ? ' · ' + esc(t.doneAt) + ' 완료' : ''}</small></div>
+            <div class="row">${t.done ? '' : `<button class="btn btn--line btn--sm" data-act="task-today" data-p="${p.id}" data-id="${t.id}">오늘 시간표에</button>`}<button class="ibtn" data-act="task-del" data-p="${p.id}" data-id="${t.id}" aria-label="태스크 지우기">${ICON.close}</button></div></div>`).join('') || '<p class="muted">태스크를 더해 보세요.</p>'}</div></section>
+        <section class="sec"><header><h2>마일스톤</h2><button class="link" data-act="ms-new" data-p="${p.id}">추가</button></header>
+          <div>${p.milestones.slice().sort((a, b) => a.due.localeCompare(b.due)).map(m => `<div class="ms" data-done="${m.done}"><button class="chk" role="checkbox" aria-checked="${m.done}" aria-label="${esc(m.title)} 달성" data-act="ms-toggle" data-p="${p.id}" data-id="${m.id}" style="--c:var(--color-ok-text)"></button><div><b>${esc(m.title)}</b><br><small>${esc(m.due)}${m.done ? ' · 달성' : ''}</small></div><button class="ibtn" data-act="ms-del" data-p="${p.id}" data-id="${m.id}" aria-label="마일스톤 지우기">${ICON.close}</button></div>`).join('') || '<p class="muted">중요한 지점을 마일스톤으로 정해 두세요.</p>'}</div></section>
+        <section class="sec"><header><h2>기록</h2></header>
+          <form class="memo-in" data-form="plog" data-p="${p.id}"><input class="inp" name="t" placeholder="진행 상황, 결정, 배운 점" aria-label="프로젝트 기록" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></form>
+          <div>${p.logs.slice().reverse().map(l => `<div class="memo"><time>${shortDate(l.date)}</time><span>${esc(l.text)}</span><span></span></div>`).join('')}</div></section>
+      </div>
+      <aside class="aside stack">
+        <div class="kcard stack-sm"><span class="lbl">진행</span><div class="sum"><span class="big num" style="border:0;padding:0">${pr}<u>%</u></span><span>상태<b style="font-family:var(--font-kr)">${STATUS[p.status]}</b></span></div>
+          <p class="muted num">${esc(p.start || '')} – ${esc(p.end || '')}</p><p class="muted">태스크와 마일스톤 완료 비율로 계산해요.</p></div>
+        <div class="kcard stack-sm"><div class="row between"><span class="lbl">핵심 성과 지표</span><button class="link" data-act="kpi-new" data-p="${p.id}">추가</button></div>
+          ${p.kpis.map(k => `<div class="stack-sm" style="gap:6px"><div class="bar" style="--v:${Math.min(100, k.current / (k.target || 1) * 100)}%"><div><span>${esc(k.name)}</span><b>${k.current.toLocaleString('ko-KR')} / ${k.target.toLocaleString('ko-KR')}${esc(k.unit)}</b></div><i></i></div>
+            <div class="row"><button class="btn btn--line btn--sm" data-act="kpi-step" data-p="${p.id}" data-id="${k.id}" data-n="-1" aria-label="${esc(k.name)} 1 줄이기">−1</button><button class="btn btn--line btn--sm" data-act="kpi-step" data-p="${p.id}" data-id="${k.id}" data-n="1" aria-label="${esc(k.name)} 1 늘리기">+1</button><button class="btn btn--ghost btn--sm" data-act="kpi-edit" data-p="${p.id}" data-id="${k.id}">고치기</button></div></div>`).join('') || '<p class="muted">숫자로 확인할 성과를 정해 두세요.</p>'}</div>
+      </aside></div></div>`;
+  }
+  function projSheet(id) {
+    const p = id ? st().projects.find(x => x.id === id) : { type: 'work', title: '', goal: '', start: T(), end: D.addDays(T(), 60), status: 'active' };
+    formSheet(id ? '프로젝트 정보' : '새 프로젝트', '', `
+      <div class="fld"><span class="lbl">구분</span><div class="seg" id="pj-type">${[['work', '회사 업무'], ['personal', '개인 프로젝트']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${p.type === v}">${l}</button>`).join('')}</div></div>
+      ${field('pj-t', '이름', p.title, { name: 'title', req: true, af: true })}${field('pj-g', '목표', p.goal, { area: true, name: 'goal', rows: 2 })}
+      <div class="two">${field('pj-s', '시작', p.start, { type: 'date', name: 'start' })}${field('pj-e', '마감', p.end, { type: 'date', name: 'end' })}</div>
+      <div class="fld"><label for="pj-st">진행 상태</label><select class="inp" id="pj-st" name="status">${Object.entries(STATUS).map(([v, l]) => `<option value="${v}" ${p.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`, '저장', (fm, el) => {
+      const type = $('#pj-type [aria-pressed=true]', el).dataset.v;
+      const o = { type, title: fm.title.value.trim(), goal: fm.goal.value.trim(), start: fm.start.value, end: fm.end.value, status: fm.status.value, cat: type === 'work' ? 'work' : 'biz' };
+      commit(s => { if (id) Object.assign(p, o); else { const np = Object.assign({ id: D.uid('p'), milestones: [], tasks: [], kpis: [], logs: [] }, o); s.projects.push(np); ui.projectId = np.id; } });
+    }, id ? `<button type="button" class="btn btn--danger" id="pj-del">삭제</button>` : '');
+    $$('#pj-type button').forEach(b => b.addEventListener('click', () => $$('#pj-type button').forEach(x => x.setAttribute('aria-pressed', x === b))));
+    if (id) $('#pj-del').addEventListener('click', () => { closeSheet(); confirmBox('프로젝트 삭제', `'${p.title}'와 태스크 · 기록을 모두 지워요.`, '삭제', () => { const b = snapshot(); ui.projectId = null; commit(s => { s.projects = s.projects.filter(x => x.id !== id); }); toast('프로젝트를 지웠어요', () => restore(b)); }, true); });
+  }
+  const proj = el => st().projects.find(p => p.id === el.dataset.p);
+  function freeSlot(day, len) {
+    const s = st().settings; let m = Math.max(D.toMin(s.dayStart), Math.ceil(D.nowMin() / 15) * 15);
+    const evs = day.events.slice().sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
+    for (const e of evs) { if (D.toMin(e.start) - m >= len) break; m = Math.max(m, D.toMin(e.end)); }
+    return Math.min(m, 1440 - len);
+  }
+  Object.assign(acts, {
+    'proj-filter': el => { ui.projFilter = el.dataset.v; render(); },
+    'proj-new': () => projSheet(null), 'proj-edit': el => projSheet(el.dataset.id),
+    'proj-open': el => { ui.projectId = el.dataset.id; render.keepScroll = false; render(); },
+    'proj-back': () => { ui.projectId = null; render.keepScroll = false; render(); },
+    'task-toggle': el => { const p = proj(el), t = p.tasks.find(x => x.id === el.dataset.id); t.done = !t.done; t.doneAt = t.done ? T() : null; S.save(); if (t.done) { pop(el); toast(cheer()); setTimeout(render, 360); } else render(); },
+    'task-del': el => { const b = snapshot(); commit(() => { const p = proj(el); p.tasks = p.tasks.filter(x => x.id !== el.dataset.id); }); toast('태스크를 지웠어요', () => restore(b)); },
+    'task-today': el => {
+      const p = proj(el), t = p.tasks.find(x => x.id === el.dataset.id), day = D.getDay(T()), len = t.est || 30;
+      const m = freeSlot(day, len);
+      const before = snapshot();
+      commit(() => { day.events.push(D.eventFrom({ title: t.title, start: D.fromMin(m), end: D.fromMin(m + len), cat: p.cat || (p.type === 'work' ? 'work' : 'biz'), pri: 1, memo: p.title }, { t: 'project', ref: p.id, task: t.id })); D.sortEv(day.events); });
+      toast(`오늘 ${D.fromMin(m)}에 넣었어요`, () => restore(before));
+    },
+    'ms-new': el => { const p = proj(el); formSheet('마일스톤 추가', p.title, `${field('ms-t', '이름', '', { name: 'title', req: true, af: true })}${field('ms-d', '목표 날짜', D.addDays(T(), 14), { type: 'date', name: 'due' })}`, '추가', fm => commit(() => p.milestones.push({ id: D.uid('m'), title: fm.title.value.trim(), due: fm.due.value || T(), done: false, doneAt: null }))); },
+    'ms-toggle': el => { const p = proj(el), m = p.milestones.find(x => x.id === el.dataset.id); m.done = !m.done; m.doneAt = m.done ? T() : null; S.save(); if (m.done) { pop(el); toast(`마일스톤 달성 · ${m.title}`); setTimeout(render, 360); } else render(); },
+    'ms-del': el => { const b = snapshot(); commit(() => { const p = proj(el); p.milestones = p.milestones.filter(x => x.id !== el.dataset.id); }); toast('마일스톤을 지웠어요', () => restore(b)); },
+    'kpi-new': el => kpiSheet(proj(el), null), 'kpi-edit': el => kpiSheet(proj(el), el.dataset.id),
+    'kpi-step': el => commit(() => { const k = proj(el).kpis.find(x => x.id === el.dataset.id); k.current = Math.max(0, k.current + +el.dataset.n); })
+  });
+  function kpiSheet(p, id) {
+    const k = id ? p.kpis.find(x => x.id === id) : { name: '', unit: '', target: 10, current: 0 };
+    formSheet(id ? '지표 고치기' : '지표 추가', p.title, `${field('kp-n', '이름', k.name, { name: 'name', req: true, af: true })}<div class="three">${field('kp-c', '현재', k.current, { type: 'number', name: 'current', num: true })}${field('kp-t', '목표', k.target, { type: 'number', name: 'target', num: true })}${field('kp-u', '단위', k.unit, { name: 'unit', ph: '건' })}</div>`, '저장', fm => {
+      const o = { name: fm.name.value.trim(), current: +fm.current.value || 0, target: +fm.target.value || 1, unit: fm.unit.value.trim() };
+      commit(() => { if (id) Object.assign(k, o); else p.kpis.push(Object.assign({ id: D.uid('k') }, o)); });
+    }, id ? `<button type="button" class="btn btn--danger" id="kp-del">삭제</button>` : '');
+    if (id) $('#kp-del').addEventListener('click', () => { closeSheet(); commit(() => { p.kpis = p.kpis.filter(x => x.id !== id); }); });
+  }
+  forms.task = f => { const t = f.t.value.trim(); if (!t) return; const p = st().projects.find(x => x.id === f.dataset.p); commit(() => p.tasks.push({ id: D.uid('t'), title: t, est: 30, done: false, doneAt: null })); const i = $('[data-form=task] input'); if (i) i.focus(); };
+  forms.plog = f => { const t = f.t.value.trim(); if (!t) return; const p = st().projects.find(x => x.id === f.dataset.p); commit(() => p.logs.push({ id: D.uid('l'), date: T(), text: t })); };
+
+  /* =====================================================================
+     Growth · 독서 · 통찰
+     ===================================================================== */
+  views.growth = function () {
+    const g = st().growth, t = ui.growthTab;
+    const totMin = g.books.reduce((a, b) => a + (b.log || []).reduce((x, l) => x + (l.min || 0), 0), 0);
+    const totPages = g.books.reduce((a, b) => a + (b.read || 0), 0);
+    return `<div class="page"><div class="phead"><div><h1>Growth</h1><p>독서 · 학습 · 통찰. 조금씩 쌓이는 생각들</p></div></div>
+      <div class="kpis k4"><div class="kpi"><span>누적 독서 시간</span><b class="num">${fmtH(totMin)}<small>시간</small></b></div><div class="kpi"><span>누적 읽은 쪽</span><b class="num">${totPages.toLocaleString('ko-KR')}<small>쪽</small></b></div><div class="kpi"><span>다 읽은 책</span><b class="num">${g.books.filter(b => b.status === 'done').length}<small>권</small></b></div><div class="kpi"><span>통찰 기록</span><b class="num">${g.insights.length}<small>개</small></b></div></div>
+      ${tabs('growth-tab', t, [['books', '독서', g.books.length], ['insights', '통찰', g.insights.length]])}
+      ${t === 'books' ? `<section class="sec"><header><h2>책</h2><button class="btn btn--primary btn--sm" data-act="book-new">책 추가</button></header>
+        ${g.books.length ? `<div class="pgrid">${g.books.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done')).map(b => { const pct = b.pages ? Math.round(b.read / b.pages * 100) : 0; const mins = (b.log || []).reduce((x, l) => x + (l.min || 0), 0);
+          return `<div class="pcard cat" data-cat="growth" style="cursor:default"><div class="row between"><span class="badge ${b.status === 'done' ? 'ok' : 'info'}">${b.status === 'done' ? '다 읽음' : '읽는 중'}</span><button class="link" data-act="book-edit" data-id="${b.id}">고치기</button></div>
+            <h3>${esc(b.title)}</h3><p>${esc(b.author)}</p><div class="bar" style="--v:${pct}%"><div><span>${b.read}/${b.pages}쪽</span><b>${pct}%</b></div><i></i></div>
+            <p class="muted">누적 ${fmtDur(mins)}</p>${b.status === 'done' ? '' : `<button class="btn btn--tint btn--sm" data-act="book-log" data-id="${b.id}">오늘 읽은 만큼 기록</button>`}</div>`; }).join('')}</div>`
+          : emptyBox('읽고 있는 책을 더해 보세요', '쪽수와 시간을 기록하면 누적 독서량이 쌓여요.', 'book-new', '책 추가')}</section>`
+      : `<section class="sec"><header><h2>오늘 얻은 통찰</h2></header>
+        <form class="memo-in" data-form="insight"><input class="inp" name="t" placeholder="새롭게 깨달은 것" aria-label="통찰" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></form>
+        ${g.insights.length ? `<div>${g.insights.map(i => `<article class="entry"><div class="hd"><time>${dateLabel(i.date)}</time><button class="x link" data-act="insight-del" data-id="${i.id}">지우기</button></div><p style="color:var(--color-text-1);font-size:16px">${esc(i.text)}</p>${i.tag ? `<span class="badge" data-pt="3">${esc(i.tag)}</span>` : ''}</article>`).join('')}</div>`
+          : emptyBox('아직 통찰 기록이 없어요', '회의 · 독서 · 대화에서 얻은 생각을 한 줄로 남겨 보세요.')}</section>`}</div>`;
+  };
+  function bookSheet(id) {
+    const b = id ? st().growth.books.find(x => x.id === id) : { title: '', author: '', pages: 300, read: 0, status: 'reading' };
+    formSheet(id ? '책 정보' : '책 추가', '', `${field('bk-t', '제목', b.title, { name: 'title', req: true, af: true })}${field('bk-a', '지은이', b.author, { name: 'author' })}
+      <div class="two">${field('bk-p', '전체 쪽수', b.pages, { type: 'number', name: 'pages', num: true })}${field('bk-r', '읽은 쪽', b.read, { type: 'number', name: 'read', num: true })}</div>`, '저장', fm => {
+      const o = { title: fm.title.value.trim(), author: fm.author.value.trim(), pages: +fm.pages.value || 0, read: Math.min(+fm.read.value || 0, +fm.pages.value || 1e9) };
+      o.status = o.pages && o.read >= o.pages ? 'done' : 'reading';
+      commit(s => { if (id) { Object.assign(b, o); if (o.status === 'done' && !b.finishedAt) b.finishedAt = T(); } else s.growth.books.push(Object.assign({ id: D.uid('b'), startedAt: T(), log: [] }, o)); });
+    }, id ? `<button type="button" class="btn btn--danger" id="bk-del">삭제</button>` : '');
+    if (id) $('#bk-del').addEventListener('click', () => { const s0 = snapshot(); closeSheet(); commit(s => { s.growth.books = s.growth.books.filter(x => x.id !== id); }); toast('책을 지웠어요', () => restore(s0)); });
+  }
+  Object.assign(acts, {
+    'growth-tab': el => { ui.growthTab = el.dataset.v; render(); },
+    'book-new': () => bookSheet(null), 'book-edit': el => bookSheet(el.dataset.id),
+    'book-log': el => {
+      const b = st().growth.books.find(x => x.id === el.dataset.id);
+      formSheet('독서 기록', b.title, `<div class="two">${field('bl-m', '읽은 시간(분)', 30, { type: 'number', name: 'min', num: true })}${field('bl-p', '읽은 쪽 수', 20, { type: 'number', name: 'pages', num: true })}</div><p class="muted">지금 ${b.read}/${b.pages}쪽. 기록하면 '독서' 습관도 함께 체크돼요.</p>`, '기록', fm => {
+        const min = +fm.min.value || 0, pages = +fm.pages.value || 0;
+        commit(() => { (b.log = b.log || []).push({ date: T(), min, pages }); b.read = Math.min(b.pages || 1e9, b.read + pages); if (b.pages && b.read >= b.pages) { b.status = 'done'; b.finishedAt = T(); } markHabit('독서'); });
+        toast(b.status === 'done' ? `'${b.title}'을(를) 다 읽었어요` : `${min}분 · ${pages}쪽 쌓였어요`);
+      });
+    },
+    'insight-del': el => { const s0 = snapshot(); commit(s => { s.growth.insights = s.growth.insights.filter(x => x.id !== el.dataset.id); }); toast('지웠어요', () => restore(s0)); }
+  });
+  forms.insight = f => { const t = f.t.value.trim(); if (!t) return; commit(s => s.growth.insights.unshift({ id: D.uid('i'), date: T(), text: t, tag: '' })); };
+
+  /* =====================================================================
+     Life · 습관 · 건강 · 가정
+     ===================================================================== */
+  function streak(hid) { let n = 0, k = T(); const days = st().days; if (!(days[k] && days[k].habits[hid])) k = D.addDays(k, -1); while (days[k] && days[k].habits[hid]) { n++; k = D.addDays(k, -1); } return n; }
+  views.life = function () {
+    const t = ui.lifeTab;
+    return `<div class="page"><div class="phead"><div><h1>Life</h1><p>습관 · 건강 · 가정생활</p></div></div>
+      ${tabs('life-tab', t, [['habits', '습관'], ['health', '건강'], ['family', '가정']])}
+      ${t === 'habits' ? lifeHabits() : t === 'health' ? lifeHealth() : lifeFamily()}</div>`;
+  };
+  function lifeHabits() {
+    const s = st(), hs = s.habits, days = s.days, today = D.getDay(T());
+    const last14 = [...Array(14)].map((_, i) => D.addDays(T(), i - 13));
+    // 12주 히트맵: 그날 지킨 습관 비율
+    const ws = D.weekStart(D.addDays(T(), -77));
+    const cells = [...Array(84)].map((_, i) => { const k = D.addDays(ws, i); const d = days[k]; const act = hs.filter(h => h.active); const n = d ? act.filter(h => d.habits[h.id]).length : 0; const r = act.length ? n / act.length : 0; return { k, l: k > T() ? -1 : r === 0 ? 0 : r < 0.4 ? 1 : r < 0.75 ? 2 : 3 }; });
+    return `<div class="cols"><section class="sec"><header><h2>습관</h2><button class="btn btn--primary btn--sm" data-act="habit-new">습관 추가</button></header>
+      ${hs.length ? `<div>${hs.map(h => `<div class="hrow cat" data-cat="${h.cat}"><div><b>${esc(h.name)}</b><br><span class="muted">${streak(h.id) ? streak(h.id) + '일째 이어 가는 중' : '오늘부터 다시'}</span></div>
+        <div class="hstrip" aria-label="최근 14일">${last14.map(k => `<i data-on="${!!(days[k] && days[k].habits[h.id])}" title="${k}"></i>`).join('')}</div>
+        <div class="row" style="flex-wrap:nowrap"><button class="chk" role="checkbox" aria-checked="${!!today.habits[h.id]}" aria-label="오늘 ${esc(h.name)}" data-act="habit" data-id="${h.id}" style="--c:var(--c)"></button><button class="ibtn" data-act="habit-edit" data-id="${h.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
+        : emptyBox('습관을 더해 보세요', '성경 통독 · 운동 · 독서처럼 매일 지키고 싶은 것들.', 'habit-new', '습관 추가')}
+      </section>
+      <aside class="aside stack"><div class="kcard stack-sm"><span class="lbl">습관 실천 캘린더 · 12주</span>
+        <div class="heat-h">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<span>${w}</span>`).join('')}</div>
+        <div class="heat" style="grid-auto-flow:row">${cells.map(c => `<i data-l="${Math.max(0, c.l)}" ${c.l < 0 ? 'data-out="true"' : ''} title="${c.k}"></i>`).join('')}</div>
+        <p class="muted">진할수록 그날 더 많은 습관을 지켰어요. 빈 날은 비워 둘 뿐, 점수를 깎지 않아요.</p></div></aside></div>`;
+  }
+  function habitSheet(id) {
+    const h = id ? st().habits.find(x => x.id === id) : { name: '', cat: 'health', active: true };
+    formSheet(id ? '습관 고치기' : '습관 추가', '', `${field('hb-n', '이름', h.name, { name: 'name', req: true, af: true, ph: '예: 물 2리터' })}
+      <div class="fld"><span class="lbl">영역</span><div class="catpick" id="hb-cat">${D.CATS.map(c => `<button type="button" class="cat" data-cat="${c.id}" aria-pressed="${h.cat === c.id}"><i class="dot"></i>${c.label}</button>`).join('')}</div></div>
+      ${id ? `<div class="row"><button type="button" class="sw" role="switch" id="hb-on" aria-checked="${h.active}" aria-label="오늘 화면에 보이기"></button><span class="muted">Today에 보이기</span></div>` : ''}`, '저장', (fm, el) => {
+      const cat = $('#hb-cat [aria-pressed=true]', el).dataset.cat;
+      const on = $('#hb-on', el);
+      commit(s => { if (id) Object.assign(h, { name: fm.name.value.trim(), cat, active: on.getAttribute('aria-checked') === 'true' }); else s.habits.push({ id: D.uid('h'), name: fm.name.value.trim(), cat, active: true, createdAt: T() }); });
+    }, id ? `<button type="button" class="btn btn--danger" id="hb-del">삭제</button>` : '');
+    $$('#hb-cat button').forEach(b => b.addEventListener('click', () => $$('#hb-cat button').forEach(x => x.setAttribute('aria-pressed', x === b))));
+    const on = $('#hb-on'); if (on) on.addEventListener('click', () => on.setAttribute('aria-checked', on.getAttribute('aria-checked') !== 'true'));
+    if (id) $('#hb-del').addEventListener('click', () => { const s0 = snapshot(); closeSheet(); commit(s => { s.habits = s.habits.filter(x => x.id !== id); }); toast('습관을 지웠어요', () => restore(s0)); });
+  }
+  function lifeHealth() {
+    const hl = st().life.health, h = hl[T()] || {};
+    const last = [...Array(14)].map((_, i) => D.addDays(T(), i - 13));
+    const maxEx = Math.max(60, ...last.map(k => (hl[k] || {}).exMin || 0));
+    const sl = last.map(k => (hl[k] || {}).sleep).filter(Boolean);
+    const exDays = last.filter(k => (hl[k] || {}).exMin).length;
+    return `<div class="cols"><div class="stack" style="gap:var(--space-6)">
+      <section class="sec"><header><h2>오늘 기록</h2><span class="meta">${dateLabel(T())}</span></header>
+        <form class="kcard form" data-form="health"><div class="three">${field('he-s', '수면(시간)', h.sleep || '', { type: 'number', name: 'sleep', num: true, ph: '7' })}${field('he-m', '운동(분)', h.exMin || '', { type: 'number', name: 'exMin', num: true, ph: '30' })}${field('he-t', '운동 종류', h.exType || '', { name: 'exType', ph: '러닝' })}</div>
+          <button class="btn btn--primary">저장</button></form></section>
+      <section class="sec"><header><h2>운동 · 최근 14일</h2><span class="meta">${exDays}일 운동</span></header>
+        <div class="vbars" style="--n:14">${last.map(k => { const v = (hl[k] || {}).exMin || 0; return `<div><b>${v || ''}</b><span class="col"><i data-z="${!v}" style="height:${Math.max(2, v / maxEx * 100)}%;background:${v ? 'var(--cat-health)' : ''}"></i></span><span class="l">${D.parseD(k).getDate()}</span></div>`; }).join('')}</div></section>
+      <section class="sec"><header><h2>수면 · 최근 14일</h2><span class="meta">평균 ${sl.length ? (sl.reduce((a, b) => a + b, 0) / sl.length).toFixed(1) : '–'}시간</span></header>
+        <div class="vbars" style="--n:14">${last.map(k => { const v = (hl[k] || {}).sleep || 0; return `<div><b>${v || ''}</b><span class="col"><i data-z="${!v}" style="height:${Math.max(2, v / 10 * 100)}%;background:${v ? 'var(--cat-rest)' : ''}"></i></span><span class="l">${D.parseD(k).getDate()}</span></div>`; }).join('')}</div></section>
+      </div><aside class="aside"><p class="note">운동 분을 저장하면 '운동' 습관이 함께 체크돼요. 숫자는 흐름을 보려는 것이지 평가하려는 것이 아니에요.</p></aside></div>`;
+  }
+  function lifeFamily() {
+    const list = st().life.family.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const kinds = ['대화', '데이트', '가족', '섬김', '기념일'];
+    return `<section class="sec"><header><h2>가정 · 배우자와의 시간</h2><span class="meta">이번 달 ${list.filter(f => f.date.slice(0, 7) === T().slice(0, 7)).length}번</span></header>
+      <form class="stack-sm" data-form="family"><div class="row" id="fam-kind">${kinds.map((k, i) => `<button type="button" class="tagbtn" data-k="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
+        <div class="memo-in"><input class="inp" name="t" placeholder="함께한 시간, 나눈 이야기" aria-label="가정 기록" autocomplete="off"><button class="btn btn--tint" style="height:48px">기록</button></div></form>
+      ${list.length ? `<div>${list.map(f => `<div class="memo"><time>${shortDate(f.date)}</time><span><span class="badge" data-pt="5" style="margin-right:6px">${esc(f.kind)}</span>${esc(f.text)}</span><button class="x" data-act="fam-del" data-id="${f.id}" aria-label="지우기">${ICON.close.replace('ico24', 'ico24" style="width:16px;height:16px')}</button></div>`).join('')}</div>` : emptyBox('함께한 시간을 남겨 보세요', '배우자와의 대화 · 데이트 · 가족 행사를 짧게 기록해요.')}
+    </section>`;
+  }
+  Object.assign(acts, {
+    'life-tab': el => { ui.lifeTab = el.dataset.v; render(); },
+    'habit-new': () => habitSheet(null), 'habit-edit': el => habitSheet(el.dataset.id),
+    'fam-del': el => { const s0 = snapshot(); commit(s => { s.life.family = s.life.family.filter(x => x.id !== el.dataset.id); }); toast('지웠어요', () => restore(s0)); }
+  });
+  document.addEventListener('click', e => { const b = e.target.closest('#fam-kind button'); if (b) $$('#fam-kind button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  forms.family = f => { const t = f.t.value.trim(); if (!t) return; const k = $('#fam-kind [aria-pressed=true]').dataset.k; commit(s => s.life.family.push({ id: D.uid('f'), date: T(), kind: k, text: t })); };
+  forms.health = f => { const o = { sleep: +f.sleep.value || null, exMin: +f.exMin.value || 0, exType: f.exType.value.trim() }; commit(s => { s.life.health[T()] = o; if (o.exMin) markHabit('운동'); }); toast('오늘 건강 기록을 저장했어요'); };
+
+  /* =====================================================================
+     Report · 주간 · 월간 · 연간
+     ===================================================================== */
+  function range(mode, anchor) {
+    if (mode === 'week') { const a = D.weekStart(anchor); return [a, D.addDays(a, 6)]; }
+    const d = D.parseD(anchor);
+    if (mode === 'month') { const a = new Date(d.getFullYear(), d.getMonth(), 1), b = new Date(d.getFullYear(), d.getMonth() + 1, 0); return [D.dkey(a), D.dkey(b)]; }
+    return [d.getFullYear() + '-01-01', d.getFullYear() + '-12-31'];
+  }
+  function shift(mode, anchor, n) { if (mode === 'week') return D.addDays(anchor, 7 * n); const d = D.parseD(anchor); if (mode === 'month') return D.dkey(new Date(d.getFullYear(), d.getMonth() + n, 1)); return D.dkey(new Date(d.getFullYear() + n, 0, 1)); }
+  views.report = function () {
+    const mode = ui.reportMode, anchor = ui.reportAnchor;
+    const [a, b0] = range(mode, anchor), b = b0 > T() ? T() : b0;
+    const [pa, pb] = range(mode, shift(mode, anchor, -1));
+    const r = D.rangeStats(a, b), p = D.rangeStats(pa, pb > T() ? T() : pb);
+    const label = mode === 'week' ? `${shortDate(a)} – ${shortDate(b0)}` : mode === 'month' ? `${D.parseD(a).getFullYear()}년 ${D.parseD(a).getMonth() + 1}월` : `${D.parseD(a).getFullYear()}년`;
+    const diff = (x, y, unit = '') => x == null || y == null ? '' : `<em>지난 기간 ${x - y >= 0 ? '+' : ''}${(Math.round((x - y) * 10) / 10).toLocaleString('ko-KR')}${unit}</em>`;
+    const sleepAvg = arr => arr.length ? Math.round(arr.reduce((x, y) => x + y, 0) / arr.length * 10) / 10 : null;
+    // 막대: 주간 = 날짜별, 월간 = 날짜별, 연간 = 월별
+    let bars;
+    if (mode === 'year') bars = [...Array(12)].map((_, m) => { const ds = r.days.filter(d => +d.date.slice(5, 7) === m + 1); const pl = ds.reduce((x, d) => x + d.planned, 0), dn = ds.reduce((x, d) => x + d.done, 0); return { l: (m + 1) + '월', v: pl ? Math.round(dn / pl * 100) : null }; });
+    else bars = r.days.map(d => ({ l: mode === 'week' ? D.WEEKDAYS[D.parseD(d.date).getDay()] : String(D.parseD(d.date).getDate()), v: d.rate }));
+    const hs = st().habits.filter(h => h.active), nDays = r.days.length;
+    const wk = mode === 'week' ? (st().weeks[D.addDays(a, 7)] || st().weeks[D.weekStart(D.addDays(a, 7))] || { nextGoals: [] }) : null;
+    const mk = a.slice(0, 7);
+    const projs = st().projects.filter(p => p.status !== 'done');
+    const summary = ruleSummary(r, p, mode);
+    return `<div class="page"><div class="phead"><div><h1>Report</h1><p>기록에서 자동으로 만들어진 리포트</p></div>${seg('rep-mode', mode, [['week', '주간'], ['month', '월간'], ['year', '연간']])}</div>
+      <div class="row between"><button class="ibtn" data-act="rep-shift" data-n="-1" aria-label="이전">${ICON.left}</button><b style="font-size:17px">${label}</b><button class="ibtn" data-act="rep-shift" data-n="1" ${b0 >= T() ? 'disabled' : ''} aria-label="다음">${ICON.right}</button></div>
+      <div class="kpis k4">
+        <div class="kpi"><span>계획 실행률</span><b class="num">${r.rate == null ? '–' : r.rate}<small>%</small></b>${diff(r.rate, p.rate, '%p')}</div>
+        <div class="kpi"><span>실행 시간</span><b class="num">${fmtH(r.done)}<small>시간</small></b><em>계획 ${fmtH(r.planned)}시간</em></div>
+        <div class="kpi"><span>완료한 일</span><b class="num">${r.tasks}<small>건</small></b>${diff(r.tasks, p.tasks, '건')}</div>
+        <div class="kpi"><span>집중 시간</span><b class="num">${fmtH(r.focus)}<small>시간</small></b>${diff(Math.round(r.focus / 6) / 10, Math.round(p.focus / 6) / 10, '시간')}</div>
+        <div class="kpi"><span>성경 통독</span><b class="num">${r.chapters}<small>장</small></b><em>묵상 ${r.devotions}번</em></div>
+        <div class="kpi"><span>독서</span><b class="num">${fmtH(r.readMin)}<small>시간</small></b><em>${r.readPages}쪽</em></div>
+        <div class="kpi"><span>운동</span><b class="num">${r.exCount}<small>회</small></b><em>${fmtDur(r.exMin)}</em></div>
+        <div class="kpi"><span>평균 수면</span><b class="num">${sleepAvg(r.sleep) ?? '–'}<small>시간</small></b>${diff(sleepAvg(r.sleep), sleepAvg(p.sleep), '시간')}</div>
+      </div>
+      <div class="mcard"><div class="row between"><h3>이 기간 한눈에</h3><span class="demo-tag">규칙 기반 요약</span></div>${summary.map(t => `<p style="font-size:15px;color:var(--color-text-2);line-height:1.6">${t}</p>`).join('')}<p class="muted">AI 분석이 아니라 기록된 숫자로 만든 문장이에요. AI 회고 분석은 Phase 3에서 연결해요.</p></div>
+      <div class="grid2">
+        <section class="sec kcard"><header><h2>영역별 시간 · 계획 대비 실제</h2></header><div class="legend"><span><i class="p"></i>계획</span><span><i class="a"></i>실제</span></div><div class="hbars">${catBars(r.cat, r.planned)}</div></section>
+        <section class="sec kcard"><header><h2>${mode === 'year' ? '월별' : '날짜별'} 실행률</h2><span class="meta">%</span></header>
+          <div class="vbars" style="--n:${bars.length};${bars.length > 14 ? 'gap:2px' : ''}">${bars.map(x => `<div><b>${bars.length <= 14 && x.v != null ? x.v : ''}</b><span class="col"><i data-z="${x.v == null}" style="height:${Math.max(2, x.v || 0)}%"></i></span><span class="l">${bars.length > 14 && +x.l % 5 !== 1 && mode !== 'year' ? '' : x.l}</span></div>`).join('')}</div></section>
+      </div>
+      <div class="grid2">
+        <section class="sec kcard"><header><h2>마음 상태의 흐름</h2></header>${r.moods.length ? `<div class="moods">${r.moods.slice(-21).map(m => `<span class="badge" title="${m.date}">${shortDate(m.date)} ${esc(m.mood)}</span>`).join('')}</div><p class="muted">${moodTop(r.moods)}</p>` : '<p class="muted">마음 기록이 없어요.</p>'}</section>
+        <section class="sec kcard"><header><h2>습관 실천</h2><span class="meta">${nDays}일 중</span></header>${hs.length ? hs.map(h => `<div class="bar cat" data-cat="${h.cat}" style="--v:${(r.habits[h.id] || 0) / nDays * 100}%"><div><span>${esc(h.name)}</span><b>${r.habits[h.id] || 0}일</b></div><i></i></div>`).join('') : '<p class="muted">습관이 없어요.</p>'}</section>
+      </div>
+      <div class="grid2">
+        <section class="sec kcard"><header><h2>프로젝트 진척도</h2></header>${projs.map(p => `<div class="bar" style="--v:${D.projectProgress(p)}%"><div><span>${esc(p.title)}</span><b>${D.projectProgress(p)}%</b></div><i></i></div>`).join('') || '<p class="muted">진행 중인 프로젝트가 없어요.</p>'}
+          ${r.milestones.length ? `<div class="stack-sm" style="margin-top:8px"><span class="lbl">달성한 마일스톤</span>${r.milestones.map(m => `<p class="muted"><span class="num">${shortDate(m.date)}</span> ${esc(m.m)} · ${esc(m.p)}</p>`).join('')}</div>` : ''}</section>
+        <section class="sec kcard"><header><h2>주요 성과 · 깨달음</h2></header>${highlights(a, b)}</section>
+      </div>
+      ${mode === 'week' ? `<section class="sec kcard"><header><h2>다음 주의 핵심 목표</h2><span class="meta">${shortDate(D.addDays(a, 7))} 주</span></header>
+        <div class="goals">${[0, 1, 2].map(i => `<div class="goal"><span class="n" style="justify-self:center">${i + 1}</span><input data-bind="nextgoal" data-w="${D.addDays(a, 7)}" data-i="${i}" value="${esc((wk.nextGoals || [])[i] || '')}" placeholder="다음 주에 꼭 이룰 것" aria-label="다음 주 목표 ${i + 1}"></div>`).join('')}</div></section>` : ''}
+      ${mode === 'month' ? `<section class="mcard"><h3>월별 회고 카드 · ${D.parseD(a).getMonth() + 1}월</h3>
+        <p class="muted">실행률 ${r.rate ?? '–'}% · 통독 ${r.chapters}장 · 독서 ${fmtH(r.readMin)}시간 · 운동 ${r.exCount}회 · 회고 ${r.journals}번 · 감사 ${r.thanks}개</p>
+        <textarea class="inp" data-bind="monthnote" data-m="${mk}" rows="4" placeholder="이번 달을 한 문단으로 돌아보면" aria-label="월간 회고">${esc((st().months[mk] || {}).note || '')}</textarea></section>` : ''}
+    </div>`;
+  };
+  function moodTop(ms) { const c = {}; ms.forEach(m => c[m.mood] = (c[m.mood] || 0) + 1); const top = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 2); return '가장 많았던 마음 · ' + top.map(([m, n]) => `${m} ${n}번`).join(', '); }
+  function highlights(a, b) {
+    const s = st(), out = [];
+    for (let k = a; k <= b; k = D.addDays(k, 1)) { const j = s.days[k] && s.days[k].journal; if (j && (j.valuable || j.work)) out.push(`<p class="muted"><span class="num">${shortDate(k)}</span> ${esc(j.work || j.valuable)}</p>`); }
+    s.growth.insights.filter(i => i.date >= a && i.date <= b).forEach(i => out.push(`<p class="muted"><span class="badge" data-pt="3">통찰</span> ${esc(i.text)}</p>`));
+    return out.slice(0, 8).join('') || '<p class="muted">회고에 적은 성과와 통찰이 여기에 모여요.</p>';
+  }
+  function ruleSummary(r, p, mode) {
+    const out = [], unit = { week: '지난주', month: '지난달', year: '지난해' }[mode];
+    const top = Object.entries(r.cat).sort((a, b) => b[1].actual - a[1].actual)[0];
+    if (top) out.push(`가장 많은 시간을 쓴 영역은 <b>${D.CAT[top[0]].label}</b>(${fmtH(top[1].actual)}시간)이에요.`);
+    if (r.rate != null && p.rate != null) out.push(r.rate >= p.rate ? `계획 실행률이 ${unit}보다 ${r.rate - p.rate}%p 올랐어요. 좋은 흐름이에요.` : `실행률이 ${unit}보다 ${p.rate - r.rate}%p 낮아요. 계획을 조금 가볍게 잡아 보는 것도 방법이에요.`);
+    const fam = r.cat.family ? r.cat.family.actual : 0, rest = r.cat.rest ? r.cat.rest.actual : 0;
+    if (fam) out.push(`가정에 ${fmtH(fam)}시간, 쉼에 ${fmtH(rest)}시간을 썼어요.`);
+    if (r.chapters) out.push(`성경을 ${r.chapters}장 읽었어요.`);
+    const under = Object.entries(r.cat).filter(([, v]) => v.planned > 60 && v.actual / v.planned < 0.5).map(([c]) => D.CAT[c].label);
+    if (under.length) out.push(`${under.join(' · ')}은(는) 계획의 절반이 안 됐어요. 시간을 다시 배치해 볼까요?`);
+    return out.length ? out : ['아직 기록이 많지 않아요. 며칠만 쌓이면 흐름이 보여요.'];
+  }
+  Object.assign(acts, {
+    'rep-mode': el => { ui.reportMode = el.dataset.v; ui.reportAnchor = T(); render(); },
+    'rep-shift': el => { const n = shift(ui.reportMode, ui.reportAnchor, +el.dataset.n); ui.reportAnchor = n > T() ? T() : n; render(); }
+  });
+  binds.nextgoal = el => quiet(s => { const w = s.weeks[el.dataset.w] = s.weeks[el.dataset.w] || { nextGoals: [], note: '' }; w.nextGoals[+el.dataset.i] = el.value; });
+  binds.monthnote = el => quiet(s => { (s.months[el.dataset.m] = s.months[el.dataset.m] || {}).note = el.value; });
+
+  /* =====================================================================
+     Settings (#prefs)
+     ===================================================================== */
+  views.prefs = function () {
+    const s = st(), set = s.settings;
+    return `<div class="page"><div class="phead"><div><h1>Settings</h1><p>개인 설정 · 시간표 프리셋 · 데이터</p></div></div>
+      <div class="grid2" style="align-items:start">
+        <section class="sec kcard"><header><h2>기본</h2></header>
+          <form class="form" data-form="prefs">
+            ${field('pf-name', '부르는 이름', set.name, { name: 'name', ph: '이름' })}
+            <div class="fld"><span class="lbl">화면 모드</span>${seg('theme', set.theme, [['system', '기기 따라'], ['light', '라이트'], ['dark', '다크']])}</div>
+            <div class="two">${field('pf-ds', '하루 시작', set.dayStart, { type: 'time', name: 'dayStart' })}${field('pf-de', '하루 마감', set.dayEnd, { type: 'time', name: 'dayEnd' })}</div>
+            <div class="fld"><span class="lbl">시간표 끌기 단위</span>${seg('snap', set.snap, [[5, '5분'], [10, '10분'], [15, '15분'], [30, '30분']])}</div>
+            ${field('pf-bv', '성경 번역본 표기', set.bibleVersion, { name: 'bibleVersion' })}
+            <button class="btn btn--primary">저장</button>
+          </form></section>
+        <section class="sec kcard"><header><h2>요일별 기본 프리셋</h2></header>
+          <div class="row"><button class="sw" role="switch" aria-checked="${set.autoApplyPreset}" data-act="auto-preset" aria-label="새 날에 자동 적용"></button><span style="font-size:14px">새 날을 열면 요일 프리셋을 자동으로 채우기</span></div>
+          ${[1, 2, 3, 4, 5, 6, 0].map(w => `<div class="row" style="flex-wrap:nowrap"><span class="lbl" style="width:44px">${D.WEEKDAYS[w]}요일</span><select class="inp" data-act-change="wd-preset" data-w="${w}" aria-label="${D.WEEKDAYS[w]}요일 프리셋"><option value="">비워 두기</option>${s.presets.map(p => `<option value="${p.id}" ${set.weekdayPreset[w] === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`).join('')}
+        </section>
+      </div>
+      <section class="sec"><header><h2>시간표 프리셋</h2><button class="btn btn--primary btn--sm" data-act="preset-new">새 프리셋</button></header>
+        <div class="pgrid">${s.presets.map(p => { const tot = p.blocks.reduce((a, b) => a + D.toMin(b.end) - D.toMin(b.start), 0); const cats = {}; p.blocks.forEach(b => cats[b.cat] = (cats[b.cat] || 0) + D.toMin(b.end) - D.toMin(b.start));
+          return `<button class="pcard" data-act="preset-edit" data-id="${p.id}"><div class="row between"><h3>${esc(p.name)}</h3>${p.builtin ? '<span class="badge">기본</span>' : '<span class="badge info">내 프리셋</span>'}</div>
+            <p>${p.blocks.length}개 일정 · ${fmtH(tot)}시간 · ${esc(p.blocks[0] ? p.blocks[0].start : '')}–${esc(p.blocks.length ? p.blocks[p.blocks.length - 1].end : '')}</p>
+            <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i class="cat" data-cat="${c}" style="flex:${v};background:var(--c)"></i>`).join('')}</div></button>`; }).join('')}</div></section>
+      <section class="sec"><header><h2>반복 일정</h2></header>${s.recurring.length ? `<div>${s.recurring.map(r => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(r.title)}</b><p class="num">${r.start}–${r.end} · ${repText(r)}${r.until ? ' · ' + esc(r.until) + '까지' : ''}</p></div><button class="btn btn--danger btn--sm" data-act="rec-del" data-id="${r.id}">삭제</button></div>`).join('')}</div>` : '<p class="muted">일정을 만들 때 반복을 고르면 여기에 모여요.</p>'}</section>
+      <div class="grid2" style="align-items:start">
+        <section class="sec kcard"><header><h2>동기화 · 백업</h2><span class="sync" id="sync2" data-s="local"></span></header>
+          ${accountHTML()}
+          <div class="row"><button class="btn btn--primary btn--sm" data-act="export">JSON 백업 받기</button><button class="btn btn--line btn--sm" data-act="export-copy">백업 복사</button><label class="btn btn--line btn--sm" for="imp">파일에서 복원</label><input type="file" id="imp" accept="application/json,.json" class="sr-only" data-act-change="import-file"></div>
+          <details class="more"><summary>붙여 넣어 복원하기</summary><div class="stack-sm"><textarea class="inp code" id="imp-text" placeholder="백업 JSON 을 붙여 넣으세요" aria-label="백업 JSON"></textarea><button class="btn btn--line btn--sm" data-act="import-text">이 내용으로 복원</button></div></details>
+          <div class="row" style="margin-top:8px"><button class="btn btn--line btn--sm" data-act="data-sample">예시 데이터 다시 넣기</button><button class="btn btn--danger btn--sm" data-act="data-clear">모두 지우고 새로 시작</button></div>
+          <p class="muted num">스키마 v${D.SCHEMA} · 날짜 기록 ${Object.keys(s.days).length}일 · 약 ${Math.round(JSON.stringify(s).length / 1024)}KB</p></section>
+        <section class="sec kcard"><header><h2>연동</h2><span class="badge">Phase 3</span></header>
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>Google Calendar</b><p>일정마다 연동용 자리(ext)를 이미 두었어요. 연결 기능은 다음 단계에서 붙여요.</p></div><button class="btn btn--line btn--sm" data-act="gcal">연결</button></div>
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>AI 일정 제안 · 회고 분석</b><p>지금은 규칙 기반으로 동작하고, 화면에 '규칙 기반'으로 표시해요.</p></div><span class="badge">준비 중</span></div>
+        </section>
+      </div></div>`;
+  };
+  const GICON = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  function accountHTML() {
+    if (window.claude && typeof window.claude.use === 'function') return '<p class="muted">Claude 안에서 열면 기록이 이 기기와 내 Claude 계정 저장소에 함께 저장돼요. 홈 화면 앱에서는 Google 로그인으로 폰 · PC가 실시간 동기화돼요.</p>';
+    if (!window.DBDFire) return `<div class="acct"><div class="who"><b>동기화 준비 중</b><p>${navigator.onLine === false ? '인터넷에 연결되면 로그인할 수 있어요. 기록은 이 기기에 저장되고 있어요.' : '잠시만요, 동기화 모듈을 불러오고 있어요.'}</p></div></div>`;
+    if (!S.user) return `<div class="acct"><div class="who"><b>Google로 로그인하고 동기화</b><p>폰과 PC에서 같은 계정으로 로그인하면, 한쪽에서 고친 내용이 몇 초 안에 다른 쪽에도 보여요.</p></div><button class="btn btn--primary btn--sm gbtn" data-act="signin">${GICON}Google로 로그인</button></div>`;
+    return `<div class="acct"><div class="who"><b>${esc(S.user.email || S.user.name)}</b><p>실시간 동기화 켜짐 · 인터넷이 끊겨도 이 기기에 먼저 저장해요</p></div><button class="btn btn--line btn--sm" data-act="signout">로그아웃</button></div>`;
+  }
+  function freshState() {
+    const e = D.emptyState(); e.settings.name = st().settings.name;
+    e.habits = [['성경 통독', 'faith'], ['기도 10분', 'faith'], ['운동 30분', 'health'], ['독서 30분', 'growth']].map(([n, c]) => ({ id: D.uid('h'), name: n, cat: c, active: true, createdAt: T() }));
+    return e;
+  }
+  const repText = r => r.rule.freq === 'daily' ? '매일' : r.rule.freq === 'weekdays' ? '평일' : r.rule.freq === 'weekend' ? '주말' : '매주 ' + (r.rule.days || []).map(d => D.WEEKDAYS[d]).join('·');
+  function presetSheet(id) {
+    const p = id ? st().presets.find(x => x.id === id) : { name: '', blocks: [{ start: '09:00', end: '10:00', title: '', cat: 'work', pri: 2, fixed: false }] };
+    const blocks = D.clone(p.blocks);
+    const rowHTML = (b, i) => `<div class="kcard tight stack-sm" data-row="${i}"><div class="row" style="flex-wrap:nowrap"><input class="inp" data-f="title" value="${esc(b.title)}" placeholder="일정 이름" aria-label="일정 이름"><button type="button" class="ibtn" data-del="${i}" aria-label="이 줄 지우기">${ICON.close}</button></div>
+      <div class="three"><input class="inp num" type="time" data-f="start" value="${b.start}" aria-label="시작"><input class="inp num" type="time" data-f="end" value="${b.end}" aria-label="종료"><select class="inp" data-f="cat" aria-label="카테고리">${D.CATS.map(c => `<option value="${c.id}" ${b.cat === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+      <div class="row"><label class="row" style="font-size:13px;color:var(--color-text-4);gap:6px"><input type="checkbox" data-f="fixed" ${b.fixed ? 'checked' : ''} style="width:20px;height:20px">고정</label><label class="row" style="font-size:13px;color:var(--color-text-4);gap:6px"><input type="checkbox" data-f="pri" ${b.pri === 1 ? 'checked' : ''} style="width:20px;height:20px">중요</label></div></div>`;
+    const el = openSheet(`${sheetHead(id ? '프리셋 편집' : '새 프리셋', p.builtin ? '기본 프리셋도 고칠 수 있어요' : '')}
+      <form class="form" id="psf">${field('ps-n', '프리셋 이름', p.name, { name: 'name', req: true })}
+        <div class="stack-sm" id="ps-rows">${blocks.map(rowHTML).join('')}</div>
+        <button type="button" class="btn btn--line btn--sm" id="ps-add">${ICON.plus.replace('ico24', 'ico24" style="width:18px;height:18px')}일정 줄 추가</button>
+        <div class="sh-foot">${id ? `<button type="button" class="btn btn--danger" id="ps-del">삭제</button><button type="button" class="btn btn--line" id="ps-dup">복제</button>` : ''}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">저장</button></div></form>`);
+    const rows = $('#ps-rows', el);
+    const read = () => $$('[data-row]', rows).map(r => ({ title: $('[data-f=title]', r).value.trim(), start: $('[data-f=start]', r).value, end: $('[data-f=end]', r).value, cat: $('[data-f=cat]', r).value, fixed: $('[data-f=fixed]', r).checked, pri: $('[data-f=pri]', r).checked ? 1 : 2 }));
+    $('#ps-add', el).addEventListener('click', () => { const cur = read(); const last = cur[cur.length - 1]; const s0 = last ? last.end : '09:00'; cur.push({ title: '', start: s0, end: D.fromMin(Math.min(1440, D.toMin(s0) + 30)), cat: 'work', pri: 2, fixed: false }); rows.innerHTML = cur.map(rowHTML).join(''); $$('[data-f=title]', rows).pop().focus(); });
+    rows.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (!d) return; const cur = read(); cur.splice(+d.dataset.del, 1); rows.innerHTML = cur.map(rowHTML).join(''); });
+    $('#psf', el).addEventListener('submit', e => {
+      e.preventDefault();
+      const bl = read().filter(b => b.title && b.start && b.end && D.toMin(b.end) > D.toMin(b.start)).sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
+      const name = $('#ps-n', el).value.trim();
+      closeSheet();
+      commit(s => { if (id) { p.name = name; p.blocks = bl; } else s.presets.push({ id: D.uid('ps'), name, builtin: false, blocks: bl }); });
+      toast('프리셋을 저장했어요');
+    });
+    if (id) {
+      $('#ps-dup', el).addEventListener('click', () => { closeSheet(); commit(s => s.presets.push({ id: D.uid('ps'), name: p.name + ' 복사본', builtin: false, blocks: D.clone(p.blocks) })); });
+      $('#ps-del', el).addEventListener('click', () => { const s0 = snapshot(); closeSheet(); commit(s => { s.presets = s.presets.filter(x => x.id !== id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(s0)); });
+    }
+  }
+  function markBackup(quietly) { commit(s => { s.meta.lastBackupAt = Date.now(); s.meta.backupSnooze = 0; }); if (!quietly) toast('백업 파일을 받았어요. 다음 알림은 일주일 뒤에요.'); }
+  function backupJSON() { return JSON.stringify(Object.assign({}, st(), { timer: null, exportedAt: new Date().toString(), app: 'DAY BY DAY' }), null, 1); }
+  function doImport(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { toast('JSON 형식이 아니에요'); return; }
+    if (!data || !data.meta || !data.days || !data.settings) { toast('DAY BY DAY 백업 파일이 아니에요'); return; }
+    confirmBox('백업으로 복원', `지금 데이터를 백업 내용(${Object.keys(data.days).length}일 기록)으로 바꿔요.`, '복원하기', () => { const s0 = snapshot(); delete data.exportedAt; delete data.app; data.meta.sample = false; S.replace(data); toast('복원했어요', () => restore(s0), 8000); });
+  }
+  Object.assign(acts, {
+    theme: el => commit(s => { s.settings.theme = el.dataset.v; }),
+    snap: el => commit(s => { s.settings.snap = +el.dataset.v; }),
+    'auto-preset': el => commit(s => { s.settings.autoApplyPreset = !s.settings.autoApplyPreset; }),
+    'preset-new': () => presetSheet(null), 'preset-edit': el => presetSheet(el.dataset.id),
+    'rec-del': el => { const s0 = snapshot(); commit(s => { const r = s.recurring.find(x => x.id === el.dataset.id); s.recurring = s.recurring.filter(x => x.id !== el.dataset.id); for (const k in s.days) if (k > T()) s.days[k].events = s.days[k].events.filter(e => !(e.src && e.src.ref === r.id && !e.done)); }); toast('반복 일정을 지웠어요', () => restore(s0)); },
+    export: async () => {
+      const name = 'daybyday-backup-' + T() + '.json', data = backupJSON();
+      try { const dl = window.claude && await window.claude.use('downloads'); if (dl) { await dl.save({ filename: name, data }); markBackup(); return; } } catch (e) { if (e && e.code) { toast('저장이 취소됐어요. 백업 복사를 써도 돼요.'); return; } }
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; document.body.append(a); a.click(); markBackup(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+      catch (e) { toast('이 화면에서는 파일로 받을 수 없어요. 백업 복사를 써 주세요.'); }
+    },
+    'export-copy': async () => { try { await navigator.clipboard.writeText(backupJSON()); markBackup(true); toast('백업 JSON 을 복사했어요. 메모 앱 등에 붙여 두세요.'); } catch (e) { const t = $('#imp-text'); if (t) { t.closest('details').open = true; t.value = backupJSON(); t.select(); } toast('복사가 막혀 있어 아래 칸에 내용을 펼쳐 두었어요'); } },
+    'import-text': () => doImport($('#imp-text').value),
+    'data-sample': () => confirmBox('예시 데이터 넣기', '지금 기록을 지우고 예시 데이터로 바꿔요. 먼저 백업을 받아 두면 안전해요.', '예시로 바꾸기', () => { const s0 = snapshot(); S.replace(D.sampleState()); toast('예시 데이터를 넣었어요', () => restore(s0), 8000); }, true),
+    'data-clear': () => confirmBox('모두 지우고 새로 시작', '모든 일정 · 기록 · 통독 진도가 지워져요. 프리셋 7종은 남아요. 먼저 백업을 받아 두세요.', '모두 지우기', () => { const s0 = snapshot(); S.replace(freshState()); toast('새로 시작해요. 오늘부터 한 칸씩.', () => restore(s0), 8000); }, true),
+    'backup-later': () => commit(s => { s.meta.backupSnooze = Date.now() + 7 * 864e5; }),
+    'sync-chip': () => { if (S.status === 'signin') acts.signin(); else go('prefs'); },
+    signin: async () => {
+      if (!window.DBDFire) { toast('동기화 모듈을 아직 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
+      try { await window.DBDFire.signIn(); }
+      catch (e) {
+        const c = e && e.code || '';
+        if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+        toast(c === 'auth/popup-blocked' ? '팝업이 막혔어요. 브라우저에서 팝업을 허용해 주세요.' : c === 'auth/unauthorized-domain' ? '이 주소가 Firebase 승인 도메인에 아직 없어요.' : c === 'auth/network-request-failed' ? '인터넷 연결을 확인해 주세요.' : '로그인하지 못했어요 (' + (c || '알 수 없는 오류') + ')', null, 6000);
+      }
+    },
+    signout: () => confirmBox('로그아웃', '이 기기의 기록은 그대로 남고 동기화만 멈춰요. 다시 로그인하면 이어서 동기화돼요.', '로그아웃', () => window.DBDFire && window.DBDFire.signOut()),
+    gcal: () => toast('Google Calendar 연결은 Phase 3에서 붙여요. 데이터 구조는 준비돼 있어요.')
+  });
+  changes['wd-preset'] = el => commit(s => { s.settings.weekdayPreset[el.dataset.w] = el.value || null; });
+  changes['import-file'] = el => { const f = el.files && el.files[0]; if (!f) return; f.text().then(doImport); el.value = ''; };
+  forms.prefs = f => { commit(s => Object.assign(s.settings, { name: f.name.value.trim(), dayStart: f.dayStart.value || '06:00', dayEnd: f.dayEnd.value || '23:30', bibleVersion: f.bibleVersion.value.trim() || '개역개정' })); toast('설정을 저장했어요'); };
+
+  /* =====================================================================
+     시작 · 이벤트 연결 · 주소(#) 이동
+     ===================================================================== */
+  S.load();
+  S.on(() => render());
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    const fn = acts[el.dataset.act];
+    if (fn) { if (el.tagName === 'A' && el.dataset.act !== 'close-sheet') e.preventDefault(); fn(el, e); }
+  });
+  document.addEventListener('change', e => { const el = e.target.closest('[data-act-change]'); if (el && changes[el.dataset.actChange]) changes[el.dataset.actChange](el, e); });
+  document.addEventListener('input', e => { const el = e.target.closest('[data-bind]'); if (el && binds[el.dataset.bind]) binds[el.dataset.bind](el, e); });
+  document.addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f && forms[f.dataset.form]) { e.preventDefault(); forms[f.dataset.form](f, e); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.app-sheet')) closeSheet(); if (e.key === 'Enter' && e.target.matches('[data-bind=goal]')) e.target.blur(); });
+  document.addEventListener('focusout', e => { if (e.target.matches('[data-bind=goal]') && ui.view === 'today') setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input,textarea')) render(); }, 120); });
+  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h === 'more') return; if (A.views[h]) { if (h !== 'projects') ui.projectId = null; A.go(h); } else A.go('today'); };
+  window.addEventListener('hashchange', () => { A.closeSheet(true); fromHash(); });
+  new MutationObserver(() => A.applyMode()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (A.mq && A.mq.addEventListener) A.mq.addEventListener('change', () => A.applyMode());
+  // 1초: 시계 · 타이머 / 1분: 지금 일정 갱신 (입력 중이거나 시트가 열려 있으면 미룸)
+  let lastMin = D.nowMin(), lastDay = D.today();
+  setInterval(() => {
+    A.tickClock(); A.tickTimer();
+    const m = D.nowMin();
+    if (m !== lastMin) { lastMin = m; const busy = document.querySelector('.app-sheet') || (document.activeElement && document.activeElement.matches('input,textarea,select')) || document.querySelector('.blk[data-drag=true]');
+      if (!busy && (ui.view === 'today' || ui.view === 'planner')) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; } render(); } }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; } render(); } });
+  fromHash();
+  startSync();
+
+  /* ---------- 동기화 시작: Claude 안이면 Claude 저장소, 아니면 Firebase(Google 로그인) ---------- */
+  function startSync() {
+    // 입력 중 · 시트 열림 · 끌기 중에는 다른 기기의 변경 반영을 잠시 미룹니다
+    S.holdFn = () => !!(document.querySelector('.app-sheet') || document.querySelector('.blk[data-drag=true]') || (document.activeElement && document.activeElement.matches('input,textarea,select')));
+    setInterval(() => S.flushPending(), 1500);
+    window.addEventListener('online', () => S.push());
+    window.addEventListener('offline', () => { if (S.adapter) S.setStatus('offline'); });
+    if (window.claude && typeof window.claude.use === 'function') { claudeSync(); return; }
+    S.setStatus('local');
+    const boot = () => {
+      if (boot.done || !window.DBDFire) return; boot.done = true;
+      window.DBDFire.onUser(u => {
+        S.user = u;
+        if (u) S.connect(window.DBDFire.adapter(u.uid), firstCloud);
+        else { S.disconnect(); S.setStatus('signin'); }
+        if (ui.view === 'prefs' && !document.querySelector('.app-sheet')) render();
+      });
+    };
+    window.addEventListener('dbdfire', boot); boot();
+  }
+  // 클라우드가 비어 있고 지금 기기엔 예시 데이터만 있을 때: 어떻게 시작할지 묻기
+  function firstCloud(go) {
+    openSheet(`${sheetHead('동기화를 시작해요', '클라우드에 아직 기록이 없어요')}<p style="font-size:15px;color:var(--color-text-3);line-height:1.6">지금 이 기기에는 예시 데이터가 들어 있어요. 실제 기록을 쌓으려면 빈 상태로 시작하는 걸 권해요.</p>
+      <div class="sh-foot"><button class="btn btn--line" id="fc-keep">예시 데이터 올리기</button><button class="btn btn--primary" id="fc-new" style="flex:1">빈 상태로 시작</button></div>`, el => {
+      $('#fc-new', el).addEventListener('click', () => { closeSheet(); S.state = D.migrate(freshState()); S.writeLocal(); go(); render(); toast('새로 시작해요. 오늘부터 한 칸씩.'); });
+      $('#fc-keep', el).addEventListener('click', () => { closeSheet(); go(); });
+    });
+  }
+  async function claudeSync() {
+    try {
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      const col = db.collection('data/users/' + id);
+      S.connect({
+        kind: 'claude', uid: id,
+        watch(onDocs, onErr) {
+          let stop = false;
+          const pull = async () => { try { const snap = await col.get(); const o = {}; snap.docs.forEach(d => { if (d.exists) o[d.id] = d.data(); }); if (!stop) onDocs(o); } catch (e) { onErr(e); } };
+          const vis = () => { if (!document.hidden) pull(); };
+          pull(); document.addEventListener('visibilitychange', vis);
+          return () => { stop = true; document.removeEventListener('visibilitychange', vis); };
+        },
+        set: (k, v) => col.doc(k).set(v)
+      });
+    } catch (e) { console.warn('클라우드 연결 안 됨', e); S.setStatus('local'); }
+  }
+})();

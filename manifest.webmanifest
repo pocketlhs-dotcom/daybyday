@@ -1,0 +1,22 @@
+{
+  "name": "DAY BY DAY",
+  "short_name": "DAY BY DAY",
+  "description": "하루를 주도적으로 설계하고 신앙 · 일 · 성장 · 가정을 함께 기록하는 개인 삶 관리 앱",
+  "lang": "ko",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "오늘", "url": "./#today" },
+    { "name": "일기", "url": "./#journal" },
+    { "name": "말씀", "url": "./#faith" }
+  ]
+}

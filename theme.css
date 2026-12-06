@@ -1,0 +1,202 @@
+/* =====================================================================
+   통합 키트 v1.2 · 테마 (theme.css) · 2026-12-03
+   층: L1 색 규칙(중립 · 상태 · 포인트 · 그림자) + L2 테마(브랜드 색 · 모양).
+   창고 UI 키트 v3의 ui-color.css 자리입니다. 색 값은 이 파일에만 있습니다.
+   사용: <html data-theme="t1|t2|t3|t3k|t4|t5|t6">  (한 구역에만 걸어도 됩니다)
+   새 브랜드: 이 파일은 고치지 않고 project.css 에서 "계약 토큰 13개"를 덮어씁니다.
+   문서: 통합_디자인_기준.md 3 · 5장
+   ===================================================================== */
+
+/* ---------- L1 색 규칙: 테마가 없어도 서는 기본값 (차가운 회색) ---------- */
+:root{
+  color-scheme:light;
+
+  /* 글자 회색 5단계 + 꺼짐 (1 ~ 5는 흰 바탕 4.5:1 이상) */
+  --color-text-1:#111111; --color-text-2:#2E3440; --color-text-3:#4B5563;
+  --color-text-4:#5F6673; --color-text-5:#6B7280; --color-text-off:#8A909C;
+  --color-placeholder:#8A909C;
+  /* 선 3단계: 1 입력 · 버튼 / 2 카드 · 박스 / 3 카드 안 구분선 */
+  --color-line-1:#E3E5EA; --color-line-2:#E9EBEF; --color-line-3:#F0F1F4; --color-line-hover:#CFD6E4;
+  /* 면 */
+  --color-bg:#FFFFFF; --color-surface:#F7F8FA; --color-surface-strong:#EEF1F7; --color-row-hover:#FAFBFC;
+  --color-scrim:rgba(17,21,28,.48);
+  --color-inverse:rgba(20,26,36,.92); --color-on-inverse:#FFFFFF;   /* 토스트 · 말풍선 */
+  --color-knob:#FFFFFF;                                             /* 스위치 손잡이 */
+
+  /* 상태 색 (옅은 면 + 진한 글자) · 글자는 자기 면 위에서 4.5:1 이상 */
+  --color-ok-bg:#E3F6EE;   --color-ok-text:#007A50;
+  --color-warn-bg:#FFF0DE; --color-warn-text:#A85400;
+  --color-bad-bg:#FDECEC;  --color-bad-text:#C62F2F;
+  --color-hot-bg:#FFF0EA;  --color-hot-text:#B5430A;
+
+  /* 포인트(종류) 프리셋 6개: 종류 나누기 전용. 버튼 · 선택 · 링크에는 쓰지 않음 (창고 키트 값 그대로) */
+  --pt-1:#00798E; --pt-1-soft:#E4F6FB;
+  --pt-2:#0B7F46; --pt-2-soft:#E7F7EB;
+  --pt-3:#866700; --pt-3-soft:#F9F2E1;
+  --pt-4:#A64F1D; --pt-4-soft:#FFEFE7;
+  --pt-5:#A8465B; --pt-5-soft:#FFEDF0;
+  --pt-6:#7858AB; --pt-6-soft:#F4F0FF;
+
+  /* 그림자 층: 떠 있는 것에만 */
+  --sh-card:0 4px 20px rgba(0,0,0,.06);
+  --sh-hover:0 8px 24px rgba(41,51,65,.07);
+  --sh-float:0 8px 28px rgba(0,0,0,.12);
+  --sh-up:0 -8px 28px rgba(0,0,0,.08);
+  --sh-lg:0 24px 64px rgba(0,0,0,.20);
+  --sh-seg:0 1px 2px rgba(0,0,0,.08);
+  --sh-knob:0 2px 4px rgba(0,0,0,.2);
+
+  /* 테마가 없을 때의 모양 */
+  --r-ctl:8px; --r-btn:8px; --r-chip:999px; --r-card:12px; --r-sheet:20px;
+  --btn-h:44px; --ls:-0.02em;
+}
+
+/* ---------- 계약 토큰: 디자인 기준 가이드 v2의 13개 이름 ----------
+   accent · accent-hover · accent-press · accent-soft · link · text · text-sub ·
+   text-disabled · line · surface · danger · success · warning
+   앞의 4개와 surface · danger 는 테마가 직접 값을 줍니다. 나머지는 확장 단계에 이어 둡니다.
+   테마를 건 요소마다 다시 계산되도록 :root 와 [data-theme] 양쪽에 겁니다. */
+:root,[data-theme]{
+  --color-text:var(--color-text-1);
+  --color-text-sub:var(--color-text-4);
+  --color-text-disabled:var(--color-text-off);
+  --color-line:var(--color-line-2);
+  --color-link:var(--color-accent-text);
+  --color-success:var(--color-ok-text);
+  --color-warning:var(--color-warn-text);
+  /* 진한 면 위 글자 */
+  --color-on-secondary:#FFFFFF; --color-on-sel:#FFFFFF; --color-on-danger:#FFFFFF;
+  /* 상태 배지: 기본은 색 태그 방식 */
+  --badge-info-bg:var(--color-accent-soft); --badge-info-fg:var(--color-accent-text);
+  --badge-ok-bg:var(--color-ok-bg);         --badge-ok-fg:var(--color-ok-text);
+  --badge-warn-bg:var(--color-warn-bg);     --badge-warn-fg:var(--color-warn-text);
+  --badge-warn-line:transparent;
+}
+
+/* ---------- L2 테마 ---------- */
+/* T1 모노 · 유니온 (쇼핑 · 브랜드). 출처: 디자인 기준 가이드 v2 유니온 ver + 유니온 최종안 html.dv 층 */
+[data-theme=t1]{
+  --color-accent:#000000; --color-accent-hover:#222222; --color-accent-press:#333333;
+  --color-accent-soft:#F0F0F2; --color-accent-text:#000000; --color-on-accent:#FFFFFF;
+  --color-sel:#000000; --color-focus:#0071E3;
+  --color-text-1:#111111; --color-text-2:#333333; --color-text-3:#4C4C4C;
+  --color-text-4:#5F5F5F; --color-text-5:#6F6F6F; --color-text-off:#959595; --color-placeholder:#959595;
+  --color-line-1:#E4E4E4; --color-line-2:#E6E6E6; --color-line-3:#EFEFEF; --color-line-hover:#D2D2D7;
+  --color-surface:#F5F5F7; --color-surface-strong:#EEEEEE; --color-row-hover:#FAFAFA;
+  --color-scrim:rgba(0,0,0,.5);
+  --color-danger:#E5242B; --color-danger-text:#B0000F; --color-danger-soft:#FBEBEC;
+  --color-success:#000000; --color-warning:#FFFFFF;      /* 채움 단계 방식: 검정 채움 → 테두리 → 회색 */
+  --badge-info-bg:#000000; --badge-info-fg:#FFFFFF;
+  --badge-warn-bg:#FFFFFF; --badge-warn-fg:#000000; --badge-warn-line:#000000;
+  --badge-ok-bg:var(--color-surface-strong); --badge-ok-fg:var(--color-text-4);
+  --r-ctl:3px; --r-btn:3px; --r-chip:999px; --r-card:10px; --r-sheet:20px;
+  --btn-h:48px; --ls:-0.03em;
+  --font-disp:'Libre Bodoni','Times New Roman',serif; --font-num:'Poppins',var(--font-kr);
+}
+/* T2 기본 블루 · UIUX v2 (일반 앱). 출처: 디자인 기준 가이드 v2 기본 ver + 유니온 최종안 기본 토큰 */
+[data-theme=t2]{
+  --color-accent:#0071E3; --color-accent-hover:#0062C4; --color-accent-press:#00539F;
+  --color-accent-soft:#E8F1FC; --color-accent-text:#0058B0; --color-on-accent:#FFFFFF;
+  --color-link:#0066CC;
+  --color-sel:#1D1D1F; --color-focus:#0071E3;
+  --color-text-1:#1D1D1F; --color-text-2:#1D1D1F; --color-text-3:#4C4C4C;
+  --color-text-4:#636368; --color-text-5:#6E6E73; --color-text-off:#86868B; --color-placeholder:#86868B;
+  --color-line-1:#D2D2D7; --color-line-2:#E8E8ED; --color-line-3:#F0F0F2; --color-line-hover:#C7C7CC;
+  --color-line:#D2D2D7;
+  --color-surface:#F5F5F7; --color-surface-strong:#E8E8ED; --color-row-hover:#FAFAFA;
+  --color-scrim:rgba(0,0,0,.5);
+  --color-danger:#D70015; --color-danger-text:#B0000F; --color-danger-soft:#FBEBEC;
+  --color-success:#0071E3; --color-warning:#0071E3;      /* 진행 · 완료 = 파랑 옅은 면, 오류만 빨강 */
+  --badge-ok-bg:var(--color-accent-soft); --badge-ok-fg:var(--color-accent-text);
+  --badge-warn-bg:var(--color-accent-soft); --badge-warn-fg:var(--color-accent-text);
+  --r-ctl:12px; --r-btn:999px; --r-chip:999px; --r-card:20px; --r-sheet:20px;
+  --btn-h:44px; --ls:-0.02em;
+}
+/* T3 업무 블루 · CRM 제품 (CRM 학습 v1 · v2). 출처: 디자인 기준 가이드 v2 CRM ver + crm-tokens.css */
+[data-theme=t3]{
+  --color-accent:#0955F9; --color-accent-hover:#0848D6; --color-accent-press:#073DB8;
+  --color-accent-soft:#F2F7FF; --color-accent-text:#0955F9; --color-on-accent:#FFFFFF;
+  --color-sel:#0955F9; --color-focus:#0955F9;
+  --color-text-1:#202020; --color-text-2:#2D2D2D; --color-text-3:#5D5D5D;
+  --color-text-4:#696969; --color-text-5:#6F6F6F; /* 원본 gray-500 #8E8E8E 는 3.3:1 → 보정 */
+  --color-text-off:#A5A5A5; --color-placeholder:#9A9A9A;
+  --color-line-1:#E1E1E1; --color-line-2:#EBEBEB; --color-line-3:#EFEFEF; --color-line-hover:#CCCCCC;
+  --color-surface:#F3F6FA; --color-surface-strong:#EBEBEB; --color-row-hover:#F9F9F9;
+  --color-danger:#FF4444; --color-danger-text:#C62F2F; /* 가이드 값 #D44242 는 옅은 면 위 4.1:1 → 보정 */
+  --color-danger-soft:#FFF1F1;
+  --color-success:#46D573; --color-warning:#E8B710;      /* 면 · 점으로만. 글자는 ok-text · warn-text */
+  --r-ctl:3px; --r-btn:5px; --r-chip:3px; --r-card:10px; --r-sheet:20px;
+  --btn-h:40px; --ls:-0.03em;
+  --font-num:'Poppins',var(--font-kr);
+}
+/* T3K 창고 블루 · 창고 UI 키트 v3 (내부 도구 · 허브 · 포켓 개발프로세스). 출처: ui-color.css · ui-base.css */
+[data-theme=t3k]{
+  --color-accent:#2E5BFF; --color-accent-hover:#1F4EF0; --color-accent-press:#1F4EF0; /* 키트에 눌림 색 없음 → 호버와 같게 */
+  --color-accent-soft:#E7ECFC; --color-accent-text:#1F4EF0; /* #2E5BFF 는 옅은 면 위 4.4:1 → 호버 값으로 */
+  --color-link:#2E5BFF; --color-on-accent:#FFFFFF;
+  --color-sel:#2E5BFF; --color-focus:#2E5BFF;
+  --color-text-1:#000000; --color-text-2:#4C4C4C; --color-text-3:#5A5A5A;
+  --color-text-4:#666666; --color-text-5:#737373; --color-text-off:#B2B2B2; --color-placeholder:#A3A3A3;
+  --color-line-1:#E3E5EA; --color-line-2:#E8EBF1; --color-line-3:#EAEDF4; --color-line-hover:#CFD6E4;
+  --color-surface:#F7F8FB; --color-surface-strong:#EEF1F7; --color-row-hover:#FBFCFE;
+  --color-scrim:rgba(26,34,51,.32);
+  --color-danger:#D44242; --color-danger-text:#C62F2F; --color-danger-soft:#FDEEEE;
+  --color-ok-bg:#EDF7F8; --color-ok-text:#00788E;        /* 키트의 청록(#007D94, 4.4:1)을 한 단계 진하게 */
+  --color-warn-bg:#FFF3E2;
+  --r-ctl:5px; --r-btn:5px; --r-chip:5px; --r-card:7px; --r-sheet:10px;
+  --btn-h:36px; --ls:-0.03em;
+}
+/* T4 블루 + 네이비 · 메디신피아 (신뢰형 서비스). 출처: common.css + v2.css */
+[data-theme=t4]{
+  --color-accent:#1C59FA; --color-accent-hover:#0F4AE6; --color-accent-press:#0A3FCC;
+  --color-accent-soft:#EFF3FF; --color-accent-text:#1C59FA; --color-on-accent:#FFFFFF;
+  --color-secondary:#293341; --color-secondary-hover:#1D2530;
+  --color-sel:#293341; --color-focus:#1C59FA;
+  --color-danger:#FF5656; --color-danger-text:#C62F2F; --color-danger-soft:#FDECEC;
+  --color-success:#00A26A; --color-warning:#EF7E07;      /* 면 · 점으로만. 글자는 ok-text · warn-text */
+  --r-ctl:8px; --r-btn:6px; --r-chip:999px; --r-card:12px; --r-sheet:16px;
+  --btn-h:44px; --ls:-0.02em;
+}
+/* T5 브라이트 블루 · itagu (모바일 커머스 · 리워드). 출처: after/css/tokens.css */
+[data-theme=t5]{
+  --color-accent:#3090FF; --color-accent-hover:#2272CF; --color-accent-press:#1D60AF;
+  --color-accent-soft:#F4F9FF; --color-accent-text:#2272CF; /* #3090FF 글자는 3.2:1 → 글자 · 링크는 진한 값 */
+  --color-on-accent:#FFFFFF;
+  --color-secondary:#142334; --color-focus:#2272CF;
+  --color-sel:#2272CF; /* 채운 칩의 흰 글자가 4.5:1이 되도록 진한 값 (원본의 고른 칩은 파란 테두리 + 파란 글자) */
+  /* 접근성 검토 항목: 결정 버튼의 흰 글자는 #3090FF 위 3.2:1 입니다. itagu 컨펌 시안의 브랜드 버튼이라 그대로 둡니다.
+     4.5:1이 필요한 새 프로젝트는 project.css 에서 --color-accent:#2272CF (흰 글자 4.8:1) 로 바꿉니다. */
+  --color-text-1:#000000; --color-text-2:#353C45; --color-text-3:#4A4A4A;
+  --color-text-4:#596470; --color-text-5:#66707C; /* 원본 sub #76808D 는 4.0:1 → 보정 */
+  --color-text-off:#76808D; --color-placeholder:#BDC3CD;
+  --color-line-1:#E6E6E6; --color-line-2:#E6EAEE; --color-line-3:#F0F2F4;
+  --color-surface:#F5F7F9;
+  --color-danger:#DC0000; --color-danger-text:#DC0000; --color-danger-soft:#FDECEC;
+  --color-success:#009151;                               /* 면 · 점으로만. 글자는 ok-text (#009151 은 4.1:1) */
+  --r-ctl:5px; --r-btn:5px; --r-chip:2px; --r-card:8px; --r-sheet:16px;
+  --btn-h:46px; --ls:-0.03em;
+}
+/* T6 다크 + 형광 포인트 · AI 랜딩 (프로모션). 출처: ai-dev-landing/public/style.css */
+[data-theme=t6]{
+  color-scheme:dark;
+  --color-bg:#242424; --color-surface:#313131; --color-surface-strong:#3A3A3A; --color-row-hover:#2C2C2C;
+  --color-accent:#CBFB5B; --color-accent-hover:#C0FC5D; --color-accent-press:#B5EE4E;
+  --color-accent-soft:rgba(203,251,91,.12); --color-accent-text:#CBFB5B; --color-on-accent:#0B0B0B;
+  --color-secondary:#0B0B0B; --color-sel:#CBFB5B; --color-on-sel:#0B0B0B; --color-focus:#CBFB5B;
+  --color-text-1:#FFFFFF; --color-text-2:#E2E2E2; --color-text-3:#D8D8D8;
+  --color-text-4:#B6B6B6; --color-text-5:#AFAFAF; --color-text-off:#8A8A8A; --color-placeholder:#8A8A8A;
+  --color-line-1:rgba(255,255,255,.2); --color-line-2:rgba(255,255,255,.12); --color-line-3:rgba(255,255,255,.08);
+  --color-line-hover:rgba(255,255,255,.32);
+  --color-danger:#FF5B4A; --color-danger-text:#FF8A7D; --color-danger-soft:rgba(255,91,74,.14); /* 글자는 옅은 빨강 면 위에서도 4.5:1 이상 */
+  --color-on-danger:#0B0B0B;
+  --color-success:#46D573;
+  /* 아래 상태 색 3쌍은 어두운 바탕용으로 새로 맞춘 값 (원본 랜딩에는 상태 배지가 없음) */
+  --color-ok-bg:rgba(70,213,115,.14);  --color-ok-text:#46D573;
+  --color-warn-bg:rgba(255,190,92,.14); --color-warn-text:#FFBE5C;
+  --color-bad-bg:rgba(255,91,74,.14);  --color-bad-text:#FF8A7D;
+  --color-inverse:#FFFFFF; --color-on-inverse:#0B0B0B;
+  --r-ctl:8px; --r-btn:999px; --r-chip:999px; --r-card:16px; --r-sheet:20px;
+  --btn-h:52px; --ls:-0.02em;
+  --font-disp:'Paperlogy',var(--font-kr); --font-num:'Poppins',var(--font-kr);
+  --u:calc(100vw / 390); /* 모바일 비율 단위: font-size:calc(15 * var(--u)) */
+}
