@@ -105,7 +105,10 @@ window.A = (function () {
   let srBlocked = null;
   const srMode = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 'app' : 'web';
   const srIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const srOff = () => !!srBlocked;
+  /* 아이폰 · 아이패드(Safari · 홈 화면 앱)는 웹 받아쓰기를 쓰지 않습니다: 앱을 연 뒤 첫 1회만 되고 그 뒤로는 '듣는 중'인데 말이 안 들어오는
+     WebKit 버그(321436, iOS 26.6~)가 있어서. 대신 막대를 누르면 바로 그 칸을 열고 키보드의 🎤 받아쓰기로 안내 — 이건 매번 됩니다 */
+  const srKbOnly = () => srIOS();
+  const srOff = () => !!srBlocked || srKbOnly();
   const srRetry = () => { srBlocked = null; };
   /* 받아쓰기 기록: 누름 · 시작 · 오류 · 끝을 이 기기에 최근 80줄만 남깁니다(설정 › 받아쓰기 기록에서 보고 복사).
      아이폰에서만 생기는 문제를 여기서 재현할 수 없을 때 단서가 됩니다. 글 내용은 남기지 않음 */
@@ -1226,6 +1229,6 @@ window.A = (function () {
   };
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox,
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
