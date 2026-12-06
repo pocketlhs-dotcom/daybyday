@@ -7,7 +7,7 @@
    · AI 요약 자리: talk.ai = { text, model, at } 를 채우면 상세 화면 맨 위에 보입니다. 붙일 때 TALK_AI 함수만 넣으면 됩니다 (지금은 비어 있음)
    흐름: tkStart → tkListen → tkResult(적기 · 2초마다 저장) → [기기가 스스로 끝내면 tkListen 다시] → tkPause / tkStop → openTalk(정리) */
 (function () {
-  const { D, S, st, ui, acts, esc, $, $$, fmtDur, shortDate, ICON, commit, quiet, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore, srOff, srFail, srRetry } = A;
+  const { D, S, st, ui, acts, esc, $, $$, fmtDur, shortDate, ICON, commit, quiet, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore, srOff, srKbOnly, srFail, srRetry } = A;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const TALK_AI = null;   // 나중에 AI 요약을 붙일 자리: async talk => ({ text, model }) · 월 상한 안에서만 부르도록
   const TK = window.TK = { on: false, id: null, st: 'idle', rec: null, base: '', done: '', prev: '', text: '', started: 0, tick: 0, fails: 0, wake: null, saveAt: 0, t: {} };
@@ -76,7 +76,7 @@
       return day.length ? `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><span class="meta num">${day.length}</span></header><div class="tk-list">${day.map(tkRow).join('')}</div></section>` : '';
     }
     const list = talks().filter(t => t.id !== TK.id || !TK.on).slice(0, 3);
-    const mic = SR
+    const mic = SR && !srOff()
       ? `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : '중요한 대화 녹음하기'}">${ICON.mic}<span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`
       : `<button type="button" class="ibtn vo-mic" data-act="tk-rec" aria-label="대화 기록하기 (키보드 받아쓰기)">${ICON.mic}</button>`;
     return `<section class="sec tk-sec" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2><div class="row">${talks().length > 3 ? `<button class="link" data-act="tk-all">모두 ${talks().length}</button>` : ''}${mic}</div></header>
@@ -115,8 +115,10 @@
   function tkNo(resumeId) {
     let t = resumeId && byId(resumeId);
     if (!t) { t = { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: Date.now(), dur: 0, text: '', sent: [], ai: null }; commit(s => { (s.talks = s.talks || []).unshift(t); }); }
-    openTalk(t.id, true);
-    toast('키보드의 🎤를 누르고 말하면 글로 적혀요', null, 5000);
+    openTalk(t.id, true, true);
+    A.srLog('대화 키보드 받아쓰기');
+    // 누름 안에서 바로 글 칸에 커서(끝) → 키보드가 올라와 🎤를 바로 누를 수 있게. 멈췄다가 다시 🎤를 누르면 이어서 적힘
+    const ta = $('#tk-text'); if (ta) { ta.focus(); const n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) { } setTimeout(() => ta.scrollIntoView({ block: 'center', behavior: 'smooth' }), 280); }
   }
   function tkListen() {
     tkAbort();
@@ -244,7 +246,7 @@
   /* =====================================================================
      대화 기록 보기 · 정리
      ===================================================================== */
-  function openTalk(id, edit) {
+  function openTalk(id, edit, kb) {   // kb = 키보드 🎤 받아쓰기로 연 경우(아이폰 · 받아쓰기 없는 곳): 글 칸 위에 안내
     const t = byId(id); if (!t) return;
     const a = analyze(t.text), sent = t.sent || [];
     const sec = (title, body, sub) => body ? `<section class="tk-blk"><h5>${title}${sub ? `<small>${sub}</small>` : ''}</h5>${body}</section>` : '';
@@ -263,6 +265,7 @@
         ${!a.key.length && !a.decide.length && !a.todos.length ? '<p class="muted">아직 정리할 만큼 글이 많지 않아요. 아래 받아 적은 글을 고치거나 더 이어서 녹음해 보세요.</p>' : ''}
         <div class="fld"><label for="tk-title">제목</label><input class="inp" id="tk-title" value="${esc(t.title)}" placeholder="${esc(autoTitle(t, a))}" autocomplete="off" enterkeyhint="done"></div>
         <details class="more tk-full" ${edit ? 'open' : ''}><summary>받아 적은 글 전체 · 고치기</summary>
+          ${kb ? '<p class="tk-kb">키보드의 🎤를 눌러 말해 주세요. 멈추면 🎤를 다시 누르면 이어서 적혀요</p>' : ''}
           <textarea class="inp" id="tk-text" rows="10" ${edit ? 'data-af' : ''} placeholder="여기에 바로 적거나 키보드 🎤로 받아 적어도 돼요">${esc(t.text)}</textarea>
           <p class="muted">고치는 대로 바로 저장돼요. 정리는 다시 열면 새로 뽑아요</p></details>
       </div>

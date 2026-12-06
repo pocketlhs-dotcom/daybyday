@@ -686,3 +686,4 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .dp-clip::after{content:'';position:absolute;inset:-7px}
 .dp-clip .ico24{width:17px;height:17px;stroke-width:1.8}
 .dp-clip:active{transform:scale(var(--press-scale))}
+.tk-kb{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:var(--dd-r-xs);background:var(--color-accent-soft);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text);word-break:keep-all}
