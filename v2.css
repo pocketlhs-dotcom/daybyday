@@ -17,6 +17,12 @@
   --dd-fade:var(--space-8);                         /* 넘치는 탭 끝을 흐리게 하는 폭 (9-4) */
   --dd-ta-min:120px;                                /* 여러 줄 입력 최소 높이 (9-3) */
   --dd-ta-lh:22px;                                  /* 여러 줄 입력 행간 (9-3) */
+  --dd-seg-pad:3px;                                 /* 키트 세그먼트 안쪽 여백 (kit .seg) — 바깥 높이 맞출 때 뺌 */
+  --dd-ev-l1:24px;                                  /* 목록 줄 첫째 줄(제목 · 시작 시각 · 체크 원) 높이 */
+  --dd-ev-l2:22px;                                  /* 목록 줄 둘째 줄(영역 태그 · 끝 시각) 높이 = 태그 높이 */
+  --dd-ms-l:22px;                                   /* 태스크 · 마일스톤 글자 줄 높이 */
+  --dd-chk-dot:22px;                                /* 체크 원 지름 (project.css .chk::before) */
+  --dd-chk-in:calc((var(--tap-min) - var(--dd-chk-dot)) / 2);   /* 11 · 누르는 범위 44 안에서 원이 들어간 만큼 */
 }
 [data-theme]{
   --now-line:var(--color-accent);                   /* 지금 시각 = 현재 위치 → 강조색. 빨강은 오류 · 삭제에만 (5-1) */
@@ -187,3 +193,85 @@ body.kit{overscroll-behavior-x:none}
 .ev[data-now=true] .bd .ctag{color:var(--color-text-3)}
 /* 글자에는 강조색 대신 글자용 강조색 (다크에서 3.98 → 7.6) */
 .sync[data-s=signin]{color:var(--color-accent-text)}
+
+/* ---------- 11) 정렬 (아이폰 화면에서 짚은 곳 + 전 화면 · 시트 점검, tools-src/qa/align.py) ---------- */
+/* 11-1 폼 칸: 옆 칸이 더 길어도 이 칸의 라벨 · 컨트롤이 늘어나거나 아래로 밀리지 않게 (우선순위가 10px 내려가던 것) */
+.fld{align-content:start}
+/* 11-2 시간 · 날짜 입력: 아이폰에서 글자가 위로 붙던 것 → 세로 가운데. display:block 이 iOS 기본 가운데 정렬(flex)을 지웠음 */
+.inp[type=time],.inp[type=date]{display:flex;align-items:center}
+/* 11-3 세그먼트: 칸을 채우는 자리(폼 · 타이머)는 버튼이 같은 폭으로 꽉 차게. 폼에서는 옆 입력과 같은 48, 도구 줄에서는 옆 선택 상자와 같은 44 */
+.fld>.seg,.seg.fill{display:flex}
+.fld>.seg>button,.seg.fill>button{flex:1 1 0;min-width:0}
+.form .fld>.seg>button{height:calc(var(--h-48) - var(--dd-seg-pad) * 2)}
+.toolbar .seg>button{height:calc(var(--h-44) - var(--dd-seg-pad) * 2)}
+/* 11-4 스위치 + 설명: 옆 칸 컨트롤(48)과 같은 높이에서 세로 가운데, 설명은 스위치 옆으로 */
+.fld>.row:has(>.sw){flex-wrap:nowrap;min-height:var(--h-48);gap:var(--space-3)}
+.fld>.row>.sw{flex:none}
+.fld>.row>.sw~.muted{font-size:var(--fs-caption);line-height:1.4;word-break:keep-all;text-wrap:balance}
+/* 11-5 시트 바닥 버튼: 보조 1 : 결정 2. 취소가 동그랗게 찌그러지던 것 (확인창처럼 같은 폭을 직접 준 곳은 그대로) */
+.sheet .sh-foot>.btn{flex:1 1 0;min-width:max-content}
+.sheet .sh-foot>.btn--primary{flex-grow:2}
+/* 11-6 글자 버튼 최소 폭 = 높이 × 1.5 : 짧은 글자(저장 · 추가 · 오늘)도 알약 모양 */
+.btn{min-width:calc(var(--bh) * 1.5)}
+/* 11-7 일정 목록 줄: 체크 원 · 시작 시각은 제목 줄에, 끝 시각은 영역 태그 줄에 (가운데에 떠 있던 원 13px · 시각 5px) */
+.ev{align-items:start}
+.ev .bd b{line-height:var(--dd-ev-l1)}
+.ev .bd>span{min-height:var(--dd-ev-l2)}
+.ev .tm{padding-top:var(--space-1);line-height:var(--dd-ev-l1)}
+.ev .tm small{margin-top:var(--space-1);line-height:var(--dd-ev-l2)}
+.ev .chk{margin-top:calc(var(--space-1) + (var(--dd-ev-l1) - var(--tap-min)) / 2)}
+.ev .side-acts{align-self:center}
+/* 태스크 · 마일스톤: 원은 제목 줄에, 보이는 원의 왼쪽 = 내용 시작선 (11px 들어가 있던 것), 오른쪽 버튼은 줄 가운데 */
+.ms{align-items:start;padding:var(--space-2) 0;grid-template-columns:calc(var(--tap-min) - var(--dd-chk-in)) minmax(0,1fr) auto}
+.ms>div{line-height:var(--dd-ms-l)}
+.ms>.chk{margin:calc((var(--dd-ms-l) - var(--tap-min)) / 2) 0 0 calc(var(--dd-chk-in) * -1)}
+.ms>:last-child{align-self:center}
+/* 11-8 숫자 요약 칸: 설명 줄이 더 있는 칸 때문에 옆 칸 숫자가 아래로 밀리지 않게 (다시 짜기 시트) */
+.kpi{align-content:start}
+/* 11-9 세 칸 입력(프리셋 블록): 시간 글자가 잘리지 않게 안쪽 여백 8 */
+.form .three .inp{padding:0 var(--space-2)}
+/* 11-10 세로로 쌓는 칸 안의 배지: 글자 폭만큼 (통찰 기록의 '업무' 배지가 줄 끝까지 늘어나던 것) */
+:is(.entry,.stack,.stack-sm,.flow,.kcard,.fld)>.badge{justify-self:start}
+/* 11-11 다시 짜기 시트 새 시간표: 시각 칸 96 → 52 (체크 원 없는 줄에 생기던 빈 틈) */
+.diff .ev{grid-template-columns:52px minmax(0,1fr) auto;gap:0 var(--space-3)}
+/* 11-12 기록 있는 날 점: 옅은 회색(text-off)이라 잘 안 보이던 것 → 한 단계 진하게 (점 · 아이콘은 3:1, 5-1) */
+.week button[data-has=true] i{background:var(--color-text-4)}
+.week button[aria-pressed=true] i{background:var(--color-on-sel)}
+
+/* ---------- 12) 날짜 바 · 달력 (플래너 · 회고) ---------- */
+/* 큰 '12월'(누르면 달력) + 오늘 · 달력 · 지난주 · 다음 주, 아래 한 주 */
+.datebar{display:grid;gap:var(--space-3)}
+.page>.datebar+*{margin-top:var(--space-6)}
+.db-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.db-month{display:inline-flex;align-items:center;height:var(--tap-min);padding:0;border:0;background:none;color:var(--color-text-1);cursor:pointer}
+.db-month b{font:700 var(--fs-h2)/1.2 var(--font-num);letter-spacing:-.02em}
+.db-month small{margin-left:var(--space-2);font:600 var(--fs-caption) var(--font-num);color:var(--color-text-4)}
+.db-tools{display:flex;align-items:center;gap:var(--space-1)}
+.db-tools .btn{margin-right:var(--space-1)}
+@media (max-width:359px){.db-month small{display:none}}          /* 320 폭: '오늘'이 보일 때도 한 줄에 들어가게 연도는 숨김 */
+.week button:disabled{cursor:default}
+.week button:disabled span,.week button:disabled b{color:var(--color-text-off)}
+/* 달력 시트: 제목 '12월' 크게 (fs-h1), 7칸 · 칸 높이 48 (누르는 범위 44 이상, 9-1) */
+.calsheet .cal-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-4)}
+.cal-title{display:inline-flex;align-items:baseline;gap:var(--space-2);margin:0}
+.sheet.app-sheet .cal-title b{font:700 var(--fs-h1)/1.1 var(--font-num);letter-spacing:-.03em;color:var(--color-text-1)}
+.cal-title span{font:600 var(--fs-body) var(--font-num);color:var(--color-text-4)}
+.cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1)}
+.cal-wd span{text-align:center;font-size:var(--fs-micro);font-weight:600;color:var(--color-text-5);padding-bottom:var(--space-2)}
+.cal-d{display:grid;justify-items:center;align-content:center;gap:var(--space-1);height:var(--h-48);padding:0;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--color-text-2);cursor:pointer}
+.cal-d b{font:600 var(--fs-h3)/1 var(--font-num)}
+.cal-d i{width:4px;height:4px;border-radius:50%;background:transparent}
+.cal-d[data-has=true] i{background:var(--color-text-4)}
+.cal-d[data-today=true] b{color:var(--color-accent-text);font-weight:700}
+.cal-d[aria-pressed=true]{background:var(--color-sel)}
+.cal-d[aria-pressed=true] b{color:var(--color-on-sel)}
+.cal-d[aria-pressed=true] i{background:var(--color-on-sel)}
+.cal-d:disabled{cursor:default}
+.cal-d:disabled b{color:var(--color-text-off)}
+.cal-d:disabled i{background:transparent}
+.cal-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--tap-min);margin-top:var(--space-3)}
+.cal-foot p{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--fs-caption);color:var(--color-text-3)}
+.cal-foot p b{color:var(--color-text-1)}
+.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--color-text-4)}
+@media (hover:hover){.cal-d:not(:disabled):not([aria-pressed=true]):hover,.db-month:hover b{color:var(--color-accent-text)}}
+:is(.cal-d,.db-month):active{transform:scale(var(--press-scale))}

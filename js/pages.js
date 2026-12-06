@@ -1,7 +1,7 @@
 /* DAY BY DAY · Faith · Journal · Projects · Growth · Life · Report · Settings + 시작 */
 (function () {
   const { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, pop, cheer, snapshot, restore, emptyBox, verseFields, bindVerseFields, readVerse, bookOptions, catBars } = A;
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, pop, cheer, snapshot, restore, emptyBox, verseFields, bindVerseFields, readVerse, bookOptions, catBars, dateBar } = A;
 
   const seg = (name, cur, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button aria-pressed="${cur === v}" data-act="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const tabs = (name, cur, items) => `<div class="subtabs"><div class="tabs" role="tablist">${items.map(([v, l, n]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="${name}" data-v="${v}">${l}${n != null ? `<b>${n}</b>` : ''}</button>`).join('')}</div></div>`;
@@ -183,8 +183,8 @@
     const stt = D.dayStats(day);
     const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div>
-        <div class="row"><button class="ibtn" data-act="j-day" data-n="-1" aria-label="전날">${ICON.left}</button><button class="btn btn--line btn--sm" data-act="j-today" ${date === T() ? 'disabled' : ''}>오늘</button><button class="ibtn" data-act="j-day" data-n="1" ${date >= T() ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div></div>
+    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
+      ${dateBar('journal')}
       <div class="cols">
         <form class="stack-lg" data-journal="${date}" onsubmit="return false">
           ${JQ.map(([k, q]) => `<div class="fld"><label for="jq-${k}" style="font-size:16px;color:var(--color-text-1)">${q}</label><textarea class="inp" id="jq-${k}" data-bind="journal" data-k="${k}" rows="3">${esc(j[k] || '')}</textarea></div>`).join('')}
@@ -210,8 +210,6 @@
     clearTimeout(jTimer); jTimer = setTimeout(() => { S.save(); const s = $('#j-saved'); if (s) s.textContent = '자동 저장됨 · ' + D.fromMin(D.nowMin()); }, 500);
   };
   Object.assign(acts, {
-    'j-day': el => { ui.journalDate = D.addDays(ui.journalDate, +el.dataset.n); if (ui.journalDate > T()) ui.journalDate = T(); render(); },
-    'j-today': () => { ui.journalDate = T(); render(); },
     'j-go': el => { ui.journalDate = el.dataset.d; render.keepScroll = false; render(); }
   });
 

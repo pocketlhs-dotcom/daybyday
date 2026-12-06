@@ -33,7 +33,8 @@ window.A = (function () {
     right: '<svg class="ico24" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
     up: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>',
     down: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg>',
-    timer: '<svg class="ico24" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M10 3h4"/></svg>'
+    timer: '<svg class="ico24" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M10 3h4"/></svg>',
+    cal: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M8.5 13.8h.01M12 13.8h.01M15.5 13.8h.01M8.5 17h.01M12 17h.01" stroke-width="2.4" stroke-linecap="round"/></svg>'
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
@@ -488,6 +489,65 @@ window.A = (function () {
     else render();
   }
 
+  /* ---------- 날짜 바 · 달력 (플래너 · 회고 공통) ----------
+     큰 '12월' + 달력 아이콘 → 한 달 달력에서 날짜 고르기. 기록 있는 날은 점, 오늘은 강조 글자, 고른 날은 채움 */
+  const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && String(d.journal[k] || '').trim()));
+  const CAL = {
+    planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
+    journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() }
+  };
+  const ymOf = k => k.slice(0, 7);
+  const shiftYM = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + D.pad(d.getMonth() + 1); };
+  const dayBtn = (kind, k, cls, extra) => {
+    const c = CAL[kind], mx = c.max(), has = c.has(k), d = D.parseD(k);
+    return `<button class="${cls}" data-act="${cls === 'cal-d' ? 'cal-pick' : 'db-pick'}" data-cal="${kind}" data-d="${k}" aria-pressed="${k === c.get()}" data-today="${k === D.today()}" data-has="${has}" ${extra || ''} ${mx && k > mx ? 'disabled' : ''} aria-label="${dateLabel(k)}${has ? ' · 기록 있음' : ''}">${cls === 'cal-d' ? '' : `<span>${D.WEEKDAYS[d.getDay()]}</span>`}<b class="num">${d.getDate()}</b><i></i></button>`;
+  };
+  function dateBar(kind) {
+    const c = CAL[kind], date = c.get(), mx = c.max(), ws = D.weekStart(date), d = D.parseD(date);
+    const week = [...Array(7)].map((_, i) => D.addDays(ws, i));
+    return `<section class="datebar" aria-label="날짜 고르기">
+      <div class="db-top">
+        <button class="db-month" data-act="cal-open" data-cal="${kind}" aria-label="달력 열기 · ${d.getFullYear()}년 ${d.getMonth() + 1}월"><span><b class="num">${d.getMonth() + 1}월</b><small class="num">${d.getFullYear()}</small></span></button>
+        <div class="db-tools">${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-7" aria-label="지난주">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="7" ${mx && D.addDays(ws, 7) > mx ? 'disabled' : ''} aria-label="다음 주">${ICON.right}</button></div>
+      </div>
+      <div class="week">${week.map(k => dayBtn(kind, k, 'wk-d')).join('')}</div>
+    </section>`;
+  }
+  function calBody(kind, ym) {
+    const c = CAL[kind], mx = c.max(), y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    const last = ym + '-' + D.pad(new Date(y, m, 0).getDate()), end = D.addDays(D.weekStart(last), 6);
+    const cells = []; let n = 0;
+    for (let k = D.weekStart(ym + '-01'); k <= end; k = D.addDays(k, 1)) {
+      if (ymOf(k) !== ym) { cells.push('<span class="cal-x" aria-hidden="true"></span>'); continue; }
+      if (c.has(k)) n++;
+      cells.push(dayBtn(kind, k, 'cal-d'));
+    }
+    const atMax = mx && ym >= ymOf(mx), onToday = c.get() === D.today() && ym === ymOf(D.today());
+    return `<div class="cal-head"><h4 class="cal-title"><b class="num">${m}월</b><span class="num">${y}</span></h4>
+        <div class="row"><button class="ibtn" data-act="cal-month" data-n="-1" aria-label="이전 달">${ICON.left}</button><button class="ibtn" data-act="cal-month" data-n="1" ${atMax ? 'disabled' : ''} aria-label="다음 달">${ICON.right}</button></div></div>
+      <div class="cal-wd" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 0].map(w => `<span>${D.WEEKDAYS[w]}</span>`).join('')}</div>
+      <div class="cal-grid">${cells.join('')}</div>
+      <div class="cal-foot"><p><i class="cal-dot" aria-hidden="true"></i><span>${m}월 ${c.mark} <b class="num">${n}</b>일</span></p>${onToday ? '' : '<button class="btn btn--line btn--sm" data-act="cal-today">오늘로</button>'}</div>`;
+  }
+  const paintCal = () => { const b = $('#cal-body'); if (b) b.innerHTML = calBody(ui.calKind, ui.calMonth); };
+  function calGo(n) {
+    const mx = CAL[ui.calKind].max(), next = shiftYM(ui.calMonth, n);
+    if (mx && next > ymOf(mx)) return;
+    ui.calMonth = next; paintCal();
+  }
+  function openCal(kind) {
+    ui.calKind = kind; ui.calMonth = ymOf(CAL[kind].get());
+    openSheet(`<div id="cal-body" class="calsheet">${calBody(kind, ui.calMonth)}</div>`, el => {
+      let x0 = null, y0 = null;   // 달력 위에서 옆으로 밀면 이전 · 다음 달
+      el.addEventListener('touchstart', e => { if (e.target.closest('#cal-body')) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+      el.addEventListener('touchend', e => {
+        if (x0 == null) return;
+        const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+        if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.5) calGo(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    });
+  }
+
   /* ---------- Planner ---------- */
   views.planner = function () {
     const s = st(), date = ui.date, day = D.getDay(date), ws = D.weekStart(date), T = D.today();
@@ -496,11 +556,8 @@ window.A = (function () {
     const preset = s.presets.find(p => p.id === day.presetId);
     return `<div class="page">
       <div class="phead"><div><h1>Planner</h1><p>시간표와 일정 · ${dateLabel(date, { year: true })}</p></div>
-        <div class="row"><button class="btn btn--line btn--sm" data-act="pl-today" ${date === T ? 'disabled' : ''}>오늘</button><button class="btn btn--primary btn--sm" data-act="ev-new" data-date="${date}">일정 추가</button></div></div>
-      <section class="sec" aria-label="주간 날짜">
-        <div class="row between"><button class="ibtn" data-act="pl-week" data-n="-7" aria-label="지난주">${ICON.left}</button><b class="num" style="font-size:15px">${shortDate(week[0])} – ${shortDate(week[6])}</b><button class="ibtn" data-act="pl-week" data-n="7" aria-label="다음 주">${ICON.right}</button></div>
-        <div class="week">${week.map(k => { const d = D.parseD(k); const has = s.days[k] && s.days[k].events.length; return `<button data-act="pl-date" data-d="${k}" aria-pressed="${k === date}" data-today="${k === T}" data-has="${!!has}" aria-label="${dateLabel(k)}"><span>${D.WEEKDAYS[d.getDay()]}</span><b class="num">${d.getDate()}</b><i></i></button>`; }).join('')}</div>
-      </section>
+        <button class="btn btn--primary btn--sm" data-act="ev-new" data-date="${date}">일정 추가</button></div>
+      ${dateBar('planner')}
       <div class="toolbar">
         <select class="inp grow" style="max-width:320px" data-act-change="pl-preset" aria-label="프리셋 적용"><option value="">프리셋 적용…${preset ? ' (지금: ' + esc(preset.name) + ')' : ''}</option>${s.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
         <div class="seg" role="group" aria-label="보기"><button aria-pressed="${ui.plannerMode === 'timeline'}" data-act="pl-mode" data-m="timeline">타임라인</button><button aria-pressed="${ui.plannerMode === 'list'}" data-act="pl-mode" data-m="list">목록</button></div>
@@ -592,7 +649,7 @@ window.A = (function () {
       <div class="seg" role="group" aria-label="${esc(o.e.title)} 처리"><button type="button" data-oid="${o.e.id}" data-c="carry" aria-pressed="true">내일로</button><button type="button" data-oid="${o.e.id}" data-c="drop" aria-pressed="false">삭제</button><button type="button" data-oid="${o.e.id}" data-c="keep" aria-pressed="false">그대로</button></div></div>`;
     openSheet(`${sheetHead('남은 하루 다시 짜기', '규칙 기반 제안 · 반영 전에 확인해요')}
       <div class="stack">
-        <div class="kpis"><div class="kpi"><span>지금부터</span><b class="num">${D.fromMin(r.t0)}</b></div><div class="kpi"><span>남은 가용 시간</span><b class="num">${fmtH(r.avail)}<small>시간</small></b></div><div class="kpi"><span>컨디션</span><b style="font-size:17px">${condLabel}</b><em>Today에서 바꿀 수 있어요</em></div></div>
+        <div class="kpis"><div class="kpi"><span>지금부터</span><b class="num">${D.fromMin(r.t0)}</b></div><div class="kpi"><span>남은 가용 시간</span><b class="num">${fmtH(r.avail)}<small>시간</small></b></div><div class="kpi"><span>컨디션</span><b>${condLabel}</b><em>Today에서 바꿀 수 있어요</em></div></div>
         <p class="note">고정 일정은 그대로 두고, 남은 일과 놓친 일을 중요한 순서로 빈 시간에 다시 놓았어요.${r.cond <= 3 ? ' 일정 사이에 10분 여유를 넣었어요.' : ''}${r.cond <= 2 ? ' 컨디션이 낮아 회복 휴식을 먼저 넣고, 낮은 우선순위 일은 미뤘어요.' : ''}</p>
         <section class="sec"><header><h2 style="font-size:16px">새 시간표</h2><span class="meta">${r.plan.length}개</span></header>
           ${r.plan.length ? `<div class="diff">${r.plan.map(p => p.extra ? `<div class="ev cat" data-cat="rest"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.extra.title)}</b><span>새로 넣음</span></div><span></span></div>`
@@ -658,7 +715,7 @@ window.A = (function () {
         <div class="face"><span class="clk num" data-timer="clk">${t ? '' : D.pad(ui.timerMin || 50) + ':00'}</span><span class="lab">${t ? (running ? '집중하는 중' : '잠시 멈춤') + (ev ? '<br>' + esc(ev.title) : t.label ? '<br>' + esc(t.label) : '') : '시작 전'}</span></div>
         <div class="prog"><i data-timer="bar" style="--v:0%"></i></div>
         ${t ? `<div class="row"><button class="btn btn--tint btn--sm" data-act="timer-pause">${running ? '잠시 멈춤' : '다시 시작'}</button><button class="btn btn--line btn--sm" data-act="timer-stop">끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>`
-          : `<div class="seg" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
+          : `<div class="seg fill" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
              <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}">${e.start} ${esc(e.title)}</option>`).join('')}</select>
              <button class="btn btn--tint btn--block" data-act="timer-start">시작</button>`}
       </div></section>`;
@@ -773,9 +830,13 @@ window.A = (function () {
     'timer-pause': () => commit(s => { const t = s.timer; if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now(); }),
     'timer-stop': () => finishTimer(false),
     'timer-cancel': () => confirmBox('타이머 취소', '이번 집중 시간은 기록하지 않아요.', '취소하기', () => commit(s => { s.timer = null; }), true),
-    'pl-date': el => { ui.date = el.dataset.d; render(); },
-    'pl-week': el => { ui.date = D.addDays(ui.date, +el.dataset.n); render(); },
-    'pl-today': () => { ui.date = D.today(); render(); },
+    'db-pick': el => { CAL[el.dataset.cal].set(el.dataset.d); render(); },
+    'db-week': el => { const c = CAL[el.dataset.cal], mx = c.max(); let k = D.addDays(c.get(), +el.dataset.n); if (mx && k > mx) k = mx; c.set(k); render(); },
+    'db-today': el => { CAL[el.dataset.cal].set(D.today()); render(); },
+    'cal-open': el => openCal(el.dataset.cal),
+    'cal-month': el => calGo(+el.dataset.n),
+    'cal-pick': el => { CAL[ui.calKind].set(el.dataset.d); closeSheet(); render(); },
+    'cal-today': () => { CAL[ui.calKind].set(D.today()); closeSheet(); render(); },
     'pl-mode': el => { ui.plannerMode = el.dataset.m; render(); },
     'preset-from-day': el => {
       const d = D.getDay(el.dataset.date);
@@ -818,5 +879,5 @@ window.A = (function () {
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
     commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, pop, cheer, snapshot, restore, emptyBox,
-    applyMode, tickClock, tickTimer, openEvent, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq };
+    applyMode, tickClock, tickTimer, openEvent, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
