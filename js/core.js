@@ -34,7 +34,10 @@ window.A = (function () {
     up: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>',
     down: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg>',
     timer: '<svg class="ico24" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M10 3h4"/></svg>',
-    cal: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M8.5 13.8h.01M12 13.8h.01M15.5 13.8h.01M8.5 17h.01M12 17h.01" stroke-width="2.4" stroke-linecap="round"/></svg>'
+    cal: '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M8.5 13.8h.01M12 13.8h.01M15.5 13.8h.01M8.5 17h.01M12 17h.01" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    mic: '<svg class="ico24" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+    stop: '<svg class="ico24" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></svg>',
+    speaker: '<svg class="ico24" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path class="on" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/><path class="off" d="M16 10l4 4M20 10l-4 4"/></svg>'
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
@@ -142,6 +145,7 @@ window.A = (function () {
     if (ttl) { const tl = $('.tl', ttl), a = +tl.dataset.a, d = D.getDay(D.today()); const nm = D.nowMin(); const first = d.events.length ? D.toMin(d.events[0].start) : nm; const target = (nm >= first ? nm - 60 : first - 30); ttl.scrollTop = Math.max(0, (target - a) * PX); }
     tickClock(); tickTimer(); S.setStatus(S.status);
     document.title = (NAV.find(n => n[0] === ui.view) || NAV[0])[2] + ' · DAY BY DAY';
+    if (render.after) render.after();   // 다시 그린 뒤 이어 붙일 일 (회고 말로 쓰기의 현재 질문 표시 등)
   }
   function go(view) {
     if (!views[view]) view = 'today';

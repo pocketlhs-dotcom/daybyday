@@ -124,12 +124,13 @@ def main():
         ctx, page, st, _ = cold_open(pw, prof, wait_key='dbd-v1')
         check('B0 v1 설치', 'dbd-v1' in st['keys'] and not st['logo'], st['keys'])
         ctx.close()
-        put_worktree()               # 이번 수정 (dbd-v3)
-        ctx, page, st, _ = cold_open(pw, prof, wait_key='dbd-v3', settle=3)
-        check('B1 첫 번째 열기: 뒤에서 v3 받기', 'dbd-v3' in st['keys'], f"keys={st['keys']} logo={st['logo']}")
+        put_worktree()               # 지금 작업본 (sw.js 의 VERSION 그대로 · dbd-v3 이후 어느 버전이든)
+        CUR = re.search(r"const VERSION = '([^']+)'", open(f'{REPO}/sw.js', encoding='utf-8').read()).group(1)
+        ctx, page, st, _ = cold_open(pw, prof, wait_key=CUR, settle=3)
+        check(f'B1 첫 번째 열기: 뒤에서 {CUR} 받기', CUR in st['keys'], f"keys={st['keys']} logo={st['logo']}")
         ctx.close()
         ctx, page, st, errs = cold_open(pw, prof)
-        check('B2 두 번째 열기: 새 화면', st['logo'] and st['updater'] and st['keys'] == ['dbd-v3'], f"keys={st['keys']} logo={st['logo']}")
+        check('B2 두 번째 열기: 새 화면', st['logo'] and st['updater'] and st['keys'] == [CUR], f"keys={st['keys']} logo={st['logo']}")
         check('B2 화면 오류 없음', not errs, errs[:2])
 
         # ---------------- C. 자동 갱신 ----------------

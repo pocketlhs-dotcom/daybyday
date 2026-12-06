@@ -183,7 +183,7 @@
     const stt = D.dayStats(day);
     const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
+    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div>${SR ? `<button type="button" class="ibtn vo-mic" data-act="voice" aria-pressed="${VO.on}" aria-label="${VO.on ? '말로 쓰기 끝내기' : '말로 회고 쓰기'}">${ICON.mic}<span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>` : `<button type="button" class="ibtn vo-mic" data-act="voice" aria-label="말로 회고 쓰기 (키보드 받아쓰기)">${ICON.mic}</button>`}</div>
       ${dateBar('journal')}
       <div class="cols">
         <form class="stack-lg" data-journal="${date}" onsubmit="return false">
@@ -210,8 +210,236 @@
     clearTimeout(jTimer); jTimer = setTimeout(() => { S.save(); const s = $('#j-saved'); if (s) s.textContent = '자동 저장됨 · ' + D.fromMin(D.nowMin()); }, 500);
   };
   Object.assign(acts, {
-    'j-go': el => { ui.journalDate = el.dataset.d; render.keepScroll = false; render(); }
+    'j-go': el => { ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
+    voice: () => VO.on ? voStop('end') : voStart(),
+    'vo-next': () => { if (VO.on) voGo(VO.i + 1); },
+    'vo-stop': () => voStop('end'),
+    'vo-resume': () => { if (VO.on && (VO.st === 'paused' || VO.st === 'hint')) { VO.at = Date.now(); VO.fails = 0; voListen(); } },
+    'vo-tts': el => {
+      const on = !voTts();
+      try { localStorage.setItem('dbd-vo-tts', on ? '1' : '0'); } catch (e) { }
+      el.setAttribute('aria-pressed', on);
+      toast(on ? '질문을 소리로 읽어 줄게요' : '질문 읽어 주기를 껐어요');
+      if (VO.on && ((on && !VO.heard) || (!on && VO.st === 'speak'))) voGo(VO.i);   // 아직 말하기 전이면 지금 질문부터 바로 적용
+    }
   });
+
+  /* ---------- 말로 회고 쓰기 (무료 · 기기 받아쓰기) ----------
+     제목 옆 마이크 → 질문을 하나씩 띄우고(켜 두면 소리로 읽어 주고) 말한 내용을 그 칸에 바로 적습니다.
+     말을 멈추면 잠시 뒤 다음 질문으로 넘어가고, "다음" · "그만"이라고 말해도 됩니다.
+     소리 파일은 만들지도 저장하지도 않습니다. 글자로 바꾸는 일은 기기 받아쓰기(아이폰 Apple · 크롬 Google)가 합니다.
+     흐름: voStart → voGo(질문) → [voSay] → voListen → voResult(적기) → 쉼 → voPause → voCount(넘어가기 표시) → voGo(다음) … → voStop */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const VO = { on: false, date: '', keys: [], i: 0, st: 'idle', rec: null, base: '', text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0, at: 0, heard: false, wrote: false, fails: 0, sayTok: 0, t: {} };
+  const VO_ADV = 2400;                    // 말이 멈추고(1.2초) 이만큼 더 조용하면 다음 질문 · 아래 가는 선이 이 시간 동안 찹니다
+  const VO_MSG = { start: '마이크 켜는 중', speak: '질문 읽는 중', listen: '듣고 있어요', wait: '곧 다음 질문', hint: '안 들리면 눌러서 다시', paused: '멈춤' };
+  const VO_NEXT = /^(다음(\s*질문)?(으로)?|넘어가(자|줘|기|요)?|넘어갈게요?|패스|건너뛰(기|자|어)|스킵)[\s.!?。…]*$/;
+  const VO_END = /^(그만(할게요?|하자|해)?|종료|끝(내자|내기|낼게요?|이에요|이야)?|마칠게요?|마치자|이상(입니다|이에요)?|회고\s*끝)[\s.!?。…]*$/;
+  const voTts = () => { try { return localStorage.getItem('dbd-vo-tts') === '1'; } catch (e) { return false; } };
+  const voAreas = () => $$('[data-journal] textarea[data-bind=journal]');
+  const voFld = k => voAreas().find(t => t.dataset.k === k);
+  const voQ = k => { const t = voFld(k), l = t && $(`label[for="${t.id}"]`); return l ? l.textContent.trim() : ''; };
+  const voShown = t => !t.closest('details:not([open])');   // 접힌 '조금 더 적기' 안의 칸은 빼고 (offsetParent 는 최신 브라우저의 접힌 details 안에서도 잡혀서 쓰지 않음)
+  const voKeys = () => voAreas().filter(voShown).map(t => t.dataset.k);
+  const voDockEl = () => $('.vo-dock:not(.out)');
+
+  function voStart() {
+    if (!SR) return voNo();
+    const keys = voKeys(); if (!keys.length) return;
+    let i = keys.findIndex(k => !voFld(k).value.trim()); if (i < 0) i = 0;   // 비어 있는 첫 질문부터 (다 차 있으면 처음부터 덧붙이기)
+    Object.assign(VO, { on: true, date: ui.journalDate, keys, wrote: false, st: 'start' });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 키보드를 내려 카드가 보이게
+    document.body.classList.add('voicing');
+    voGo(i);
+  }
+  // 받아쓰기가 없는 브라우저: 키보드의 받아쓰기(🎤)로 안내하고 빈 칸에 바로 커서
+  function voNo() {
+    const t = voAreas().find(t => voShown(t) && !t.value.trim()) || voAreas()[0];
+    if (t) t.focus();
+    toast('이 화면에서는 바로 받아쓰기가 안 돼요. 키보드의 🎤를 누르고 말하면 글로 적혀요', null, 6000);
+  }
+  function voGo(i) {
+    voAbort(); voHush();
+    if (i >= VO.keys.length) return voStop('done');
+    Object.assign(VO, { i, heard: false, at: Date.now(), fails: 0 });
+    voPaint(true);
+    if (voTts() && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      voState('speak');
+      voSay(voQ(VO.keys[i]), () => { if (VO.on && VO.i === i && VO.st === 'speak') voListen(); });
+    } else voListen();
+  }
+  function voListen(keep) {
+    voAbort(keep);
+    const el = voFld(VO.keys[VO.i]); if (!el) return voStop('end');
+    Object.assign(VO, { base: el.value.replace(/\s+$/, ''), text: '', done: '', prev: '', mark: 0, lastAt: 0, started: 0 });
+    const r = new SR(), mine = f => e => { if (VO.rec === r) f(e); };
+    VO.rec = r;
+    r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onstart = mine(() => { clearTimeout(VO.t.dog); VO.started = Date.now(); if (VO.st !== 'wait') voState('listen'); voHint(); });
+    r.onresult = mine(voResult);
+    r.onerror = mine(e => voErr(e.error));
+    r.onend = mine(voEnd);
+    if (!keep || VO.st !== 'wait') voState('start');   // 넘어가기 표시 중에 기기가 듣기를 다시 켜는 경우만 표시를 그대로 둡니다
+    // 아이폰 홈 화면 앱에서 켜지기만 하고 아무 신호가 없을 때를 대비해 5초 지켜봅니다
+    VO.t.dog = setTimeout(() => { if (VO.rec === r && !VO.started) { voAbort(); voState('paused'); toast('마이크가 대답이 없어요. 이어 말하기를 누르거나 키보드의 🎤 받아쓰기를 써 보세요', null, 6000); } }, 5000);
+    try { r.start(); } catch (e) { voAbort(); voState('paused'); }
+  }
+  function voAbort(keep) {
+    const r = VO.rec; VO.rec = null;
+    ['dog', 'hint'].concat(keep ? [] : ['sil', 'adv']).forEach(k => clearTimeout(VO.t[k]));
+    if (!keep) { const d = voDockEl(); if (d) d.classList.remove('counting'); }
+    if (r) { r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { } }
+  }
+  // 결과 목록 → 한 줄. 앞 결과를 되풀이해 보내는 기기(안드로이드 크롬)는 이어 붙이지 않고 바꿉니다
+  function voJoin(res) {
+    let acc = '';
+    for (let i = 0; i < res.length; i++) {
+      const t = ((res[i][0] || {}).transcript || '').replace(/\s+/g, ' ').trim();
+      if (!t) continue;
+      const a = acc.replace(/\s/g, '');
+      acc = a && t.replace(/\s/g, '').startsWith(a) ? t : acc ? acc + ' ' + t : t;
+    }
+    return acc;
+  }
+  function voResult(e) {
+    const raw = voJoin(e.results), p = VO.prev;
+    // 아이폰: 잠깐 쉬면 앞에 들은 말을 버리고 새로 받아쓰기 시작할 때가 있어 앞 말을 굳혀 둡니다
+    if (p.length >= 8 && raw.length < p.length / 2 && raw.slice(0, 3) !== p.slice(0, 3)) VO.done = (VO.done + ' ' + p).trim();
+    VO.prev = raw;
+    const text = (VO.done + ' ' + raw).trim();
+    if (text === VO.text) return;
+    const now = Date.now();
+    if (now - VO.lastAt > 900) VO.mark = VO.text.length;   // 쉬었다가 새로 말하기 시작한 자리 · 말로 하는 명령은 여기부터 봅니다
+    VO.lastAt = now; VO.text = text; VO.heard = true;
+    voWrite(); voTalk(); voCount(false);
+    clearTimeout(VO.t.sil); VO.t.sil = setTimeout(voPause, voCmd() ? 700 : 1200);
+  }
+  function voWrite() {
+    const el = voFld(VO.keys[VO.i]); if (!el) return;
+    el.value = VO.base && VO.text ? VO.base + ' ' + VO.text : VO.base + VO.text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));   // 자동 저장(binds.journal)으로 그대로
+    el.scrollTop = el.scrollHeight;
+    if (VO.text) VO.wrote = true;
+  }
+  function voCmd() { const u = VO.text.slice(VO.mark).trim(); return !u ? '' : VO_NEXT.test(u) ? 'next' : VO_END.test(u) ? 'end' : ''; }
+  function voDo(cmd) { VO.text = VO.text.slice(0, VO.mark).trim(); voWrite(); return cmd === 'next' ? voGo(VO.i + 1) : voStop('end'); }   // 명령으로 한 말은 기록에서 뺍니다
+  function voPause() {
+    if (!VO.on || !['listen', 'hint', 'start'].includes(VO.st)) return;
+    const cmd = voCmd(); if (cmd) return voDo(cmd);
+    voCount(true);
+  }
+  function voCount(on) {
+    clearTimeout(VO.t.adv);
+    const d = voDockEl(); if (d) d.classList.remove('counting');
+    if (on) {
+      voState('wait');
+      if (d) { void d.offsetWidth; d.classList.add('counting'); }
+      VO.t.adv = setTimeout(() => voGo(VO.i + 1), VO_ADV);
+    } else if (VO.st === 'wait' || VO.st === 'hint') voState('listen');
+  }
+  function voTalk() { document.body.classList.add('vo-talk'); clearTimeout(VO.t.talk); VO.t.talk = setTimeout(() => document.body.classList.remove('vo-talk'), 700); }
+  function voHint() {
+    clearTimeout(VO.t.hint);
+    VO.t.hint = setTimeout(() => { if (VO.on && VO.st === 'listen' && !VO.heard) voState('hint'); }, Math.max(1000, 12000 - (Date.now() - VO.at)));
+  }
+  function voEnd() {
+    VO.rec = null; clearTimeout(VO.t.dog); clearTimeout(VO.t.hint);
+    if (!VO.on || ['wait', 'paused', 'speak'].includes(VO.st)) return;   // 넘어가는 중이면 다음 질문에서 새로 켭니다
+    const cmd = voCmd(); if (cmd) return voDo(cmd);
+    VO.fails = !VO.started || Date.now() - VO.started < 1500 ? VO.fails + 1 : 0;
+    if (VO.fails >= 3 || (!VO.heard && Date.now() - VO.at > 60000)) return voState('paused');
+    voListen(true);   // 기기가 듣기를 스스로 끝내면(크롬은 몇 초 조용하면 끝냄) 같은 질문을 이어서 듣습니다
+  }
+  function voErr(err) {
+    if (err === 'aborted' || err === 'no-speech') return;   // 끝(onend)에서 이어 듣습니다
+    const msg = {
+      'not-allowed': '마이크를 허용해 주세요. 막혀 있으면 키보드의 🎤 받아쓰기를 써도 돼요',
+      'service-not-allowed': '받아쓰기가 꺼져 있어요. 아이폰은 설정 › 일반 › 키보드 › 받아쓰기를 켜 주세요',
+      'audio-capture': '마이크를 찾지 못했어요',
+      network: '받아쓰기에 인터넷 연결이 필요해요',
+      'language-not-supported': '이 기기는 한국어 받아쓰기를 지원하지 않아요'
+    }[err];
+    voStop(); toast(msg || '받아쓰기가 멈췄어요. 키보드의 🎤 받아쓰기를 써 보세요', null, 6000);
+  }
+  function voHush() { VO.sayTok++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } }
+  // 질문 읽어 주기 (켜 둔 경우만). 아이폰은 첫 읽기가 누름 안에서 시작돼야 해서 voStart · voGo 를 누름에서 바로 부릅니다
+  function voSay(text, cb) {
+    const tok = ++VO.sayTok; let fired = false, fb = 0;
+    const done = () => { if (fired) return; fired = true; clearTimeout(fb); setTimeout(() => { if (VO.sayTok === tok) cb(); }, 300); };
+    try {
+      const ss = speechSynthesis, u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR'; u.rate = 1.05;
+      const v = ss.getVoices().find(v => /^ko/i.test(v.lang)); if (v) u.voice = v;
+      u.onend = u.onerror = done;
+      ss.speak(u);
+      fb = setTimeout(done, 2000 + text.length * 170);   // 끝 신호가 오지 않는 기기 대비
+    } catch (e) { done(); }
+  }
+  function voState(s) {
+    VO.st = s;
+    const d = voDockEl(); if (!d) return;
+    d.dataset.st = s;
+    $('.vo-msg', d).textContent = VO_MSG[s] || '';
+    const go = $('.vo-go', d);
+    go.dataset.act = s === 'paused' ? 'vo-resume' : 'vo-next';
+    $('span', go).textContent = s === 'paused' ? '이어 말하기' : VO.i >= VO.keys.length - 1 ? '마치기' : '다음';
+  }
+  function voDock() {
+    let d = voDockEl(); if (d) return d;
+    d = document.createElement('div');
+    d.className = 'vo-dock'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', '말로 회고 쓰기');
+    d.innerHTML = `<div class="vo-top"><span class="vo-n num" aria-hidden="true"><b></b><small></small></span><p class="vo-q" aria-live="polite"></p></div>
+      <div class="vo-bot"><button type="button" class="vo-st" data-act="vo-resume"><span class="vo-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="vo-msg"></span></button>
+        <button type="button" class="ibtn" data-act="vo-tts" aria-pressed="${voTts()}" aria-label="질문 소리로 읽어 주기">${ICON.speaker}</button>
+        <button type="button" class="ibtn" data-act="vo-stop" aria-label="말로 쓰기 끝내기">${ICON.stop}</button>
+        <button type="button" class="vo-go" data-act="vo-next"><span>다음</span><i class="vo-gi n">${ICON.right}</i><i class="vo-gi m">${ICON.mic}</i></button></div>
+      <i class="vo-line" aria-hidden="true"></i>`;
+    document.body.append(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('in')));
+    return d;
+  }
+  // 지금 질문 표시 · 카드 글자 · 칸 잠금(말하는 동안 키보드가 올라오지 않게) · 화면 안으로 스크롤
+  function voPaint(scroll) {
+    const k = VO.keys[VO.i], el = voFld(k), d = voDock();
+    voAreas().forEach(t => { t.readOnly = true; t.closest('.fld').classList.toggle('vo-on', t === el); });
+    $('.vo-n b', d).textContent = String(VO.i + 1).padStart(2, '0');
+    $('.vo-n small', d).textContent = '/' + String(VO.keys.length).padStart(2, '0');
+    $('.vo-q', d).textContent = voQ(k);
+    voState(VO.st);
+    const b = $('[data-act=voice]'); if (b) { b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', '말로 쓰기 끝내기'); }
+    document.body.style.setProperty('--vo-h', d.offsetHeight + 'px');
+    if (scroll && el) el.closest('.fld').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function voStop(why) {
+    if (!VO.on) return;
+    voAbort(); voHush(); clearTimeout(VO.t.talk);
+    VO.on = false; VO.st = 'idle';
+    document.body.classList.remove('voicing', 'vo-talk');
+    voAreas().forEach(t => { t.readOnly = false; t.closest('.fld').classList.remove('vo-on'); });
+    const d = voDockEl(); if (d) { d.classList.add('out'); d.classList.remove('in'); setTimeout(() => d.remove(), 320); }
+    const b = $('[data-act=voice]'); if (b) { b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', '말로 회고 쓰기'); }
+    if (VO.wrote) { clearTimeout(jTimer); S.save(); const s = $('#j-saved'); if (s) s.textContent = '자동 저장됨 · ' + D.fromMin(D.nowMin()); }
+    if (why === 'done') toast(VO.wrote ? '말한 내용을 회고에 적었어요' : '질문을 끝까지 지나왔어요');
+    else if (why === 'end' && VO.wrote) toast('말한 내용을 회고에 적었어요');
+  }
+  // 다시 그려도(동기화 · 화면 복귀) 이어지게. 다른 화면 · 다른 날짜로 가면 끝냅니다
+  render.after = () => {
+    if (!VO.on) return;
+    if (ui.view !== 'journal' || ui.journalDate !== VO.date) return voStop('end');
+    voPaint(false);
+  };
+  // 말하는 중 다른 질문 칸을 누르면 그 질문으로 (칸은 잠겨 있어 키보드가 올라오지 않음)
+  document.addEventListener('click', e => {
+    if (!VO.on) return;
+    const f = e.target.closest('[data-journal] .fld'), t = f && $('textarea[data-bind=journal]', f);
+    if (!t) return;
+    e.preventDefault();
+    const cur = VO.keys[VO.i]; VO.keys = voKeys(); VO.i = Math.max(0, VO.keys.indexOf(cur));
+    const i = VO.keys.indexOf(t.dataset.k);
+    if (i >= 0 && (i !== VO.i || VO.st === 'paused')) voGo(i); else voPaint(false);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && VO.on) { voAbort(); voHush(); voState('paused'); } });
+  window.addEventListener('pagehide', () => voStop());
 
   /* =====================================================================
      Projects
@@ -705,7 +933,7 @@
   /* ---------- 동기화 시작: Claude 안이면 Claude 저장소, 아니면 Firebase(Google 로그인) ---------- */
   function startSync() {
     // 입력 중 · 시트 열림 · 끌기 중에는 다른 기기의 변경 반영을 잠시 미룹니다
-    S.holdFn = () => !!(document.querySelector('.app-sheet') || document.querySelector('.blk[data-drag=true]') || (document.activeElement && document.activeElement.matches('input,textarea,select')));
+    S.holdFn = () => !!(document.body.classList.contains('voicing') || document.querySelector('.app-sheet') || document.querySelector('.blk[data-drag=true]') || (document.activeElement && document.activeElement.matches('input,textarea,select')));
     setInterval(() => S.flushPending(), 1500);
     window.addEventListener('online', () => S.push());
     window.addEventListener('offline', () => { if (S.adapter) S.setStatus('offline'); });

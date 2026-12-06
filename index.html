@@ -56,7 +56,7 @@ if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'ht
   };
   sw.addEventListener('controllerchange', () => { if (had) reload(); });
   sw.register('sw.js').then(reg => {
-    const check = () => { if (navigator.onLine !== false) reg.update().catch(() => { }); };
+    const check = () => { if (reg && navigator.onLine !== false) reg.update().catch(() => { }); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     setInterval(check, 36e5);
   }).catch(() => { });

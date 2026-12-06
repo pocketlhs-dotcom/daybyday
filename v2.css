@@ -23,6 +23,10 @@
   --dd-ms-l:22px;                                   /* 태스크 · 마일스톤 글자 줄 높이 */
   --dd-chk-dot:22px;                                /* 체크 원 지름 (project.css .chk::before) */
   --dd-chk-in:calc((var(--tap-min) - var(--dd-chk-dot)) / 2);   /* 11 · 누르는 범위 44 안에서 원이 들어간 만큼 */
+  --dd-vo-eq:14px;                                  /* 말로 쓰기: 소리 막대 높이 (글자 13 줄과 같은 눈높이) */
+  --dd-vo-bar:2px;                                  /* 말로 쓰기: 소리 막대 굵기 · 넘어가기 가는 선 두께 */
+  --dd-vo-adv:2400ms;                               /* 말로 쓰기: 말이 멈춘 뒤 다음 질문까지 선이 차는 시간 (pages.js VO_ADV 와 같게) */
+  --dd-vo-r:calc(var(--tap-min) / 2 + var(--space-2));   /* 30 · 질문 카드 모서리 = 오른쪽 아래 '다음' 알약(22) + 여백 8 → 같은 중심 (7-2) */
 }
 [data-theme]{
   --now-line:var(--color-accent);                   /* 지금 시각 = 현재 위치 → 강조색. 빨강은 오류 · 삭제에만 (5-1) */
@@ -275,3 +279,65 @@ body.kit{overscroll-behavior-x:none}
 .cal-dot{width:6px;height:6px;border-radius:50%;background:var(--color-text-4)}
 @media (hover:hover){.cal-d:not(:disabled):not([aria-pressed=true]):hover,.db-month:hover b{color:var(--color-accent-text)}}
 :is(.cal-d,.db-month):active{transform:scale(var(--press-scale))}
+
+/* ---------- 13) 말로 회고 쓰기 (회고 제목 옆 마이크 · 아래 질문 카드) ----------
+   모양: 키트의 반전 면(토스트 · 미니 타이머와 같은 --color-inverse) 위에 흰 글자 한 벌. 빨간 녹음 점은 쓰지 않음 (빨강은 오류 · 삭제, 5-1).
+   지금 질문 칸만 강조색 테두리 (현재 위치, 5-1). 누르는 것은 모두 44 이상 (9-1). */
+.vo-mic{position:relative;color:var(--color-text-1)}
+.vo-mic::before{content:'';position:absolute;inset:var(--space-1);border-radius:50%;box-shadow:inset 0 0 0 1px var(--color-line-1);transition:background var(--dur-f) var(--ease),box-shadow var(--dur-f) var(--ease)}
+.vo-mic>*{position:relative}
+.vo-mic .ico24{width:20px;height:20px}
+.vo-mic .vo-eq{display:none}
+.vo-mic[aria-pressed=true]{color:var(--color-on-inverse)}
+.vo-mic[aria-pressed=true]::before{background:var(--color-inverse);box-shadow:none}
+.vo-mic[aria-pressed=true] .ico24{display:none}
+.vo-mic[aria-pressed=true] .vo-eq{display:inline-flex}
+.vo-mic[aria-pressed=true]::after{content:'';position:absolute;inset:var(--space-1);border-radius:50%;box-shadow:0 0 0 1px var(--color-inverse);animation:vo-ring 1.8s var(--ease) infinite;pointer-events:none}
+/* 소리 막대: 듣는 중엔 낮게 숨쉬고, 말이 들어오면 크게 뜀 */
+.vo-eq{display:inline-flex;align-items:center;gap:var(--dd-vo-bar);height:var(--dd-vo-eq)}
+.vo-eq i{width:var(--dd-vo-bar);height:100%;border-radius:var(--dd-vo-bar);background:currentColor;transform:scaleY(.22)}
+:is(.vo-mic[aria-pressed=true],.vo-dock:is([data-st=listen],[data-st=wait],[data-st=hint])) .vo-eq i{animation:vo-idle 1.6s ease-in-out var(--vo-d,0s) infinite}
+body.vo-talk :is(.vo-mic[aria-pressed=true],.vo-dock) .vo-eq i{animation:vo-talk .7s var(--ease) var(--vo-d,0s) infinite}
+.vo-eq i:nth-child(2){--vo-d:-.45s}
+.vo-eq i:nth-child(3){--vo-d:-.2s}
+.vo-eq i:nth-child(4){--vo-d:-.6s}
+.vo-eq i:nth-child(5){--vo-d:-.33s}
+@keyframes vo-idle{0%,100%{transform:scaleY(.22)}50%{transform:scaleY(.42)}}
+@keyframes vo-talk{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes vo-ring{from{transform:scale(1);opacity:.55}to{transform:scale(1.32);opacity:0}}
+/* 질문 카드: 하단 탭 위에 뜸 · 프레임(430) 안 */
+.vo-dock{position:fixed;left:calc(var(--frame-x) + var(--space-3));right:calc(var(--frame-x) + var(--space-3));bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:grid;gap:var(--space-1);padding:var(--space-4) var(--space-2) var(--space-2) var(--space-l20);border-radius:var(--dd-vo-r);background:var(--color-inverse);color:var(--color-on-inverse);box-shadow:var(--sh-float),inset 0 0 0 1px color-mix(in srgb,var(--color-on-inverse) 8%,transparent);overflow:hidden;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);opacity:0;transform:translateY(var(--space-3));transition:opacity var(--dur-b) var(--ease),transform var(--dur-b) var(--ease-sheet)}
+.vo-dock.in{opacity:1;transform:none}
+.vo-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start;padding-right:var(--space-2)}
+.vo-n{display:inline-flex;align-items:baseline;font-family:var(--font-num);line-height:24px;white-space:nowrap}
+.vo-n b{font-size:var(--fs-h2);font-weight:700;letter-spacing:-.02em}
+.vo-n small{margin-left:1px;font-size:var(--fs-micro);font-weight:600;opacity:.6}
+.vo-q{margin:0;font-size:var(--fs-h3);font-weight:600;line-height:24px;letter-spacing:-.01em;word-break:keep-all;text-wrap:balance}
+.vo-bot{display:flex;align-items:center;gap:0}
+.vo-st{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:var(--space-2);height:var(--tap-min);padding:0;border:0;background:none;color:inherit;font:600 var(--fs-caption) var(--font-kr);text-align:left;cursor:default}
+.vo-st .vo-msg{opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vo-dock[data-st=hint] .vo-st,.vo-dock[data-st=paused] .vo-st{cursor:pointer}
+.vo-dock[data-st=hint] .vo-msg{opacity:1;text-decoration:underline;text-underline-offset:3px}
+.vo-dock .ibtn{color:inherit;flex:none}
+.vo-dock .ibtn[aria-pressed=false]{opacity:.6}
+.vo-dock .ibtn .on,.vo-dock .ibtn[aria-pressed=false] .off{display:inline}
+.vo-dock .ibtn .off,.vo-dock .ibtn[aria-pressed=false] .on{display:none}
+.vo-go{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);height:var(--tap-min);margin-left:var(--space-1);padding:0 var(--space-3) 0 var(--space-4);border:0;border-radius:var(--r-pill);background:var(--color-on-inverse);color:var(--color-inverse);font:700 var(--fs-body) var(--font-kr);cursor:pointer}
+.vo-go .ico24{width:16px;height:16px;stroke-width:2}
+.vo-go .vo-gi{display:inline-grid}
+.vo-go .vo-gi.m,.vo-dock[data-st=paused] .vo-go .vo-gi.n{display:none}
+.vo-dock[data-st=paused] .vo-go .vo-gi.m{display:inline-grid}
+.vo-go:active,.vo-dock .ibtn:active{transform:scale(var(--press-scale))}
+/* 말이 멈추면 아래 가는 선이 차고, 다 차면 다음 질문. 다시 말하면 선은 처음으로 */
+.vo-line{position:absolute;left:0;right:0;bottom:0;height:var(--dd-vo-bar);background:var(--color-on-inverse);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.vo-dock.counting .vo-line{transform:scaleX(1);transition:transform var(--dd-vo-adv) linear}
+.vo-dock[data-st=paused] .vo-eq,.vo-dock[data-st=start] .vo-eq,.vo-dock[data-st=speak] .vo-eq{opacity:.5}
+/* 말로 쓰는 동안: 지금 질문 칸 · 카드에 가리지 않게 여백 · 토스트는 카드 위로 · 미니 타이머는 잠시 숨김 */
+.fld.vo-on .inp{border-color:var(--color-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-accent) 28%,transparent)}
+.fld.vo-on>label::before{content:'';display:inline-block;width:6px;height:6px;margin:0 var(--space-2) 0 0;border-radius:50%;background:var(--color-accent);vertical-align:middle;transform:translateY(-1px)}
+body.voicing [data-journal] .fld{scroll-margin:calc(var(--header-h) + var(--space-3)) 0 calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--space-6) + env(safe-area-inset-bottom))}
+body.voicing [data-journal] textarea[readonly]{cursor:pointer}
+body.voicing .main{padding-bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--space-8) + env(safe-area-inset-bottom))}
+body.voicing .toasts{bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--space-6) + env(safe-area-inset-bottom))}
+body.voicing .mini-timer{display:none}
+@media (prefers-reduced-motion:reduce){.vo-eq i,.vo-mic[aria-pressed=true]::after{animation:none !important}.vo-dock.counting .vo-line{transition:none}}
