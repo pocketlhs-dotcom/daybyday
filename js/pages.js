@@ -73,52 +73,97 @@
         <p class="note">영적 성숙을 숫자로 재지 않아요. 진도는 읽은 분량을 기억하기 위한 표시예요.</p>
       </aside></div>`;
   }
-  function faithDevo() {
-    const list = st().faith.devotions.slice().sort((a, b) => b.date.localeCompare(a.date));
-    return `<section class="sec"><header><h2>묵상 기록</h2><button class="btn btn--primary btn--sm" data-act="devo-new">오늘 묵상 쓰기</button></header>
-      ${list.length ? `<div>${list.map(d => `<article class="entry"><div class="hd"><h3>${esc(d.passage || '본문 미기록')}</h3><time>${dateLabel(d.date, { noWd: true })}</time></div>
-        <details class="more"><summary>${esc((d.q4 || d.q3 || '').slice(0, 60)) || '펼쳐 보기'}</summary><dl class="qa">${DQ.map((q, i) => d['q' + (i + 1)] ? `<dt>${q}</dt><dd>${esc(d['q' + (i + 1)])}</dd>` : '').join('')}</dl>
-        <div class="row"><button class="btn btn--line btn--sm" data-act="devo-edit" data-id="${d.id}">고치기</button></div></details></article>`).join('')}</div>`
-        : emptyBox('아직 묵상 기록이 없어요', '오늘 읽은 말씀으로 다섯 가지 질문에 답해 보세요.', 'devo-new', '묵상 쓰기')}</section>`;
-  }
+  /* ---------- 묵상 · Daily Bread ----------
+     항목(템플릿)은 내가 정함: 기본 [1] 오늘의 마음에 닿은 구절 · [2] 느낀점 · [3] 삶에 적용할 점 · [4] 실천의 변화 (비전의 기도, 선택).
+     이름 바꾸기 · 추가 · 빼기 · 순서 · 선택 표시는 '항목'에서. 기록마다 그때의 항목을 함께 저장(d.items)해서, 나중에 항목을 바꿔도 지난 묵상은 그대로 보입니다.
+     예전 다섯 질문(q1–q5)으로 적은 묵상은 그 질문 그대로 열리고 고쳐집니다.
+     날짜별 보기(날짜 바 · 달력), 카톡 글 붙여 넣기로 가져오기, 같은 모양의 글로 복사 */
   const DQ = ['오늘 읽은 말씀은 무엇인가?', '본문에서 하나님은 어떤 분으로 드러나는가?', '본문의 중심 메시지는 무엇인가?', '나의 삶에 적용할 부분은 무엇인가?', '오늘 하나님께 드리고 싶은 기도는 무엇인가?'];
   const DQK = DQ.map((q, i) => 'q' + (i + 1));
-  /* 오늘의 묵상도 회고와 같은 질문 카드 (연필 = 글로 쓰기 · 소리 막대 = 그 칸에만 받아쓰기). 카드 · 받아쓰기는 회고 코드를 함께 씁니다(jCard · jRec).
-     적는 대로 자동 저장. 새 묵상은 처음 적는 순간 기록이 생기고, 답을 하나도 안 적고 닫으면 만들지 않습니다. 저장 모양(date · passage · q1–q5)은 그대로 */
-  let dvId = null, dvMade = false, dvTouched = false;
+  const DV_DEF = [['오늘의 마음에 닿은 구절', false], ['느낀점', false], ['삶에 적용할 점', false], ['실천의 변화 (비전의 기도)', true]];
+  const dvDefTpl = () => DV_DEF.map(([l, opt], i) => ({ k: 'd' + (i + 1), l, opt }));
+  const dvTpl = () => { const t = st().faith.devoTpl; return Array.isArray(t) && t.length ? t : dvDefTpl(); };
+  const dvLegacy = d => !!d && !Array.isArray(d.items) && DQK.some(k => k in d);
+  const dvItems = d => d && Array.isArray(d.items) && d.items.length ? d.items : dvLegacy(d) ? DQ.map((l, i) => ({ k: DQK[i], l, opt: false })) : dvTpl();
+  const dvHasAny = d => dvItems(d).some(x => jHas(d[x.k]));
+  const dvOfDate = k => st().faith.devotions.filter(d => d.date === k);
+  const dvFirstLine = d => { for (const x of dvItems(d)) { const t = String(d[x.k] || '').split('\n').map(s => s.trim()).find(Boolean); if (t) return t; } return ''; };
+  // 카톡에 보내는 글 모양: 본문 줄, 빈 줄, [1] 항목 이름, 내용 … (비운 항목은 뺌)
+  function dvText(d) {
+    const out = []; if (String(d.passage || '').trim()) out.push(d.passage.trim());
+    dvItems(d).forEach((x, i) => { const t = String(d[x.k] || '').trim(); if (t) out.push(`[${i + 1}] ${x.l}\n${t}`); });
+    return out.join('\n\n');
+  }
+  async function dvCopy(d) {
+    const t = dvText(d); if (!t) return toast('복사할 내용이 아직 없어요');
+    try { await navigator.clipboard.writeText(t); toast('카톡에 붙여 넣을 글로 복사했어요'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) { } ta.remove(); toast(ok ? '카톡에 붙여 넣을 글로 복사했어요' : '복사가 막혀 있어요. 고치기에서 글을 길게 눌러 복사해 주세요'); }
+  }
+  const DV_ICO = {
+    paste: '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></svg>',
+    copy: '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
+    tpl: '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M5 12h14M5 17h7M17 5v4M15 7h4"/></svg>'
+  };
+
+  function dvRead(d) {
+    const it = dvItems(d);
+    return `<article class="entry dv-read"><div class="hd"><h3>${esc(d.passage || '본문 미기록')}</h3>
+        <div class="row"><button class="ibtn dv-ib" data-act="dv-copy" data-id="${d.id}" aria-label="카톡에 보낼 글로 복사">${DV_ICO.copy}</button><button class="btn btn--line btn--sm" data-act="devo-edit" data-id="${d.id}">고치기</button></div></div>
+      <dl class="qa">${it.map((x, i) => jHas(d[x.k]) ? `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(String(d[x.k]).trim())}</dd>` : '').join('') || '<dd class="muted">아직 적은 내용이 없어요</dd>'}</dl></article>`;
+  }
+  function faithDevo() {
+    const day = ui.devoDate, mine = dvOfDate(day);
+    const recent = st().faith.devotions.filter(d => d.date !== day).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+    return `${dateBar('devo')}
+      <section class="sec"><header><h2>${day === T() ? '오늘의 묵상' : esc(dateLabel(day, { noWd: true })) + ' 묵상'}</h2>
+        <div class="row"><button class="ibtn dv-ib" data-act="dv-paste" aria-label="카톡 글 붙여 넣기">${DV_ICO.paste}</button><button class="btn btn--primary btn--sm" data-act="devo-new">${mine.length ? '하나 더 쓰기' : '묵상 쓰기'}</button></div></header>
+        ${mine.length ? `<div>${mine.map(dvRead).join('')}</div>`
+          : `<div class="kcard soft empty"><b>이 날 묵상이 없어요</b><p>여기서 바로 쓰거나, 카톡에 써 둔 글을 붙여 넣어 기록으로 남겨요.</p><div class="row"><button class="btn btn--line btn--sm" data-act="devo-new">이 날 묵상 쓰기</button><button class="btn btn--line btn--sm" data-act="dv-paste">카톡 글 붙여 넣기</button></div></div>`}</section>
+      ${recent.length ? `<section class="sec"><header><h2>지난 묵상</h2></header><div class="dv-recent">${recent.map(d => `<button class="dv-rc" data-act="dv-go" data-d="${d.date}"><time class="num">${shortDate(d.date)}</time><b>${esc(d.passage || '본문 미기록')}</b><span>${esc(dvFirstLine(d).slice(0, 60))}</span></button>`).join('')}</div></section>` : ''}`;
+  }
+
+  /* ---------- 묵상 쓰기 시트: 회고와 같은 질문 카드 (연필 = 글로 · 소리 막대 = 그 칸에만 받아쓰기). 카드 · 받아쓰기는 회고 코드를 함께 씁니다(jCard · jRec)
+     적는 대로 자동 저장. 새 묵상은 처음 적는 순간 기록이 생기고, 하나도 안 적고 닫으면 만들지 않습니다. 진행 표시는 '선택' 항목을 빼고 셉니다 */
+  let dvId = null, dvMade = false, dvTouched = false, dvIt = [];
   const dvCur = () => dvId ? st().faith.devotions.find(x => x.id === dvId) : null;
-  function devoSaved() { const d = dvCur(); return jSavedText(DQK, d || {}, !!(d && jSavedAt)); }
-  function devoSheet(id) {
+  const dvNeed = () => dvIt.filter(x => !x.opt).map(x => x.k);
+  function devoSaved() { const d = dvCur(); return jSavedText(dvNeed(), d || {}, !!(d && jSavedAt)); }
+  const dvPh = (x, i) => i === 0 && /구절|말씀/.test(x.l) ? '예: 4절&#10;마음에 닿은 구절을 옮겨 적어요' : x.opt ? '적고 싶은 날에만 적어요' : '';
+  function devoSheet(id, date) {
     const f = st().faith, d = id ? f.devotions.find(x => x.id === id) : null;
-    const todayVerse = D.getDay(T()).verse;
-    const base = d || { date: T(), passage: lastReadLabel() || verseRef(todayVerse), q1: '', q2: '', q3: '', q4: '', q5: '' };
+    const day = date || ui.devoDate || T();
+    const base = d || { date: day, passage: (day === T() && lastReadLabel()) || '' };
+    if (!d && day === T() && !base.passage) base.passage = verseRef(D.getDay(T()).verse) || '';
     jRecStop(); jFlush();
     ui.jOpen = null; dvId = d ? d.id : null; dvMade = dvTouched = false; jSavedAt = ''; jQa = 'devo';
-    openSheet(`${sheetHead(d ? '묵상 고치기' : '오늘의 묵상', dateLabel(base.date))}
+    dvIt = (d ? dvItems(d) : dvTpl()).map(x => Object.assign({}, x));
+    openSheet(`${sheetHead(d ? '묵상 고치기' : '묵상 쓰기', dateLabel(base.date))}
       <form class="form" data-qa="devo" autocomplete="off" onsubmit="return false">
-        <div class="two"><div class="fld"><label for="dv-d">날짜</label><input class="inp" id="dv-d" type="date" data-bind="devo" data-k="date" value="${esc(base.date)}"></div>
-          <div class="fld"><label for="dv-p">본문</label><input class="inp" id="dv-p" data-bind="devo" data-k="passage" value="${esc(base.passage)}" placeholder="예: 출애굽기 24장" enterkeyhint="done"></div></div>
-        <div class="jqs">${DQ.map((q, i) => jCard(DQK[i], q, base[DQK[i]], 'devo', base.via)).join('')}
+        <div class="two"><div class="fld"><label for="dv-d">날짜</label><input class="inp" id="dv-d" type="date" max="${T()}" data-bind="devo" data-k="date" value="${esc(base.date)}"></div>
+          <div class="fld"><label for="dv-p">본문</label><input class="inp" id="dv-p" data-bind="devo" data-k="passage" value="${esc(base.passage)}" placeholder="예: 호세아 7,8장 완독" enterkeyhint="done"></div></div>
+        <div class="dv-tools"><button type="button" class="btn btn--line btn--sm" data-act="dv-paste" data-from="sheet">${DV_ICO.paste}붙여 넣기</button><button type="button" class="btn btn--line btn--sm" data-act="dv-copy-cur">${DV_ICO.copy}복사</button>${dvLegacy(d) ? '' : `<button type="button" class="btn btn--line btn--sm" data-act="dv-tpl">${DV_ICO.tpl}항목</button>`}</div>
+        <div class="jqs">${dvIt.map((x, i) => jCard(x.k, esc(x.l), base[x.k], 'devo', base.via, { opt: x.opt, ph: dvPh(x, i) })).join('')}
           <p class="muted jq-saved">${devoSaved()}</p></div>
-        <div class="sh-foot">${d ? '<button type="button" class="btn btn--danger" id="dv-del">삭제</button>' : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">다 적었어요</button></div>
+        <div class="sh-foot">${d ? `<button type="button" class="ibtn" id="dv-del" aria-label="이 묵상 지우기">${ICON.trash}</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">다 적었어요</button></div>
       </form>`, el => {
       el._onClose = devoClose;
       if (d) $('#dv-del', el).addEventListener('click', () => { const b = snapshot(); dvTouched = false; closeSheet(); commit(s => { s.faith.devotions = s.faith.devotions.filter(x => x.id !== id); }); toast('묵상을 지웠어요', () => restore(b)); });
     });
   }
+  function dvEnsure(fm) {   // 처음 적는 순간 기록을 만듭니다
+    let d = dvCur(); if (d) return d;
+    d = { id: D.uid('v'), date: $('#dv-d', fm).value || ui.devoDate || T(), passage: $('#dv-p', fm).value.trim(), items: dvIt.map(x => Object.assign({}, x)) };
+    dvIt.forEach(x => { d[x.k] = ''; });
+    st().faith.devotions.push(d); dvId = d.id; dvMade = true;
+    return d;
+  }
   binds.devo = el => {
     jQa = 'devo';
-    const fm = el.closest('[data-qa]'); let d = dvCur();
-    if (!d) {   // 처음 적는 순간 기록을 만듭니다
-      d = { id: D.uid('v'), date: $('#dv-d', fm).value || T(), passage: $('#dv-p', fm).value.trim() };
-      DQK.forEach(k => { d[k] = ''; });
-      st().faith.devotions.push(d); dvId = d.id; dvMade = true;
-    }
-    const k = el.dataset.k;
+    const d = dvEnsure(el.closest('[data-qa]')), k = el.dataset.k;
     d[k] = k === 'date' ? (el.value || d.date) : el.value;
-    if (k === 'date') { const sh = el.closest('.app-sheet'), sub = sh && $('.sh-head p', sh); if (sub) sub.textContent = dateLabel(d.date); }
+    if (k === 'date') { ui.devoDate = d.date; const sh = el.closest('.app-sheet'), sub = sh && $('.sh-head p', sh); if (sub) sub.textContent = dateLabel(d.date); }
     dvTouched = true;
-    jTouched(el, DQK.includes(k) ? jVia(d, k, el.value) : null);
+    jTouched(el, dvIt.some(x => x.k === k) ? jVia(d, k, el.value) : null);
   };
   // 시트를 닫을 때(다 적었어요 · 바깥 누름 · Esc): 받아쓰기 끝 · 앞뒤 빈칸 정리 · 바로 저장 · 목록 다시 그리기
   function devoClose() {
@@ -126,8 +171,9 @@
     const d = dvCur(), touched = dvTouched;
     let kept = !!d;
     if (d) {
-      d.passage = String(d.passage || '').trim(); DQK.forEach(k => { d[k] = String(d[k] || '').trim(); });
-      if (dvMade && !DQK.some(k => d[k])) { st().faith.devotions = st().faith.devotions.filter(x => x.id !== d.id); kept = false; }
+      d.passage = String(d.passage || '').trim(); dvItems(d).forEach(x => { d[x.k] = String(d[x.k] || '').replace(/\s+$/, '').replace(/^\s*\n/, ''); });
+      if (dvMade && !dvHasAny(d)) { st().faith.devotions = st().faith.devotions.filter(x => x.id !== d.id); kept = false; }
+      else ui.devoDate = d.date;
       if (touched) jDirty = true;
     }
     jFlush();
@@ -135,6 +181,129 @@
     render();
     if (touched && kept) toast('묵상을 저장했어요');
   }
+  // 시트에서 다른 시트(붙여 넣기 · 항목)로 갔다가 돌아올 자리
+  const dvBackOf = () => { const d = dvCur(); return d ? { id: d.id } : { date: ($('#dv-d') || {}).value || ui.devoDate }; };
+  const dvBack = b => b && setTimeout(() => devoSheet(b.id || null, b.date), 0);
+
+  /* ---------- 카톡 글 붙여 넣기 → 나눠 담기 ----------
+     '호세아 9장 완독' 같은 첫 줄 = 본문, '[1] …' '[2] 느낀점' '[3] 적용점' 같은 머리말 = 항목(이름이 달라도 번호로 맞춤).
+     첫 머리말 앞의 글('4절' + 구절)은 첫 항목에. 머리말을 하나도 못 찾으면 글을 버리지 않고 첫 항목에 통째로. 줄바꿈은 그대로 */
+  const DV_H = /^\s*[\[【［(（]\s*(\d{1,2})\s*[\]】］)）]\s*(.*)$/;
+  const dvBookStart = l => Object.values(BIBLE.byId).some(b => l.startsWith(b.name) || l.startsWith(b.abbr + ' '));
+  const dvIsPassage = l => { const t = l.trim(); return t.length <= 40 && (dvBookStart(t) || /\d+\s*(장|편)|완독|통독/.test(t)) && !/^\d+\s*절/.test(t); };
+  const dvTrim = a => { const x = a.slice(); while (x.length && !x[0].trim()) x.shift(); while (x.length && !x[x.length - 1].trim()) x.pop(); return x.map(s => s.replace(/\s+$/, '')).join('\n'); };
+  function dvParse(txt, items) {
+    const lines = String(txt || '').replace(/\r\n?/g, '\n').split('\n'), vals = items.map(() => []), pre = [];
+    let cur = -1, heads = 0;
+    for (const ln of lines) {
+      const m = ln.match(DV_H);
+      if (m) { heads++; cur = Math.max(0, Math.min(+m[1], items.length) - 1); const rest = m[2].trim(); if (rest.length > 24) vals[cur].push(rest); continue; }   // 머리말 뒤 짧은 글은 항목 이름으로 봄
+      (cur < 0 ? pre : vals[cur]).push(ln);
+    }
+    let passage = '';
+    const i0 = pre.findIndex(l => l.trim());
+    if (i0 >= 0 && dvIsPassage(pre[i0])) { passage = pre[i0].trim(); pre.splice(0, i0 + 1); }
+    if (pre.some(l => l.trim())) vals[0] = pre.concat(vals[0].length ? [''] : [], vals[0]);
+    return { passage, heads, vals: vals.map(dvTrim) };
+  }
+  function dvPaste(back) {
+    const bd = back && back.id && st().faith.devotions.find(x => x.id === back.id);
+    const date = (bd && bd.date) || (back && back.date) || ui.devoDate || T();
+    const items = dvTpl();
+    openSheet(`${sheetHead('카톡 글 붙여 넣기', '나눠 담을 모양을 보고 가져와요')}
+      <form class="form" id="dp-f" autocomplete="off" onsubmit="return false">
+        <div class="fld"><label for="dp-d">날짜</label><input class="inp" id="dp-d" type="date" max="${T()}" value="${esc(date)}"></div>
+        <div class="fld"><label for="dp-t">묵상 글</label><textarea class="inp dp-t" id="dp-t" rows="8" placeholder="카톡에서 복사한 묵상 글을 그대로 붙여 넣어 주세요&#10;&#10;예: 호세아 9장 완독&#10;[1] 오늘의 마음에 닿은 구절&#10;4절 …&#10;[2] 느낀점 …"></textarea></div>
+        <div class="dp-prev" id="dp-prev" aria-live="polite"></div>
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="dp-ok" disabled>가져오기</button></div>
+      </form>`, el => {
+      const t = $('#dp-t', el), pv = $('#dp-prev', el), ok = $('#dp-ok', el);
+      let done = false;
+      const paint = () => {
+        const v = t.value, r = dvParse(v, items);
+        ok.disabled = !v.trim();
+        pv.innerHTML = !v.trim() ? '' : `<span class="lbl">이렇게 나눠 담아요${r.heads ? '' : ' · 머리말([1] [2] …)을 못 찾아 첫 항목에 통째로 담아요'}</span>
+          <dl class="qa"><dt>본문</dt><dd>${esc(r.passage) || '<span class="muted">못 찾음 · 가져온 뒤 적어도 돼요</span>'}</dd>${items.map((x, i) => `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(r.vals[i]) || '<span class="muted">비어 있음</span>'}</dd>`).join('')}</dl>`;
+      };
+      t.addEventListener('input', paint);
+      ok.addEventListener('click', () => {
+        const day = $('#dp-d', el).value || T(), r = dvParse(t.value, items);
+        const go = () => {
+          const b = snapshot(), had = dvOfDate(day).find(dvHasAny) || dvOfDate(day)[0];
+          let id = had && had.id;
+          commit(s => {
+            let d = id && s.faith.devotions.find(x => x.id === id);
+            if (!d) { d = { id: D.uid('v'), date: day }; s.faith.devotions.push(d); id = d.id; }
+            dvItems(d).forEach(x => { delete d[x.k]; }); delete d.via;
+            Object.assign(d, { date: day, passage: r.passage || d.passage || '', items: items.map(x => Object.assign({}, x)) });
+            items.forEach((x, i) => { d[x.k] = r.vals[i]; });
+          }, { render: false });
+          ui.devoDate = day; done = true; closeSheet(); render();
+          toast(had ? '붙여 넣은 글로 바꿨어요' : '붙여 넣은 글을 기록했어요', () => restore(b));
+          setTimeout(() => devoSheet(id), 0);   // 담긴 모양을 바로 보고 고칠 수 있게
+        };
+        const had = dvOfDate(day).find(dvHasAny);
+        if (had) { done = true; closeSheet(); confirmBox('이 날 묵상이 이미 있어요', `${dateLabel(day)}에 적어 둔 묵상을 붙여 넣은 글로 바꿀까요? 바꾼 뒤에도 알림에서 되돌릴 수 있어요.`, '바꾸기', go); }
+        else go();
+      });
+      el._onClose = () => { if (!done) dvBack(back); };
+      setTimeout(() => t.focus(), 80);
+    });
+  }
+
+  /* ---------- 묵상 항목 고치기 (이름 · 선택 · 순서 · 추가 · 빼기) ----------
+     새 묵상부터 이 항목으로. 지금 고치던 묵상에도 바로 반영하되, 내용이 있는 항목을 뺐다면 그 내용은 지우지 않고 맨 아래에 남깁니다 */
+  function dvTplSheet(back) {
+    let rows = dvTpl().map(x => Object.assign({}, x)), saved = false;
+    const rowHTML = (x, i) => `<div class="dt-row" data-i="${i}"><span class="dt-n num">[${i + 1}]</span>
+      <input class="inp" data-dt="l" value="${esc(x.l)}" placeholder="항목 이름" aria-label="${i + 1}번 항목 이름" maxlength="40" enterkeyhint="done">
+      <div class="dt-c"><label class="dt-opt"><input type="checkbox" data-dt="opt" ${x.opt ? 'checked' : ''}><span>선택 항목</span></label>
+      <button type="button" class="ibtn" data-dt="up" aria-label="위로" ${i ? '' : 'disabled'}>${ICON.up}</button><button type="button" class="ibtn" data-dt="down" aria-label="아래로" ${i < rows.length - 1 ? '' : 'disabled'}>${ICON.down}</button><button type="button" class="ibtn" data-dt="del" aria-label="빼기" ${rows.length > 1 ? '' : 'disabled'}>${ICON.close}</button></div></div>`;
+    openSheet(`${sheetHead('묵상 항목', '새로 쓰는 묵상부터 이 항목으로 적어요')}
+      <div class="form"><div class="dt-list" id="dt-list"></div>
+        <div class="row between"><button type="button" class="btn btn--line btn--sm dt-add" id="dt-add">${ICON.plus}항목 추가</button><button type="button" class="link" id="dt-reset">기본 항목으로</button></div>
+        <p class="muted">'선택'으로 둔 항목은 비워 둬도 '다 못 적음'으로 세지 않아요.</p>
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="dt-ok">저장</button></div></div>`, el => {
+      const L = $('#dt-list', el), paint = () => { L.innerHTML = rows.map(rowHTML).join(''); };
+      paint();
+      L.addEventListener('input', e => { const r = e.target.closest('.dt-row'); if (!r) return; const x = rows[+r.dataset.i]; if (e.target.dataset.dt === 'l') x.l = e.target.value; });
+      L.addEventListener('change', e => { const r = e.target.closest('.dt-row'); if (r && e.target.dataset.dt === 'opt') rows[+r.dataset.i].opt = e.target.checked; });
+      L.addEventListener('click', e => {
+        const b = e.target.closest('button[data-dt]'); if (!b) return; const i = +b.closest('.dt-row').dataset.i, a = b.dataset.dt;
+        if (a === 'up' && i) [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
+        if (a === 'down' && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
+        if (a === 'del' && rows.length > 1) rows.splice(i, 1);
+        paint();
+      });
+      $('#dt-add', el).addEventListener('click', () => { rows.push({ k: D.uid('d'), l: '', opt: false }); paint(); const ins = $$('.dt-row input[data-dt=l]', L); ins[ins.length - 1].focus(); });
+      $('#dt-reset', el).addEventListener('click', () => { const def = dvDefTpl(); rows = def; paint(); });
+      $('#dt-ok', el).addEventListener('click', () => {
+        const tpl = rows.map(x => ({ k: x.k, l: x.l.trim(), opt: !!x.opt })).filter(x => x.l);
+        if (!tpl.length) return toast('항목을 하나 이상 남겨 주세요');
+        saved = true;
+        commit(s => {
+          s.faith.devoTpl = tpl;
+          const d = back && back.id && s.faith.devotions.find(x => x.id === back.id);
+          if (d && !dvLegacy(d)) {   // 고치던 묵상에도 반영 · 내용 있는 뺀 항목은 아래에 남김
+            const keep = dvItems(d).filter(x => !tpl.some(t => t.k === x.k) && jHas(d[x.k]));
+            dvItems(d).forEach(x => { if (!tpl.some(t => t.k === x.k) && !jHas(d[x.k])) delete d[x.k]; });
+            d.items = tpl.map(x => Object.assign({}, x)).concat(keep);
+            tpl.forEach(x => { if (!(x.k in d)) d[x.k] = ''; });
+          }
+        }, { render: false });
+        closeSheet(); toast('묵상 항목을 바꿨어요');
+        dvBack(back);
+      });
+      el._onClose = () => { if (!saved) dvBack(back); };
+    });
+  }
+  Object.assign(acts, {
+    'dv-go': el => { ui.devoDate = el.dataset.d; render.keepScroll = false; render(); scrollTo(0, 0); },
+    'dv-copy': el => { const d = st().faith.devotions.find(x => x.id === el.dataset.id); if (d) dvCopy(d); },
+    'dv-copy-cur': () => { jFlush(); const d = dvCur(); if (d) dvCopy(d); else toast('복사할 내용이 아직 없어요'); },
+    'dv-paste': el => { const back = el.dataset.from === 'sheet' ? dvBackOf() : null; if (back) closeSheet(); dvPaste(back); },
+    'dv-tpl': () => { const back = dvBackOf(); closeSheet(); dvTplSheet(back); }
+  });
   function lastReadLabel() {
     const r = st().faith.read, t = T(); const hits = [];
     for (const b in r) for (const c in r[b]) if (r[b][c] === t) hits.push([BIBLE.byId[b].order, b, +c]);
@@ -284,16 +453,17 @@
   const J_KB = '여기서는 키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
   const jStKey = rec => rec ? VO.st : !SR ? 'nosr' : A.srOff() ? 'kb' : '';
   const jStMsg = rec => rec ? VO_MSG[VO.st] || '' : (!SR || A.srOff()) ? J_KB : '';
-  function jCard(k, q, v, bind = 'journal', via) {   // bind = 카드 묶음 (회고 'journal' · 묵상 'devo') · 입력은 binds[bind] 로 저장
+  function jCard(k, q, v, bind = 'journal', via, o = {}) {   // o.opt = 선택 항목 표시 · o.ph = 칸 안내 글
+      // bind = 카드 묶음 (회고 'journal' · 묵상 'devo') · 입력은 binds[bind] 로 저장
     const how = jHas(v) ? (via && via[k]) || 't' : '';   // 어떻게 적었는지: t 글 · v 말 · tv 둘 다 (예전 기록은 글로)
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
     const id = bind === 'journal' ? 'jq-' + k : `jq-${bind}-${k}`;   // 회고 칸 id 는 예전 그대로
     return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
-      <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}</span></button>
+      <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}</span></button>
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
-        <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" placeholder="${rec ? '말하면 여기에 바로 적혀요' : '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea></div></div>`;
+        <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" data-ph="${o.ph || ''}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : o.ph || '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea></div></div>`;
   }
   function jSavedText(keys, o, saved, pre = '') {
     const n = keys.filter(k => jHas(o[k])).length;
@@ -454,7 +624,7 @@
       c.classList.toggle('rec', me);
       b.setAttribute('aria-pressed', me); b.setAttribute('aria-label', (me ? '받아쓰기 멈추기' : /kb|nosr/.test(jStKey(false)) ? '키보드 🎤로 말하기' : '말로 쓰기') + ' · ' + q);
       t.readOnly = me;   // 말하는 동안 키보드가 올라오지 않게
-      t.placeholder = me ? '말하면 여기에 바로 적혀요' : '입력해주세요';
+      t.placeholder = me ? '말하면 여기에 바로 적혀요' : t.dataset.ph || '입력해주세요';
       $('span', s).textContent = jStMsg(me);
       c.dataset.st = jStKey(me);
     });
@@ -1064,9 +1234,9 @@
     A.tickClock(); A.tickTimer();
     const m = D.nowMin();
     if (m !== lastMin) { lastMin = m; const busy = document.querySelector('.app-sheet') || (document.activeElement && document.activeElement.matches('input,textarea,select')) || document.querySelector('.blk[data-drag=true]');
-      if (!busy && (ui.view === 'today' || ui.view === 'planner')) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; } render(); } }
+      if (!busy && (ui.view === 'today' || ui.view === 'planner')) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; ui.devoDate = lastDay; } render(); } }
   }, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; } render(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (D.today() !== lastDay) { lastDay = D.today(); ui.date = lastDay; ui.journalDate = lastDay; ui.devoDate = lastDay; } render(); } });
   fromHash();
   startSync();
   readAppVer();
