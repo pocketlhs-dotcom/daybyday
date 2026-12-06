@@ -90,7 +90,7 @@
      받아쓰기
      ===================================================================== */
   function tkStart(resumeId) {
-    if (document.body.classList.contains('voicing') && !TK.on) return toast('회고 말로 쓰기를 먼저 끝내 주세요');
+    if (document.body.classList.contains('jq-voicing') && !TK.on) return toast('회고 말로 쓰기를 먼저 끝내 주세요');
     if (!SR) return tkNo(resumeId);
     let t = resumeId && byId(resumeId);
     if (!t) {

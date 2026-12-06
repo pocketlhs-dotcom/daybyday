@@ -27,9 +27,22 @@
   --dd-vo-bar:2px;                                  /* 말로 쓰기: 소리 막대 굵기 · 넘어가기 가는 선 두께 */
   --dd-vo-adv:2400ms;                               /* 말로 쓰기: 말이 멈춘 뒤 다음 질문까지 선이 차는 시간 (pages.js VO_ADV 와 같게) */
   --dd-vo-r:calc(var(--tap-min) / 2 + var(--space-2));   /* 30 · 질문 카드 모서리 = 오른쪽 아래 '다음' 알약(22) + 여백 8 → 같은 중심 (7-2) */
+  --dd-jq-h:50px;                                   /* 회고 질문 카드 머리 높이 (시안 50 = 버튼 33 + 위아래 8.5) */
+  --dd-jq-b:33px;                                   /* 회고 카드의 연필 · 소리 막대 버튼 (시안 33, 누르는 범위는 44로 넓힘) */
+  --dd-jq-bgap:7px;                                 /* 두 버튼 사이 (시안 7) */
+  --dd-jq-in:7.5px;                                 /* 버튼 ~ 카드 오른쪽 끝 (시안 7.5) */
+  --dd-jq-ckx:13px;                                 /* 카드 왼쪽 ~ 체크 (시안 13.5) */
+  --dd-jq-ckgap:10px;                               /* 체크 ~ 질문 글자 (시안 10) */
+  --dd-jq-gap:12px;                                 /* 카드 사이 (시안 12) */
+  --dd-jq-r:5px;                                    /* 카드 모서리 (시안 5 · 작고 각지게) */
+  --dd-jq-br:var(--dd-r-xs);                        /* 버튼 모서리 4 (시안 5 · 3 → 기준 최소 4로 통일) */
+  --dd-jq-ta:200px;                                 /* 펼친 글 칸 최소 높이 (시안 212 − 위아래 여백) */
+  --dd-jq-done:#46D573;                             /* 적은 칸 체크 (시안 초록 · 면 · 선에만, 글자에 쓰지 않음 5-1) */
 }
 [data-theme]{
   --now-line:var(--color-accent);                   /* 지금 시각 = 현재 위치 → 강조색. 빨강은 오류 · 삭제에만 (5-1) */
+  --dd-jq-line:var(--color-line-3);                 /* 회고 카드 테두리 · 구분선 (시안 #F1F1F1) · 색은 테마마다 다시 계산되게 여기에 */
+  --dd-jq-off:var(--color-line-1);                  /* 회고 빈 칸 체크 (시안 #CCC) */
 }
 [data-theme][data-mode=dark]{
   --color-on-secondary:var(--color-bg);             /* 다크: 밝은 보조 버튼(하루 마무리) 위 글자가 흰색이라 안 보이던 것 → 바탕색 (대비 4.5 이상, 5-1) */
@@ -341,6 +354,51 @@ body.voicing .main{padding-bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + va
 body.voicing .toasts{bottom:calc(var(--tabbar-h) + var(--vo-h, 128px) + var(--space-6) + env(safe-area-inset-bottom))}
 body.voicing .mini-timer{display:none}
 @media (prefers-reduced-motion:reduce){.vo-eq i,.vo-mic[aria-pressed=true]::after{animation:none !important}.vo-dock.counting .vo-line{transition:none}}
+
+/* ---------- 13-1) 회고 질문 카드: 칸마다 글로 쓰기 · 말로 쓰기 (시안 iPhone 17 - 2 · 3 · 4) ----------
+   카드 높이 50 = 버튼 33 + 위아래 8.5 · 버튼 사이 7 · 체크 11×8 → 글자까지 10 · 카드 사이 12.
+   빈 칸: 회색 체크 · 회색 버튼 / 적은 칸: 초록 체크 · 굵은 질문 · 두 버튼 옅은 파랑 / 받아쓰는 칸: 막대 버튼 파랑 + 막대가 움직임 */
+.jqs{display:grid;gap:var(--dd-jq-gap);align-content:start}
+details.more>.jqs{margin-top:var(--space-3)}
+.jq{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
+.jq-h{display:grid;grid-template-columns:minmax(0,1fr) var(--dd-jq-b) var(--dd-jq-b);gap:var(--dd-jq-bgap);align-items:center;min-height:calc(var(--dd-jq-h) - 2px);padding:0 var(--dd-jq-in) 0 0}
+.jq-q{display:flex;align-items:center;gap:var(--dd-jq-ckgap);min-width:0;min-height:var(--tap-min);margin:0;padding:0 0 0 var(--dd-jq-ckx);border:0;background:none;text-align:left;font:500 15px/1.35 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-q span{min-width:0;word-break:keep-all;text-wrap:pretty}
+.jq.has .jq-q{font-weight:700}
+.jq-ck{flex:none;width:12px;height:10px;fill:none;stroke:var(--dd-jq-off);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--dur-f)}
+.jq.has .jq-ck{stroke:var(--dd-jq-done)}
+.jq-b{display:grid;place-items:center;width:var(--dd-jq-b);height:var(--dd-jq-b);padding:0;border:0;border-radius:var(--dd-jq-br);background:var(--color-surface);color:var(--color-text-off);cursor:pointer;position:relative;transition:background var(--dur-f),color var(--dur-f);-webkit-tap-highlight-color:transparent}
+.jq-b::after{content:'';position:absolute;inset:calc((var(--dd-jq-b) - var(--tap-min)) / 2)}   /* 누르는 범위 44 (9-1) */
+.jq-b:active{transform:scale(var(--press-scale))}
+.jq-i{width:14px;height:14px;fill:currentColor}
+.jq.has .jq-b,.jq.rec .jq-mic{background:var(--color-accent-soft);color:var(--color-accent-text)}
+.jq.open:not(.rec) .jq-pen{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--color-accent-text) 40%,transparent)}
+/* 소리 막대 6개 (시안: 굵기 1.5 · 간격 3 · 높이 4 8 4 14 8 4) */
+.jq-w{display:inline-flex;align-items:center;gap:1.5px;height:14px}
+.jq-w i{width:1.5px;height:100%;border-radius:1px;background:currentColor;transform:scaleY(var(--h));transform-origin:center}
+.jq-w i:nth-child(1),.jq-w i:nth-child(3),.jq-w i:nth-child(6){--h:.29}
+.jq-w i:nth-child(2),.jq-w i:nth-child(5){--h:.57}
+.jq-w i:nth-child(4){--h:1}
+.jq.rec .jq-w i{animation:jq-idle 1.4s ease-in-out var(--d,0s) infinite}
+body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infinite}
+.jq.rec[data-st=start] .jq-w i,.jq.rec[data-st=paused] .jq-w i{animation:none;opacity:.55}
+.jq-w i:nth-child(2){--d:-.5s}.jq-w i:nth-child(3){--d:-.2s}.jq-w i:nth-child(4){--d:-.65s}.jq-w i:nth-child(5){--d:-.35s}.jq-w i:nth-child(6){--d:-.8s}
+@keyframes jq-idle{0%,100%{transform:scaleY(var(--h))}50%{transform:scaleY(calc(var(--h) * .55 + .12))}}
+@keyframes jq-talk{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+/* 펼친 칸: 머리 아래 구분선 · 테두리 없는 글 칸 (시안 4: 카드 262 = 머리 50 + 칸 212) */
+.jq-a{display:none;margin:0 var(--dd-jq-in);border-top:1px solid var(--dd-jq-line)}
+.jq.open .jq-a{display:block}
+.jq-ta{display:block;width:100%;min-height:var(--dd-jq-ta);margin:0;padding:var(--space-3) var(--space-1) var(--space-2);border:0;background:none;resize:none;overflow:hidden;font:500 16px/var(--dd-ta-lh) var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);outline:0}
+.jq-ta::placeholder{color:var(--color-placeholder)}
+.jq-ta[readonly]{cursor:pointer}
+.jq.open:focus-within{border-color:var(--color-line-hover)}
+.jq-st{margin:0;padding:0 var(--space-1) var(--space-3);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text)}
+.jq-st:empty{display:none}
+.jq.rec[data-st=paused] .jq-st{color:var(--color-text-4)}
+.jqs>#j-saved{margin-top:var(--space-1)}
+#j-saved b{font-weight:700;color:var(--color-text-2)}
+@media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has .jq-b:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
+@media (prefers-reduced-motion:reduce){.jq-w i{animation:none !important}}
 
 /* ---------- 13-2) 중요한 대화 녹음 (오늘 '중요한 대화' 마이크 · 아래 녹음 카드 · 정리 시트) ----------
    녹음 카드는 말로 쓰기 카드와 같은 반전 면 · 같은 아래 줄(상태 · 아이콘 · 알약). 빨간 점 대신 흰 점이 숨 쉬듯 (13 과 같은 규칙)
