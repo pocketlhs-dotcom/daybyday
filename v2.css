@@ -535,3 +535,52 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .toolbar .btn{--bh:var(--h-44)}   /* 툴바 버튼 = 입력 · 세그먼트와 같은 높이 */
 .toolbar .pl-pe{flex:none;border:1px solid var(--color-line-1);border-radius:var(--r-ctl);color:var(--color-text-2)}   /* 프리셋 편집 아이콘: 입력칸과 같은 44px · 모서리 */
 .toolbar .pl-pe .ico24{width:20px;height:20px}
+
+/* 플래너: 프리셋 적용 버튼 (드롭다운 대신 미리보기 시트) */
+.toolbar .pl-apply{display:flex;align-items:center;gap:var(--space-2);max-width:320px;min-width:0;text-align:left;cursor:pointer;font:inherit;color:var(--color-text-1)}
+.toolbar .pl-apply .lbl{flex:none;font-size:var(--fs-caption)}
+.toolbar .pl-apply b{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar .pl-apply .ico24{flex:none;width:16px;height:16px;color:var(--color-text-4)}
+
+/* 적용 미리보기 · 정리 목록: 시간 · 이름 · 무엇이 일어나는지 한 줄씩 */
+.pa-mode{display:flex;width:100%;margin-top:var(--space-4)}
+.pa-mode button{flex:1}
+.pa-hint{margin:var(--space-2) 0 0;line-height:1.5;word-break:keep-all}
+.pa-sum{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 var(--space-2);font-size:var(--fs-caption);color:var(--color-text-4)}
+.pa-sum b{color:var(--color-text-1);font-weight:700}
+.pa-sum [data-k=add] b{color:var(--color-accent-text)}
+.pa-sum [data-k=del] b{color:var(--color-danger-text)}
+.pa-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-line-3)}
+.pa-list li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-1) 0 var(--space-1) var(--space-3);border-bottom:1px solid var(--color-line-3);box-shadow:inset 3px 0 0 var(--c);font-size:14px}
+.pa-list li>span.num{font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
+.pa-list li b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-list li em{font-style:normal;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4);white-space:nowrap}
+.pa-list li[data-k=add] em{color:var(--color-accent-text)}
+.pa-list li[data-k=del]{box-shadow:inset 3px 0 0 var(--color-line-1)}
+.pa-list li[data-k=del] b{text-decoration:line-through;color:var(--color-text-4)}
+.pa-list li[data-k=del] em{color:var(--color-danger-text)}
+.pa-list li[data-k=skip]{opacity:.55}
+.pa-list li[data-done=true] b{text-decoration:line-through;color:var(--color-text-4)}
+.td-sec{padding:var(--space-4) 0;border-top:1px solid var(--color-line-2)}
+.td-sec:first-of-type{border-top:0;padding-top:0}
+.td-sec h5{margin:0 0 var(--space-2);font-size:15px;font-weight:700;color:var(--color-text-1)}
+.td-sec>.muted{margin:0 0 var(--space-3);line-height:1.5;word-break:keep-all}
+.td-sec>.btn,.td-sec>.row{margin-top:var(--space-3)}
+.td-list li{grid-template-columns:88px minmax(0,1fr) auto auto;padding-right:0}
+.td-acts{display:flex;margin-right:calc(var(--space-3) * -1)}
+.td-acts .ibtn .ico24{width:18px;height:18px}
+
+/* 겹침 · 중복 알림 띠 (타임라인 위) */
+.pl-issue{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4);border-radius:var(--r-ctl);background:var(--color-warn-bg);color:var(--color-warn-text)}
+.pl-issue-ico .ico24{display:block;width:18px;height:18px}
+.pl-issue p{flex:1;min-width:0;margin:0;display:grid;gap:2px}
+.pl-issue b{font-size:14px;font-weight:700}
+.pl-issue small{font-size:var(--fs-caption);opacity:.85}
+.pl-issue .btn{flex:none;background:var(--color-bg)}
+
+/* 타임라인: 겹친 블록은 점선 테두리로 표시, 짧은 블록은 제목 · 시간 한 줄 */
+.blk[data-ov=true]{box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.blk.short{flex-direction:row;align-items:center;gap:var(--space-2)}
+.blk.short b{flex:0 1 auto;min-width:0}
+.blk.short small{flex:none}
+.blk:not(.short) small{overflow:hidden;text-overflow:ellipsis}
