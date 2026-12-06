@@ -27,12 +27,13 @@
   --dd-vo-bar:2px;                                  /* 말로 쓰기: 소리 막대 굵기 · 넘어가기 가는 선 두께 */
   --dd-vo-adv:2400ms;                               /* 말로 쓰기: 말이 멈춘 뒤 다음 질문까지 선이 차는 시간 (pages.js VO_ADV 와 같게) */
   --dd-vo-r:calc(var(--tap-min) / 2 + var(--space-2));   /* 30 · 질문 카드 모서리 = 오른쪽 아래 '다음' 알약(22) + 여백 8 → 같은 중심 (7-2) */
-  --dd-jq-h:50px;                                   /* 회고 질문 카드 머리 높이 (시안 50 = 버튼 33 + 위아래 8.5) */
+  --dd-jq-h:54px;                                   /* 회고 · 묵상 질문 카드 머리 높이 (시안 50 → 54: 답답하지 않게 위아래 여유) */
+  --dd-jq-lh:1.45;                                  /* 질문 줄 간격 (두 줄이어도 편하게) */
   --dd-jq-b:33px;                                   /* 회고 카드의 연필 · 소리 막대 버튼 (시안 33, 누르는 범위는 44로 넓힘) */
   --dd-jq-bgap:7px;                                 /* 두 버튼 사이 (시안 7) */
   --dd-jq-in:7.5px;                                 /* 버튼 ~ 카드 오른쪽 끝 (시안 7.5) */
-  --dd-jq-ckx:13px;                                 /* 카드 왼쪽 ~ 체크 (시안 13.5) */
-  --dd-jq-ckgap:10px;                               /* 체크 ~ 질문 글자 (시안 10) */
+  --dd-jq-ckx:var(--space-4);                       /* 카드 왼쪽 ~ 체크 16 (시안 13.5 → 여유) */
+  --dd-jq-ckgap:var(--space-3);                     /* 체크 ~ 질문 글자 12 (시안 10 → 여유) */
   --dd-jq-gap:12px;                                 /* 카드 사이 (시안 12) */
   --dd-jq-r:5px;                                    /* 카드 모서리 (시안 5 · 작고 각지게) */
   --dd-jq-br:var(--dd-r-xs);                        /* 버튼 모서리 4 (시안 5 · 3 → 기준 최소 4로 통일) */
@@ -363,10 +364,11 @@ details.more>.jqs{margin-top:var(--space-3)}
 .jpane[hidden]{display:none}   /* 회고 탭: 보이지 않는 탭의 칸 묶음 (글 · 펼침은 그대로 둔 채 가림) */
 .jq{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
 .jq-h{display:grid;grid-template-columns:minmax(0,1fr) var(--dd-jq-b) var(--dd-jq-b);gap:var(--dd-jq-bgap);align-items:center;min-height:calc(var(--dd-jq-h) - 2px);padding:0 var(--dd-jq-in) 0 0}
-.jq-q{display:flex;align-items:center;gap:var(--dd-jq-ckgap);min-width:0;min-height:var(--tap-min);margin:0;padding:0 0 0 var(--dd-jq-ckx);border:0;background:none;text-align:left;font:500 15px/1.35 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 질문: 한 줄이면 머리 높이 가운데, 두 줄이면 위아래 여백은 그대로 두고 아래로 늘어남. 체크는 첫 줄에 맞춤. 오른쪽 버튼과 사이 8 + 7 */
+.jq-q{display:flex;align-items:flex-start;gap:var(--dd-jq-ckgap);min-width:0;min-height:var(--tap-min);margin:0;padding:calc((var(--dd-jq-h) - 2px - 15px * var(--dd-jq-lh)) / 2) var(--space-2) calc((var(--dd-jq-h) - 2px - 15px * var(--dd-jq-lh)) / 2) var(--dd-jq-ckx);border:0;background:none;text-align:left;font:500 15px/var(--dd-jq-lh) var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jq-q span{min-width:0;word-break:keep-all;text-wrap:pretty}
 .jq.has .jq-q{font-weight:700}
-.jq-ck{flex:none;width:12px;height:10px;fill:none;stroke:var(--dd-jq-off);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--dur-f)}
+.jq-ck{flex:none;width:12px;height:10px;margin-top:calc((15px * var(--dd-jq-lh) - 10px) / 2);fill:none;stroke:var(--dd-jq-off);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--dur-f)}
 .jq.has .jq-ck{stroke:var(--dd-jq-done)}
 .jq-b{display:grid;place-items:center;width:var(--dd-jq-b);height:var(--dd-jq-b);padding:0;border:0;border-radius:var(--dd-jq-br);background:var(--color-surface);color:var(--color-text-off);cursor:pointer;position:relative;transition:background var(--dur-f),color var(--dur-f);-webkit-tap-highlight-color:transparent}
 .jq-b::after{content:'';position:absolute;inset:calc((var(--dd-jq-b) - var(--tap-min)) / 2)}   /* 누르는 범위 44 (9-1) */
@@ -408,7 +410,7 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq-retry{display:none;flex:none;height:28px;padding:0 var(--space-2);margin:-4px calc(var(--space-2) * -1) -4px 0;border:0;background:none;font:600 var(--fs-caption) var(--font-kr);color:var(--color-accent-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .jq[data-st=kb] .jq-retry{display:inline-block}
 .jq-ta{padding-top:var(--space-2)}
-.jqs>.jq-saved{margin-top:var(--space-1)}
+.jqs>.jq-saved{margin-top:var(--space-2)}
 .jq-saved b{font-weight:700;color:var(--color-text-2)}
 @media (hover:hover){.jq-b:hover{color:var(--color-text-3)}.jq.has[data-how*=t] .jq-pen:hover,.jq.has[data-how*=v] .jq-mic:hover,.jq.rec .jq-mic:hover{color:var(--color-accent-text);filter:brightness(.97)}}
 @media (prefers-reduced-motion:reduce){.jq-w i,.jq.rec .jq-st::before{animation:none !important}}

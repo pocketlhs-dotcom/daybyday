@@ -60,8 +60,8 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(450)
 
     pg.goto('http://localhost:8765/index.html#journal'); pg.wait_for_timeout(500)
-    pg.click('[data-qa=journal] .jq[data-k=learned] .jq-pen'); pg.keyboard.type('회고'); pg.wait_for_timeout(650)
-    ok('회고는 그대로', 'has' in pg.evaluate("document.querySelector('[data-qa=journal] .jq[data-k=learned]').className") and '1' in pg.inner_text('#j-saved'))
+    pg.click('[data-qa=journal] .jq[data-k=grateful] .jq-pen'); pg.keyboard.type('회고'); pg.wait_for_timeout(650)
+    ok('회고는 그대로', 'has' in pg.evaluate("document.querySelector('[data-qa=journal] .jq[data-k=grateful]').className") and '1' in pg.inner_text('#j-saved'))
     ok('페이지 오류 없음', not errs, '; '.join(errs))
     b.close()
 print(f'\n{sum(res)}/{len(res)}')
