@@ -217,8 +217,25 @@
     parts.push('# 보조: 정량 기록 (계획 · 완료 체크 · 타이머는 서로 다름. 기록이 적으면 습관이나 집중력에 대해 결론 내리지 말 것)\n' + (ql.join('\n') || '(없음)'));
     parts.push(planText(mode === 'evening' ? D.addDays(T, 1) : T, mode === 'evening' ? '내일 계획 (일정 메모용)' : '오늘 계획 (일정 메모용)'));
     const mem = memoryText(T); if (mem) parts.push(mem);
+    parts.push(pickText(T, null, 7));
     parts.push(criteriaText());
     return parts.filter(Boolean).join('\n\n');
+  }
+  // 오늘의 질문 고른 기록 (v71): 탭마다 후보 3개 중 무엇을 골랐는지 · 넘겼는지를 다음 질문에 알려 줘요 → 고를수록 이 사람의 결에 맞춰짐
+  // 고르지 않은 날(그 탭에서 고른 것도 답한 것도 없는 날)은 신호가 아니라서 빼요
+  function pickText(T, tab, days) {
+    const L = [], TB = { faith: '신앙', insight: '인사이트', spouse: '배우자' };
+    for (let i = 1; i <= days; i++) {
+      const k = D.addDays(T, -i), d = st().days[k]; if (!d || !Array.isArray(d.aiQs)) continue;
+      const j = d.journal || {}, has = x => !!jStr(j[x.k]).trim();
+      ['faith', 'insight', 'spouse'].filter(t => !tab || t === tab).forEach(t => {
+        const qs = d.aiQs.filter(x => x.tab === t), pk = d.aiPick && d.aiPick[t];
+        const got = qs.filter(x => x.k === pk || has(x)); if (!got.length) return;
+        const no = qs.filter(x => !got.includes(x)).concat((d.aiQsOld || []).filter(x => x.tab === t)).slice(-4);
+        L.push(`- ${k}${tab ? '' : ' [' + TB[t] + ']'} 고름: ${got.map(x => cut(x.q, 70) + (has(x) ? ' (답 적음)' : '')).join(' / ')}${no.length ? ' · 넘김: ' + no.map(x => cut(x.q, 60)).join(' / ') : ''}`);
+      });
+    }
+    return L.length ? `# 최근 ${days}일 '오늘의 질문' 고른 기록${tab ? ' · ' + TB[tab] : ''} (이 사람이 후보 중 고른 질문의 결 · 깊이를 참고하고, 넘긴 질문의 결은 줄이기. 같은 질문 되풀이 금지)\n` + L.slice(0, 24).join('\n') : '';
   }
   // 질문 다시 만들기용 가벼운 입력: 개인 컨텍스트(앞부분) · 어제와 오늘 정성 기록 · 회고 기준
   function lightInput(T) {
@@ -260,7 +277,7 @@
 - practical: 실제 행동이 꼭 필요할 때만 0–2개. 시간표를 통제하거나 과업을 늘리지 마세요. 관점을 이해하는 것만으로 충분하면 비워요.
 - schedule: 일정 메모 0–3개(인사이트와 분리): 일정 충돌, 마감, 미뤄진 일, 수면 부족 가능성처럼 실제로 도움이 될 때만 짧게. 계획과 실제 기록이 부족하면 쓰지 마세요.
 - basis: '분석 근거: …' 한 문장 — 어떤 날짜의 어떤 기록과 컨텍스트를 썼는지, 그리고 이것이 장기 패턴인지 현재의 해석 가설인지.
-- journal: 오늘 밤 회고에서 답할 질문 정확히 9개(신앙 faith 3 · 인사이트 insight 3 · 배우자 spouse 3). '회고 기준'의 결을 따르되 매일 질문과 겹치지 않게, 위 인사이트와 같은 기준으로 — 사실 확인이 아니라 자신의 해석 · 기대 · 동기를 돌아보게 하는 질문. 예/아니오로 끝나지 않게, 한 문장.
+- journal: 오늘 밤 회고 질문 후보 정확히 9개(신앙 faith 3 · 인사이트 insight 3 · 배우자 spouse 3). 이 사람은 탭마다 3개 중 하나를 골라 답해요 → 한 탭의 세 질문은 서로 다른 각도(다른 장면 · 다른 마음)로. '오늘의 질문 고른 기록'이 있으면 고른 질문의 결을 참고하고 넘긴 결은 줄여요. '회고 기준'의 결을 따르되 매일 질문과 겹치지 않게, 위 인사이트와 같은 기준으로 — 사실 확인이 아니라 자신의 해석 · 기대 · 동기를 돌아보게 하는 질문. 예/아니오로 끝나지 않게, 한 문장.
 
 ## 문체
 자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.
@@ -433,8 +450,19 @@ ${KO_STYLE}`;
       commit(() => {
         const d = D.getDay(T); const usd = logCost(d, r, 'brief'); if (usd != null) brief.usd = Math.round(usd * 1e6) / 1e6; d.brief = brief; d.briefN = (d.briefN || 0) + 1;
         // 오늘의 회고 질문: 이미 답을 적은 질문이 있으면 그대로 두고(답이 질문과 함께 남게), 아니면 새 질문으로
-        const j = d.journal || {}, answered = (d.aiQs || []).some(x => String(j[x.k] || '').trim());
-        if (qs.length && !answered) { const n = {}; d.aiQs = qs.map(x => ({ k: 'ai-' + x.tab + '-' + (n[x.tab] = (n[x.tab] || 0) + 1), q: x.q, tab: x.tab, at: brief.at })); }
+        // 탭마다 따로: 그 탭에서 고른 질문이나 답을 적은 질문이 있으면 그 탭은 그대로 (고른 질문이 바뀌지 않게, v71)
+        const j = d.journal || {}, all = Array.isArray(d.aiQs) ? d.aiQs : [], pk = d.aiPick || {};
+        const held = t => all.some(x => x.tab === t && (x.k === pk[t] || String(j[x.k] || '').trim()));
+        if (qs.length) {
+          const next = ['faith', 'insight', 'spouse'].flatMap(t => {
+            if (held(t)) return all.filter(x => x.tab === t);
+            let mx = all.concat(d.aiQsOld || []).filter(x => x.tab === t).reduce((m, x) => Math.max(m, +String(x.k).split('-').pop() || 0), 0);
+            const add = qs.filter(x => x.tab === t); if (!add.length) return all.filter(x => x.tab === t);
+            d.aiQsOld = (d.aiQsOld || []).concat(all.filter(x => x.tab === t).map(x => ({ k: x.k, q: x.q, tab: t }))).slice(-30);
+            return add.map(x => ({ k: `ai-${t}-${++mx}`, q: x.q, tab: t, at: brief.at }));
+          });
+          d.aiQs = next;
+        }
       });
       liveMark(null);
       if (manual && !document.querySelector('.app-sheet')) openBrief(T);
@@ -464,7 +492,8 @@ ${KO_STYLE}`;
      · 질문만 받는 작은 요청(effort low) → 브리핑보다 훨씬 적게 들어요. 누르는 동안 버튼은 잠기고, 같은 탭 3번째부터는 한 번 물어봐요 */
   const TABL = { faith: '신앙', insight: '인사이트', spouse: '배우자' };
   const QSCHEMA = { type: 'object', additionalProperties: false, required: ['questions'], properties: { questions: { type: 'array', description: '새 질문 정확히 요청한 개수만큼', items: { type: 'string', description: '질문 한 문장 (40자 안팎, 물음표로 끝남)' } } } };
-  const QSYS = (tab, n) => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 기록을 읽고 오늘 밤 회고에서 답할 '${TABL[tab]}' 질문 ${n}개를 새로 만들어 주세요.
+  const QSYS = (tab, n) => `당신은 한 사람의 생활 기록 앱 'DAY BY DAY' 안에 있는 개인 코치예요. 기록을 읽고 오늘 밤 회고에서 답할 '${TABL[tab]}' 질문 후보 ${n}개를 새로 만들어 주세요. 이 사람은 후보 중 하나를 골라 답해요 → 후보끼리 서로 다른 각도(다른 장면 · 다른 마음)로.
+- '오늘의 질문 고른 기록'이 있으면 이 사람이 골랐던 질문의 결 · 깊이를 참고하고, 넘긴 질문의 결은 줄여요.
 - '회고 기준'(이 사람이 매일 쓰는 회고 질문) 중 [${TABL[tab]}] 질문의 결을 따르되, 매일 쓰는 질문과 겹치지 않게.
 - 사실을 확인하는 질문이 아니라, 최근 기록의 구체적인 장면에서 자신의 해석 · 기대 · 동기 · 가치관을 돌아보게 하는 질문으로. 신앙 질문은 개혁주의 관점(은혜 · 그리스도 안의 정체성, 성과주의 경계)에 맞게. 기록에 없는 사실은 지어내지 마세요.
 - '이미 있는 질문'과 '마음에 들지 않은 질문'과는 다른 각도로. 비슷한 말 바꾸기는 안 돼요.
@@ -493,13 +522,14 @@ ${KO_STYLE}`;
     if (navigator.onLine === false) return toast('인터넷에 연결되면 다시 만들 수 있어요');
     const d0 = st().days[T], cur = tabQs(d0, tab), keep = cur.filter(x => ansd(d0, x.k)), n = 3 - keep.length;
     if (n <= 0) return toast('세 질문에 모두 답을 적어서 그대로 두었어요');
+    if (d0 && d0.aiPick && cur.some(x => x.k === d0.aiPick[tab])) return toast('이미 고른 질문이 있어요. 다시 고르기를 먼저 눌러 주세요');
     const cnt = (d0 && d0.aiQn && d0.aiQn[tab]) || 0;
     if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 만들 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
     A.jFlush && A.jFlush();
     qBusy[tab] = true; paintRegen();
     try {
       const old = cur.filter(x => !ansd(d0, x.k)).map(x => x.q), seen = [].concat(old, (d0 && d0.aiQsOld || []).filter(x => x.tab === tab).map(x => x.q));
-      const input = lightInput(T) + (keep.length ? '\n\n## 이미 있는 질문 (답을 적어서 그대로 둠)\n' + keep.map(x => '- ' + x.q).join('\n') : '') + (seen.length ? '\n\n## 마음에 들지 않은 질문 (이것과 다르게)\n' + seen.slice(-9).map(x => '- ' + x).join('\n') : '') + `\n\n새 [${TABL[tab]}] 질문 ${n}개를 주세요.`;
+      const input = lightInput(T) + (keep.length ? '\n\n## 이미 있는 질문 (답을 적어서 그대로 둠)\n' + keep.map(x => '- ' + x.q).join('\n') : '') + (seen.length ? '\n\n## 마음에 들지 않은 질문 (이것과 다르게)\n' + seen.slice(-9).map(x => '- ' + x).join('\n') : '') + (pickText(T, tab, 14) ? '\n\n' + pickText(T, tab, 14) : '') + `\n\n새 [${TABL[tab]}] 질문 ${n}개를 주세요.`;
       const opt = { schema: QSCHEMA, effort: 'low', max: 4000, name: 'questions' };
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), QSYS(tab, n), input, opt) : await callClaude(key, modelOf(c), QSYS(tab, n), input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
@@ -942,7 +972,8 @@ ${KO_STYLE}`;
   A.aiQs = function (date) {
     const d = st().days[date]; if (!d || !Array.isArray(d.aiQs)) return [];
     const j = d.journal || {};
-    return cfg().on ? d.aiQs : d.aiQs.filter(x => String(j[x.k] || '').trim());
+    const pk = d.aiPick || {};   // 고른 질문도 AI 를 꺼도 남아요 (그날 답할 수 있게)
+    return cfg().on ? d.aiQs : d.aiQs.filter(x => x.k === pk[x.tab] || String(j[x.k] || '').trim());
   };
   A.aiCard = function (T) {
     const c = cfg(), isT = T === D.today(), d = st().days[T], b = d && d.brief;

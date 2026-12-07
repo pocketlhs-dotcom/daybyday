@@ -906,6 +906,19 @@ button.ai-main:active{opacity:.72}
 .jq-regen.is-busy svg{animation:jq-spin .9s linear infinite}
 @keyframes jq-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.jq-regen.is-busy svg{animation-duration:2.4s}}
+/* 오늘의 질문 후보 3개 중 고르기 (v71): 카드보다 가벼운 줄 · 왼쪽 작은 네모(모서리 2) · 사이 8로 한 묶음처럼.
+   고르면 그 질문 하나만 회고 카드로 남고, 묶음 이름 줄 오른쪽 끝에 '다시 고르기'(답을 적기 전까지만) */
+.jq-aiq>.jq-ailbl{min-height:24px}   /* 후보(↻ 버튼) · 고른 뒤(다시 고르기) 줄 높이를 같게 */
+.jq-picks{display:grid;gap:var(--space-2)}
+.jq-pick{display:flex;align-items:flex-start;gap:var(--dd-jq-ckgap);width:100%;min-height:var(--tap-min);margin:0;padding:13px var(--space-4) 13px var(--dd-jq-ckx);border:1px dashed var(--dd-jq-line);border-radius:var(--dd-jq-r);background:transparent;text-align:left;font:500 15px/var(--dd-jq-lh) var(--font-kr);letter-spacing:-.01em;color:var(--color-text-2);cursor:pointer;transition:border-color var(--dur-f),background var(--dur-f),color var(--dur-f);-webkit-tap-highlight-color:transparent}
+.jq-pick span{min-width:0;word-break:keep-all;text-wrap:pretty}
+.jq-pick i{flex:none;width:10px;height:10px;margin:calc((15px * var(--dd-jq-lh) - 10px) / 2) 1px 0;border:1.5px solid var(--dd-jq-off);border-radius:2px;transition:border-color var(--dur-f),background var(--dur-f)}
+.jq-pick:active{transform:scale(var(--press-scale))}
+@media (hover:hover){.jq-pick:hover{border-color:var(--color-line-1);background:var(--color-bg);color:var(--color-text-1)}.jq-pick:hover i{border-color:var(--color-accent)}}
+.jq-pick:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}
+.jq-repick{position:relative;flex:none;margin-left:auto;padding:0;border:0;background:none;font:600 var(--fs-caption) var(--font-kr);letter-spacing:-.01em;color:var(--color-text-4);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-repick::after{content:'';position:absolute;inset:-12px -8px}
+@media (hover:hover){.jq-repick:hover{color:var(--color-text-2)}}
 
 /* 대화 붙여 넣기 → 할 일 정리 (v48): 브리핑 카드 밑 얇은 한 줄 · 시트 안 목록(체크 · 이름 · 언제 · 메모 · 걸릴 시간) */
 .ai-wrap{display:grid;gap:var(--space-2)}
