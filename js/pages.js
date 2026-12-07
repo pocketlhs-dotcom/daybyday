@@ -331,8 +331,9 @@
   // 기도 제목 (v63): 눌러서 접고 펼치기 · 펼치면 그 자리에서 바로 고치기(적는 대로 저장). 다시 그리지 않고 클래스만 바꿔 키보드가 그대로
   const prMeta = p => p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.cat ? ' · ' + esc(p.cat) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`;
   const prPeek = p => (p.status === 'answered' ? p.answer || p.detail : p.detail) || '';
+  const prShut = new Set((() => { try { return JSON.parse(localStorage.getItem('dbd-prShut') || '[]'); } catch (e) { return []; } })());
   function prCard(p) {
-    const on = !!ui.prayerOpen[p.id], ans = p.status === 'answered', id = 'pr-' + p.id;
+    const on = !prShut.has(p.id), ans = p.status === 'answered', id = 'pr-' + p.id;
     const ta = (k, v, ph, lbl, rows = 1) => `<textarea class="pr-in pr-${k}" data-bind="prayer" data-id="${p.id}" data-k="${k}" rows="${rows}" placeholder="${ph}" aria-label="${lbl}">${esc(v || '')}</textarea>`;
     return `<article class="pr${on ? ' open' : ''}" data-id="${p.id}">
       <button type="button" class="pr-h" data-act="prayer-fold" data-id="${p.id}" aria-expanded="${on}" aria-controls="${id}">
@@ -349,9 +350,9 @@
   }
   function faithPrayer() {
     const all = st().faith.prayers, t = ui.prayerTab;
-    if (!ui.prayerOpen) ui.prayerOpen = {};
+    // 기본은 펼침. 접은 카드만 기기에 기억 (앱을 다시 열어도 접힌 채로)
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
-    const anyOpen = list.some(p => ui.prayerOpen[p.id]);
+    const anyOpen = list.some(p => !prShut.has(p.id));
     requestAnimationFrame(() => $$('.pr.open textarea.pr-in').forEach(prGrow));   // 다시 그린 뒤에도 펼친 칸이 글 길이만큼
     return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
       ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
@@ -361,7 +362,8 @@
   // 펼치기 · 접기 (다시 그리지 않음)
   function prFold(card, on) {
     const id = card.dataset.id;
-    if (on) ui.prayerOpen[id] = true; else ui.prayerOpen[id] = false;
+    if (on) prShut.delete(id); else prShut.add(id);
+    try { localStorage.setItem('dbd-prShut', JSON.stringify([...prShut])); } catch (e) { /* 저장소 없음 */ }
     card.classList.toggle('open', on);
     $('.pr-h', card).setAttribute('aria-expanded', on);
     const b = $('.pr-b', card); if (on) b.removeAttribute('inert'); else b.setAttribute('inert', '');
