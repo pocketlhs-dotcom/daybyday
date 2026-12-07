@@ -266,9 +266,9 @@ window.A = (function () {
       </div></div>`;
   };
   /* AI 인사이트 채우기 (v60): 인사이트가 읽는 정성 기록이 그날 얼마나 쌓였는지 한눈에.
-     기준 = 말씀 본문 적기 1 · 묵상 1 · 회고 3칸(어느 탭이든 · 오늘의 기록 포함). 비중 20 · 30 · 50.
+     기준 = 말씀 본문 적기 1 · 묵상 1 · 회고 2칸(어느 탭이든 · 오늘의 기록 포함). 비중 20 · 30 · 50.
      칸을 누르면 그 기록을 채우는 곳으로 바로 가요. */
-  const FILL_GOAL = { verse: 1, devo: 1, journal: 3 };
+  const FILL_GOAL = { verse: 1, devo: 1, journal: 2 };
   const filled = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().length >= 5;
   function fillStat(T, day) {
     const s = st(), v = day.verse && filled(day.verse.text) ? 1 : 0;
