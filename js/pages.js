@@ -660,7 +660,14 @@
   const jTabOf = k => { const c = $(`[data-journal] .jq[data-k="${k}"]`), p = c && c.closest('.jpane'); return p ? p.dataset.pane : JTABS[0].id; };
   // 진행 = 적은 칸 / (꼭 적을 칸 + 적어 둔 선택 칸). 선택 질문은 비워 둬도 '못 적음'으로 세지 않음
   const jCountOf = (qs, j) => { const n = qs.filter(x => jHas(j[x.k])).length; return [n, qs.filter(x => !x.opt || jHas(j[x.k])).length]; };
-  const jTabCount = (t, j) => jCountOf(jQs().filter(x => x.tab === t.id), j).join('/');
+  // 탭 숫자 (v78): 적은 것 = 매일 질문에 적은 칸 + 오늘의 질문(AI)에 적은 답 + 오늘의 기록 건수 / 목표 = 매일 질문 수. 목표를 넘으면 빨강(.over)
+  const jTabNs = (t, j, date) => {
+    const [n, all] = jCountOf(jQs().filter(x => x.tab === t.id), j);
+    const ai = (A.aiQs ? A.aiQs(date) : []).filter(x => x.tab === t.id && jHas(j[x.k])).length;
+    return [n + ai + jlOf(j, t.id).length, all];
+  };
+  const jTabCount = (t, j, date) => jTabNs(t, j, date).join('/');
+  const jTabOver = (t, j, date) => { const [n, all] = jTabNs(t, j, date); return n > all; };
   // 시안의 아이콘 그대로: 채운 연필(14) · 소리 막대 6개(16 × 14, 막대는 CSS 로 그려 받아쓰는 동안 움직임)
   const J_PEN = '<svg class="jq-i" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.86 12.44H14V14H0v-3.31l7.7-7.71L11 6.29l-6.14 6.15ZM8.8 1.88 10.45.23a.78.78 0 0 1 1.1 0l2.2 2.2a.78.78 0 0 1 0 1.1L12.1 5.19 8.8 1.88Z"/></svg>';
   const J_WAVE = '<span class="jq-w" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
@@ -760,7 +767,7 @@
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
     return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
       ${dateBar('journal')}
-      <div class="subtabs jtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num" data-jt-n="${t.id}">${jTabCount(t, j)}</b></button>`).join('')}</div>
+      <div class="subtabs jtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num${jTabOver(t, j, date) ? ' over' : ''}" data-jt-n="${t.id}">${jTabCount(t, j, date)}</b></button>`).join('')}</div>
         <button type="button" class="jt-edit" data-act="jq-edit" aria-label="질문 편집 · 추가 · 옮기기">${QE_ICON.list}</button></div>
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
@@ -787,7 +794,7 @@
   function jJournalSaved(j) { const [n, all] = jCountOf(jQs(), j); return `오늘 회고 ${all}개 중 <b class="num">${n}</b>개 적음 · ${j.savedAt ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`; }
   const jPaintSaved = () => {
     const f = $(jSc()), s = f && $('.jq-saved', f); if (s) s.innerHTML = QA_SAVED[jQa](f);
-    if (f && jQa === 'journal') { const j = jDayJ(f); JTABS.forEach(t => { const b = $(`[data-jt-n="${t.id}"]`); if (b) b.textContent = jTabCount(t, j); }); }
+    if (f && jQa === 'journal') { const j = jDayJ(f), dt = f.dataset.journal; JTABS.forEach(t => { const b = $(`[data-jt-n="${t.id}"]`); if (b) { b.textContent = jTabCount(t, j, dt); b.classList.toggle('over', jTabOver(t, j, dt)); } }); }
     if (f && jQa === 'journal') $$('.jq-aiq', f).forEach(g => { const n = $('.jq-ailbl span', g); if (n) n.textContent = $$('.jq.has', g).length + '/' + $$('.jq', g).length; });
   };
   // 회고 탭 바꾸기: 다시 그리지 않고 보이는 칸만 바꿈. 받아쓰던 칸이 가려지면 받아쓰기만 멈춥니다(적힌 글은 그대로 저장)

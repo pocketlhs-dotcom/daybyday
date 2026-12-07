@@ -779,6 +779,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .hello .away .badge{font-size:var(--fs-micro)}
 .actions.one{grid-template-columns:minmax(0,1fr)}
 .jtabs .tab{padding:0 12px}
+.jtabs .tab .num.over{color:var(--color-danger)}   /* 탭 숫자: 목표(매일 질문 수)보다 많이 적으면 빨강 (v78) */
 .ev-now .ev-hint{font-size:var(--fs-caption)}
 /* 붙여 넣기 시트 제목 옆 붙여 넣기 아이콘 (작고 각지게 · 누르는 범위 44) */
 .dp-ttl{display:flex;align-items:center;gap:var(--space-2)}
