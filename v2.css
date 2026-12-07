@@ -956,9 +956,18 @@ button.ai-main:active{opacity:.72}
 .jl-list{list-style:none;margin:0;padding:0}
 .jl:not(.has-list) .jl-list{display:none}
 .jl-it+.jl-it{border-top:1px solid var(--dd-jq-line)}
+.jl-it{position:relative}
+.jl-it .jl-tx{padding-right:calc(var(--space-4) + 28px)}
+.jl-del{position:absolute;top:calc(var(--space-4) - 4px);right:calc(var(--space-4) - 8px);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--color-text-off);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color var(--dur-f),background var(--dur-f)}
+.jl-del svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+.jl-del:active{color:var(--color-text-2);background:var(--color-surface)}
+@media (hover:hover){.jl-del:hover{color:var(--color-text-2);background:var(--color-surface)}}
 .jl-tx{display:grid;gap:5px;width:100%;margin:0;padding:var(--space-4) var(--space-4) 13px;border:0;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jl-tx:active{background:var(--color-row-hover)}
-.jl-t{font:500 15px/1.6 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jl-t{font:600 15px/1.5 var(--font-kr);letter-spacing:-.015em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jl-b{margin-top:-1px;font:400 14px/1.65 var(--font-kr);letter-spacing:-.005em;color:var(--color-text-4);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jl-b+.jl-at{margin-top:2px}
+.jl-hint{margin:calc(var(--space-2) * -1) 0 0;font-size:13px}
 .jl-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5)}
 .jl-n:empty{display:none}
 .jl-new{border:0;border-radius:0;background:none}
