@@ -3,7 +3,7 @@
    · 기록이 있는 날을 최신순으로 한 장씩: 누르면 그 자리에서 펼쳐져 '내가 쓴 것'(마음 · 말씀 · 묵상 · 회고 · 오늘의 기록 · 기도 · 메모 …)과
      '보낸 하루'(실행률 · 핵심 목표 · 일정 완료/캔슬/조정 · 집중 · 습관 …)를 보여 줘요. 저장하지 않고 매번 기록에서 만들어요.
    · 맨 위 'AI 종합 분석'은 ai.js(A.aiReportBlock)가 그려요.
-   · v89: 그날 카드에 'AI가 분석한 것'(인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석)을 본문까지 펼쳐 보여요. 새로 부르지 않고 저장된 결과만. */
+   · v90: 그날 카드에 'AI가 분석한 것'(인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석)을 본문까지 펼쳐 보여요. 새로 부르지 않고 저장된 결과만. */
 (function () {
   const { D, st, ui, views, acts, esc, dateLabel, ICON, render, toast, catTag, fmtDur, verseRef } = A;
   const R = () => A.rec;
@@ -67,7 +67,7 @@
       ${hs.length && hd.length ? `<div class="rp-blk"><span class="rp-lbl">습관 <span class="num">${hd.length}/${hs.length}</span></span><p class="rp-cats">${hd.map(x => `<span>${esc(x.name)}</span>`).join('')}</p></div>` : ''}
       ${etc.length ? `<p class="rp-etc num">${etc.map(esc).join(' · ')}</p>` : ''}${cats.length || (d.focus || []).length || hd.length || etc.length ? '</div>' : ''}`;
   }
-  /* 그날 AI가 분석한 것 (v89): 인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석을 카드로.
+  /* 그날 AI가 분석한 것 (v90): 인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석을 카드로.
      접힌 카드는 핵심 한 줄, 누르면 그 자리에서 본문 전체(시트와 같은 v87 본문 스타일). 항목은 ai.js 의 A.aiDayItems */
   const SP = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
   const COPY = '<svg class="ico24" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
@@ -80,7 +80,7 @@
         <span class="rp-aic-top">${x.ico || SP}<span class="rp-aic-k">${esc(x.kind)}</span>${x.sub ? `<span class="rp-aic-m num">${esc(x.sub)}</span>` : ''}<span class="rp-chev" aria-hidden="true">${ICON.down.replace('ico24', 'ico24 s16')}</span></span>
         ${open || !x.lead ? '' : `<span class="rp-aic-lead">${esc(String(x.lead).replace(/\*\*/g, ''))}</span>`}
       </button>
-      ${open ? `<div class="ai-full rp-aic-body">${x.body}</div>
+      ${open ? `<div class="ai-full rp-aic-body${x.cls ? ' ' + x.cls : ''}"${x.type ? ` data-type="${x.type}"` : ''}>${x.body}</div>
       <div class="rp-aic-foot"><button type="button" class="btn btn--line ai-copy" ${x.copy} aria-label="분석 전체 복사" title="전체 복사">${COPY}</button><button type="button" class="link" ${x.open}>크게 보기</button><button type="button" class="link rp-aic-fold" data-act="rp-ai-tog" data-d="${k}" data-id="${esc(x.id)}">접기</button></div>` : ''}
     </div>`;
   }
