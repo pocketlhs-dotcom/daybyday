@@ -908,3 +908,25 @@ button.ai-main:active{opacity:.72}
 /* 말씀 기록한 때 (v56): 구절 이름 옆 작은 회색 글씨 */
 .entry .vs-hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
 .entry .vs-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5);white-space:nowrap}
+/* 오늘의 기록 (v59): 생각날 때마다 바로 한 건씩. 카드 한 장 = 쌓인 기록(위) + 쓰는 칸(아래) */
+.jl{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);overflow:hidden;transition:border-color var(--dur-f)}
+.jl:focus-within{border-color:var(--color-line-hover)}
+.jl-list{list-style:none;margin:0;padding:0}
+.jl:not(.has-list) .jl-list{display:none}
+.jl-it+.jl-it{border-top:1px solid var(--dd-jq-line)}
+.jl-tx{display:grid;gap:5px;width:100%;margin:0;padding:var(--space-4) var(--space-4) 13px;border:0;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jl-tx:active{background:var(--color-row-hover)}
+.jl-t{font:500 15px/1.6 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jl-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5)}
+.jl-n:empty{display:none}
+.jl-new{border:0;border-radius:0;background:none}
+.jl.has-list .jl-new{border-top:1px solid var(--dd-jq-line)}
+.jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
+.jl-new:not(.open) .jq-st{display:none}
+.jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}
+.jl-row{display:grid;grid-template-columns:minmax(0,1fr) var(--dd-jq-b) var(--dd-jq-b);gap:var(--dd-jq-bgap);align-items:end;padding:calc((var(--dd-jq-h) - 2px - var(--dd-jq-b)) / 2) var(--dd-jq-in) calc((var(--dd-jq-h) - 2px - var(--dd-jq-b)) / 2) 0}
+.jl .jl-ta{min-height:var(--dd-jq-b);padding:calc((var(--dd-jq-b) - 15px * 1.6) / 2) 0 calc((var(--dd-jq-b) - 15px * 1.6) / 2) var(--space-4);font:500 15px/1.6 var(--font-kr);letter-spacing:-.01em}
+.jl-new.has .jl-send{background:var(--color-text-1);color:var(--color-bg)}
+.jl-up{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
+.jl-new.has[data-st=listen] .jl-send,.jl-new.rec.has .jl-send{background:var(--color-text-1);color:var(--color-bg)}
+.jl-new .jq-q{display:none}

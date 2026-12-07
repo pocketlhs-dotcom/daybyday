@@ -146,8 +146,20 @@ window.DBD = (function () {
     if (!Array.isArray(out.talks)) out.talks = [];
     out.integrations = Object.assign(emptyState().integrations, s.integrations || {});
     out.meta = Object.assign(base.meta, s.meta || {}, { schema: SCHEMA });
-    for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); }
+    for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }
     return out;
+  }
+  // 오늘의 기록 (v59): 예전 한 칸(journal['free-<탭>'] 글)을 그때그때 쌓는 목록(journal['log-<탭>'] = [{ id, t, at, via }])의 첫 기록으로 옮겨요
+  function freeToLog(day) {
+    const j = day.journal; if (!j || typeof j !== 'object') return;
+    ['faith', 'insight', 'spouse'].forEach(tab => {
+      const fk = 'free-' + tab, lk = 'log-' + tab, v = j[fk];
+      if (typeof v !== 'string') return;
+      const t = v.trim(), list = Array.isArray(j[lk]) ? j[lk] : [];
+      if (t && !list.some(x => x && String(x.t || '').trim() === t)) list.unshift({ id: 'jl-' + fk, t, at: j.savedAt || null, via: (j.via && j.via[fk]) || 't' });
+      if (list.length) j[lk] = list;
+      delete j[fk]; if (j.via) delete j.via[fk];
+    });
   }
 
   /* ---------- 예시 데이터 (실제 쓰는 느낌. 이름 · 회사는 모두 가상) ---------- */
@@ -554,7 +566,7 @@ window.DBD = (function () {
     return FP;
   }
   const sampleDay = (d, F) => { const g = (d.goals || []).map(x => (x.text || '').trim()).filter(Boolean); return g.length > 0 && g.every(t => F.goals.has(t)); };
-  const sampleOnly = (d, F) => (!d.journal || Object.values(d.journal).every(v => typeof v !== 'string' || !v || F.journal.has(v)))
+  const sampleOnly = (d, F) => (!d.journal || Object.values(d.journal).every(v => Array.isArray(v) ? !v.length : typeof v !== 'string' || !v || F.journal.has(v)))
     && (d.notes || []).every(n => F.notes.has(n.text)) && (d.events || []).every(e => e.src && (e.src.t === 'preset' || e.src.t === 'recurring') && !e.memo && !e.ext);
   // 지울 목록을 만들고(dry) 상태를 고쳐 돌려줍니다. s 는 복사본을 넘기세요
   function cleanDummy(s, T = today()) {

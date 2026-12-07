@@ -68,9 +68,13 @@
   const catL = c => (D.CAT[c] || D.CAT.life).label;
   const JQ_LABEL = { grateful: '하나님께 감사한 것', attitude: '나의 마음과 태도', valuable: '가장 가치 있게 쓴 시간', learned: '새롭게 깨달은 것', improve: '내일 개선할 한 가지', work: '업무 성과', fix: '개선이 필요한 부분', concern: '고민과 방향성', spouseThx: '배우자에게 고마운 것', spouse: '배우자와의 관계 · 대화' };
   const DQ = ['오늘 읽은 말씀', '하나님은 어떤 분으로 드러나는가', '중심 메시지', '삶에 적용할 부분', '드리고 싶은 기도'];
+  // 회고 칸 값 → 글. 오늘의 기록(log-<탭>)은 [{ t, at }] 목록이라 '오후 1:36 글' 줄로 이어 붙여요 (v59)
+  const jAt = ts => { const d = new Date(ts); if (isNaN(d)) return ''; const h = d.getHours(); return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + D.pad(d.getMinutes()); };
+  const jStr = v => typeof v === 'string' ? v : Array.isArray(v) ? v.filter(x => x && String(x.t || '').trim()).map(x => (x.at ? `[${jAt(x.at)}] ` : '') + String(x.t).trim()).join('\n') : '';
   function jLabel(k, d) {
     const a = d && Array.isArray(d.aiQs) && d.aiQs.find(x => x.k === k); if (a) return a.q + ' (AI 질문)';
-    const fr = { 'free-faith': '오늘의 기록 · 신앙 (질문 없이 스스로 쓴 글)', 'free-insight': '오늘의 기록 · 인사이트 (질문 없이 스스로 쓴 글)', 'free-spouse': '오늘의 기록 · 배우자 (질문 없이 스스로 쓴 글)' }; if (fr[k]) return fr[k];
+    const fr = { faith: '신앙', insight: '인사이트', spouse: '배우자' }, fm = /^(?:free|log)-(\w+)$/.exec(k);
+    if (fm && fr[fm[1]]) return `오늘의 기록 · ${fr[fm[1]]} (질문 없이 생각날 때마다 적은 글)`;
     const qs = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []);
     const q = qs.find(x => x && x.k === k); return q ? q.q : JQ_LABEL[k] || k;
   }
@@ -94,8 +98,8 @@
     const hs = s.habits.filter(h => h.active);
     if (hs.length) L.push(`습관: 한 것 ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ') || '없음'} / 안 한 것 ${hs.filter(h => !d.habits[h.id]).map(h => h.name).join(', ') || '없음'}`);
     if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[통찰] ' : ''}${cut(n.text, 300)}`)); }
-    const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string' && j[x].trim());
-    if (jk.length) { L.push('회고:'); jk.forEach(x => { if (x !== 'via') L.push(`- ${jLabel(x, d)}: ${cut(j[x], 700)}`); }); }
+    const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]).trim());
+    if (jk.length) { L.push('회고:'); jk.forEach(x => { if (x !== 'via') L.push(`- ${jLabel(x, d)}: ${cut(jStr(j[x]), 700)}`); }); }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v); if (dl.length || v.passage) { L.push(`묵상${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}:`); L.push(...dl); } });
     (s.talks || []).filter(t => t.date === k && String(t.text || '').trim()).slice(0, 3).forEach(t => L.push(`중요한 대화 "${cut(t.title || t.at, 40)}" ${t.at || ''}: ${cut(t.text, 600)}`));
     const read = []; for (const b in s.faith.read) for (const ch in s.faith.read[b]) if (s.faith.read[b][ch] === k) read.push(b + ' ' + ch);
@@ -114,7 +118,7 @@
     const L = ['## 지난 7일 흐름'];
     for (let i = 7; i >= 1; i--) {
       const k = D.addDays(T, -i), d = st().days[k]; if (!d) { L.push(`- ${k}(${wd(k)}) 기록 없음`); continue; }
-      const stt = D.dayStats(d), j = d.journal || {}, jn = Object.keys(j).filter(x => x !== 'savedAt' && String(j[x] || '').trim()).length;
+      const stt = D.dayStats(d), j = d.journal || {}, jn = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]).trim()).length;
       L.push(`- ${k}(${wd(k)}) 실행률 ${stt.rate == null ? '–' : stt.rate + '%'}${d.mood ? ' · ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition : ''} · 회고 ${jn ? jn + '칸' : '안 씀'} · 묵상 ${st().faith.devotions.some(v => v.date === k) ? '함' : '안 함'}`);
     }
     return L.join('\n');
@@ -161,8 +165,8 @@
     const s = st(), d = s.days[k], n = full ? 2000 : 450, L = [];
     if (d) {
       if (d.mood || d.condition) L.push(`마음 · 컨디션: ${d.mood || '–'}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}`);
-      const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string');
-      const jl = jk.map(x => [jLabel(x, d), keep(j[x], n)]).filter(x => x[1]);
+      const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]));
+      const jl = jk.map(x => [jLabel(x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
       if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
       const nt = d.notes.map(x => [x, keep(x.text, full ? 800 : 250)]).filter(x => x[1]);
       if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[통찰] ' : ''}${t}`)); }
@@ -783,7 +787,7 @@ ${KO_STYLE}`;
   const TAB_SEC = { faith: ['깊이 있는 신앙적 성찰', '말씀과 삶의 연결'], insight: ['생각의 확장', '다르게 바라보기', '발전 가능성'], spouse: ['내 마음에 대한 이해', '다른 관점', '사랑에 대한 성찰'] };
   const JQ_TAB = { grateful: 'faith', attitude: 'faith', valuable: 'insight', learned: 'insight', improve: 'insight', work: 'insight', fix: 'insight', concern: 'insight', spouseThx: 'spouse', spouse: 'spouse' };
   function tabOfKey(k, d) {
-    if (/^free-/.test(k)) return k.slice(5);
+    if (/^(free|log)-/.test(k)) return k.slice(k.indexOf('-') + 1);
     const a = d && Array.isArray(d.aiQs) && d.aiQs.find(x => x.k === k); if (a) return a.tab;
     const q = [].concat(st().settings.journalQs || [], st().settings.journalQsGone || []).find(x => x && x.k === k);
     return q && q.tab ? q.tab : JQ_TAB[k] || 'insight';
@@ -792,7 +796,7 @@ ${KO_STYLE}`;
   function tabQA(k, tab, n) {
     const d = st().days[k]; if (!d || !d.journal) return [];
     const j = d.journal;
-    return Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && typeof j[x] === 'string' && tabOfKey(x, d) === tab).map(x => [jLabel(x, d), keep(j[x], n)]).filter(x => x[1]);
+    return Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]) && tabOfKey(x, d) === tab).map(x => [jLabel(x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
   }
   const tabHas = (k, tab) => tabQA(k, tab, 9999).length > 0;
   function tabInput(date, tab) {
