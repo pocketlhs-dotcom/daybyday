@@ -1019,7 +1019,9 @@ button.ai-main:active{opacity:.72}
 .jl-n:empty{display:none}
 .jl-new{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
 .jl-new:focus-within{border-color:var(--color-line-hover)}
-.jl.has-list .jl-new{margin-top:var(--space-6,24px)}
+.jl.has-list .jl-new{margin-bottom:var(--space-6,24px)}   /* v82: 쓰는 칸이 머리 바로 아래 · 최신 글이 그 아래 맨 위 */
+.jl-b .jl-h{margin:2px 0;font-size:16px;font-weight:700;color:var(--color-text-1)}
+.jl-b .jl-hr{width:28px;height:1px;margin:calc(15px * 1.45 / 2) 0;background:var(--color-text-off)}   /* 본문 안 --- 은 짧은 선: 기록 사이 구분선과 헷갈리지 않게 */
 .jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
 .jl-new:not(.open) .jq-st{display:none}
 .jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}

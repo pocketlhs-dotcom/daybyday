@@ -747,7 +747,8 @@
   const jlMeta = (x, tab, date) => `${JTABS.find(y => y.id === tab).label} · ${jlDay(date)}${x.at ? ' ' + jlAt(x.at) : ''}`;
   // 별 (v82): 제목 오른쪽 작은 별. 누르면 그 기록을 맨 위에 고정(x.pin = 누른 때 · 나중에 누른 것이 위), 다시 누르면 풀려서 원래 시간순 자리로
   const JL_STAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4.1 4.5.5-3.4 3 1 4.4L8 11.4l-4 2.2 1-4.4-3.4-3 4.5-.5z"/></svg>';
-  const jlSorted = list => list.filter(x => x.pin).sort((a, b) => b.pin - a.pin).concat(list.filter(x => !x.pin));
+  // 순서 (v82): 별 고정(나중에 누른 것이 위) → 나머지는 최신 글이 위
+  const jlSorted = list => list.filter(x => x.pin).sort((a, b) => b.pin - a.pin).concat(list.map((x, i) => [x, i]).filter(([x]) => !x.pin).sort((a, b) => ((b[0].at || 0) - (a[0].at || 0)) || (b[1] - a[1])).map(([x]) => x));
   function jlPin(el) {
     jRecStop(); jFlush();
     const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
@@ -757,19 +758,19 @@
     // 위로 올라간 기록이 화면 위로 가려지면 보이게
     const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
   }
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? (r => r ? `<span class="jl-b rt-v">${r}</span>` : `<span class="jl-b">${esc(b)}</span>`)(jlRich(x, b)) : ''}</button></li>`; };
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
       <section class="jl${list.length ? ' has-list' : ''}" data-tab="${t.id}" aria-label="오늘의 기록 · ${t.label}">
-        <ol class="jl-list">${jlSorted(list).map(x => jlItem(x, t.id, date)).join('')}</ol>
         <div class="jq jl-new${jHas(v) ? ' has' : ''}${rec ? ' open rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
           <button type="button" class="jq-q" hidden aria-expanded="${rec}"><span>오늘의 기록</span></button>
           <p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
           <div class="jl-row"><textarea class="jq-ta jl-ta" id="jq-${k}" data-bind="jlog" data-k="${k}" data-tab="${t.id}" rows="1" data-ph="${JL_PH[t.id]}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : JL_PH[t.id]}" aria-label="오늘의 기록 쓰기 · ${t.label}"${rec ? ' readonly' : ''}>${esc(v)}</textarea>
             <button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="말로 쓰기 · 오늘의 기록">${J_WAVE}</button>
             <button type="button" class="jq-b jl-send" data-act="jl-add" data-k="${k}" aria-label="기록 등록">${JL_UP}</button></div>
-        </div></section>`;
+        </div>
+        <ol class="jl-list">${jlSorted(list).map(x => jlItem(x, t.id, date)).join('')}</ol></section>`;
   }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
@@ -855,7 +856,7 @@
     delete jlDraft[dk]; delete jlVia[dk]; if (jKbVoice === 'journal:' + k) jKbVoice = null;
     t.value = ''; t.closest('.jq').classList.remove('has'); jGrow(t);
     const sec = t.closest('.jl'), ol = $('.jl-list', sec);
-    ol.insertAdjacentHTML('beforeend', jlItem(x, tab, date)); sec.classList.add('has-list');
+    (r => r ? r.insertAdjacentHTML('beforebegin', jlItem(x, tab, date)) : ol.insertAdjacentHTML('beforeend', jlItem(x, tab, date)))($('.jl-it:not(.pin)', ol));   // 최신 글은 별 고정 바로 아래 맨 위로 sec.classList.add('has-list');
     const n = sec.previousElementSibling && $('.jl-n', sec.previousElementSibling); if (n) n.textContent = jlOf(j, tab).length;
     jDirty = true; jFlush();
     if (!wasRec) t.focus({ preventScroll: true });
@@ -918,6 +919,27 @@
   }
   const rtFromPlain = t => String(t || '').split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
   const jlRich = (x, body) => x && typeof x.h === 'string' && x.h && body && rtText(x.h).trim() === body ? rtClean(x.h) : '';
+  // 붙여 넣은 마크다운 (v82): 보기에서만 기호를 숨겨요(글은 그대로). '# 제목' → 굵은 소제목 · '**굵게**' → 굵게 · '---' → 가는 선
+  function jlMd(html) {
+    if (!/#|\*\*|---|\*\*\*|___/.test(html)) return html;
+    const fr = rtParse(html);
+    { let run = null; [...fr.childNodes].forEach(n => { if (n.nodeType === 1 && n.tagName === 'DIV') { run = null; return; } if (n.nodeType === 1 && n.tagName === 'BR') { run = null; n.remove(); return; } if (!run) { run = document.createElement('div'); n.before(run); } run.append(n); }); }   // 첫 줄처럼 div 없이 붙은 글도 한 줄로
+    const texts = d => { const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode); return a; };
+    [...fr.childNodes].forEach(d => {
+      if (d.nodeType !== 1) return;
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(d.textContent)) { const hr = document.createElement('div'); hr.className = 'jl-hr'; d.replaceWith(hr); return; }
+      const m = /^\s*(#{1,6})\s+/.exec(d.textContent);
+      if (m) { let n = m[0].length; for (const t of texts(d)) { const k = Math.min(n, t.nodeValue.length); t.nodeValue = t.nodeValue.slice(k); n -= k; if (!n) break; } d.classList.add('jl-h'); }
+      texts(d).forEach(t => { if (!/\*\*[^*\n]+?\*\*/.test(t.nodeValue)) return; const sp = document.createElement('span'); sp.innerHTML = esc(t.nodeValue).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>'); t.replaceWith(...sp.childNodes); });
+      const all = d.textContent.trim();
+      if (all.length > 4 && all.startsWith('**') && all.endsWith('**')) {   // 줄 전체 굵게 (서식이 섞여 글 조각이 나뉜 경우)
+        const ts = texts(d).filter(t => t.nodeValue.trim());
+        ts[0].nodeValue = ts[0].nodeValue.replace(/^(\s*)\*\*/, '$1'); const l = ts[ts.length - 1]; l.nodeValue = l.nodeValue.replace(/\*\*(\s*)$/, '$1');
+        const b = document.createElement('b'); b.append(...d.childNodes); d.append(b);
+      }
+    });
+    const box = document.createElement('div'); box.append(fr); return box.innerHTML;
+  }
   const RT_I = {
     b: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5h4.25a2.75 2.75 0 0 1 0 5.5H4.5zM4.5 8h5a2.75 2.75 0 0 1 0 5.5h-5z"/></svg>',
     i: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h6M3.5 13.5h6M9.5 2.5l-3 11"/></svg>',
