@@ -976,28 +976,23 @@ button.ai-main:active{opacity:.72}
 /* 말씀 기록한 때 (v56): 구절 이름 옆 작은 회색 글씨 */
 .entry .vs-hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
 .entry .vs-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5);white-space:nowrap}
-/* 오늘의 기록 (v59): 생각날 때마다 바로 한 건씩. 카드 한 장 = 쌓인 기록(위) + 쓰는 칸(아래) */
-.jl{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);overflow:hidden;transition:border-color var(--dur-f)}
-.jl:focus-within{border-color:var(--color-line-hover)}
+/* 오늘의 기록 (v59 → v72 시안): 머리 '오늘의 기록 N'(숫자 파랑) + 밑줄 → 기록은 카드 없이 글처럼(큰 제목 · 회색 때 · 내용 전부) → 맨 아래 쓰는 칸.
+   기록을 누르면 수정 시트(지우기도 거기서). 시안 402폭: 머리 15 · 제목 22 · 때 12 · 내용 15/1.45 */
+.jq-ailbl.jq-freelbl{padding-bottom:8px;border-bottom:1px solid var(--color-line-1);font:500 15px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-4)}
+.jq-freelbl .jl-n{font:600 15px/1.4 var(--font-num);letter-spacing:0;color:var(--color-accent)}
+.jq-freelbl+.jl{margin-top:calc(16px - var(--dd-jq-gap))}
 .jl-list{list-style:none;margin:0;padding:0}
 .jl:not(.has-list) .jl-list{display:none}
-.jl-it+.jl-it{border-top:1px solid var(--dd-jq-line)}
-.jl-it{position:relative}
-.jl-it .jl-tx{padding-right:calc(var(--space-4) + 28px)}
-.jl-del{position:absolute;top:calc(var(--space-4) - 4px);right:calc(var(--space-4) - 8px);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--color-text-off);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color var(--dur-f),background var(--dur-f)}
-.jl-del svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
-.jl-del:active{color:var(--color-text-2);background:var(--color-surface)}
-@media (hover:hover){.jl-del:hover{color:var(--color-text-2);background:var(--color-surface)}}
-.jl-tx{display:grid;gap:5px;width:100%;margin:0;padding:var(--space-4) var(--space-4) 13px;border:0;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.jl-tx:active{background:var(--color-row-hover)}
-.jl-t{font:600 15px/1.5 var(--font-kr);letter-spacing:-.015em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
-.jl-b{margin-top:-1px;font:400 14px/1.65 var(--font-kr);letter-spacing:-.005em;color:var(--color-text-4);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
-.jl-b+.jl-at{margin-top:2px}
-.jl-hint{margin:calc(var(--space-2) * -1) 0 0;font-size:13px}
-.jl-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5)}
+.jl-it+.jl-it{margin-top:var(--space-6,24px);padding-top:var(--space-6,24px);border-top:1px solid var(--color-line-2)}
+.jl-tx{display:grid;width:100%;margin:0;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity var(--dur-f)}
+.jl-tx:active{opacity:.6}
+.jl-t{font:700 22px/1.35 var(--font-kr);letter-spacing:-.03em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jl-at{margin-top:2px;font:400 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5)}
+.jl-b{margin-top:25px;font:400 15px/1.45 var(--font-kr);letter-spacing:-.005em;color:var(--color-text-2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .jl-n:empty{display:none}
-.jl-new{border:0;border-radius:0;background:none}
-.jl.has-list .jl-new{border-top:1px solid var(--dd-jq-line)}
+.jl-new{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
+.jl-new:focus-within{border-color:var(--color-line-hover)}
+.jl.has-list .jl-new{margin-top:var(--space-6,24px)}
 .jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
 .jl-new:not(.open) .jq-st{display:none}
 .jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}
@@ -1007,6 +1002,24 @@ button.ai-main:active{opacity:.72}
 .jl-up{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
 .jl-new.has[data-st=listen] .jl-send,.jl-new.rec.has .jl-send{background:var(--color-text-1);color:var(--color-bg)}
 .jl-new .jq-q{display:none}
+/* 기록 수정 시트 (v72 시안): 거의 화면 높이 · 머리 한 줄(제목 | 탭 · 때) · 제목 칸은 밑줄만(누르면 파랑) · 내용 칸은 테두리 없이 남은 높이를 채움 · 버튼 위 가는 선 */
+.sheet.jl-sheet{display:flex;flex-direction:column;height:calc(100dvh - 155px);min-height:min(520px,92dvh);overflow:hidden;scrollbar-gutter:auto}
+.jl-sheet .sh-head{flex:none;margin-bottom:32px}
+.jls-hd{display:flex;align-items:center;min-width:0}
+.sheet.jl-sheet h4{flex:none;font:700 16px/1.4 var(--font-kr);letter-spacing:-.02em;color:var(--color-text-1)}
+.jls-bar{flex:none;width:1px;height:8px;margin:0 10px 0 12px;background:var(--color-line-1)}
+.jls-at{min-width:0;font:400 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jl-sheet .sh-head .ibtn{margin-right:-15.5px;color:var(--color-text-1)}
+.jl-sheet .sh-head .ibtn .ico24{width:26px;height:26px;stroke-width:1.4;stroke-linecap:square}
+.form.jls{flex:1;min-height:0;display:flex;flex-direction:column;gap:0}
+.jls-lbl{flex:none;font:400 15px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1)}
+.jls-h,.jls-b{display:block;width:100%;margin:0;border:0;border-radius:0;background:none;color:var(--color-text-1);font:400 16px/1.4 var(--font-kr);letter-spacing:-.01em;outline:none;-webkit-appearance:none;appearance:none}
+.jls-h::placeholder,.jls-b::placeholder{color:var(--color-placeholder,var(--color-text-off));opacity:1}
+.jls-h{flex:none;padding:17px 0 7px;border-bottom:1px solid var(--color-line-1);font-weight:600;transition:border-color var(--dur-f)}
+.jls-h:placeholder-shown{font-weight:400}
+.jls-h:focus{border-bottom-color:var(--color-accent)}
+.jls-b{flex:1;min-height:120px;padding:47px 0 16px;line-height:1.6;resize:none;overflow-y:auto;overscroll-behavior:contain}
+.jl-sheet .sh-foot{flex:none;position:static;margin-top:0;padding-top:20px;background:linear-gradient(var(--color-line-2),var(--color-line-2)) top center/calc(100% - var(--mobile-gutter) * 2) 1px no-repeat,var(--color-bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* ---------- AI 인사이트 채우기 (v60): 오늘 화면 맨 위 · 인사말 · 큰 날짜 대신 ---------- */
 [data-theme]{
