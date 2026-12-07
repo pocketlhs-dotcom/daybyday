@@ -250,7 +250,7 @@
 ## 출력 (JSON)
 - insight: 오늘의 핵심 통찰 한 문장(카드에 보임, 45자 안팎). 일정 달성률이나 업무가 아니라 사고 · 감정 · 가치관 · 신앙 · 관계 · 성장에 대한 통찰.
 - deep: 깊은 분석 0–3개. 개수를 채우지 마세요(하나뿐이면 하나). 각각 title(발견한 핵심을 '~일 수 있습니다' 같은 가설형 한 문장), body(근거 → 기존 기록 · 컨텍스트와의 연결 → 새로운 관점, 문단은 줄바꿈으로, 충분히 깊게), other(해석의 한계나 다른 가능성 한두 문장).
-- bible: 신앙적 연결점이 있을 때만 show=true. title(성찰을 여는 질문 한 문장), body(본문 문맥 → 복음에 비춘 새 관점, 훈계나 종교적 과제가 아니게), ref(함께 묵상할 말씀 장절, 없으면 빈 글), refNote(그 말씀이 무엇에 대한 말씀인지 한 문장).
+- bible: 신앙적 연결점이 있을 때만 show=true. title(성찰의 요지를 쉬운 말로 담은 평서문 한 문장 · 질문형 금지), body(본문 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 새 관점, 훈계나 종교적 과제가 아니게), ref(함께 묵상할 말씀 장절, 없으면 빈 글), refNote(그 말씀이 무엇에 대한 말씀인지 한 문장).
 - ask: 생각해 볼 질문 1–2개. 이미 아는 것을 확인하는 질문이 아니라 가치관 · 해석 · 기대 · 동기를 돌아보게 하는 질문.
 - practical: 실제 행동이 꼭 필요할 때만 0–2개. 시간표를 통제하거나 과업을 늘리지 마세요. 관점을 이해하는 것만으로 충분하면 비워요.
 - schedule: 일정 메모 0–3개(인사이트와 분리): 일정 충돌, 마감, 미뤄진 일, 수면 부족 가능성처럼 실제로 도움이 될 때만 짧게. 계획과 실제 기록이 부족하면 쓰지 마세요.
@@ -258,16 +258,32 @@
 - journal: 오늘 밤 회고에서 답할 질문 정확히 9개(신앙 faith 3 · 인사이트 insight 3 · 배우자 spouse 3). '회고 기준'의 결을 따르되 매일 질문과 겹치지 않게, 위 인사이트와 같은 기준으로 — 사실 확인이 아니라 자신의 해석 · 기대 · 동기를 돌아보게 하는 질문. 예/아니오로 끝나지 않게, 한 문장.
 
 ## 문체
-자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.`;
+자연스럽고 정돈된 한국어 존댓말. 깊이 있고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적 심리 분석 · 가르치거나 감독하는 말투를 피하고, 이 사람의 판단에 무조건 동의하지 않아요. 입력한 내용의 반복은 최소로. 정보량보다 통찰의 질. 내용이 적으면 짧게, 의미 있는 주제가 있으면 충분히 깊게 — 분량을 맞출 필요는 없어요.
+
+${KO_STYLE}`;
+  // 한국어 문장 다듬기 (v54): 번역투 · 딱딱한 표현을 줄이는 공통 지침. 인사이트 · 탭 인사이트 · 질문에 함께 붙어요
+  const KO_STYLE = `## 한국어 문장
+- 한국 사람이 쓴 글처럼 자연스럽게. 영어를 옮긴 듯한 문장을 피해요. 끝맺음은 '~습니다/~입니다'로 통일하되, 같은 어미를 세 문장 넘게 잇달아 쓰지 않아요.
+- 한 문장에는 한 생각만. 50자 넘게 길어지면 나눠요. '~하고, ~하며, ~하는데'로 길게 잇지 않아요.
+- 피할 표현: '~에 있어서', '~를 통해', '~적인 측면에서', '~하는 것은 ~하는 것입니다', '~것으로 보입니다/여겨집니다'의 반복, '~할 수 있을 것입니다', '~라고 할 수 있습니다', '~를 가지다(의미를 가지다 · 경향을 가지다)', '~에 대한 ~에 대한' 같은 겹침, '당신은'(필요하면 주어를 빼거나 이름으로).
+- 명사를 늘어놓지 말고 동사로 풀어요. 예: '관계 회복에 대한 기대감의 표출' → '관계가 다시 가까워지기를 바라는 마음'.
+- 추상어(본질 · 구조 · 차원 · 측면 · 맥락)는 꼭 필요할 때만 쓰고, 쓰면 바로 뒤에 기록 속 구체적인 장면으로 풀어 줘요.
+- 가설은 '~일 수도 있습니다', '~처럼 보입니다' 정도로 한 번만 표시하고, 같은 문단에서 단서를 거듭 달지 않아요.
+- 압축하지 말고 풀어서 써요. '바른 의지함', '신뢰가 새다', '하나님이 여신 길' 같은 줄임말 · 비유 · 신앙 관용구를 설명 없이 쓰지 않아요. 비유가 꼭 필요하면 바로 뒤에 무슨 뜻인지 평범한 말로 한 번 더 써요.
+- 신학 용어(칭의 · 성화 · 은혜의 방편 등)는 꼭 필요할 때만 쓰고, 쓰면 같은 문장이나 다음 문장에서 쉬운 말로 풀어요.
+- 쉬운 단어로. 처음 읽는 사람이 한 번에 뜻을 알 수 있어야 해요. 두 번 읽어야 이해되는 문장은 실패예요.
+- 결론을 먼저 말하고 근거를 뒤에. 문단을 바꿀 때는 첫 문장에서 앞 문단과 어떻게 이어지는지(그래서 · 그런데 · 이것이 오늘 기록과 닿는 지점은) 드러내요. 성경 설명에서 이 사람의 기록으로 넘어갈 때 건너뛰지 말고, 어떤 기록의 어떤 문장과 연결되는지 짚어요.
+- 제목과 핵심 문장은 질문이 아니라 평서문으로, 짧고 또렷하게, 쉼표 하나 이내로. '~일까요, ~일까요?' 같은 양자택일 질문 제목은 쓰지 않아요.
+- 다 쓴 뒤 각 문장을 '이 사람이 처음 읽고 바로 뜻을 알까?'로 점검하고, 아니면 더 쉬운 말로 다시 써요.`;
   const STR = d => ({ type: 'string', description: d });
   const SCHEMA = {
     type: 'object', additionalProperties: false,
     required: ['enough', 'insight', 'deep', 'bible', 'ask', 'practical', 'schedule', 'basis', 'journal'],
     properties: {
       enough: { type: 'boolean', description: '새 인사이트를 낼 만큼 기록이 있는가' },
-      insight: STR('오늘의 핵심 통찰 한 문장 (45자 안팎)'),
-      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('가설형 한 문장'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
-      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('성찰을 여는 질문'), body: STR('문맥 → 복음에 비춘 관점 (문단은 줄바꿈)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
+      insight: STR('오늘의 핵심 통찰 한 문장 (평서문, 쉬운 말, 45자 안팎)'),
+      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('이 분석의 요지를 쉬운 말로 한 문장 (평서문, 40자 안팎, 가설이면 \'~일 수 있습니다\')'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
+      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('이 성찰의 요지를 쉬운 말로 한 문장 (질문형 금지, 40자 안팎)'), body: STR('본문의 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 관점 (문단은 줄바꿈, 문단 사이 연결을 드러내기)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
       ask: { type: 'array', items: { type: 'string' }, description: '생각해 볼 질문 1–2개' },
       practical: { type: 'array', items: { type: 'string' }, description: '실제적인 적용 0–2개' },
       schedule: { type: 'array', items: { type: 'string' }, description: '일정 메모 0–3개' },
@@ -390,7 +406,7 @@
     if (navigator.onLine === false) { AI.err = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
     const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
     // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
-    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 만들었어요. 한 번 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
+    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
     AI.busy = true; AI.at = Date.now(); AI.err = ''; AI.tried[T] = true; liveMark({ T, at: AI.at }); render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
@@ -447,7 +463,8 @@
 - '회고 기준'(이 사람이 매일 쓰는 회고 질문) 중 [${TABL[tab]}] 질문의 결을 따르되, 매일 쓰는 질문과 겹치지 않게.
 - 사실을 확인하는 질문이 아니라, 최근 기록의 구체적인 장면에서 자신의 해석 · 기대 · 동기 · 가치관을 돌아보게 하는 질문으로. 신앙 질문은 개혁주의 관점(은혜 · 그리스도 안의 정체성, 성과주의 경계)에 맞게. 기록에 없는 사실은 지어내지 마세요.
 - '이미 있는 질문'과 '마음에 들지 않은 질문'과는 다른 각도로. 비슷한 말 바꾸기는 안 돼요.
-- 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.`;
+- 한국어 존댓말, 예/아니오로 끝나지 않게, 짧고 따뜻하게. 성경 구절 본문을 새로 인용하지 마세요.
+- 말로 묻듯 자연스럽게: '그때 어떤 마음이 들었나요?', '무엇이 가장 마음에 걸렸나요?'처럼. '~에 대해 어떻게 생각하십니까', '~의 의미는 무엇인가' 같은 번역투 · 시험 문제 말투는 피하고, 한 질문에 하나만 물어요.`;
   const qBusy = {};
   const tabQs = (d, tab) => (d && Array.isArray(d.aiQs) ? d.aiQs : []).filter(x => x.tab === tab);
   const ansd = (d, k) => !!String((d && d.journal || {})[k] || '').trim();
@@ -470,9 +487,9 @@
     if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
     if (navigator.onLine === false) return toast('인터넷에 연결되면 다시 만들 수 있어요');
     const d0 = st().days[T], cur = tabQs(d0, tab), keep = cur.filter(x => ansd(d0, x.k)), n = 3 - keep.length;
-    if (n <= 0) return toast('세 질문 모두 답을 적어서 바꾸지 않았어요');
+    if (n <= 0) return toast('세 질문에 모두 답을 적어서 그대로 두었어요');
     const cnt = (d0 && d0.aiQn && d0.aiQn[tab]) || 0;
-    if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
+    if (!force && cnt >= 2) return confirmBox('또 새로 만들까요?', `오늘 ${TABL[tab]} 질문을 이미 ${cnt}번 새로 만들었어요. 만들 때마다 충전한 크레딧이 조금씩 쓰여요.`, '새로 만들기', () => regenQs(tab, true));
     A.jFlush && A.jFlush();
     qBusy[tab] = true; paintRegen();
     try {
@@ -819,7 +836,9 @@
 재진술에 머물지 않았나 · 이 탭에 맞는 분석 방향인가 · 개인 컨텍스트를 필요한 만큼 썼나 · 새 관점이 있나 · 뻔한 조언은 없나 · 확인되지 않은 동기나 사실을 단정하지 않았나 · 이전 인사이트 반복은 없나 · 신앙 분석이 성경 문맥과 복음에 맞나 · 불필요한 과제가 없나 · 길이보다 내용의 질인가. 못 미치면 지우거나 다시 써요.
 
 ## 문체
-자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.`;
+자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.
+
+${KO_STYLE}`;
   const TSYS_TAB = {
     faith: `## 이 탭: 신앙 — FAITH INSIGHT
 역할: 신앙 고민 · 묵상 · 회고를 성경과 개혁주의 신학에 기반해 깊이 해석하는 성찰의 보조자. 신앙생활을 평가하거나 종교적 의무를 주는 관리자가 아니에요. 말씀과 삶의 연결점을 찾아 하나님 앞에서 마음과 생각을 더 깊이 돌아보게 도와요.
@@ -845,7 +864,7 @@
     type: 'object', additionalProperties: false, required: ['enough', 'core', 'sections', 'ref', 'refNote', 'ask', 'basis'],
     properties: {
       enough: { type: 'boolean' },
-      core: STR('핵심 통찰 한 문장 (50자 안팎)'),
+      core: STR('핵심 통찰 한 문장 (평서문, 쉬운 말, 50자 안팎)'),
       sections: { type: 'array', description: '필요한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: TAB_SEC[tab] }, body: STR('충분히 깊게, 문단은 줄바꿈') } } },
       ref: STR('함께 묵상할 말씀 장절 (신앙 · 관련 있을 때만, 없으면 빈 글)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)'),
       ask: { type: 'array', items: { type: 'string' }, description: '더 깊이 생각해 볼 질문 1–2개' },
@@ -869,7 +888,7 @@
     if (!tabHas(date, tab)) return toast('아직 분석할 회고 기록이 없습니다.', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 분석할 수 있어요');
     const d0 = st().days[date], n = (d0 && d0.tabInsN && d0.tabInsN[tab]) || 0;
-    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 탭을 이미 ${n}번 분석했어요. 부를 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
+    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 회고를 이미 ${n}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
     tabBusy[date + tab] = Date.now(); paintTabBtn(date, tab);
     try {
       const opt = { schema: tabSchema(tab), effort: 'high', max: 16000, ms: 300000, name: 'tab_insight' };
@@ -877,7 +896,7 @@
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), sys, input, opt) : await callClaude(key, modelOf(c), sys, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim();
-      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새로운 인사이트를 찾을 만큼의 기록이 아니에요.',
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새 인사이트를 찾을 만큼 기록이 쌓이지 않았어요.',
         sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 3), ref: tx(o.ref), refNote: tx(o.refNote), ask: strs(o.ask).slice(0, 2), basis: tx(o.basis) };
       delete tabBusy[date + tab];
       commit(() => { const d = D.getDay(date); const u = logCost(D.getDay(D.today()), r, 'tab-' + tab); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; d.tabIns = Object.assign({}, d.tabIns, { [tab]: res }); d.tabInsN = Object.assign({}, d.tabInsN, { [tab]: n + 1 }); });
@@ -900,7 +919,7 @@
         ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
@@ -926,9 +945,9 @@
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
     const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
     let meta = '', head = '', side = '', main = 'ai-open', cls = '';
-    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상 · 회고 · 기록을 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
-    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들기 실패'; }
-    else if (!c.on) { head = '켜면 매일 아침 묵상 · 회고 · 기록을 읽고 스스로 미처 보지 못한 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
+    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상과 회고를 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
+    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들지 못함'; }
+    else if (!c.on) { head = '켜면 매일 아침 묵상과 회고를 읽고, 혼자서는 놓치기 쉬운 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
@@ -941,6 +960,32 @@
   const LBL = { morning: ['어제 돌아보기', '오늘 제안'], day: ['돌아보기', '남은 오늘 제안'], evening: ['오늘 돌아보기', '내일 제안'] };
   const paras = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
   const secH = (en, ko) => `<h5 class="ai-h"><span class="ai-en">${en}</span>${ko}</h5>`;
+  /* ---------- 인사이트 복사 (v54): 시트 아래 작은 복사 아이콘 → 전체 글을 그대로 붙여 넣기 좋은 글로 ---------- */
+  const COPY_ICO = '<svg class="ico24" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
+  const copyBtn = (k, date, tab) => `<button type="button" class="btn btn--line ai-copy" data-act="ai-copy" data-k="${k}" data-date="${date}"${tab ? ` data-tab="${tab}"` : ''} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button>`;
+  const txtSec = (h, body) => body ? `[${h}]\n${body}` : '';
+  function insightText(k, date, tab) {
+    const d = st().days[date]; if (!d) return '';
+    const head = (t, at) => `${t} · ${dateLabel(date)}${at ? ' · ' + hm(at) : ''}`;
+    if (k === 'tab') {
+      const x = d.tabIns && d.tabIns[tab]; if (!x) return '';
+      const qh = tab === 'faith' ? '더 깊이 생각해 볼 질문' : '생각해 볼 질문';
+      return [head(`${TABN[tab].ko} 회고 AI 인사이트`, x.at), txtSec('핵심 통찰', x.core), ...x.sections.map(s0 => txtSec(s0.h, s0.body)),
+        x.ref ? txtSec('함께 묵상할 말씀', x.ref + (x.refNote ? '\n' + x.refNote : '')) : '', txtSec(qh, x.ask.map(q => '- ' + q).join('\n')), x.basis].filter(Boolean).join('\n\n');
+    }
+    const b = d.brief; if (!b) return '';
+    if (b.v !== 2) { const L = LBL[b.mode] || LBL.morning, li = a => (a || []).map(x => '- ' + x).join('\n');
+      return [head('AI 브리핑', b.at), b.headline, txtSec(L[0], b.review), txtSec('눈에 띄는 흐름', li(b.flow)), txtSec('놓치고 있는 것', li(b.missed)), txtSec(L[1], li(b.suggest))].filter(Boolean).join('\n\n'); }
+    const bi = b.bible, li = a => (a || []).map(x => '- ' + x).join('\n');
+    return [head('AI 인사이트', b.at), txtSec('오늘의 핵심 통찰', b.insight),
+      txtSec('깊이 있는 분석', (b.deep || []).map((x, i) => [`${(b.deep.length > 1 ? (i + 1) + '. ' : '')}${x.title}`, x.body, x.other ? '(다른 가능성) ' + x.other : ''].filter(Boolean).join('\n')).join('\n\n')),
+      bi ? txtSec('말씀 안에서의 성찰', [bi.title, bi.body, bi.ref ? '함께 묵상할 말씀: ' + bi.ref + (bi.refNote ? ' · ' + bi.refNote : '') : ''].filter(Boolean).join('\n')) : '',
+      txtSec('생각해 볼 질문', li(b.ask)), txtSec('실제적인 적용', li(b.practical)), txtSec('일정 메모', li(b.schedule)), b.basis].filter(Boolean).join('\n\n');
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
+    try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  }
   function openInsight(T, b) {
     const isT = T === D.today();
     const deep = (b.deep || []).map(x => `<article class="ai-deep">${x.title ? `<h6>${esc(x.title)}</h6>` : ''}<div class="ai-p">${paras(x.body)}</div>${x.other ? `<p class="ai-other"><span>다른 가능성</span>${esc(x.other)}</p>` : ''}</article>`).join('');
@@ -958,7 +1003,7 @@
         ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
   function openBrief(T) {
     const d = st().days[T], b = d && d.brief; if (!b) return;
@@ -972,7 +1017,7 @@
         ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 시트 아래 금액 줄: 이번 분석 · 남은 잔액(추정). 잔액을 안 적었으면 적는 곳으로
@@ -1065,6 +1110,7 @@
     'ai-prov': el => { if (el.dataset.v !== cfg().provider) { AI.check = null; setCfg({ provider: el.dataset.v, model: '' }); } },
     'ai-key-del': () => { const c = cfg(); confirmBox('키 지우기', `이 기기에 저장한 ${PROV[c.provider].label} 키를 지워요. 콘솔의 키는 그대로예요.`, '지우기', () => { setKey(c.provider, ''); AI.check = null; paintKey(); toast('키를 지웠어요'); }, true); },
     'ai-check': () => checkKey(),
+    'ai-copy': async el => { const t = insightText(el.dataset.k, el.dataset.date, el.dataset.tab); if (!t) return; toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-ask-copy': async () => { try { await navigator.clipboard.writeText(ABOUT_ASK); toast('질문을 복사했어요. ChatGPT에 붙여 넣어 보세요'); } catch (e) { toast('복사하지 못했어요'); } }
   });
   A.changes['ai-key-in'] = el => { if (el.value.trim()) saveKey(el.value); };
