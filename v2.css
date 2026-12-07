@@ -940,7 +940,7 @@ button.ai-main:active{opacity:.72}
   --dd-fl-off:#48484A; --dd-fl-off-ck:#8E8E93; --dd-fl-dim:rgba(255,255,255,.34);
 }
 [data-theme][data-mode=dark]{ --dd-fl-bg:#1C1C1E; --dd-fl-tile:#2C2C2E; --dd-fl-off:#5A5A5E; }
-.flow>.dayleft{text-align:right;font:500 var(--fs-caption) var(--font-num);color:var(--color-text-4);margin-top:calc(-1 * var(--space-2))}
+.flow>.dayleft{text-align:left;font:500 var(--fs-caption) var(--font-num);color:var(--color-text-4);margin-top:calc(-1 * var(--space-2))}
 .flow>.dayleft b{margin-left:2px;color:var(--color-text-1);font-weight:700}
 .flow>.away{display:flex;align-items:center;gap:var(--space-2);min-height:22px;margin-top:calc(-1 * var(--space-2))}
 .flow>.away .badge{font-size:var(--fs-micro)}
