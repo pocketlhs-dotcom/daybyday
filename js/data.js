@@ -25,7 +25,7 @@ window.DBD = (function () {
     { id: 'rest', label: '휴식' }, { id: 'life', label: '생활' }
   ];
   const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
-  const MOODS = ['평안', '감사', '기쁨', '설렘', '보통', '분주', '지침', '불안', '무거움'];
+  const MOODS = ['평안', '감사', '기쁨', '설렘', '소망', '보통', '분주', '지침', '불안', '무거움'];
   const PRI = { 1: '높음', 2: '보통', 3: '낮음' };
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
