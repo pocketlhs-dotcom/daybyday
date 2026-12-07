@@ -660,13 +660,28 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .toolbar .pl-apply .ico24{flex:none;width:16px;height:16px;color:var(--color-text-4)}
 
 /* 적용 미리보기 · 정리 목록: 시간 · 이름 · 무엇이 일어나는지 한 줄씩 */
-.pa-mode{display:flex;width:100%;margin-top:var(--space-4)}
-.pa-mode button{flex:1}
-.pa-hint{margin:var(--space-2) 0 0;line-height:1.5;word-break:keep-all}
-.pa-sum{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 var(--space-2);font-size:var(--fs-caption);color:var(--color-text-4)}
-.pa-sum b{color:var(--color-text-1);font-weight:700}
-.pa-sum [data-k=add] b{color:var(--color-accent-text)}
-.pa-sum [data-k=del] b{color:var(--color-danger-text)}
+/* 프리셋 적용 시트: 방법 두 가지(세그먼트) → 한 줄 설명 → 숫자 요약 칸 → 자세히 보기(접힘) */
+.pa-mode{margin-top:var(--space-4)}
+.pa-hint{margin:var(--space-2) 0 0;font-size:var(--fs-caption);line-height:1.5;word-break:keep-all}
+.pa-sum{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-2);margin-top:var(--space-4)}
+.pa-stat{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);min-width:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-l);background:var(--color-surface)}
+.pa-stat b{flex:none;font-size:20px;font-weight:700;line-height:1.2;color:var(--color-text-1)}
+.pa-stat span{min-width:0;font-size:14px;font-weight:600;color:var(--color-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa-stat[data-k=add] b{color:var(--color-accent-text)}
+.pa-stat[data-k=del] b{color:var(--color-danger-text)}
+.pa-stat[data-k=skip] b,.pa-stat[data-zero] b{color:var(--color-text-4)}
+.pa-none{margin:var(--space-4) 0 0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-l);background:var(--color-surface);font-size:14px;line-height:1.5;color:var(--color-text-2);word-break:keep-all}
+.pa-none b{font-weight:700;color:var(--color-text-1)}
+.pa-more{margin-top:var(--space-2)}
+.pa-more>summary{gap:6px;list-style:none}
+.pa-more>summary::-webkit-details-marker{display:none}
+.pa-more>summary::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .15s}
+.pa-more[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
+.pa-gh{margin:var(--space-4) 0 var(--space-2);font-size:var(--fs-caption);font-weight:700;color:var(--color-text-2)}
+.pa-more>summary+.pa-gh{margin-top:var(--space-1)}
+.pa-gh b{margin-left:2px;color:var(--color-text-4)}
+.pa-gh[data-k=add] b{color:var(--color-accent-text)}
+.pa-gh[data-k=del] b{color:var(--color-danger-text)}
 .pa-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-line-3)}
 .pa-list li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-1) 0 var(--space-1) var(--space-3);border-bottom:1px solid var(--color-line-3);box-shadow:inset 3px 0 0 var(--c);font-size:14px}
 .pa-list li>span.num{font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
@@ -769,11 +784,6 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .dp-clip:active{transform:scale(var(--press-scale))}
 .tk-kb{margin:var(--space-2) 0 0;padding:var(--space-2) var(--space-3);border-radius:var(--dd-r-xs);background:var(--color-accent-soft);font-size:var(--fs-caption);line-height:1.4;color:var(--color-accent-text);word-break:keep-all}
 
-/* 프리셋 적용 시트: 한 줄 결과 + 바뀌는 것만 */
-.pa-lead{margin:var(--space-4) 0 0;font-size:16px;font-weight:600;color:var(--color-text-1);word-break:keep-all}
-.pa-lead b{font-weight:700}
-.pa-lbl{display:block;margin:var(--space-6) 0 var(--space-2)}
-.pa-lbl b{color:var(--color-text-1)}
 .pa-list li em{max-width:11em;white-space:normal;text-align:right;line-height:1.35;word-break:keep-all}
 
 /* AI 브리핑 (dbd-v40): 오늘 화면 맨 위 작은 카드 → 누르면 시트로 전체

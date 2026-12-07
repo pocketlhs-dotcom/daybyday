@@ -619,58 +619,85 @@ window.A = (function () {
     const best = free.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
     return best && best[1] - best[0] >= 15 ? Object.assign({}, b, { start: D.fromMin(best[0]), end: D.fromMin(best[1]) }) : null;
   }
-  // 적용 계획: 그날을 프리셋 모양으로. 이름 · 시간이 같은 일정은 손대지 않고 그대로(완료 · 메모 유지),
-  // 완료 · 반복 · 프로젝트 · 내일로 보낸 일정도 남겨요. 남는 일정과 겹치는 프리셋 블록은 빈 시간에 맞추거나 건너뛰어서, 결과에는 겹침이 없어요.
-  function planApply(p, day) {
-    const tb = tidyBlocks(p.blocks);
-    const fixed = day.events.filter(e => e.done || e.cx || (e.src && KEEP_SRC.includes(e.src.t)));   // 기록 · 따로 잡은 일정은 그대로
-    const pool = day.events.filter(e => !fixed.includes(e));
+  // 적용 방법 두 가지
+  //  · fill(빈 시간만 채우기): 지금 일정은 하나도 건드리지 않고, 비어 있는 시간에만 프리셋 일정을 넣어요.
+  //  · replace(프리셋으로 바꾸기): 그날을 프리셋 모양으로. 이름 · 시간이 같은 일정은 손대지 않고 그대로(완료 · 메모 유지),
+  //    완료 · 캔슬 · 반복 · 프로젝트 · 내일로 보낸 일정도 남기고 나머지는 지워요.
+  // 어느 쪽이든 남는 일정과 겹치는 프리셋 일정은 빈 시간에 맞추거나 건너뛰어서, 결과에는 겹침이 없어요.
+  function planApply(p, day, mode) {
+    const tb = tidyBlocks(p.blocks), fill = mode === 'fill';
+    const fixed = fill ? day.events.slice() : day.events.filter(e => e.done || e.cx || (e.src && KEEP_SRC.includes(e.src.t)));
+    const occ = fixed.filter(e => !e.cx);   // 캔슬 · 조정된 일정 자리는 빈 시간
+    const pool = fill ? [] : day.events.filter(e => !fixed.includes(e));
     const reuse = [], add = [], rows = [];
     tb.blocks.forEach(b => {
-      if (fixed.some(e => sameThing(e, b))) return;   // 이미 있음
-      const f = fitBlock(b, fixed.concat(reuse, add));
+      if (occ.some(e => sameThing(e, b))) return;   // 이미 있음
+      const f = fitBlock(b, occ.concat(reuse, add));
       const ex = pool.find(e => !reuse.includes(e) && evKey(e) === evKey(b));
-      if (f && ex && f.start === b.start && f.end === b.end) reuse.push(ex);   // 똑같은 일정은 손대지 않음 (메모 등 유지)
-      else if (f && (f.start !== b.start || f.end !== b.end)) { add.push(f); rows.push({ k: 'add', e: f, why: '넣어요 · 겹치지 않게 맞춤' }); }
-      else if (f) { add.push(b); rows.push({ k: 'add', e: b }); }
-      else { const hit = fixed.concat(reuse, add).find(o => overlap(o, b)); rows.push({ k: 'skip', e: b, why: `'${hit.title}'과 겹쳐 뺌` }); }
+      const moved = f && (f.start !== b.start || f.end !== b.end);
+      if (f && ex && !moved) reuse.push(ex);   // 똑같은 일정은 손대지 않음 (메모 등 유지)
+      else if (f) { add.push(f); rows.push({ k: 'add', e: f, note: moved ? `빈 시간에 맞춤 (원래 ${b.start}–${b.end})` : '' }); }
+      else { const hit = occ.concat(reuse, add).find(o => overlap(o, b)); rows.push({ k: 'skip', e: b, note: hit ? `겹침: ${hit.title}` : '' }); }
     });
     const keep = fixed.concat(reuse), del = pool.filter(e => !reuse.includes(e));
-    del.forEach(e => rows.push({ k: 'del', e }));
-    rows.sort((x, y) => D.toMin(x.e.start) - D.toMin(y.e.start) || (x.k === 'del' ? -1 : 1));
-    return { add, del, keep, rows, tidied: tb.n };
+    del.forEach(e => rows.push({ k: 'del', e, note: '' }));
+    rows.sort((x, y) => D.toMin(x.e.start) - D.toMin(y.e.start));
+    return { add, del, keep, rows, tidied: tb.n, held: fixed.length };
   }
-  function applyPreset(p, date) {
-    const d = D.getDay(date), before = snapshot(), pl = planApply(p, d);
+  // 처음 고를 방법: 지울 일정이 전부 프리셋으로 깔린 것뿐이면(직접 넣은 일정이 없으면) 바꾸기, 아니면 빈 시간만 채우기
+  function defaultMode(p, day) {
+    const pl = planApply(p, day, 'replace');
+    return pl.del.length && pl.del.every(e => e.src && e.src.t === 'preset') ? 'replace' : 'fill';
+  }
+  function applyPreset(p, date, mode) {
+    const d = D.getDay(date), before = snapshot(), pl = planApply(p, d, mode);
     commit(() => {
       d.events = pl.keep.concat(pl.add.map(b => D.eventFrom(b, { t: 'preset', ref: p.id })));
-      d.presetId = p.id; D.sortEv(d.events);
+      if (mode !== 'fill' || !d.presetId) d.presetId = p.id;
+      D.sortEv(d.events);
     });
-    toast(`'${p.name}' 적용했어요`, () => restore(before), 6000);
+    const msg = [pl.add.length ? `${pl.add.length}개 추가` : '', pl.del.length ? `${pl.del.length}개 삭제` : ''].filter(Boolean).join(' · ');
+    toast(`'${p.name}' ${msg}했어요`, () => restore(before), 6000);
   }
-  const KLABEL = { add: '넣어요', del: '빼요', skip: '건너뜀' };
+  const PA_GROUPS = [['add', '추가'], ['del', '삭제'], ['skip', '겹쳐서 건너뜀']];
   function applyRows(pl) {
-    return `<ul class="pa-list">${pl.rows.map(r => `<li data-k="${r.k}" class="cat" data-cat="${r.e.cat || 'life'}"><span class="num">${r.e.start}–${r.e.end}</span><b>${esc(r.e.title)}</b><em>${r.why ? esc(r.why) : KLABEL[r.k]}</em></li>`).join('')}</ul>`;
+    return PA_GROUPS.map(([k, label]) => {
+      const rs = pl.rows.filter(r => r.k === k);
+      return rs.length ? `<h5 class="pa-gh" data-k="${k}">${label} <b class="num">${rs.length}</b></h5><ul class="pa-list">${rs.map(r => `<li data-k="${k}" class="cat" data-cat="${r.e.cat || 'life'}"><span class="num">${r.e.start}–${r.e.end}</span><b>${esc(r.e.title)}</b><em>${r.note ? esc(r.note) : ''}</em></li>`).join('')}</ul>` : '';
+    }).join('');
   }
-  // 프리셋 적용 시트: 프리셋 고르기 → 바뀌는 것만 보기 → 적용. (바꾸기/채우기 선택은 없앴어요)
+  // 프리셋 적용 시트: 프리셋 고르기 → 방법 고르기(빈 시간만 채우기 / 프리셋으로 바꾸기) → 숫자 요약 → (자세히 보기) → 적용
   function askApply(p0, date) {
     const s = st(), d = D.getDay(date);
     let p = p0 || s.presets.find(x => x.id === d.presetId) || s.presets.find(x => x.id === s.settings.weekdayPreset[D.parseD(date).getDay()]) || s.presets[0];
     if (!p) return;
+    let mode = null, open = false;   // mode: 직접 고르기 전엔 프리셋마다 기본값
     openSheet(`${sheetHead('프리셋 적용', dateLabel(date))}
       <div class="chips pe-pick" role="group" aria-label="적용할 프리셋" id="pa-pick">${s.presets.map(x => `<button type="button" class="chip" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}${x.id === d.presetId ? '<small>지금</small>' : ''}</button>`).join('')}</div>
       <div id="pa-body"></div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="pa-go">적용</button></div>`, sh => {
       const paint = () => {
-        const pl = planApply(p, d), kept = pl.keep.length, changed = pl.rows.length;
-        $('#pa-body', sh).innerHTML = `<p class="pa-lead">${changed ? `이날이 <b>'${esc(p.name)}'</b> 시간표로 바뀌어요.` : `이미 <b>'${esc(p.name)}'</b> 시간표 그대로예요.`}</p>
-          <p class="muted pa-hint">${kept ? `같은 일정 · 완료한 일정 ${kept}개는 그대로 둬요. ` : ''}겹치는 일정은 생기지 않아요.${pl.tidied ? ` 프리셋 안에서 겹친 블록 ${pl.tidied}곳은 맞춰서 넣어요.` : ''}</p>
-          ${changed ? `<span class="lbl pa-lbl">바뀌는 일정 <b class="num">${changed}</b></span>${applyRows(pl)}` : ''}`;
-        const go = $('#pa-go', sh); go.disabled = !pl.add.length && !pl.del.length; go.textContent = go.disabled ? '바뀌는 게 없어요' : '적용';
+        const has = d.events.some(e => !e.cx), m = has ? (mode || defaultMode(p, d)) : 'replace';
+        const pl = planApply(p, d, m), n = k => pl.rows.filter(r => r.k === k).length;
+        const na = n('add'), nd = n('del'), ns = n('skip'), name = `<b>'${esc(p.name)}'</b>`;
+        const lead = !has ? `빈 날에 ${name} 일정을 넣어요.`
+          : m === 'fill' ? '지금 일정은 그대로 두고, 비어 있는 시간에만 넣어요.'
+          : `완료 · 반복 · 프로젝트 일정${pl.held ? ` ${pl.held}개는` : '은'} 남기고, 나머지를 프리셋 일정으로 바꿔요.`;
+        const none = !na && !nd ? (m === 'fill' && ns ? `<p class="pa-none">비어 있는 시간이 없어 넣을 일정이 없어요. 지금 일정을 바꾸려면 <b>프리셋으로 바꾸기</b>를 골라요.</p>` : `<p class="pa-none">이미 ${name} 일정이 다 들어 있어요.</p>`) : '';
+        const stat = (k, label, v) => `<div class="pa-stat" data-k="${k}"${v ? '' : ' data-zero'}><span>${label}</span><b class="num">${v}</b></div>`;
+        $('#pa-body', sh).innerHTML = `${has ? `<div class="seg fill pa-mode" role="group" aria-label="적용 방법"><button type="button" data-m="fill" aria-pressed="${m === 'fill'}">빈 시간만 채우기</button><button type="button" data-m="replace" aria-pressed="${m === 'replace'}">프리셋으로 바꾸기</button></div>` : ''}
+          <p class="muted pa-hint">${lead}</p>
+          ${none || `<div class="pa-sum">${stat('add', '추가', na)}${m === 'replace' && has ? stat('del', '삭제', nd) : ''}${ns ? stat('skip', '겹쳐서 건너뜀', ns) : ''}</div>`}
+          ${pl.rows.length ? `<details class="more pa-more"${open ? ' open' : ''}><summary>자세히 보기</summary>${applyRows(pl)}</details>` : ''}`;
+        const go = $('#pa-go', sh); go.disabled = !na && !nd;
+        go.textContent = go.disabled ? '바뀌는 게 없어요' : m === 'replace' && has ? '바꾸기' : `${na}개 추가`;
+        go.dataset.m = m;
       };
       paint();
       $('#pa-pick', sh).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; p = s.presets.find(x => x.id === b.dataset.id) || p; $$('#pa-pick .chip', sh).forEach(x => x.setAttribute('aria-pressed', x === b)); paint(); });
-      $('#pa-go', sh).addEventListener('click', () => { closeSheet(); applyPreset(p, date); });
+      $('#pa-body', sh).addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; paint(); });
+      $('#pa-body', sh).addEventListener('toggle', e => { if (e.target.matches('.pa-more')) open = e.target.open; }, true);
+      $('#pa-go', sh).addEventListener('click', e => { const m = e.currentTarget.dataset.m; closeSheet(); applyPreset(p, date, m); });
     });
   }
   // 그날 일정에서 '똑같은 일정'(이름 · 시작 · 끝이 같음) 묶음과, 시간이 겹치는 서로 다른 일정 묶음을 찾아요
