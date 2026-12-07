@@ -203,6 +203,14 @@
     return [head, C.plain(r.opening), T('오늘 하루의 이야기', r.story), T('오늘 내 마음은 어떠했는가', [h.facts, h.reading ? '(AI의 해석) ' + h.reading : ''].filter(Boolean).join('\n')), T('오늘 발견한 성장과 변화', r.growth),
       T('말씀과 삶의 연결', [w.ref, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
   }
+  // 리포트 모음 'AI가 분석한 것' 카드 (v90): 본문까지 그 자리에서
+  A.dayAiItems = function (date) {
+    return ['open', 'close'].map(t => [t, res(date, t)]).filter(x => x[1]).map(([t, r]) => ({
+      id: 'day-' + t, cls: 'day-full', type: t, ico: ICO[t], kind: X.LABEL[t], sub: [r.by === 'server' ? '자동 생성' : '', C.hm(r.at)].filter(Boolean).join(' · '), at: r.at,
+      lead: r.title || '', body: `<section class="ai-sec ai-today"><p class="ai-lead">${esc(r.title || '')}</p></section>${t === 'open' ? openBody(r) : closeBody(r)}${r.gaps ? `<p class="day-gaps">${esc(r.gaps)}</p>` : ''}${r.basis ? `<p class="ai-basis">${esc(r.basis)}</p>` : ''}`,
+      copy: `data-act="day-copy" data-date="${date}" data-t="${t}"`, open: `data-act="day-open" data-date="${date}" data-t="${t}"`, text: dayText(date, t)
+    }));
+  };
   A.dayLinks = function (date) {   // 리포트 모음 · 그날 카드에서 이어 보기
     return ['open', 'close'].filter(t => res(date, t)).map(t => `<button type="button" class="rp-ai-link day-link" data-type="${t}" data-act="day-open" data-date="${date}" data-t="${t}">${ICO[t]}<span class="rp-ai-k">${X.LABEL[t]}</span><span class="rp-ai-t">${esc(res(date, t).title)}</span></button>`);
   };

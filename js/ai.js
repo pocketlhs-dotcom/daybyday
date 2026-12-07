@@ -961,17 +961,20 @@ ${KO_STYLE}`;
   }
   function openTab(date, tab) {
     const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab]; if (!x) return;
-    const N = TABN[tab];
-    openSheet(`${sheetHead(`${N.ko} AI 인사이트`, `${dateLabel(date)} 회고 · ${hm(x.at)}에 만듦`)}
+    openSheet(`${sheetHead(`${TABN[tab].ko} AI 인사이트`, `${dateLabel(date)} 회고 · ${hm(x.at)}에 만듦`)}
       <div class="ai-full">
-        <section class="ai-sec ai-today">${secH(N.en, '핵심 통찰')}<p class="ai-lead">${esc(x.core)}</p></section>
-        ${x.sections.map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div>${tab === 'faith' && s0.h === '말씀과 삶의 연결' && x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}</section>`).join('')}
-        ${x.ref && !(tab === 'faith' && x.sections.some(s0 => s0.h === '말씀과 삶의 연결')) ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
-        ${x.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', tab === 'faith' ? '더 깊이 생각해 볼 질문' : '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
-        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
+        ${tabBody(tab, x)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
       <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+  function tabBody(tab, x) {
+    const N = TABN[tab];
+    return `<section class="ai-sec ai-today">${secH(N.en, '핵심 통찰')}<p class="ai-lead">${esc(x.core)}</p></section>
+        ${(x.sections || []).map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div>${tab === 'faith' && s0.h === '말씀과 삶의 연결' && x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}</section>`).join('')}
+        ${x.ref && !(tab === 'faith' && (x.sections || []).some(s0 => s0.h === '말씀과 삶의 연결')) ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
+        ${(x.ask || []).length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', tab === 'faith' ? '더 깊이 생각해 볼 질문' : '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
+        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}`;
   }
 
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
@@ -1082,35 +1085,43 @@ ${KO_STYLE}`;
     try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
     try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
   }
-  function openInsight(T, b, which) {
-    const isT = T === D.today(), nt = which === 'night';
+  // 본문만 (v90): 시트와 리포트 모음의 그날 'AI가 분석한 것'이 같이 씀
+  function insightBody(b) {
     const deep = (b.deep || []).map(x => `<article class="ai-deep">${x.title ? `<h6>${esc(x.title)}</h6>` : ''}<div class="ai-p">${paras(x.body)}</div>${x.other ? `<p class="ai-other"><span>다른 가능성</span>${esc(x.other)}</p>` : ''}</article>`).join('');
     const bi = b.bible;
     const bible = bi ? `<section class="ai-sec">${secH('BIBLICAL REFLECTION', '말씀 안에서의 성찰')}${bi.title ? `<h6>${esc(bi.title)}</h6>` : ''}<div class="ai-p">${paras(bi.body)}</div>${bi.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(bi.ref)}</b>${bi.refNote ? `<p>${esc(bi.refNote)}</p>` : ''}</div>` : ''}</section>` : '';
     const list = (en, ko, arr, cls = '') => arr && arr.length ? `<section class="ai-sec${cls}">${secH(en, ko)}<ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
-    openSheet(`${sheetHead(nt ? (isT ? '오늘의 분석' : '그날의 분석') : 'AI 인사이트', `${dateLabel(T)} · ${b.fromNight ? '전날 밤 ' : ''}${hm(b.at)}에 만듦`)}
-      <div class="ai-full">
-        <section class="ai-sec ai-today">${secH("TODAY'S INSIGHT", '오늘의 핵심 통찰')}<p class="ai-lead">${esc(b.insight)}</p></section>
+    return `<section class="ai-sec ai-today">${secH("TODAY'S INSIGHT", '오늘의 핵심 통찰')}<p class="ai-lead">${esc(b.insight)}</p></section>
         ${deep ? `<section class="ai-sec">${secH('DEEP INSIGHT', '깊이 있는 분석')}${deep}</section>` : ''}
         ${bible}
         ${b.ask && b.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${b.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
         ${list('PRACTICAL DIRECTION', '실제적인 적용', b.practical)}
         ${b.schedule && b.schedule.length ? `<details class="more ai-sched"><summary>일정 메모 ${b.schedule.length}개</summary><ul class="ai-ul">${b.schedule.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-        ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
+        ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}`;
+  }
+  function openInsight(T, b, which) {
+    const isT = T === D.today(), nt = which === 'night';
+    openSheet(`${sheetHead(nt ? (isT ? '오늘의 분석' : '그날의 분석') : 'AI 인사이트', `${dateLabel(T)} · ${b.fromNight ? '전날 밤 ' : ''}${hm(b.at)}에 만듦`)}
+      <div class="ai-full">
+        ${insightBody(b)}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
       <div class="sh-foot">${copyBtn(nt ? 'night' : 'brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="${nt ? 'ai-night-rerun' : 'ai-rerun'}"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
+  function oldBody(b) {   // v1 브리핑 (v52 이전)
+    const L = LBL[b.mode] || LBL.morning;
+    const list = (t, arr) => arr && arr.length ? `<section class="ai-sec"><h5>${t}</h5><ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+    return `<p class="ai-lead">${esc(b.headline)}</p>
+        ${b.review ? `<section class="ai-sec"><h5>${L[0]}</h5><p>${esc(b.review)}</p></section>` : ''}
+        ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}`;
+  }
   function openBrief(T, which) {
     const d = st().days[T], b = d && (which === 'night' ? d.night : d.brief); if (!b) return;
     if (b.v === 2) return openInsight(T, b, which);
-    const L = LBL[b.mode] || LBL.morning, isT = T === D.today();
-    const list = (t, arr) => arr.length ? `<section class="ai-sec"><h5>${t}</h5><ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+    const isT = T === D.today();
     openSheet(`${sheetHead('AI 브리핑', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
       <div class="ai-full">
-        <p class="ai-lead">${esc(b.headline)}</p>
-        ${b.review ? `<section class="ai-sec"><h5>${L[0]}</h5><p>${esc(b.review)}</p></section>` : ''}
-        ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
+        ${oldBody(b)}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
       <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
@@ -1200,7 +1211,7 @@ ${KO_STYLE}`;
   function hasRec(k) {
     const s = st(), d = s.days[k];
     if (d) {
-      if (d.mood || d.condition || d.closedAt || (d.notes || []).length || (d.focus || []).length || d.brief || d.tabIns) return true;
+      if (d.mood || d.condition || d.closedAt || (d.notes || []).length || (d.focus || []).length || d.brief || d.night || d.tabIns) return true;
       if (d.verse && String(d.verse.text || '').trim()) return true;
       if (jHasAny(d.journal) || (d.goals || []).some(g => g && String(g.text || '').trim()) || Object.values(d.habits || {}).some(Boolean)) return true;
       if ((d.events || []).some(userEv)) return true;
@@ -1324,6 +1335,25 @@ ${KO_STYLE}`;
   const wonN = usd => Math.round(usd * fxOf());
   const estTxt = e => e.lo == null ? `읽는 양 약 ${Math.round(e.tin / 1000)}천 토큰` : `약 ₩${wonN(e.lo).toLocaleString('ko-KR')}–${wonN(e.hi).toLocaleString('ko-KR')}`;
   const PB = { p: 'w1', busy: 0, err: '' };
+  /* 그날 AI가 분석한 것 (v90): 리포트 모음의 날짜 카드가 본문까지 펼쳐 보여요. 만든 시각 순
+     · AI 인사이트(d.brief) · 오늘의 분석(d.night) · 탭별 회고 인사이트(d.tabIns) · 그날 만든 기간 종합 분석(state.aiReports)
+     · 어젯밤 '오늘의 분석'을 아침에 이어 받은 인사이트는 전날 카드에 이미 있으니 빼요
+     · A.dayAiItems(k) 가 있으면(DAY OPEN · CLOSE) 같이 넣어요
+     항목: { id, kind, sub, at, lead, body, copy(복사 단추 속성), open(크게 보기 속성), text(리포트 복사용 글) } */
+  A.aiDayItems = function (k) {
+    const s = st(), d = s.days[k], out = [];
+    const meta = x => [x.provider && PROV[x.provider] ? PROV[x.provider].label : '', hm(x.at)].filter(Boolean).join(' · ');
+    if (d) {
+      const b = d.brief, yn = b && b.fromNight && s.days[b.fromNight] && s.days[b.fromNight].night;
+      if (b && !yn) out.push({ id: 'brief', kind: b.v === 2 ? 'AI 인사이트' : 'AI 브리핑', sub: (b.fromNight ? '전날 밤 분석 · ' : '') + meta(b), at: b.at, lead: b.headline || b.insight || '', body: b.v === 2 ? insightBody(b) : oldBody(b), copy: `data-act="ai-copy" data-k="brief" data-date="${k}"`, open: `data-act="ai-open" data-date="${k}"`, text: insightText('brief', k) });
+      ['faith', 'spouse', 'insight'].forEach(t => { const x = d.tabIns && d.tabIns[t]; if (x) out.push({ id: 'tab-' + t, kind: `${TABN[t].ko} 회고 인사이트`, sub: meta(x), at: x.at, lead: x.core || '', body: tabBody(t, x), copy: `data-act="ai-copy" data-k="tab" data-date="${k}" data-tab="${t}"`, open: `data-act="ai-tab-open" data-date="${k}" data-tab="${t}"`, text: insightText('tab', k, t) }); });
+      const n = d.night;
+      if (n) out.push({ id: 'night', kind: '오늘의 분석', sub: meta(n), at: n.at, lead: n.headline || n.insight || '', body: insightBody(n), copy: `data-act="ai-copy" data-k="night" data-date="${k}"`, open: `data-act="ai-night-open" data-date="${k}"`, text: insightText('night', k) });
+    }
+    (s.aiReports || []).filter(x => x && x.at && D.dkey(new Date(x.at)) === k).forEach(x => out.push({ id: 'period-' + x.id, kind: '종합 분석', sub: `${PERIODS[x.p] || '기간'} · ${dateLabel(x.from, { noWd: true })}–${dateLabel(x.to, { noWd: true })}`, at: x.at, lead: x.headline || '', body: periodBody(x), copy: `data-act="rp-ai-copy" data-id="${esc(x.id)}"`, open: `data-act="rp-ai-open" data-id="${esc(x.id)}"`, text: periodText(x) }));
+    if (A.dayAiItems) out.push(...A.dayAiItems(k));
+    return out.sort((a, b) => (a.at || 0) - (b.at || 0));
+  };
   A.rec = { hasRec, recDays, jStr, jLabel, tabOfKey, devoLines, evState, schedText, qualText, cut };
   A.aiReportBlock = function () {
     const c = cfg(), list = (st().aiReports || []), e = periodEst(PB.p);
@@ -1392,19 +1422,22 @@ ${KO_STYLE}`;
   }
   function openPeriod(id) {
     const x = (st().aiReports || []).find(y => y.id === id); if (!x) return;
-    const list = (en, ko, arr) => arr && arr.length ? `<section class="ai-sec">${secH(en, ko)}<ul class="ai-ul">${arr.map(y => `<li>${esc(y)}</li>`).join('')}</ul></section>` : '';
     openSheet(`${sheetHead('AI 종합 분석', `${PERIODS[x.p] || '기간'} · ${dateLabel(x.from, { noWd: true })} – ${dateLabel(x.to, { noWd: true })} · 기록 ${x.days}일`)}
       <div class="ai-full">
-        <section class="ai-sec ai-today">${secH('PERIOD INSIGHT', '핵심 통찰')}<p class="ai-lead">${esc(x.headline)}</p>${x.overview ? `<div class="ai-p">${paras(x.overview)}</div>` : ''}</section>
-        ${x.sections.map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div></section>`).join('')}
-        ${list('KEEP', '이어 가면 좋을 것', x.keep)}
-        ${x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
-        ${x.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
-        ${list('NEXT', '다음 기간에 해 볼 것', x.next)}
-        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
+        ${periodBody(x)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')} · ${hm(x.at)}에 만듦${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
       <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="rp-ai-copy" data-id="${esc(x.id)}" aria-label="분석 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="rp-ai-del" data-id="${esc(x.id)}">지우기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+  function periodBody(x) {
+    const list = (en, ko, arr) => arr && arr.length ? `<section class="ai-sec">${secH(en, ko)}<ul class="ai-ul">${arr.map(y => `<li>${esc(y)}</li>`).join('')}</ul></section>` : '';
+    return `<section class="ai-sec ai-today">${secH('PERIOD INSIGHT', '핵심 통찰')}<p class="ai-lead">${esc(x.headline)}</p>${x.overview ? `<div class="ai-p">${paras(x.overview)}</div>` : ''}</section>
+        ${(x.sections || []).map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div></section>`).join('')}
+        ${list('KEEP', '이어 가면 좋을 것', x.keep)}
+        ${x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
+        ${(x.ask || []).length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
+        ${list('NEXT', '다음 기간에 해 볼 것', x.next)}
+        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}`;
   }
 
   Object.assign(acts, {
