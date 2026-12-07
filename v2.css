@@ -1292,6 +1292,24 @@ button.ai-main:active{opacity:.72}
 .rp-ai-k{font:700 var(--fs-caption) var(--font-kr);color:var(--color-text-2);white-space:nowrap}
 .rp-ai-t{font-size:14px;color:var(--color-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-ai-link:active{transform:scale(var(--press-scale))}
+/* 리포트 · 그날 AI가 분석한 것 (v89): 접으면 핵심 한 줄 · 펼치면 그 자리에서 본문 전체 */
+.rp-aisec{gap:var(--space-3)}
+.rp-aic{gap:0;padding:0;overflow:hidden}
+.rp-aic-h{display:grid;gap:var(--space-2);width:100%;padding:var(--space-4) var(--space-l20);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rp-aic-top{display:flex;align-items:center;gap:6px;min-width:0;min-height:20px}
+.rp-aic-top .ai-ico{flex:none;width:12px;height:12px;fill:var(--color-accent)}
+.rp-aic-k{flex:none;font:700 var(--fs-caption)/18px var(--font-kr);color:var(--color-text-2);white-space:nowrap}
+.rp-aic-m{min-width:0;font:500 12px/18px var(--font-num);color:var(--color-text-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-aic-m::before{content:'·';margin-right:6px;color:var(--color-line-hover)}
+.rp-aic-top .rp-chev{flex:none;margin-left:auto;height:20px}
+.rp-day.open .rp-aic .rp-aic-top .rp-chev{transform:none}
+.rp-day.open .rp-aic.open .rp-aic-top .rp-chev{transform:rotate(180deg)}
+.rp-aic-lead{font:600 15px/1.6 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);word-break:keep-all;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rp-aic-body{margin:0;padding:var(--space-1) var(--space-l20) var(--space-6)}
+.rp-aic-foot{display:flex;align-items:center;gap:var(--space-l20);padding:var(--space-2) var(--space-2) var(--space-2) var(--space-l20);border-top:1px solid var(--color-line-3)}
+.rp-aic-foot .ai-copy{display:inline-grid;place-items:center;width:40px;height:40px;min-width:0;min-height:0;padding:0;margin-left:calc(-1 * var(--space-3));border:0;background:none;color:var(--color-text-3)}
+.rp-aic-foot .link{font-size:var(--fs-caption)}
+.rp-aic-fold{margin-left:auto;margin-right:var(--space-3)}
 .rp-kcard{padding-top:var(--space-4);padding-bottom:var(--space-4)}
 .rp-kpis .kpi b{font-size:20px}
 .rp-goals{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}

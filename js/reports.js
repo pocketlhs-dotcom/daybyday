@@ -2,7 +2,8 @@
    더보기 › 리포트 모음 · 오늘 화면 날짜 줄의 서류 아이콘.
    · 기록이 있는 날을 최신순으로 한 장씩: 누르면 그 자리에서 펼쳐져 '내가 쓴 것'(마음 · 말씀 · 묵상 · 회고 · 오늘의 기록 · 기도 · 메모 …)과
      '보낸 하루'(실행률 · 핵심 목표 · 일정 완료/캔슬/조정 · 집중 · 습관 …)를 보여 줘요. 저장하지 않고 매번 기록에서 만들어요.
-   · 맨 위 'AI 종합 분석'은 ai.js(A.aiReportBlock)가 그려요. 하루치 AI 인사이트는 새로 만들지 않고 그날 카드에서 기존 시트로 이어 줘요. */
+   · 맨 위 'AI 종합 분석'은 ai.js(A.aiReportBlock)가 그려요.
+   · v89: 그날 카드에 'AI가 분석한 것'(인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석)을 본문까지 펼쳐 보여요. 새로 부르지 않고 저장된 결과만. */
 (function () {
   const { D, st, ui, views, acts, esc, dateLabel, ICON, render, toast, catTag, fmtDur, verseRef } = A;
   const R = () => A.rec;
@@ -66,27 +67,40 @@
       ${hs.length && hd.length ? `<div class="rp-blk"><span class="rp-lbl">습관 <span class="num">${hd.length}/${hs.length}</span></span><p class="rp-cats">${hd.map(x => `<span>${esc(x.name)}</span>`).join('')}</p></div>` : ''}
       ${etc.length ? `<p class="rp-etc num">${etc.map(esc).join(' · ')}</p>` : ''}${cats.length || (d.focus || []).length || hd.length || etc.length ? '</div>' : ''}`;
   }
-  function aiLinks(k) {
-    const d = st().days[k]; if (!d) return '';
-    const sp = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
-    const L = [];
-    if (d.brief) L.push(`<button type="button" class="rp-ai-link" data-act="ai-open" data-date="${k}">${sp}<span class="rp-ai-k">AI 인사이트</span><span class="rp-ai-t">${esc(d.brief.headline || d.brief.insight || '')}</span></button>`);
-    TABS.forEach(([t, l]) => { const x = d.tabIns && d.tabIns[t]; if (x) L.push(`<button type="button" class="rp-ai-link" data-act="ai-tab-open" data-date="${k}" data-tab="${t}">${sp}<span class="rp-ai-k">${l} 회고 인사이트</span><span class="rp-ai-t">${esc(x.core)}</span></button>`); });
-    return L.length ? `<div class="rp-ais">${L.join('')}</div>` : '';
+  /* 그날 AI가 분석한 것 (v89): 인사이트 · 오늘의 분석 · 회고 인사이트 · 그날 만든 종합 분석을 카드로.
+     접힌 카드는 핵심 한 줄, 누르면 그 자리에서 본문 전체(시트와 같은 v87 본문 스타일). 항목은 ai.js 의 A.aiDayItems */
+  const SP = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
+  const COPY = '<svg class="ico24" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
+  ui.rpAi = ui.rpAi || {};
+  const aiItems = k => (A.aiDayItems ? A.aiDayItems(k) : []);
+  function aiCard(k, x) {
+    const open = !!ui.rpAi[k + '|' + x.id];
+    return `<div class="rp-card rp-aic${open ? ' open' : ''}" data-id="${esc(x.id)}">
+      <button type="button" class="rp-aic-h" data-act="rp-ai-tog" data-d="${k}" data-id="${esc(x.id)}" aria-expanded="${open}">
+        <span class="rp-aic-top">${x.ico || SP}<span class="rp-aic-k">${esc(x.kind)}</span>${x.sub ? `<span class="rp-aic-m num">${esc(x.sub)}</span>` : ''}<span class="rp-chev" aria-hidden="true">${ICON.down.replace('ico24', 'ico24 s16')}</span></span>
+        ${open || !x.lead ? '' : `<span class="rp-aic-lead">${esc(String(x.lead).replace(/\*\*/g, ''))}</span>`}
+      </button>
+      ${open ? `<div class="ai-full rp-aic-body">${x.body}</div>
+      <div class="rp-aic-foot"><button type="button" class="btn btn--line ai-copy" ${x.copy} aria-label="분석 전체 복사" title="전체 복사">${COPY}</button><button type="button" class="link" ${x.open}>크게 보기</button><button type="button" class="link rp-aic-fold" data-act="rp-ai-tog" data-d="${k}" data-id="${esc(x.id)}">접기</button></div>` : ''}
+    </div>`;
+  }
+  function aiSec(k, items) {
+    return items.length ? `<section class="rp-sec rp-aisec"><h3 class="rp-h">AI가 분석한 것</h3>${items.map(x => aiCard(k, x)).join('')}</section>` : '';
   }
   function summary(k, w) {
-    const d = st().days[k], t = D.dayStats(d), n = w.reduce((a, x) => a + x.items.length, 0);
-    const bits = [n ? `쓴 것 ${n}` : '', t.count ? `일정 ${t.doneCount}/${t.count}` : '', t.focus ? `집중 ${fmtDur(t.focus)}` : '', d && d.mood ? d.mood : ''].filter(Boolean);
+    const d = st().days[k], t = D.dayStats(d), n = w.reduce((a, x) => a + x.items.length, 0), na = aiItems(k).length;
+    const bits = [n ? `쓴 것 ${n}` : '', na ? `AI 분석 ${na}` : '', t.count ? `일정 ${t.doneCount}/${t.count}` : '', t.focus ? `집중 ${fmtDur(t.focus)}` : '', d && d.mood ? d.mood : ''].filter(Boolean);
     const pick = re => { const g = w.find(x => re.test(x.h)); return g && g.items.find(x => has(x.t) || x.log); };
     const it = w.flatMap(x => x.items).find(x => x.log) || pick(/^회고/) || pick(/^말씀/) || (() => { const g = w.find(x => x.h === '묵상'); return g && (g.items.find(x => x.l !== '본문') || g.items[0]); })() || pick(/^(?!마음과)/);
     const lead = it ? (it.log ? it.l : it.t) : '';
     return { bits, lead: String(lead || '').replace(/\s+/g, ' ').trim() };
   }
   function dayText(k) {
-    const w = written(k), d = st().days[k], L = [`[${dateLabel(k, { year: true })} 리포트]`];
+    const w = written(k), L = [`[${dateLabel(k, { year: true })} 리포트]`];
     if (w.length) { L.push('', '■ 내가 쓴 것'); w.forEach(g => { L.push(`· ${g.h}`); g.items.forEach(x => L.push(`  - ${x.sub ? '(' + x.sub + ') ' : ''}${x.l ? x.l + (x.t ? ': ' : '') : ''}${x.t || ''}`)); }); }
     const sc = R().schedText(k, true); if (sc) L.push('', '■ 보낸 하루', sc);
-    if (d && d.brief) L.push('', '■ AI 인사이트', d.brief.headline || '');
+    const ai = aiItems(k).filter(x => x.text);
+    if (ai.length) { L.push('', '■ AI가 분석한 것'); ai.forEach(x => L.push('', x.text)); }
     return L.join('\n');
   }
 
@@ -100,7 +114,8 @@
         <span class="rp-sum"><span class="rp-t">${dateLabel(k, { noWd: true })}${k === T ? '<em>오늘</em>' : k === D.addDays(T, -1) ? '<em>어제</em>' : ''}</span><span class="rp-bits num">${bits.map(esc).join('<i aria-hidden="true">·</i>') || '기록 조금'}</span>${lead ? `<span class="rp-lead">${esc(lead)}</span>` : ''}</span>
         <span class="rp-chev" aria-hidden="true">${ICON.down.replace('ico24', 'ico24 s16')}</span></button>
       ${open ? `<div class="rp-body" id="rp-b-${k}">
-        <section class="rp-sec"><h3 class="rp-h">내가 쓴 것</h3>${w.length ? w.map(g => `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">${esc(g.h)}</span>${g.items.length > 1 ? `<span class="rp-cn num">${g.items.length}</span>` : ''}</div><ul class="rp-items">${g.items.map(x => `<li${x.log ? ' class="is-log"' : ''}>${x.sub ? `<span class="rp-sub">${esc(x.sub)}</span>` : ''}${x.l ? `<b class="rp-q">${esc(x.l)}</b>` : ''}${x.t ? `<div class="rp-a">${paras(x.t)}</div>` : ''}</li>`).join('')}</ul></div>`).join('') : '<p class="muted rp-none">이날 쓴 글은 없어요.</p>'}${aiLinks(k)}</section>
+        <section class="rp-sec"><h3 class="rp-h">내가 쓴 것</h3>${w.length ? w.map(g => `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">${esc(g.h)}</span>${g.items.length > 1 ? `<span class="rp-cn num">${g.items.length}</span>` : ''}</div><ul class="rp-items">${g.items.map(x => `<li${x.log ? ' class="is-log"' : ''}>${x.sub ? `<span class="rp-sub">${esc(x.sub)}</span>` : ''}${x.l ? `<b class="rp-q">${esc(x.l)}</b>` : ''}${x.t ? `<div class="rp-a">${paras(x.t)}</div>` : ''}</li>`).join('')}</ul></div>`).join('') : '<p class="muted rp-none">이날 쓴 글은 없어요.</p>'}</section>
+        ${aiSec(k, aiItems(k))}
         <section class="rp-sec"><h3 class="rp-h">보낸 하루</h3>${sp || '<p class="muted rp-none">이날 일정 기록은 없어요.</p>'}</section>
         <div class="rp-foot"><button type="button" class="link" data-act="rp-copy" data-d="${k}">이날 리포트 복사</button><a class="link" href="#journal" data-act="rp-go-j" data-d="${k}">회고 열기</a></div>
       </div>` : ''}</li>`;
@@ -122,6 +137,15 @@
   }
   Object.assign(acts, {
     'rp-toggle': el => { const k = el.dataset.d; if (ui.rpOpen[k]) delete ui.rpOpen[k]; else ui.rpOpen[k] = 1; const li = el.closest('.rp-day'); if (li) { li.outerHTML = dayCard(k); } else render(); },
+    'rp-ai-tog': el => {
+      const k = el.dataset.d, key = k + '|' + el.dataset.id, li = el.closest('.rp-day');
+      if (ui.rpAi[key]) delete ui.rpAi[key]; else ui.rpAi[key] = 1;
+      if (!li) return render();
+      li.outerHTML = dayCard(k);
+      // 긴 본문을 접으면 카드 머리가 화면 위로 사라질 수 있어요 → 그 카드로 돌아오기
+      const c = document.querySelector(`.rp-day[data-d="${k}"] .rp-aic[data-id="${CSS.escape(el.dataset.id)}"]`);
+      if (c && !ui.rpAi[key] && c.getBoundingClientRect().top < 72) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
     'rp-more': () => { ui.rpN += PAGE * 2; render(); },
     'rp-copy': async el => toast(await copy(dayText(el.dataset.d)) ? '이날 리포트를 복사했어요' : '복사하지 못했어요'),
     'rp-go-j': el => { ui.journalDate = el.dataset.d; A.go('journal'); },
