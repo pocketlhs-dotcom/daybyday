@@ -49,8 +49,9 @@
   const won = usd => '₩' + Math.round(usd * fxOf()).toLocaleString('ko-KR');
   const dol = usd => usd > 0 && usd < 0.01 ? '<$0.01' : '$' + (Math.round(usd * 100) / 100).toFixed(2);
   const money = usd => `${won(usd)} <span class="ai-usd">(${dol(usd)})</span>`;
-  // 한 번 부른 값을 그날 기록에 남김 (commit 안에서)
-  function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-40); return usd; }
+  // 한 번 부른 값을 그날 기록에 남김 (commit 안에서). v82 전에는 하루 40번까지만 남겼어요 → 100번
+  const LOG_MAX = 100;
+  function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-LOG_MAX); return usd; }
   function spentSince(at) { let t = 0; Object.values(st().days).forEach(d => (d && d.aiLog || []).forEach(x => { if (x.at > at && x.usd) t += x.usd; })); return t; }
   const monthKey = () => D.today().slice(0, 7);
   function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); return t; }
@@ -1388,4 +1389,59 @@ ${KO_STYLE}`;
   document.addEventListener('toggle', e => { if (e.target.closest && e.target.closest('.ai-prefs') && e.target.open) { const pre = $('#ai-pre'); if (pre) { const m = modeOf(D.nowMin()); pre.textContent = '[지시]\n' + SYS(m) + '\n\n[기록]\n' + buildInput(D.today(), m); } } }, true);
   // 다른 날로 넘어가면 다시 자동 확인
   document.addEventListener('visibilitychange', () => { if (!document.hidden) AI.err = AI.busy ? AI.err : ''; });
+  /* ---------- 비용 보기 (#cost, v82): 더보기 › 비용 ----------
+     그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(1만 원 상한 대비) · 기능별 · 날짜별로 보여 줘요.
+     · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
+     · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
+  const KIND_L = [[/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기']];
+  const kindL = k => { const m = KIND_L.find(x => x[0].test(String(k || ''))); return m ? m[1] : '기타'; };
+  function costDays() {
+    const days = st().days, out = [];
+    Object.keys(days).sort().reverse().forEach(k => {
+      const d = days[k]; if (!d) return;
+      const log = (d.aiLog || []).map(x => ({ at: x.at, kind: x.kind, model: x.model, usd: x.usd == null ? null : +x.usd }));
+      if (d.brief && !log.some(x => x.kind === 'brief')) log.push({ at: d.brief.at, kind: 'brief', model: d.brief.model, usd: usdOf(d.brief.model, d.brief.usage), old: true });
+      if (!log.length) return;
+      log.sort((a, b) => (a.at || 0) - (b.at || 0));
+      out.push({ k, log, usd: log.reduce((t, x) => t + (x.usd || 0), 0), full: [40, LOG_MAX].includes((d.aiLog || []).length) ? (d.aiLog || []).length : 0 });
+    });
+    return out;
+  }
+  const wonS = usd => '₩' + wonN(usd).toLocaleString('ko-KR');
+  ui.costOpen = ui.costOpen || {};
+  function costDay(x) {
+    const T = D.today(), dt = D.parseD(x.k), open = !!ui.costOpen[x.k];
+    const kinds = []; x.log.forEach(l => { const n = kindL(l.kind); if (!kinds.includes(n)) kinds.push(n); });
+    return `<li class="rp-day cs-day${open ? ' open' : ''}"><button type="button" class="rp-head cs-head" data-act="cost-toggle" data-d="${x.k}" aria-expanded="${open}">
+        <span class="rp-date num"><b>${dt.getDate()}</b><small>${D.WEEKDAYS[dt.getDay()]}요일</small></span>
+        <span class="rp-sum"><span class="rp-t">${dateLabel(x.k, { noWd: true })}${x.k === T ? '<em>오늘</em>' : x.k === D.addDays(T, -1) ? '<em>어제</em>' : ''}</span><span class="rp-bits num">${x.log.length}번<i aria-hidden="true">·</i>${esc(kinds.join(' · '))}</span></span>
+        <span class="cs-amt num">${wonS(x.usd)}</span></button>
+      ${open ? `<ul class="cs-calls">${x.log.map(l => `<li><span class="cs-tm num">${l.at ? hm(l.at) : ''}</span><span class="cs-k">${esc(kindL(l.kind))}${l.old ? ' <small>토큰으로 계산</small>' : ''}<small class="cs-m">${esc(l.model || '')}</small></span><span class="cs-v num">${l.usd == null ? '<small>금액 모름</small>' : wonS(l.usd)}</span></li>`).join('')}</ul>${x.full ? `<p class="cs-note">이날은 마지막 ${x.full}번만 남아 있어요. 그보다 앞선 호출은 빠져 있을 수 있어요.</p>` : ''}` : ''}</li>`;
+  }
+  A.views.cost = function () {
+    const c = cfg(), list = costDays(), mk = monthKey();
+    const total = list.reduce((t, x) => t + x.usd, 0), calls = list.reduce((t, x) => t + x.log.length, 0), unk = list.reduce((t, x) => t + x.log.filter(l => l.usd == null).length, 0);
+    const mon = list.filter(x => x.k.startsWith(mk)).reduce((t, x) => t + x.usd, 0), first = list.length ? list[list.length - 1].k : '';
+    const pct = Math.min(100, wonN(mon) / CAP_WON * 100), left = leftUsd();
+    const by = {}; list.forEach(x => x.log.forEach(l => { const n = kindL(l.kind); by[n] = by[n] || { n: 0, usd: 0 }; by[n].n++; by[n].usd += l.usd || 0; }));
+    const kinds = Object.entries(by).sort((a, b) => b[1].usd - a[1].usd || b[1].n - a[1].n), top = kinds.length ? Math.max(...kinds.map(x => x[1].usd)) : 0;
+    let m0 = '', days = '';
+    list.forEach(x => { const m = x.k.slice(0, 7); if (m !== m0) { if (m0) days += '</ol>'; m0 = m; const ms = list.filter(y => y.k.startsWith(m)); days += `<h2 class="rp-mon"><b class="num">${+m.slice(5)}월</b><small class="num">${m.slice(0, 4)}</small><span class="rp-mon-n num">${ms.length}일 · ${wonS(ms.reduce((t, y) => t + y.usd, 0))}</span></h2><ol class="rp-list">`; } days += costDay(x); });
+    if (m0) days += '</ol>';
+    const fx = fxOf().toLocaleString('ko-KR');
+    return `<div class="page rp-page cs-page"><div class="phead"><div><h1>Cost</h1><p>AI 비용 · 날마다 쓴 금액과 지금까지 합계</p></div></div>
+      ${list.length ? `<section class="kcard cs-hero">
+        <p class="cs-lbl">지금까지 쓴 금액 <em>추정</em></p>
+        <p class="cs-big num">${wonS(total)}<span class="ai-usd">${dol(total)}</span></p>
+        <p class="cs-sub num">${dateLabel(first, { noWd: true })}부터 ${dayNo(first)}일 · ${calls}번 불렀어요</p>
+        <div class="cs-cap${pct >= 80 ? ' is-low' : ''}"><div class="cs-cap-h"><span>이번 달 <span class="num">${+mk.slice(5)}월</span></span><b class="num">${wonS(mon)} <span>/ ₩${CAP_WON.toLocaleString('ko-KR')}</span></b></div><i style="--v:${pct.toFixed(1)}%" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="이번 달 상한 대비"></i>${left != null ? `<div class="cs-cap-f"><span>남은 잔액</span><b class="num">${wonS(Math.max(0, left))}</b></div>` : ''}</div>
+      </section>
+      <section class="cs-sec"><h2 class="cs-h">기능별</h2><ul class="cs-kinds">${kinds.map(([n, v]) => `<li><span class="cs-kn">${esc(n)}<small class="num">${v.n}번</small></span><b class="num">${wonS(v.usd)}</b><i style="--v:${top ? (v.usd / top * 100).toFixed(1) : 0}%"></i></li>`).join('')}</ul></section>
+      <section class="cs-sec"><h2 class="cs-h">날짜별</h2>${days}</section>` : `<div class="kcard soft"><p class="muted">아직 AI를 부른 기록이 없어요. 브리핑 · 오늘의 질문 · 인사이트 · 종합 분석을 쓰면 날마다 금액이 쌓여요.</p></div>`}
+      <p class="cs-foot">받은 토큰 수 × 공식 단가 × 환율 ${fx}원으로 계산한 추정치예요. 실제 청구 금액은 <a href="${PROV[c.provider].console}" target="_blank" rel="noopener">${PROV[c.provider].co} 콘솔</a>에서 확인해 주세요.${first ? ` ${dateLabel(first, { noWd: true })} 전에는 사용 기록이 없어요.` : ''}${unk ? ` 금액을 모르는 ${unk}번(ChatGPT · 단가표에 없는 모델)은 합계에서 빠져 있어요.` : ''} 이 앱에서 부른 것만 세요.</p>
+    </div>`;
+  };
+  Object.assign(acts, {
+    'cost-toggle': el => { const k = el.dataset.d; if (ui.costOpen[k]) delete ui.costOpen[k]; else ui.costOpen[k] = 1; const li = el.closest('.cs-day'), x = costDays().find(y => y.k === k); if (li && x) li.outerHTML = costDay(x); else render(); }
+  });
 })();
