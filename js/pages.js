@@ -132,15 +132,14 @@
   function devoSheet(id, date) {
     const f = st().faith, d = id ? f.devotions.find(x => x.id === id) : null;
     const day = date || ui.devoDate || T();
-    const base = d || { date: day, passage: (day === T() && lastReadLabel()) || '' };
-    if (!d && day === T() && !base.passage) base.passage = verseRef(D.getDay(T()).verse) || '';
+    const base = d || { date: day, passage: (day === T() && nextReadLabel()) || '' };   // 새 묵상(오늘)만 통독 다음 장으로 · 써 둔 묵상의 본문은 그대로
     jRecStop(); jFlush();
     ui.jOpen = null; dvId = d ? d.id : null; dvMade = dvTouched = false; jSavedAt = ''; jQa = 'devo';
     dvIt = (d ? dvItems(d) : dvTpl()).map(x => Object.assign({}, x));
     openSheet(`${sheetHead(d ? '묵상 고치기' : '묵상 쓰기', dateLabel(base.date))}
       <form class="form" data-qa="devo" autocomplete="off" onsubmit="return false">
         <div class="two"><div class="fld"><label for="dv-d">날짜</label><input class="inp" id="dv-d" type="date" max="${T()}" data-bind="devo" data-k="date" value="${esc(base.date)}"></div>
-          <div class="fld"><label for="dv-p">본문</label><input class="inp" id="dv-p" data-bind="devo" data-k="passage" value="${esc(base.passage)}" placeholder="예: 호세아 7,8장 완독" enterkeyhint="done"></div></div>
+          <div class="fld"><label for="dv-p">본문</label><input class="inp" id="dv-p" data-bind="devo" data-k="passage" value="${esc(base.passage)}" placeholder="예: 호세아 10장" enterkeyhint="done"></div></div>
         <div class="dv-tools"><button type="button" class="btn btn--line btn--sm" data-act="dv-paste" data-from="sheet">${DV_ICO.paste}붙여 넣기</button><button type="button" class="btn btn--line btn--sm" data-act="dv-copy-cur">${DV_ICO.copy}복사</button>${dvLegacy(d) ? '' : `<button type="button" class="btn btn--line btn--sm" data-act="dv-tpl">${DV_ICO.tpl}항목</button>`}</div>
         <div class="jqs">${dvIt.map((x, i) => jCard(x.k, esc(x.l), base[x.k], 'devo', base.via, { opt: x.opt, ph: dvPh(x, i) })).join('')}
           <p class="muted jq-saved">${devoSaved()}</p></div>
@@ -315,13 +314,19 @@
     'dv-paste': el => { const back = el.dataset.from === 'sheet' ? dvBackOf() : null; if (back) closeSheet(); dvPaste(back); },
     'dv-tpl': () => { const back = dvBackOf(); closeSheet(); dvTplSheet(back); }
   });
-  function lastReadLabel() {
-    const r = st().faith.read, t = T(); const hits = [];
-    for (const b in r) for (const c in r[b]) if (r[b][c] === t) hits.push([BIBLE.byId[b].order, b, +c]);
-    if (!hits.length) return '';
-    hits.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
-    const b = BIBLE.byId[hits[0][1]], cs = hits.filter(h => h[1] === b.id).map(h => h[2]);
-    return b.name + ' ' + (cs.length > 1 ? cs[0] + '–' + cs[cs.length - 1] : cs[0]) + '장';
+  /* 묵상 본문 기본값 (v61): 통독에서 마지막으로 체크한 장의 다음 장. 예) 호세아 9장까지 체크 → '호세아 10장'
+     마지막 = 가장 최근 날짜에 체크한 장 중 성경 순서로 가장 뒤의 장. 그 뒤로 아직 안 읽은 첫 장을 고르고,
+     책을 다 읽었으면 다음 책으로 넘어가요. 계시록까지 다 읽었거나 통독 기록이 없으면 빈칸 */
+  function nextReadLabel() {
+    const r = st().faith.read || {}; let top = null;
+    for (const b in r) { const bk = BIBLE.byId[b]; if (!bk) continue; for (const c in r[b]) { const t = r[b][c]; if (!t) continue;
+      const k = [t, bk.order, +c]; if (!top || k[0] > top[0] || (k[0] === top[0] && (k[1] > top[1] || (k[1] === top[1] && k[2] > top[2])))) top = k; } }
+    if (!top) return '';
+    for (let o = top[1], c = top[2] + 1; o < BIBLE.books.length; o++, c = 1) {
+      const bk = BIBLE.books[o], rb = r[bk.id] || {};
+      for (; c <= bk.ch; c++) if (!rb[c]) return bk.name + ' ' + c + (bk.id === 'PSA' ? '편' : '장');
+    }
+    return '';
   }
   function faithPrayer() {
     const all = st().faith.prayers, t = ui.prayerTab;
