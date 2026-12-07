@@ -639,12 +639,28 @@
     if (!list.length) return '';
     return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
   }
-  // 오늘의 기록 (v51): 질문에 매이지 않고 스스로 느낀 것을 적는 칸. 탭마다 하나 · 같은 카드 · 받아쓰기 · 저장(day.journal['free-<탭>'])
+  // 오늘의 기록 (v58): 정해진 항목 없이, 생각날 때마다 바로 한 건씩 쌓는 기록. 탭마다 · 하루에 여러 건 · 적은 시각을 작은 회색 글씨로
+  // 저장 = day.journal['log-<탭>'] = [{ id, t, at, via }] (예전 한 칸 'free-<탭>'은 data.js 가 첫 기록으로 옮김)
   // 탭 숫자 · 'n개 중 n개 적음'에는 세지 않아요 (안 적어도 빠진 것이 아니게). AI 인사이트는 정성 기록으로 읽어요
-  const FREE_Q = { faith: '오늘 하나님 앞에서 느낀 것', insight: '오늘 스스로 깨달은 것', spouse: '오늘 배우자와 · 가정에 대해 느낀 것' };
-  function jFreeBlock(t, j) {
-    const k = 'free-' + t.id;
-    return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록</p>${jCard(k, esc(FREE_Q[t.id] || '오늘 느낀 것'), j[k], 'journal', j.via, { ph: '질문과 상관없이, 오늘 느낀 것을 자유롭게 적어요' })}`;
+  // 쓰는 칸은 회고 카드와 같은 받아쓰기(소리 막대)를 써요. 칸 이름 'logd-<탭>' · 적는 중인 글은 이 기기 메모리에만, 등록하면 기록으로
+  const JL_PH = { faith: '떠오르는 생각, 느낀 것을 바로 적어요', insight: '떠오르는 생각, 깨달은 것을 바로 적어요', spouse: '떠오르는 생각, 느낀 것을 바로 적어요' };
+  const JL_UP = '<svg class="jl-up" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12.5V2M2.5 6.5 7 2l4.5 4.5"/></svg>';
+  const jlDraft = {}, jlVia = {};   // '날짜:탭' → 적는 중인 글 · 쓴 방법(t 글 · v 말)
+  const jlOf = (j, tab) => (Array.isArray(j['log-' + tab]) ? j['log-' + tab] : []).filter(x => x && jHas(x.t));
+  const jlAt = ts => { if (!ts) return ''; const d = new Date(ts); if (isNaN(d)) return ''; const h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${D.pad(d.getMinutes())}`; };
+  const jlItem = (x, tab) => `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기"><span class="jl-t">${esc(String(x.t).trim())}</span>${x.at ? `<time class="jl-at">${jlAt(x.at)}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>` : ''}</button></li>`;
+  function jLogBlock(t, j, date) {
+    const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
+    return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
+      <section class="jl${list.length ? ' has-list' : ''}" data-tab="${t.id}" aria-label="오늘의 기록 · ${t.label}">
+        <ol class="jl-list">${list.map(x => jlItem(x, t.id)).join('')}</ol>
+        <div class="jq jl-new${jHas(v) ? ' has' : ''}${rec ? ' open rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
+          <button type="button" class="jq-q" hidden aria-expanded="${rec}"><span>오늘의 기록</span></button>
+          <p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
+          <div class="jl-row"><textarea class="jq-ta jl-ta" id="jq-${k}" data-bind="jlog" data-k="${k}" data-tab="${t.id}" rows="1" data-ph="${JL_PH[t.id]}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : JL_PH[t.id]}" aria-label="오늘의 기록 쓰기 · ${t.label}"${rec ? ' readonly' : ''}>${esc(v)}</textarea>
+            <button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="말로 쓰기 · 오늘의 기록">${J_WAVE}</button>
+            <button type="button" class="jq-b jl-send" data-act="jl-add" data-k="${k}" aria-label="기록 등록">${JL_UP}</button></div>
+        </div></section>`;
   }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
@@ -660,7 +676,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jFreeBlock(t, j)}${A.aiTabBtn ? A.aiTabBtn(date, t.id) : ''}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jLogBlock(t, j, date)}${A.aiTabBtn ? A.aiTabBtn(date, t.id) : ''}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
@@ -708,6 +724,47 @@
     const k = el.dataset.k, j = day.journal = Object.assign(day.journal || {}, { [k]: el.value, savedAt: Date.now() });
     jTouched(el, jVia(j, k, el.value));
   };
+  // 오늘의 기록 쓰는 칸: 등록 전 글은 메모리에만 (다시 그려도 그대로)
+  binds.jlog = el => {
+    jQa = 'journal';
+    const k = el.dataset.k, dk = el.closest('[data-journal]').dataset.journal + ':' + el.dataset.tab;
+    jlDraft[dk] = el.value;
+    if (jHas(el.value)) (jlVia[dk] = jlVia[dk] || new Set()).add((VO.on && VO.qa === 'journal' && VO.k === k) || jKbVoice === 'journal:' + k ? 'v' : 't'); else delete jlVia[dk];
+    el.closest('.jq').classList.toggle('has', jHas(el.value));
+    jGrow(el);
+  };
+  // 등록: 한 건으로 쌓고 칸을 비움. 다시 그리지 않고 목록에 붙여야 키보드가 그대로 남아 이어 적을 수 있어요
+  function jlAdd(el) {
+    jQa = 'journal';
+    const k = el.dataset.k, t = jTa(k, 'journal'); if (!t) return;
+    const wasRec = VO.on && VO.qa === 'journal' && VO.k === k; if (wasRec) jRecStop('등록');
+    const txt = t.value.trim(); if (!txt) { if (!wasRec) t.focus({ preventScroll: true }); return; }
+    const tab = t.dataset.tab, date = t.closest('[data-journal]').dataset.journal, dk = date + ':' + tab;
+    const day = D.getDay(date), j = day.journal = day.journal || {}, lk = 'log-' + tab;
+    const x = { id: D.uid('jl'), t: txt, at: Date.now(), via: [...(jlVia[dk] || ['t'])].sort().join('') };
+    j[lk] = (Array.isArray(j[lk]) ? j[lk] : []).concat(x); j.savedAt = Date.now();
+    delete jlDraft[dk]; delete jlVia[dk]; if (jKbVoice === 'journal:' + k) jKbVoice = null;
+    t.value = ''; t.closest('.jq').classList.remove('has'); jGrow(t);
+    const sec = t.closest('.jl'), ol = $('.jl-list', sec);
+    ol.insertAdjacentHTML('beforeend', jlItem(x, tab)); sec.classList.add('has-list');
+    const n = sec.previousElementSibling && $('.jl-n', sec.previousElementSibling); if (n) n.textContent = jlOf(j, tab).length;
+    jDirty = true; jFlush();
+    if (!wasRec) t.focus({ preventScroll: true });
+  }
+  // 기록 고치기 · 지우기 (시트)
+  function jlSheet(el) {
+    jRecStop(); jFlush();
+    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
+    const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
+    const lbl = JTABS.find(y => y.id === tab).label;
+    formSheet('기록 고치기', `${lbl} · ${shortDate(date)}${x.at ? ' ' + jlAt(x.at) : ''}`, field('jl-t', '오늘의 기록', x.t, { area: true, rows: 6, name: 't' }), '저장', f => {
+      const v = f.t.value.trim(); if (!v) { f.t.focus(); return false; }
+      commit(() => { x.t = v; j.savedAt = Date.now(); });
+    }, `<button type="button" class="btn btn--danger" id="jl-del">지우기</button>`);
+    $('#jl-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); }); toast('기록을 지웠어요', () => restore(b)); });
+  }
+  document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.jl-send')) e.preventDefault(); });   // 등록을 눌러도 키보드가 내려가지 않게
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches && e.target.matches('.jl-ta')) { e.preventDefault(); jlAdd(e.target); } });   // 컴퓨터: ⌘/Ctrl + Enter 로 등록
   // 글로 적었는지 말로 적었는지 칸마다 기억(o.via) → 연필 · 소리 막대 중 쓴 쪽이 파랗게. 막대로 시작한 키보드 🎤 받아쓰기도 말로 칩니다 (회고 · 묵상)
   function jVia(o, k, val) {
     const via = o.via = Object.assign({}, o.via), m = (VO.on && VO.qa === jQa && VO.k === k) || jKbVoice === jQa + ':' + k ? 'v' : 't';
@@ -746,6 +803,8 @@
   }
   Object.assign(acts, {
     'j-tab': el => jTabGo(el.dataset.v),
+    'jl-add': el => jlAdd(el),
+    'jl-item': el => jlSheet(el),
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
