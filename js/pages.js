@@ -700,7 +700,17 @@
   // 제목 · 내용 (v64): 첫 줄은 제목(굵게), 줄을 바꿔 적은 나머지는 내용(가볍게). 한 줄만 적으면 제목만. 저장 모양은 그대로(t 글 하나)
   const jlSplit = t => { const s = String(t).trim(), i = s.indexOf('\n'); return i < 0 ? [s, ''] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
   const jlBody = x => { const [h, b] = jlSplit(x.t); return `<span class="jl-t">${esc(h)}</span>${b ? `<span class="jl-b">${esc(b)}</span>` : ''}`; };
-  const jlItem = (x, tab) => `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${jlBody(x)}${x.at ? `<time class="jl-at">${jlAt(x.at)}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>` : ''}</button></li>`;
+  const jlItem = (x, tab) => `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${jlBody(x)}${x.at ? `<time class="jl-at">${jlAt(x.at)}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>` : ''}</button><button type="button" class="jl-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${JL_X}</button></li>`;
+  // 지우기 (v64): 기록마다 오른쪽 위 작은 ×. 누르면 바로 지우고, 알림에서 되돌리기
+  const JL_X = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9"/></svg>';
+  function jlDel(el) {
+    jRecStop(); jFlush();
+    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
+    const j = (st().days[date] || {}).journal || {}; if (!jlOf(j, tab).some(y => y.id === id)) return;
+    const b = snapshot();
+    commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j.savedAt = Date.now(); });
+    toast('기록을 지웠어요', () => restore(b));
+  }
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
@@ -857,6 +867,7 @@
     'j-tab': el => jTabGo(el.dataset.v),
     'jl-add': el => jlAdd(el),
     'jl-item': el => jlSheet(el),
+    'jl-del': el => jlDel(el),
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
