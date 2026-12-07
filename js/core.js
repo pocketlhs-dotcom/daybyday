@@ -236,7 +236,7 @@ window.A = (function () {
       ${dateBar('home')}
       <div class="cols">
         <div class="flow">
-          ${isT ? '<p class="dayleft num" id="clock"></p>' : `<p class="away" data-past="${T < D.today()}"><span class="badge ${T < D.today() ? '' : 'info'}">${away}</span>${preset ? `<span class="muted">${esc(preset.name)}</span>` : ''}</p>`}
+          ${isT ? `<div class="dayrow"><p class="dayleft num" id="clock"></p>${window.A && A.nightBtn ? A.nightBtn(T) : ''}</div>` : `<p class="away" data-past="${T < D.today()}"><span class="badge ${T < D.today() ? '' : 'info'}">${away}</span>${preset ? `<span class="muted">${esc(preset.name)}</span>` : ''}</p>`}
           ${T <= D.today() ? fillCard(T, day) : ''}
           ${(() => { const c = window.A && A.aiCard ? A.aiCard(T) : '', r = window.A && A.aiPasteRow ? A.aiPasteRow(T) : ''; return r ? `<div class="ai-wrap">${c}${r}</div>` : c; })()}
           ${isT && st().timer ? timerCard(day) : ''}

@@ -14,7 +14,7 @@
     gpt: { label: 'ChatGPT', co: 'OpenAI', def: 'gpt-6.2-astra', ph: 'sk-…', console: 'https://platform.openai.com/api-keys' }
   };
   const SPARK = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
-  const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now() };
+  const AI = A.AI = { busy: false, err: '', tried: {}, boot: Date.now(), night: false, nightErr: '', nightTried: {} };
 
   /* ---------- 설정 · 키 ---------- */
   const cfg = () => Object.assign({ on: false, provider: 'claude', model: '', auto: true, about: '', ws: '', bal: '', balAt: 0, fx: '', since: '2026-12-06' }, st().settings.ai || {});
@@ -421,16 +421,18 @@ ${KO_STYLE}`;
     return { text: part.text, model: j.model || model, usage: { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 } };
   }
   const strs = v => (Array.isArray(v) ? v : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 6);
-  async function makeBrief(manual, force) {
+  // 오늘의 분석 (v86): 하루 마감 시각이 지나면 그날 기록으로 한 번 (저녁 모드 · 결과는 d.night). 다음 날 아침엔 새로 부르지 않고 이걸 씀
+  const endMin = () => { const m = D.toMin(st().settings.dayEnd || '23:30'); return m < 720 ? 1440 : m; };   // 마감이 자정 뒤(새벽)면 자동은 안 함
+  async function makeBrief(manual, force, night) {
     const c = cfg(), key = getKey(c.provider);
     if (!c.on) { if (manual) askOn(); return; }
     if (!key) { if (manual) { toast('이 기기에 키를 먼저 넣어 주세요'); openPrefs(); } return; }
     if (AI.busy) return;
     if (navigator.onLine === false) { AI.err = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
-    const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
+    const T = D.today(), mode = night ? 'evening' : modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
     // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
-    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '재생성', () => makeBrief(true, true));
-    AI.busy = true; AI.at = Date.now(); AI.err = ''; AI.tried[T] = true; liveMark({ T, at: AI.at }); render();
+    if (!night && manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '재생성', () => makeBrief(true, true));
+    AI.busy = true; AI.night = !!night; AI.at = Date.now(); if (night) { AI.nightErr = ''; AI.nightTried[T] = true; } else { AI.err = ''; AI.tried[T] = true; } liveMark({ T, at: AI.at, night: !!night }); render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
       const opt = { effort: 'high', max: 24000, ms: 300000, name: 'insight' };
@@ -445,33 +447,45 @@ ${KO_STYLE}`;
       if (!brief.enough && !brief.insight) brief.insight = '아직 새로운 인사이트를 도출할 만큼 충분한 기록이 없습니다.';
       brief.headline = brief.insight;
       if (!brief.insight) throw new AiErr('답이 비어 있어요. 다시 해 주세요.');
-      AI.busy = false;
+      AI.busy = false; AI.night = false;
       const raw = (Array.isArray(o.journal) ? o.journal : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: String(x && x.q || '').trim() })).filter(x => x.q);
       const qs = ['faith', 'insight', 'spouse'].flatMap(t => raw.filter(x => x.tab === t).slice(0, 3));   // 탭마다 3개까지
+      if (night) {   // 오늘의 분석: 그날 회고 질문은 건드리지 않고, 질문 후보는 다음 날 아침에 쓰도록 같이 둬요
+        brief.qs = qs;
+        commit(() => { const d = D.getDay(T); const usd = logCost(d, r, 'night'); if (usd != null) brief.usd = Math.round(usd * 1e6) / 1e6; d.night = brief; });
+        liveMark(null);
+        if (manual && !document.querySelector('.app-sheet')) openBrief(T, 'night');
+        return;
+      }
       commit(() => {
         const d = D.getDay(T); const usd = logCost(d, r, 'brief'); if (usd != null) brief.usd = Math.round(usd * 1e6) / 1e6; d.brief = brief; d.briefN = (d.briefN || 0) + 1;
-        // 오늘의 회고 질문: 이미 답을 적은 질문이 있으면 그대로 두고(답이 질문과 함께 남게), 아니면 새 질문으로
-        // 탭마다 따로: 그 탭에서 고른 질문이나 답을 적은 질문이 있으면 그 탭은 그대로 (고른 질문이 바뀌지 않게, v71)
-        const j = d.journal || {}, all = Array.isArray(d.aiQs) ? d.aiQs : [], pk = d.aiPick || {};
-        const held = t => all.some(x => x.tab === t && (x.k === pk[t] || String(j[x.k] || '').trim()));
-        if (qs.length) {
-          const next = ['faith', 'insight', 'spouse'].flatMap(t => {
-            if (held(t)) return all.filter(x => x.tab === t);
-            let mx = all.concat(d.aiQsOld || []).filter(x => x.tab === t).reduce((m, x) => Math.max(m, +String(x.k).split('-').pop() || 0), 0);
-            const add = qs.filter(x => x.tab === t); if (!add.length) return all.filter(x => x.tab === t);
-            d.aiQsOld = (d.aiQsOld || []).concat(all.filter(x => x.tab === t).map(x => ({ k: x.k, q: x.q, tab: t }))).slice(-30);
-            return add.map(x => ({ k: `ai-${t}-${++mx}`, q: x.q, tab: t, at: brief.at }));
-          });
-          d.aiQs = next;
-        }
+        setQs(d, qs, brief.at);
       });
       liveMark(null);
       if (manual && !document.querySelector('.app-sheet')) openBrief(T);
     } catch (e) {
-      setTimeout(() => liveMark(null), 400);   // 앱이 닫히면서 끊긴 경우엔 이 타이머가 돌지 않아 표시가 남고, 다음에 열 때 알려요
-      AI.busy = false; AI.err = e instanceof AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
+      setTimeout(() => liveMark(null), 400);
+      AI.busy = false; AI.night = false; const msg = e instanceof AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
+      if (night) AI.nightErr = msg; else AI.err = msg;
       if (!(e instanceof AiErr)) console.warn('AI 브리핑', e);
       render();
+    }
+  }
+  // 오늘의 회고 질문 넣기 (아침 인사이트 · 전날 밤 '오늘의 분석'을 아침에 이어 받을 때 같이 씀)
+  function setQs(d, qs, at) {
+    // 오늘의 회고 질문: 이미 답을 적은 질문이 있으면 그대로 두고(답이 질문과 함께 남게), 아니면 새 질문으로
+    // 탭마다 따로: 그 탭에서 고른 질문이나 답을 적은 질문이 있으면 그 탭은 그대로 (고른 질문이 바뀌지 않게, v71)
+    const j = d.journal || {}, all = Array.isArray(d.aiQs) ? d.aiQs : [], pk = d.aiPick || {};
+    const held = t => all.some(x => x.tab === t && (x.k === pk[t] || String(j[x.k] || '').trim()));
+    if (qs.length) {
+      const next = ['faith', 'insight', 'spouse'].flatMap(t => {
+        if (held(t)) return all.filter(x => x.tab === t);
+        let mx = all.concat(d.aiQsOld || []).filter(x => x.tab === t).reduce((m, x) => Math.max(m, +String(x.k).split('-').pop() || 0), 0);
+        const add = qs.filter(x => x.tab === t); if (!add.length) return all.filter(x => x.tab === t);
+        d.aiQsOld = (d.aiQsOld || []).concat(all.filter(x => x.tab === t).map(x => ({ k: x.k, q: x.q, tab: t }))).slice(-30);
+        return add.map(x => ({ k: `ai-${t}-${++mx}`, q: x.q, tab: t, at }));
+      });
+      d.aiQs = next;
     }
   }
   // 분석 중에 앱이 완전히 닫히면(아이폰이 정리 · 새 버전 받기) 표시를 남겨 두었다가, 다시 열 때 '끊겼어요'로 알리고 자동으로 또 부르지 않아요 (모르게 두 번 쓰이지 않게)
@@ -481,8 +495,10 @@ ${KO_STYLE}`;
     if (!m || !m.T) return;
     liveMark(null);
     if (Date.now() - (m.at || 0) > 6 * 3600e3) return;
-    AI.tried[m.T] = true;
     let d = null; try { d = st().days[m.T]; } catch (e) { }
+    const CUT = '앱이 닫히면서 분석이 끊겼어요. 앱을 켜 둔 채로 다시 눌러 주세요. (끊기기 전에 AI가 이미 읽기 시작했다면 그만큼은 크레딧이 쓰였을 수 있어요)';
+    if (m.night) { AI.nightTried[m.T] = true; if (!(d && d.night && d.night.at >= m.at)) AI.nightErr = CUT; return; }   // 오늘의 분석이 끊겼으면 자동으로 또 부르지 않아요
+    AI.tried[m.T] = true;
     if (!(d && d.brief && d.brief.at >= m.at)) AI.err = '앱이 닫히면서 분석이 끊겼어요. 앱을 켜 둔 채로 다시 눌러 주세요. (끊기기 전에 AI가 이미 읽기 시작했다면 그만큼은 크레딧이 쓰였을 수 있어요)';
   })();
   // 분석 중 경과 시간 (1초마다): 앱이 살아 있고 기다리는 중이라는 표시
@@ -964,8 +980,31 @@ ${KO_STYLE}`;
     const settling = Date.now() - AI.boot < 3500 || S.status === 'busy';
     if (settling && n < 15) { setTimeout(() => autoTry(T, n + 1), 1500); return; }
     const d = st().days[T]; if (d && d.brief) return;
+    // 어젯밤 '오늘의 분석'이 있으면 아침에 또 부르지 않고 그걸 오늘 카드로 이어 받아요 (같은 날을 두 번 분석하지 않게 · 비용 1회)
+    const Y = D.addDays(T, -1), yn = st().days[Y] && st().days[Y].night;
+    if (yn) { commit(() => { const t = D.getDay(T); if (t.brief) return; t.brief = Object.assign({}, yn, { fromNight: Y }); delete t.brief.qs; delete t.brief.usd; setQs(t, yn.qs || [], yn.at); }); return; }
     makeBrief(false);
   }
+  // 마감 시각이 지나고 앱이 열려 있으면(또는 그 뒤 처음 열면) 그날 한 번. 이미 했거나 끊겼으면 다시 부르지 않아요
+  function nightTry(T, n = 0) {
+    const c = cfg(), d = st().days[T];
+    if (T !== D.today() || !c.on || !c.auto || !getKey(c.provider) || AI.busy || document.hidden || AI.nightTried[T] || (d && d.night) || D.nowMin() < endMin()) return;
+    const settling = Date.now() - AI.boot < 3500 || S.status === 'busy';
+    if (settling && n < 15) { setTimeout(() => nightTry(T, n + 1), 1500); return; }
+    const d2 = st().days[T]; if (d2 && d2.night) return;
+    makeBrief(false, false, true);
+  }
+  // 하루 마감 줄 오른쪽 '오늘의 분석' 단추: 마감 전 흐리게 · 분석 중 · 끝나면 진하게(누르면 결과)
+  A.nightBtn = function (T) {
+    const c = cfg(), isT = T === D.today(), d = st().days[T], n = d && d.night;
+    if (!isT && !n) return '';
+    if (isT && !c.on && !n) return '';
+    if (isT && !n) setTimeout(() => nightTry(T), 0);
+    const ico = SPARK.replace('ai-ico', 'ai-ico nb-ico');
+    if (n) return `<button type="button" class="nightbtn" data-s="on" data-act="ai-night-open" data-date="${T}">${ico}<span>${isT ? '오늘의 분석' : '그날의 분석'}</span></button>`;
+    if (AI.busy && AI.night) return `<span class="nightbtn" data-s="busy" role="status">${ico}<span>분석하는 중</span></span>`;
+    return `<button type="button" class="nightbtn" data-s="off" data-act="ai-night-wait" aria-disabled="true">${ico}<span>오늘의 분석</span></button>`;
+  };
 
   /* ---------- 오늘 화면 카드 ---------- */
   const hm = ts => { const d = new Date(ts), h = d.getHours(), m = d.getMinutes(); return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + D.pad(m); };
@@ -982,15 +1021,15 @@ ${KO_STYLE}`;
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
     const go = (lbl, act) => `<button type="button" class="ai-go" data-act="${act}">${lbl}</button>`;
     let meta = '', head = '', side = '', main = 'ai-open', cls = '';
-    if (isT && AI.busy) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상과 회고를 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
-    else if (b) { meta = `${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들지 못함'; }
+    if (isT && AI.busy && !AI.night) { meta = '분석하는 중 · ' + since(AI.at || Date.now()); head = '묵상과 회고를 깊이 읽고 있어요… 보통 1–3분'; cls = ' is-busy'; main = ''; }
+    else if (b) { meta = `${b.fromNight ? '어젯밤 오늘의 분석 · ' : ''}${hm(b.at)} · ${PROV[b.provider] ? PROV[b.provider].label : 'AI'}`; head = esc(b.headline); side = '<span class="ai-chev" aria-hidden="true">' + ICON.right.replace('ico24', 'ico24 s16') + '</span>'; if (isT && AI.err) meta += ' · 새로 만들지 못함'; }
     else if (!c.on) { head = '켜면 매일 아침 묵상과 회고를 읽고, 혼자서는 놓치기 쉬운 연결점과 관점을 찾아 드려요.'; side = go('켜기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (!getKey(c.provider)) { head = `이 기기에 ${PROV[c.provider].label} 키를 넣으면 시작해요.`; side = go('키 넣기', 'ai-prefs'); main = 'ai-prefs'; cls = ' is-off'; }
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
     const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 인사이트</span>${meta ? `<span class="ai-meta num"${cls === ' is-busy' ? ` data-ai-since="${AI.at || Date.now()}"` : ''}>${meta}</span>` : ''}</span>`;
     const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i><span class="ai-note">다른 탭은 봐도 돼요 · 앱을 나가거나 화면을 끄면 끊겨요</span>' : ''}`;
-    return `<section class="ai-card${cls}" aria-label="AI 인사이트" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
+    return `<section class="ai-card${cls}" aria-label="AI 인사이트" aria-busy="${isT && AI.busy && !AI.night}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
   };
 
   /* ---------- 자세히 보기 (시트) ---------- */
@@ -1010,11 +1049,11 @@ ${KO_STYLE}`;
       return [head(`${TABN[tab].ko} 회고 AI 인사이트`, x.at), txtSec('핵심 통찰', x.core), ...x.sections.map(s0 => txtSec(s0.h, s0.body)),
         x.ref ? txtSec('함께 묵상할 말씀', x.ref + (x.refNote ? '\n' + x.refNote : '')) : '', txtSec(qh, x.ask.map(q => '- ' + q).join('\n')), x.basis].filter(Boolean).join('\n\n');
     }
-    const b = d.brief; if (!b) return '';
+    const b = k === 'night' ? d.night : d.brief; if (!b) return '';
     if (b.v !== 2) { const L = LBL[b.mode] || LBL.morning, li = a => (a || []).map(x => '- ' + x).join('\n');
       return [head('AI 브리핑', b.at), b.headline, txtSec(L[0], b.review), txtSec('눈에 띄는 흐름', li(b.flow)), txtSec('놓치고 있는 것', li(b.missed)), txtSec(L[1], li(b.suggest))].filter(Boolean).join('\n\n'); }
     const bi = b.bible, li = a => (a || []).map(x => '- ' + x).join('\n');
-    return [head('AI 인사이트', b.at), txtSec('오늘의 핵심 통찰', b.insight),
+    return [head(k === 'night' ? '오늘의 분석' : 'AI 인사이트', b.at), txtSec('오늘의 핵심 통찰', b.insight),
       txtSec('깊이 있는 분석', (b.deep || []).map((x, i) => [`${(b.deep.length > 1 ? (i + 1) + '. ' : '')}${x.title}`, x.body, x.other ? '(다른 가능성) ' + x.other : ''].filter(Boolean).join('\n')).join('\n\n')),
       bi ? txtSec('말씀 안에서의 성찰', [bi.title, bi.body, bi.ref ? '함께 묵상할 말씀: ' + bi.ref + (bi.refNote ? ' · ' + bi.refNote : '') : ''].filter(Boolean).join('\n')) : '',
       txtSec('생각해 볼 질문', li(b.ask)), txtSec('실제적인 적용', li(b.practical)), txtSec('일정 메모', li(b.schedule)), b.basis].filter(Boolean).join('\n\n');
@@ -1023,13 +1062,13 @@ ${KO_STYLE}`;
     try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
     try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
   }
-  function openInsight(T, b) {
-    const isT = T === D.today();
+  function openInsight(T, b, which) {
+    const isT = T === D.today(), nt = which === 'night';
     const deep = (b.deep || []).map(x => `<article class="ai-deep">${x.title ? `<h6>${esc(x.title)}</h6>` : ''}<div class="ai-p">${paras(x.body)}</div>${x.other ? `<p class="ai-other"><span>다른 가능성</span>${esc(x.other)}</p>` : ''}</article>`).join('');
     const bi = b.bible;
     const bible = bi ? `<section class="ai-sec">${secH('BIBLICAL REFLECTION', '말씀 안에서의 성찰')}${bi.title ? `<h6>${esc(bi.title)}</h6>` : ''}<div class="ai-p">${paras(bi.body)}</div>${bi.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(bi.ref)}</b>${bi.refNote ? `<p>${esc(bi.refNote)}</p>` : ''}</div>` : ''}</section>` : '';
     const list = (en, ko, arr, cls = '') => arr && arr.length ? `<section class="ai-sec${cls}">${secH(en, ko)}<ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
-    openSheet(`${sheetHead('AI 인사이트', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
+    openSheet(`${sheetHead(nt ? (isT ? '오늘의 분석' : '그날의 분석') : 'AI 인사이트', `${dateLabel(T)} · ${b.fromNight ? '전날 밤 ' : ''}${hm(b.at)}에 만듦`)}
       <div class="ai-full">
         <section class="ai-sec ai-today">${secH("TODAY'S INSIGHT", '오늘의 핵심 통찰')}<p class="ai-lead">${esc(b.insight)}</p></section>
         ${deep ? `<section class="ai-sec">${secH('DEEP INSIGHT', '깊이 있는 분석')}${deep}</section>` : ''}
@@ -1040,11 +1079,11 @@ ${KO_STYLE}`;
         ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn(nt ? 'night' : 'brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="${nt ? 'ai-night-rerun' : 'ai-rerun'}"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
-  function openBrief(T) {
-    const d = st().days[T], b = d && d.brief; if (!b) return;
-    if (b.v === 2) return openInsight(T, b);
+  function openBrief(T, which) {
+    const d = st().days[T], b = d && (which === 'night' ? d.night : d.brief); if (!b) return;
+    if (b.v === 2) return openInsight(T, b, which);
     const L = LBL[b.mode] || LBL.morning, isT = T === D.today();
     const list = (t, arr) => arr.length ? `<section class="ai-sec"><h5>${t}</h5><ul class="ai-ul">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
     openSheet(`${sheetHead('AI 브리핑', `${dateLabel(T)} · ${hm(b.at)}에 만듦`)}
@@ -1358,6 +1397,15 @@ ${KO_STYLE}`;
     'ai-open': el => openBrief(el.dataset.date || D.today()),
     'ai-run': () => makeBrief(true),
     'ai-rerun': () => { closeSheet(); makeBrief(true); },
+    'ai-night-open': el => openBrief(el.dataset.date || D.today(), 'night'),
+    'ai-night-rerun': () => { closeSheet(); makeBrief(true, false, true); },
+    'ai-night-wait': () => {
+      const c = cfg(), end = st().settings.dayEnd || '23:30';
+      if (!getKey(c.provider)) { toast('이 기기에 키를 넣으면 하루 마감 뒤에 분석해요'); return openPrefs(); }
+      if (D.nowMin() < endMin()) return toast(`하루 마감(${end})이 지나면 오늘 기록으로 분석해요`);
+      if (AI.busy) return toast('다른 분석이 끝나면 이어서 할게요');
+      makeBrief(true, false, true);   // 마감 뒤인데 아직 없으면(끊김 · 자동 꺼짐) 누를 때 바로
+    },
     'ai-q-regen': el => regenQs(el.dataset.tab),
     'tp-open': () => tpOpen(),
     'ai-tab-run': el => runTab(el.dataset.date, el.dataset.tab),
