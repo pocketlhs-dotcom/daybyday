@@ -1003,13 +1003,25 @@ button.ai-main:active{opacity:.72}
 .jl-it+.jl-it{margin-top:var(--space-6,24px);padding-top:var(--space-6,24px);border-top:1px solid var(--color-line-2)}
 .jl-tx{display:grid;width:100%;margin:0;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity var(--dur-f)}
 .jl-tx:active{opacity:.6}
+/* 별 (v82): 제목 첫 줄 오른쪽 끝 · 작고 엣지 있게(뾰족한 꼭짓점) · 켜지면 파랑으로 채움. 누르는 범위 36 */
+.jl-it{position:relative}
+.jl-it .jl-t{padding-right:32px}
+.jl-star{position:absolute;top:calc((22px * 1.35 - 36px) / 2);right:-10px;z-index:1;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:var(--color-text-off);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color var(--dur-f),transform var(--dur-f)}
+.jl-it+.jl-it .jl-star{top:calc(var(--space-6,24px) + 1px + (22px * 1.35 - 36px) / 2)}
+.jl-star svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:miter;stroke-miterlimit:10}
+.jl-star[aria-pressed=true]{color:var(--color-accent)}
+.jl-star[aria-pressed=true] svg{fill:currentColor}
+.jl-star:active{transform:scale(.88)}
+@media (hover:hover){.jl-star:hover{color:var(--color-text-3)}.jl-star[aria-pressed=true]:hover{color:var(--color-accent)}}
 .jl-t{font:700 22px/1.35 var(--font-kr);letter-spacing:-.03em;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .jl-at{margin-top:2px;font:400 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5)}
 .jl-b{margin-top:25px;font:400 15px/1.45 var(--font-kr);letter-spacing:-.005em;color:var(--color-text-2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .jl-n:empty{display:none}
 .jl-new{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);transition:border-color var(--dur-f)}
 .jl-new:focus-within{border-color:var(--color-line-hover)}
-.jl.has-list .jl-new{margin-top:var(--space-6,24px)}
+.jl.has-list .jl-new{margin-bottom:var(--space-6,24px)}   /* v82: 쓰는 칸이 머리 바로 아래 · 최신 글이 그 아래 맨 위 */
+.jl-b .jl-h{margin:2px 0;font-size:16px;font-weight:700;color:var(--color-text-1)}
+.jl-b .jl-hr{width:28px;height:1px;margin:calc(15px * 1.45 / 2) 0;background:var(--color-text-off)}   /* 본문 안 --- 은 짧은 선: 기록 사이 구분선과 헷갈리지 않게 */
 .jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
 .jl-new:not(.open) .jq-st{display:none}
 .jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}
