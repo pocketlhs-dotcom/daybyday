@@ -687,7 +687,8 @@
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
-        <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" data-ph="${o.ph || ''}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : o.ph || '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea></div></div>`;
+        <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" data-ph="${o.ph || ''}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : o.ph || '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea>
+        <div class="jq-ft"><button type="button" class="jq-fold" data-act="jq-fold" data-k="${k}" aria-label="접기 · ${q}">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg></button></div></div></div>`;
   }
   function jSavedText(keys, o, saved, pre = '') {
     const n = keys.filter(k => jHas(o[k])).length;
@@ -1058,6 +1059,7 @@
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
+    'jq-fold': el => { const k = jAt(el), t = jTa(k); if (t && document.activeElement === t) t.blur(); jOpen(k, false); },   // 펼친 칸 오른쪽 아래 작은 '접기' (v79)
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(jAt(el)); },
