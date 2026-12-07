@@ -328,16 +328,64 @@
     }
     return '';
   }
+  // 기도 제목 (v63): 눌러서 접고 펼치기 · 펼치면 그 자리에서 바로 고치기(적는 대로 저장). 다시 그리지 않고 클래스만 바꿔 키보드가 그대로
+  const prMeta = p => p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.cat ? ' · ' + esc(p.cat) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`;
+  const prPeek = p => (p.status === 'answered' ? p.answer || p.detail : p.detail) || '';
+  function prCard(p) {
+    const on = !!ui.prayerOpen[p.id], ans = p.status === 'answered', id = 'pr-' + p.id;
+    const ta = (k, v, ph, lbl, rows = 1) => `<textarea class="pr-in pr-${k}" data-bind="prayer" data-id="${p.id}" data-k="${k}" rows="${rows}" placeholder="${ph}" aria-label="${lbl}">${esc(v || '')}</textarea>`;
+    return `<article class="pr${on ? ' open' : ''}" data-id="${p.id}">
+      <button type="button" class="pr-h" data-act="prayer-fold" data-id="${p.id}" aria-expanded="${on}" aria-controls="${id}">
+        <span class="pr-hd"><b class="pr-t">${esc(p.title)}</b><span class="pr-m">${prMeta(p)}</span><span class="pr-pk">${esc(prPeek(p))}</span></span>
+        <i class="pr-chev" aria-hidden="true">${ICON.down}</i></button>
+      <div class="pr-b" id="${id}"${on ? '' : ' inert'}><div class="pr-bi">
+        <div class="pr-top">${ta('title', p.title, '기도 제목', '기도 제목 고치기')}<span class="pr-m">${prMeta(p)}</span></div>
+        <label class="pr-l"><span>자세히</span>${ta('detail', p.detail, '누구를 위해, 무엇을 구하는지 적어 보세요', '자세한 기도 내용', 2)}</label>
+        ${ans ? `<label class="pr-l"><span>응답</span>${ta('answer', p.answer, '어떻게 응답하셨나요', '응답 내용', 2)}</label>` : ''}
+        <label class="pr-l"><span>분류</span><input class="pr-in pr-cat" data-bind="prayer" data-id="${p.id}" data-k="cat" value="${esc(p.cat || '')}" placeholder="가정 · 일 · 사람" aria-label="분류" enterkeyhint="done" autocomplete="off"></label>
+        <div class="pr-f"><button type="button" class="link pr-del" data-act="prayer-del" data-id="${p.id}">지우기</button>
+          ${ans ? `<button type="button" class="btn btn--line btn--sm" data-act="prayer-back" data-id="${p.id}">기도 중으로</button>` : `<button type="button" class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>`}</div>
+      </div></div></article>`;
+  }
   function faithPrayer() {
     const all = st().faith.prayers, t = ui.prayerTab;
+    if (!ui.prayerOpen) ui.prayerOpen = {};
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
+    const anyOpen = list.some(p => ui.prayerOpen[p.id]);
     return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
       ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
-      ${list.length ? `<div>${list.map(p => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(p.title)}</b>
-        <p>${p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.answer ? ' · ' + esc(p.answer) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`}</p></div>
-        <div class="row">${p.status === 'praying' ? `<button class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>` : ''}<button class="ibtn" data-act="prayer-edit" data-id="${p.id}" aria-label="고치기">${ICON.more}</button></div></div>`).join('')}</div>`
+      ${list.length ? `${list.length > 1 ? `<div class="pr-tools"><button type="button" class="link pr-all" data-act="prayer-all" data-on="${anyOpen ? '' : '1'}">${anyOpen ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}<div class="prs">${list.map(prCard).join('')}</div>`
         : emptyBox(t === 'praying' ? '기도 제목을 적어 보세요' : '아직 기록한 응답이 없어요', t === 'praying' ? '가족, 일, 사람을 위해 기도할 것들을 모아 두어요.' : '응답받은 기도를 기록하면 감사의 기억이 쌓여요.')}</section>`;
   }
+  // 펼치기 · 접기 (다시 그리지 않음)
+  function prFold(card, on) {
+    const id = card.dataset.id;
+    if (on) ui.prayerOpen[id] = true; else ui.prayerOpen[id] = false;
+    card.classList.toggle('open', on);
+    $('.pr-h', card).setAttribute('aria-expanded', on);
+    const b = $('.pr-b', card); if (on) b.removeAttribute('inert'); else b.setAttribute('inert', '');
+    if (on) $$('textarea.pr-in', card).forEach(prGrow);
+  }
+  function prAllLabel() { const a = $('.pr-all'); if (!a) return; const any = $$('.pr.open').length > 0; a.dataset.on = any ? '' : '1'; a.textContent = any ? '모두 접기' : '모두 펼치기'; }
+  function prGrow(t) { if (!t || !t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  let prDirty = false, prTimer = null;
+  const prFlush = () => { clearTimeout(prTimer); prTimer = null; if (prDirty) { prDirty = false; S.save(); } };
+  binds.prayer = el => {
+    const p = st().faith.prayers.find(x => x.id === el.dataset.id); if (!p) return;
+    const k = el.dataset.k, v = el.value;
+    if (k === 'title') { if (v.trim()) p.title = v.trim(); } else p[k] = v.trim();
+    if (el.tagName === 'TEXTAREA') prGrow(el);
+    const card = el.closest('.pr');
+    if (card) { $('.pr-t', card).textContent = p.title; $$('.pr-m', card).forEach(m => { m.innerHTML = prMeta(p); }); $('.pr-pk', card).textContent = prPeek(p); }
+    prDirty = true; clearTimeout(prTimer); prTimer = setTimeout(prFlush, 500);
+  };
+  document.addEventListener('focusout', e => {
+    const t = e.target; if (!t.matches || !t.matches('.pr-in')) return;
+    if (t.dataset.k === 'title' && !t.value.trim()) { const p = st().faith.prayers.find(x => x.id === t.dataset.id); if (p) t.value = p.title; }
+    prFlush();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-title,.pr-cat')) { e.preventDefault(); e.target.blur(); } });
+  window.addEventListener('pagehide', prFlush);
   function faithVerse() {
     const list = st().faith.verses;
     return `<section class="sec"><header><h2>기억하고 싶은 말씀</h2><button class="btn btn--primary btn--sm" data-act="verse-new">구절 추가</button></header>
@@ -435,15 +483,11 @@
     'new-round': () => confirmBox('새 회차 시작', '지금까지의 통독 기록은 회차 기록으로 남기고, 진도를 처음부터 다시 시작해요.', '시작하기', () => commit(s => { s.faith.rounds.push({ n: s.faith.round, finishedAt: T() }); s.faith.round++; s.faith.read = {}; s.faith.current = 'GEN'; })),
     'devo-new': () => devoSheet(null), 'devo-edit': el => devoSheet(el.dataset.id),
     'prayer-tab': el => { ui.prayerTab = el.dataset.v; render(); },
-    'prayer-answer': el => { const p = st().faith.prayers.find(x => x.id === el.dataset.id); formSheet('응답 기록', p.title, `${field('pa-d', '날짜', T(), { type: 'date', name: 'date' })}${field('pa-n', '어떻게 응답하셨나요', '', { area: true, name: 'note', af: true })}`, '기록', fm => { commit(() => { p.status = 'answered'; p.answeredAt = fm.date.value || T(); p.answer = fm.note.value.trim(); }); toast('응답을 기록했어요. 감사해요.'); }); },
-    'prayer-edit': el => {
-      const p = st().faith.prayers.find(x => x.id === el.dataset.id);
-      formSheet('기도 제목', '', `${field('pe-t', '제목', p.title, { name: 'title', req: true })}${field('pe-c', '분류', p.cat, { name: 'cat', ph: '가정 · 일 · 사람' })}${field('pe-d', '자세히', p.detail, { area: true, name: 'detail' })}
-        ${p.status === 'answered' ? field('pe-a', '응답', p.answer, { area: true, name: 'answer' }) : ''}`, '저장', fm => commit(() => { p.title = fm.title.value.trim(); p.cat = fm.cat.value.trim(); p.detail = fm.detail.value.trim(); if (fm.answer) p.answer = fm.answer.value.trim(); }),
-      `<button type="button" class="btn btn--danger" id="pe-del">삭제</button>${p.status === 'answered' ? '<button type="button" class="btn btn--line" id="pe-back">기도 중으로</button>' : ''}`);
-      $('#pe-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.prayers = s.faith.prayers.filter(x => x.id !== p.id); }); toast('기도 제목을 지웠어요', () => restore(b)); });
-      const bk = $('#pe-back'); if (bk) bk.addEventListener('click', () => { closeSheet(); commit(() => { p.status = 'praying'; p.answeredAt = null; }); });
-    },
+    'prayer-answer': el => { prFlush(); const p = st().faith.prayers.find(x => x.id === el.dataset.id); formSheet('응답 기록', p.title, `${field('pa-d', '날짜', T(), { type: 'date', name: 'date' })}${field('pa-n', '어떻게 응답하셨나요', '', { area: true, name: 'note', af: true })}`, '기록', fm => { commit(() => { p.status = 'answered'; p.answeredAt = fm.date.value || T(); p.answer = fm.note.value.trim(); }); toast('응답을 기록했어요. 감사해요.'); }); },
+    'prayer-fold': el => { const c = el.closest('.pr'); prFold(c, !c.classList.contains('open')); prAllLabel(); },
+    'prayer-all': el => { const on = !!el.dataset.on; $$('.pr').forEach(c => prFold(c, on)); prAllLabel(); },
+    'prayer-del': el => { prFlush(); const id = el.dataset.id, b = snapshot(); commit(s => { s.faith.prayers = s.faith.prayers.filter(x => x.id !== id); }); toast('기도 제목을 지웠어요', () => restore(b)); },
+    'prayer-back': el => { prFlush(); const p = st().faith.prayers.find(x => x.id === el.dataset.id); commit(() => { p.status = 'praying'; p.answeredAt = null; }); toast('기도 중으로 옮겼어요'); },
     'verse-new': () => verseSheet(null), 'verse-item': el => verseSheet(el.dataset.id),
     'thanks-del': el => { const b = snapshot(); commit(s => { s.faith.thanks = s.faith.thanks.filter(x => x.id !== el.dataset.id); }); toast('지웠어요', () => restore(b)); },
     'sermon-new': () => sermonSheet(null), 'sermon-edit': el => sermonSheet(el.dataset.id)
