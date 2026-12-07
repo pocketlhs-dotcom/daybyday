@@ -992,7 +992,7 @@ window.A = (function () {
     return `<section class="datebar" aria-label="날짜 고르기">
       <div class="db-top">
         <button class="db-month" data-act="cal-open" data-cal="${kind}" aria-label="달력 열기 · ${d.getFullYear()}년 ${d.getMonth() + 1}월"><span><b class="num">${d.getMonth() + 1}월</b><small class="num">${d.getFullYear()}</small></span></button>
-        <div class="db-tools">${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-7" aria-label="지난주">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="7" ${mx && D.addDays(ws, 7) > mx ? 'disabled' : ''} aria-label="다음 주">${ICON.right}</button></div>
+        <div class="db-tools">${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-1" aria-label="전날">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="1" ${mx && D.addDays(date, 1) > mx ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div>
       </div>
       <div class="week">${week.map(k => dayBtn(kind, k, 'wk-d')).join('')}</div>
     </section>`;
@@ -1387,7 +1387,7 @@ window.A = (function () {
     'timer-cancel': () => confirmBox('타이머 취소', '이번 집중 시간은 기록하지 않아요.', '취소하기', () => commit(s => { s.timer = null; }), true),
     'db-pick': el => { CAL[el.dataset.cal].set(el.dataset.d); render(); },
     // 주 넘기기: 지난주는 그 주의 마지막 날(바로 전날), 다음 주는 그 주의 첫날(바로 다음날)이 골라져 날짜가 끊기지 않게
-    'db-week': el => { const c = CAL[el.dataset.cal], mx = c.max(), ws = D.weekStart(c.get()); let k = +el.dataset.n < 0 ? D.addDays(ws, -1) : D.addDays(ws, 7); if (mx && k > mx) k = mx; c.set(k); render(); },
+    'db-week': el => { const c = CAL[el.dataset.cal], mx = c.max(); let k = D.addDays(c.get(), +el.dataset.n < 0 ? -1 : 1); if (mx && k > mx) k = mx; c.set(k); render(); },
     'db-today': el => { CAL[el.dataset.cal].set(D.today()); render(); },
     'cal-open': el => openCal(el.dataset.cal),
     'cal-month': el => calGo(+el.dataset.n),
