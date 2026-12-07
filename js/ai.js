@@ -349,7 +349,7 @@ ${KO_STYLE}`;
     });
   });
   setInterval(() => { if (document.hidden) return; const now = Date.now(); LIVE.forEach(job => { if (now - job.at > job.ms + 5000) stopJob(job, 'time'); }); }, 5000);
-  /* 화면 꺼짐 막기 (v80): AI가 오래 일하는 동안(분석 · 질문 만들기 · 브리핑 · 일정 읽기)만 화면이 저절로 꺼지지 않게 해요.
+  /* 화면 꺼짐 막기 (v81): AI가 오래 일하는 동안(분석 · 질문 만들기 · 브리핑 · 일정 읽기)만 화면이 저절로 꺼지지 않게 해요.
      · 아이폰 홈 화면 앱은 iOS 18.4부터 됩니다. 안 되는 기기는 조용히 넘어가요
      · 끝나거나 실패 · 취소되면 바로 풀고, 앱을 나갔다 돌아왔을 때 아직 돌고 있으면 다시 걸어요 (나가면 기기가 저절로 풀어요) */
   const WK = { lock: null, ask: null };
