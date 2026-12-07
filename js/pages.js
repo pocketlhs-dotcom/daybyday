@@ -337,15 +337,22 @@
     const list = st().faith.verses;
     return `<section class="sec"><header><h2>기억하고 싶은 말씀</h2><button class="btn btn--primary btn--sm" data-act="verse-new">구절 추가</button></header>
       <p class="note">본문은 성경에서 직접 옮겨 적어요. 앱은 성경 문구를 만들어 넣지 않고, 권 · 장 수는 66권 정보로 확인해요.</p>
-      ${list.length ? `<div>${list.map(v => `<article class="entry"><div class="hd"><h3>${esc(verseRef(v))}</h3><button class="link" data-act="verse-item" data-id="${v.id}">고치기</button></div>
+      ${list.length ? `<div>${list.map(v => `<article class="entry"><div class="hd"><div class="vs-hd"><h3>${esc(verseRef(v))}</h3>${verseAt(v)}</div><button class="link" data-act="verse-item" data-id="${v.id}">고치기</button></div>
         ${v.text ? `<p style="color:var(--color-text-2)">${esc(v.text)}</p><span class="muted">${esc(v.source || '')}</span>` : '<span class="muted">본문 아직 안 적음</span>'}${v.note ? `<p class="muted">${esc(v.note)}</p>` : ''}</article>`).join('')}</div>`
         : emptyBox('아직 저장한 구절이 없어요', '마음에 남은 말씀을 모아 두면 오늘의 말씀으로 다시 꺼낼 수 있어요.', 'verse-new', '구절 추가')}</section>`;
+  }
+  // 기록한 때: 저장 시각(at)이 있으면 날짜 + 시각, 예전 구절은 날짜만. 올해가 아니면 연도도 붙여요.
+  function verseAt(v) {
+    const ny = new Date().getFullYear();
+    if (v.at) { const d = new Date(v.at); if (!isNaN(d)) { const h = d.getHours(); return `<time class="vs-at">${d.getFullYear() !== ny ? d.getFullYear() + '년 ' : ''}${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${D.pad(d.getMinutes())}</time>`; } }
+    if (!v.date) return '';
+    return `<time class="vs-at">${dateLabel(v.date, { noWd: true, year: D.parseD(v.date).getFullYear() !== ny })}</time>`;
   }
   function verseSheet(id) {
     const v = id ? st().faith.verses.find(x => x.id === id) : { book: 'PSA', ch: 1, vs: '', text: '', note: '' };
     formSheet(id ? '구절 고치기' : '구절 추가', '', verseFields(v, true), '저장', fm => {
       const o = Object.assign(readVerse(fm), { note: fm.note.value.trim() });
-      commit(s => { if (id) Object.assign(v, o); else s.faith.verses.unshift(Object.assign({ id: D.uid('s'), date: T() }, o)); });
+      commit(s => { if (id) Object.assign(v, o); else s.faith.verses.unshift(Object.assign({ id: D.uid('s'), date: T(), at: new Date().toISOString() }, o)); });
     }, id ? `<button type="button" class="btn btn--danger" id="vs-del">삭제</button>` : '');
     bindVerseFields(document.querySelector('.app-sheet'));
     if (id) $('#vs-del').addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.faith.verses = s.faith.verses.filter(x => x.id !== id); }); toast('구절을 지웠어요', () => restore(b)); });
