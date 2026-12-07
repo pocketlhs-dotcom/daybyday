@@ -94,7 +94,7 @@
     L.push(`실행률 ${stt.rate == null ? '–' : stt.rate + '%'} · 완료 ${stt.doneCount}/${stt.count} · 집중 ${stt.focus}분${d.mood ? ' · 마음 ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}${d.closedAt ? ' · 하루 마무리 함' : ''}`);
     const g = d.goals.filter(x => x.text);
     if (g.length) L.push('핵심 목표: ' + g.map(x => `${x.text}${x.done ? '(완료)' : '(미완)'}`).join(' / '));
-    if (d.events.length) { L.push('일정:'); d.events.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${e.cx ? '취소됨' : e.done ? '완료' : '안 함'}${e.done && e.act != null ? ` (실제 ${e.act}분)` : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo ? ' 메모: ' + cut(e.memo, 120) : ''}`)); }
+    if (d.events.length) { L.push('일정:'); d.events.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${e.cx ? (e.cxk === 'adj' ? '조정됨' : '캔슬됨') : e.done ? '완료' : '안 함'}${e.done && e.act != null ? ` (실제 ${e.act}분)` : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo ? ' 메모: ' + cut(e.memo, 120) : ''}`)); }
     const hs = s.habits.filter(h => h.active);
     if (hs.length) L.push(`습관: 한 것 ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ') || '없음'} / 안 한 것 ${hs.filter(h => !d.habits[h.id]).map(h => h.name).join(', ') || '없음'}`);
     if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[통찰] ' : ''}${cut(n.text, 300)}`)); }
@@ -111,7 +111,7 @@
     const d = st().days[k]; if (!d) return `## ${title} · ${k} (${wd(k)})\n아직 잡힌 일정 없음`;
     const L = [`## ${title} · ${k} (${wd(k)})`];
     const g = d.goals.filter(x => x.text); if (g.length) L.push('핵심 목표: ' + g.map(x => x.text + (x.done ? '(완료)' : '')).join(' / '));
-    L.push(d.events.length ? '일정:\n' + d.events.map(e => `- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''}${e.fixed ? ' 고정' : ''}${e.cx ? ' 취소됨' : e.done ? ' 완료' : ''}`).join('\n') : '일정 없음');
+    L.push(d.events.length ? '일정:\n' + d.events.map(e => `- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''}${e.fixed ? ' 고정' : ''}${e.cx ? (e.cxk === 'adj' ? ' 조정됨' : ' 캔슬됨') : e.done ? ' 완료' : ''}`).join('\n') : '일정 없음');
     return L.join('\n');
   }
   function weekText(T) {
