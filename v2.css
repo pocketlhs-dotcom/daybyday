@@ -64,6 +64,9 @@
 
 /* ---------- 1) 로고 · 위 띠 · 아래 탭 ---------- */
 .topbar .brand{gap:0;color:var(--color-text-1)}
+a.brand{position:relative;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}      /* 로고 = 오늘 화면으로 (v61) */
+a.brand::after{content:'';position:absolute;inset:-10px -8px}                                                /* 모양은 그대로, 누르는 자리만 넉넉히 */
+a.brand:focus-visible{outline:2px solid var(--color-focus);outline-offset:4px;border-radius:var(--dd-r-s)}
 .brand svg.logo{display:block;height:var(--dd-logo-h);width:auto;aspect-ratio:54.95/13.8;fill:currentColor;stroke:none}
 .tabbar{height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));border-top:0;box-shadow:var(--sh-up)}  /* 하단 탭바 = sh-up (7-3) */
 .tabbar a{gap:var(--space-1)}

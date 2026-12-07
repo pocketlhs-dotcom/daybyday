@@ -160,7 +160,7 @@ window.A = (function () {
   /* ---------- 틀 ---------- */
   function shell() {
     const s = st();
-    $('#side').innerHTML = `<div class="brand" role="img" aria-label="DAY by DAY">${$('.topbar .brand').innerHTML}</div>
+    $('#side').innerHTML = `<a class="brand" href="#today" data-act="home" aria-label="DAY by DAY, 오늘 화면으로">${$('.topbar .brand').innerHTML}</a>
       ${NAV.slice(0, 1).map(navLink).join('')}
       <div class="grp">계획 · 실행</div>${NAV.slice(1, 2).map(navLink).join('')}${NAV.slice(3, 4).map(navLink).join('')}
       <div class="grp">삶</div>${[NAV[2], NAV[4], NAV[5]].map(navLink).join('')}
@@ -1221,6 +1221,14 @@ window.A = (function () {
   Object.assign(acts, {
     'close-sheet': () => closeSheet(),
     go: el => go(el.dataset.v),
+    // 로고: 어느 화면에 있든 오늘 탭의 오늘 날짜, 맨 위로 (이미 거기면 부드럽게 올라가기만)
+    home: () => {
+      closeSheet(true);
+      const here = ui.view === 'today' && !ui.homeDate;
+      ui.homeDate = null; render.keepScroll = false;
+      go('today');
+      setTimeout(() => window.scrollTo({ top: 0, behavior: here ? 'smooth' : 'auto' }), 0);
+    },
     more: (el, e) => {
       e.preventDefault();
       openSheet(`${sheetHead('더보기')}<div class="stack-sm">${NAV.filter(n => ['projects', 'growth', 'life', 'report', 'prefs'].includes(n[0])).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', report: '주간 · 월간 · 연간 리포트', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
