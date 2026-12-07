@@ -310,11 +310,18 @@ window.A = (function () {
         : `<p class="muted">본문은 성경에서 직접 옮겨 적어 두세요. 앱이 성경 문구를 만들어 넣지 않아요.</p>`}
     </section>`;
   }
+  // 마음과 컨디션: 둘 다 고르면 한 줄 요약으로 접혀요(요약 줄이나 '수정'을 누르면 다시 펼침, 펼친 동안은 '완료'로 접기).
+  // 하나라도 비어 있으면 칩이 그대로 보여요. (전엔 제목 오른쪽에 컨디션 이름만 떠서, 3의 이름 '보통'이 마음 칩 '보통'으로 읽혔어요)
   function moodCard(day, ofDay = '오늘의 ') {
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
-    return `<section class="sec" aria-labelledby="h-mood"><header><h2 id="h-mood">${ofDay}마음과 컨디션</h2>${day.condition ? `<span class="meta">${cond[day.condition]}</span>` : ''}</header>
+    const T = homeDate(), full = !!(day.mood && day.condition), editing = ui.moodEdit === T;
+    const head = `<header><h2 id="h-mood">${ofDay}마음과 컨디션</h2>${full && editing ? '<button class="link" data-act="mood-done">완료</button>' : ''}</header>`;
+    if (full && !editing) return `<section class="sec" aria-labelledby="h-mood">${head}
+      <button class="mood-sum" data-act="mood-edit" aria-label="마음 ${esc(day.mood)}, 컨디션 ${day.condition} ${cond[day.condition]}. 수정"><b>${esc(day.mood)}</b><i aria-hidden="true"></i><span>컨디션 <em>${day.condition}</em><small>${cond[day.condition]}</small></span><span class="mood-ed" aria-hidden="true">수정</span></button>
+    </section>`;
+    return `<section class="sec" aria-labelledby="h-mood">${head}
       <div class="chips" role="group" aria-label="마음 상태">${D.MOODS.map(m => `<button class="chip" aria-pressed="${day.mood === m}" data-act="mood" data-m="${m}">${m}</button>`).join('')}</div>
-      <div class="row"><span class="lbl" style="min-width:56px">컨디션</span><div class="seg" role="group" aria-label="컨디션">${[1, 2, 3, 4, 5].map(n => `<button aria-pressed="${day.condition === n}" data-act="cond" data-n="${n}" aria-label="${cond[n]}">${n}</button>`).join('')}</div></div>
+      <div class="row"><span class="lbl" style="min-width:56px">컨디션</span><div class="seg" role="group" aria-label="컨디션">${[1, 2, 3, 4, 5].map(n => `<button aria-pressed="${day.condition === n}" data-act="cond" data-n="${n}" aria-label="${n} ${cond[n]}">${n}</button>`).join('')}</div></div>
     </section>`;
   }
   // 오늘 일정: 시간순 목록 하나로. 지금 일정은 줄 안에서 펼쳐(남은 시간 · 진행 · 완료 · 집중 타이머), 다음 일정엔 표시.
@@ -1318,6 +1325,8 @@ window.A = (function () {
     'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
     mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
     cond: el => commit(() => { const d = D.getDay(homeDate()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
+    'mood-edit': () => { ui.moodEdit = homeDate(); render(); },
+    'mood-done': () => { ui.moodEdit = null; render(); },
     'ev-toggle': el => toggleEvent(el.dataset.date, el.dataset.id, el),
     'ev-edit': el => openEvent(el.dataset.date, el.dataset.id),
     'ev-uncx': el => setCancel(el.dataset.date, el.dataset.id, false),

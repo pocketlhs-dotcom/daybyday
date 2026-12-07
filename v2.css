@@ -1059,3 +1059,13 @@ button.ai-main:active{opacity:.72}
 .ev-swapt .inp{flex:1;min-width:0}
 .ev-swapt>span{color:var(--color-text-5);flex:none}
 .ev-swapt .btn{flex:none;height:48px;padding:0 var(--space-4)}
+
+/* v68: 마음과 컨디션 — 둘 다 고르면 한 줄 요약 (핵심 목표 줄과 같은 높이 · 바탕 · 모서리) */
+.mood-sum{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:52px;padding:0 var(--space-2) 0 var(--space-4);border:0;border-radius:var(--r-ctl);background:var(--color-surface);font:500 15px var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-3);text-align:left;cursor:pointer;transition:transform var(--dur-f) var(--ease)}
+.mood-sum:active{transform:scale(var(--press-scale))}
+.mood-sum b{font-weight:700;font-size:16px;color:var(--color-text-1)}
+.mood-sum i{width:1px;height:12px;background:var(--color-line-2);flex:none}
+.mood-sum span{display:inline-flex;align-items:baseline;gap:6px}
+.mood-sum em{font:700 16px var(--font-num);font-style:normal;color:var(--color-text-1)}
+.mood-sum small{font-size:13px;color:var(--color-text-5)}
+.mood-sum .mood-ed{margin-left:auto;padding:0 var(--space-2);min-height:36px;align-items:center;font:600 14px var(--font-kr);color:var(--color-link)}
