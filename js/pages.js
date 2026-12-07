@@ -352,6 +352,7 @@
     if (!ui.prayerOpen) ui.prayerOpen = {};
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
     const anyOpen = list.some(p => ui.prayerOpen[p.id]);
+    requestAnimationFrame(() => $$('.pr.open textarea.pr-in').forEach(prGrow));   // 다시 그린 뒤에도 펼친 칸이 글 길이만큼
     return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
       ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
       ${list.length ? `${list.length > 1 ? `<div class="pr-tools"><button type="button" class="link pr-all" data-act="prayer-all" data-on="${anyOpen ? '' : '1'}">${anyOpen ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}<div class="prs">${list.map(prCard).join('')}</div>`
