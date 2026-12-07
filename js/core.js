@@ -24,6 +24,7 @@ window.A = (function () {
     growth: '<svg viewBox="0 0 24 24"><path d="M12 20V10M12 10c0-3 2-5 6-5 0 3.5-2 5-6 5zM12 13c0-2.5-1.8-4.5-5.5-4.5 0 3 1.8 4.5 5.5 4.5zM8 20h8"/></svg>',
     life: '<svg viewBox="0 0 24 24"><path d="M12 19s-7-4.3-7-9.5A3.8 3.8 0 0 1 12 7.3a3.8 3.8 0 0 1 7 2.2C19 14.7 12 19 12 19z"/></svg>',
     journal: '<svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="M13 7l4 4"/></svg>',
+    reports: '<svg viewBox="0 0 24 24"><path d="M6.5 5.5A2.5 2.5 0 0 1 9 3h5l4 4v11.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M14 3v4h4M9.5 12h5.5M9.5 15.5h3.5"/></svg>',
     report: '<svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V5M15 20v-7M20 20v-4"/></svg>',
     prefs: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>',
@@ -48,7 +49,7 @@ window.A = (function () {
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
-    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정']
+    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음']
   ];
 
   /* ---------- 저장 · 다시 그리기 ---------- */
@@ -164,11 +165,11 @@ window.A = (function () {
       ${NAV.slice(0, 1).map(navLink).join('')}
       <div class="grp">계획 · 실행</div>${NAV.slice(1, 2).map(navLink).join('')}${NAV.slice(3, 4).map(navLink).join('')}
       <div class="grp">삶</div>${[NAV[2], NAV[4], NAV[5]].map(navLink).join('')}
-      <div class="grp">돌아보기</div>${[NAV[6], NAV[7]].map(navLink).join('')}
+      <div class="grp">돌아보기</div>${[NAV[6], NAV[9], NAV[7]].map(navLink).join('')}
       <div style="height:12px"></div>${navLink(NAV[8])}
       <p class="foot">${s.meta.sample ? '예시 데이터로 보고 있어요. 설정에서 비우고 시작할 수 있어요.' : '하루를 주도적으로 설계하고, 다시 시작할 수 있게.'}</p>`;
     const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '회고'], ['more', '더보기']];
-    const moreViews = ['projects', 'growth', 'life', 'report', 'prefs'];
+    const moreViews = ['reports', 'projects', 'growth', 'life', 'report', 'prefs'];
     $('#tabbar').innerHTML = tabs.map(([id, l]) => {
       const cur = id === 'more' ? moreViews.includes(ui.view) : ui.view === id;
       return id === 'more'
@@ -989,7 +990,7 @@ window.A = (function () {
     return `<section class="datebar" aria-label="날짜 고르기">
       <div class="db-top">
         <button class="db-month" data-act="cal-open" data-cal="${kind}" aria-label="달력 열기 · ${d.getFullYear()}년 ${d.getMonth() + 1}월"><span><b class="num">${d.getMonth() + 1}월</b><small class="num">${d.getFullYear()}</small></span></button>
-        <div class="db-tools">${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-7" aria-label="지난주">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="7" ${mx && D.addDays(ws, 7) > mx ? 'disabled' : ''} aria-label="다음 주">${ICON.right}</button></div>
+        <div class="db-tools">${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-7" aria-label="지난주">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="7" ${mx && D.addDays(ws, 7) > mx ? 'disabled' : ''} aria-label="다음 주">${ICON.right}</button></div>
       </div>
       <div class="week">${week.map(k => dayBtn(kind, k, 'wk-d')).join('')}</div>
     </section>`;
@@ -1348,7 +1349,7 @@ window.A = (function () {
     },
     more: (el, e) => {
       e.preventDefault();
-      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${NAV.filter(n => ['projects', 'growth', 'life', 'report', 'prefs'].includes(n[0])).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', report: '주간 · 월간 · 연간 리포트', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
+      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
     },
     'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
     mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
