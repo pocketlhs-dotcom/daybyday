@@ -320,7 +320,8 @@ window.A = (function () {
   // 오늘 일정: 시간순 목록 하나로. 지금 일정은 줄 안에서 펼쳐(남은 시간 · 진행 · 완료 · 집중 타이머), 다음 일정엔 표시.
   // 끝나고 체크까지 한 일정은 접어 두어 목록이 '지금' 근처에서 시작해요. 시간표를 끌어 옮기는 일은 플래너 탭에서.
   // (전에는 '지금 카드' · '오늘 일정 체크' · '하루 타임라인' 세 곳에 같은 일정이 나왔어요)
-  function todaySched(evs, T, nm, cur, next) {
+  function todaySched(evs0, T, nm, cur, next) {
+    const evs = shownEvents(evs0);
     const head = `<header><h2 id="h-sched">${T === D.today() ? '오늘 일정' : '일정'}</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>`;
     if (!evs.length) return `<section class="sec" aria-labelledby="h-sched">${head}${emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}</section>`;
     const past = T === D.today() ? evs.filter(e => (e.done || e.cx) && D.toMin(e.end) <= nm && e !== cur) : [];   // 다른 날은 접지 않고 다 보여요
@@ -345,12 +346,13 @@ window.A = (function () {
     return `<section class="sec" aria-labelledby="h-sched">${head}<div class="sched">${toggle}${rows}</div>${doneAll}</section>`;
   }
   function evRow(e, date, nm, extra = '', o = {}) {
+    if (o.was === undefined) o.was = swapOrig(D.getDay(date).events, e);
     const isNow = !e.cx && date === D.today() && D.toMin(e.start) <= nm && nm < D.toMin(e.end);
     return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''} data-now="${isNow}"${o.below ? ' data-open="true"' : ''}>
       <span class="tm">${e.start}<small>${e.end}</small></span>
-      ${e.cx ? `<button class="cx-undo" data-act="ev-uncx" data-id="${e.id}" data-date="${date}" aria-label="${esc(e.title)} 취소 되돌리기">${ICON.reset.replace('ico24', 'ico24 s16')}</button>` : `<button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>`}
-      <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}"><b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
-        <span>${catTag(e.cat)}${e.cx ? '<span class="cx-tag">취소됨</span>' : ''}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
+      ${e.cx ? `<button class="cx-undo" data-act="ev-uncx" data-id="${e.id}" data-date="${date}" aria-label="${esc(e.title)} ${cxWord(e)} 되돌리기">${ICON.reset.replace('ico24', 'ico24 s16')}</button>` : `<button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>`}
+      <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}">${o.was ? `<s class="was">${esc(o.was.title)}</s>` : ''}<b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
+        <span>${catTag(e.cat)}${e.cx ? `<span class="cx-tag">${cxWord(e)}됨</span>` : o.was ? `<span class="cx-tag" data-k="new">${cxWord(o.was)}</span>` : ''}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
     </div>`;
   }
   function habitCard(day, ofDay = '오늘의 ') {
@@ -409,14 +411,15 @@ window.A = (function () {
     }
     const nm = D.nowMin();
     const nowl = date === D.today() && nm >= a && nm <= b ? `<i class="nowl" style="top:${(nm - a) * PX}px"></i>` : '';
-    const blocks = lanes(day.events).map(x => {
+    const blocks = lanes(shownEvents(day.events)).map(x => {
+      const was = swapOrig(day.events, x.e);
       const e = x.e, top = (x.s - a) * PX, h = Math.max(22, (x.t - x.s) * PX - 2);
       const w = 100 / x.cols, short = h < 40;
       // 짧은 블록(30분 미만)은 제목과 시간을 한 줄에. 나란히 겹쳐 좁을 땐 시작 시각만
       const tm = short ? (x.cols > 1 ? e.start : `${e.start}–${e.end}`) : `${e.start} – ${e.end}`;
-      return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''} data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${e.cx ? ' · 취소됨' : ''}${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
+      return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''}${was && !short ? ' data-swap="true"' : ''} data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${e.cx ? ' · ' + cxWord(e) + '됨' : ''}${was ? ` · '${esc(was.title)}' ${cxWord(was)} 후 바뀐 일정` : ''}${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
         style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + ${x.col ? 2 : 4}px);width:calc(${w}% - ${x.cols > 1 ? 6 : 8}px)">
-        <b>${esc(e.title)}</b><small>${e.cx ? '<em class="cx-tag">취소</em>' : ''}${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
+        ${was && !short ? `<s class="was">${esc(was.title)}</s>` : ''}<b>${esc(e.title)}</b><small>${e.cx ? `<em class="cx-tag">${cxWord(e)}</em>` : was ? `<em class="cx-tag" data-k="new">${cxWord(was)}</em>` : ''}${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
     }).join('');
     return `<div class="tl" data-date="${date}" data-a="${a}" style="height:${H + 8}px"><div class="hours">${hours}</div><div class="lane" style="height:${H}px">${grid}${nowl}<i class="ghost"></i>${blocks}</div></div>`;
   }
@@ -575,6 +578,11 @@ window.A = (function () {
      '기존에 더하기'는 겹침을 따지지 않고 그대로 얹었고요. 이제는 적용 전에 무엇이 들어오고 빠지는지 먼저 보여 줘요. */
   const evKey = e => (e.title || '').trim() + '|' + e.start + '|' + e.end;
   const overlap = (x, y) => D.toMin(x.start) < D.toMin(y.end) && D.toMin(y.start) < D.toMin(x.end);
+  // 캔슬 · 조정하고 바꾼 일정: 바뀐 일정(swapOf)이 원래 시간과 겹치면 둘을 한 칸에 '원래 줄긋기 + 아래 바뀐 일정'으로 보여요.
+  // 바뀐 일정이 다른 시간이면 원래 칸(줄긋기)과 새 칸이 따로 보여요.
+  function swapOrig(evs, e) { return (e && e.swapOf && !e.cx) ? evs.find(o => o.id === e.swapOf && o.cx && overlap(o, e)) || null : null; }
+  function shownEvents(evs) { const hide = new Set(evs.map(e => swapOrig(evs, e)).filter(Boolean)); return evs.filter(e => !hide.has(e)); }
+  function cxWord(e) { return e.cxk === 'adj' ? '조정' : '캔슬'; }
   const sameThing = (x, y) => (x.title || '').trim() === (y.title || '').trim() && overlap(x, y);
   const KEEP_SRC = ['project', 'recurring', 'carry'];
   // 프리셋 블록끼리 겹치면 맞춰요: 앞 블록을 다음 블록 시작에서 끝내고(15분 이상 남을 때), 아니면 뒤 블록을 앞 블록 끝으로 밀어요.
@@ -660,7 +668,7 @@ window.A = (function () {
   }
   // 그날 일정에서 '똑같은 일정'(이름 · 시작 · 끝이 같음) 묶음과, 시간이 겹치는 서로 다른 일정 묶음을 찾아요
   function dayIssues(day) {
-    const evs = day.events || [], byKey = {};
+    const evs = (day.events || []).filter(e => !e.cx), byKey = {};   // 캔슬 · 조정된 일정은 빈 시간으로 봐요
     evs.forEach(e => (byKey[evKey(e)] = byKey[evKey(e)] || []).push(e));
     const dups = Object.values(byKey).filter(g => g.length > 1);
     const seen = new Set(), uniq = evs.filter(e => { const k = evKey(e); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -757,9 +765,7 @@ window.A = (function () {
     const wd = D.parseD(date).getDay();
     openSheet(`${sheetHead(ev ? '일정 수정' : '일정 추가', dateLabel(date))}
       <form class="form" id="evf" autocomplete="off">
-        ${ev && !ev.done ? (ev.cx
-          ? `<div class="ev-chg" data-cx="true"><p><b>취소된 일정</b><span>실행률 · 리포트에서 빠져 있어요</span></p><button type="button" class="btn btn--line btn--sm" id="ev-uncx">${ICON.reset.replace('ico24', 'ico24 s16')}되돌리기</button></div>`
-          : `<div class="ev-chg"><span class="lbl">일정이 바뀌었나요?</span><div class="row"><button type="button" class="btn btn--line btn--sm" id="ev-cx">${ICON.close.replace('ico24', 'ico24 s16')}취소됨</button><button type="button" class="btn btn--line btn--sm" id="ev-swap">${ICON.edit.replace('ico24', 'ico24 s16')}다른 일로 바꾸기</button></div></div>`) : ''}
+        ${ev ? chgBox(day, ev) : ''}
         <div class="fld"><label for="ev-t">제목</label><input class="inp" id="ev-t" name="title" value="${esc(e.title)}" required placeholder="예: 투자 검토 보고서 작성" data-af></div>
         <div class="two"><div class="fld"><label for="ev-s">시작</label><input class="inp num" type="time" id="ev-s" name="start" value="${e.start}" step="300" required></div>
           <div class="fld"><label for="ev-e">종료</label><input class="inp num" type="time" id="ev-e" name="end" value="${e.end === '24:00' ? '23:59' : e.end}" step="300" required></div></div>
@@ -815,11 +821,7 @@ window.A = (function () {
           toast('바로 뒤에 복제했어요');
         });
         $('#ev-tmr', el).addEventListener('click', () => { closeSheet(); carryOver(date, [ev.id]); });
-        const cx = $('#ev-cx', el), ucx = $('#ev-uncx', el), sw = $('#ev-swap', el);
-        if (cx) cx.addEventListener('click', () => { closeSheet(); setCancel(date, ev.id, true); });
-        if (ucx) ucx.addEventListener('click', () => { closeSheet(); setCancel(date, ev.id, false); });
-        // 같은 시간에 다른 일: 제목만 비우고 바로 적게 해요(시간 · 카테고리는 그대로, 저장하면 바뀜)
-        if (sw) sw.addEventListener('click', () => { f.title.value = ''; f.title.placeholder = `'${ev.title}' 대신 할 일`; f.title.focus(); sw.closest('.ev-chg').remove(); });
+        bindChg(el, date, ev);
         $('#ev-preset', el).addEventListener('click', () => { closeSheet(); startTimer(ev.id); });
       }
     });
@@ -845,13 +847,77 @@ window.A = (function () {
     toast(`${ids.length}개를 ${to === D.today() ? '오늘로' : '내일로'} 보냈어요`, () => restore(before));
   }
 
-  // 취소됨: 지우지 않고 자리에 남겨 '그날 이런 변동이 있었다'를 보이되, 실행률 · 리포트 · 빈 시간 찾기에선 빼요
-  function setCancel(date, id, on) {
+  /* ---------- 캔슬됨 · 일정 조정 ----------
+     원래 일정은 지우지 않고 줄긋기로 남겨 '그날 이런 변동이 있었다'를 보이되, 실행률 · 리포트 · 빈 시간 찾기에선 빼요.
+     두 버튼 모두 아래에 '바뀐 일정' 칸을 열어요. 적으면 새 일정을 만들고(swapOf = 원래 일정) 화면엔 원래 줄긋기 + 아래 바뀐 일정.
+     캔슬됨은 비워 두면 캔슬만, 일정 조정은 제목 · 시간을 고쳐서(기본값은 원래 그대로) 바꿔요. */
+  const ICO16 = k => ICON[k].replace('ico24', 'ico24 s16');
+  function chgBox(day, ev) {
+    const orig = day.events.find(o => o.id === ev.swapOf && o.cx);
+    if (orig) return `<div class="ev-chg"><div class="ev-chg-h"><p><b><s>${esc(orig.title)}</s></b><span>${cxWord(orig)}하고 바꾼 일정 · 원래 ${orig.start}–${orig.end}</span></p><button type="button" class="btn btn--line btn--sm" id="ev-unswap">${ICO16('reset')}원래대로</button></div></div>`;
+    if (ev.done) return '';
+    const swapped = day.events.some(x => x.swapOf === ev.id);
+    const form = `<div class="ev-swapf" hidden><label class="lbl" for="ev-new">바뀐 일정</label><input class="inp" id="ev-new" placeholder="대신 할 일 · 비워 두면 캔슬만" enterkeyhint="done" autocomplete="off">
+      <div class="ev-swapt"><input class="inp num" type="time" id="ev-ns" value="${ev.start}" step="300" aria-label="바뀐 일정 시작"><span aria-hidden="true">–</span><input class="inp num" type="time" id="ev-ne" value="${ev.end === '24:00' ? '23:59' : ev.end}" step="300" aria-label="바뀐 일정 종료"><button type="button" class="btn btn--primary btn--sm" id="ev-swapgo">적용</button></div></div>`;
+    if (ev.cx) return `<div class="ev-chg" data-st="cx"><div class="ev-chg-h"><p><b><s>${esc(ev.title)}</s></b><span>${cxWord(ev)}됨 · 실행률 · 리포트에서 빠져 있어요</span></p><div class="row">${swapped ? '' : `<button type="button" class="btn btn--line btn--sm" id="ev-addnew">${ICO16('plus')}바뀐 일정</button>`}<button type="button" class="btn btn--line btn--sm" id="ev-uncx">${ICO16('reset')}되돌리기</button></div></div>${swapped ? '' : form}</div>`;
+    return `<div class="ev-chg"><span class="lbl">일정이 바뀌었나요?</span><div class="row"><button type="button" class="btn btn--line btn--sm" id="ev-cx" aria-pressed="false">${ICO16('close')}캔슬됨</button><button type="button" class="btn btn--line btn--sm" id="ev-adj" aria-pressed="false">${ICO16('edit')}일정 조정</button></div>${form}</div>`;
+  }
+  function bindChg(el, date, ev) {
+    const box = $('.ev-chg', el); if (!box) return;
+    const on = (id, fn) => { const b = $('#' + id, el); if (b) b.addEventListener('click', fn); };
+    const sf = $('.ev-swapf', el), inp = $('#ev-new', el);
+    let kind = ev.cxk || 'cx';
+    const openForm = (k, btn) => {
+      kind = k; sf.hidden = false; box.dataset.open = 'true';
+      $$('#ev-cx, #ev-adj', el).forEach(b => b.setAttribute('aria-pressed', b === btn));
+      if (btn && btn.id === 'ev-addnew') btn.hidden = true;
+      inp.placeholder = k === 'adj' ? '바뀐 내용 · 비워 두면 제목 그대로' : '대신 할 일 · 비워 두면 캔슬만';
+      if (k === 'adj' && !inp.value) inp.value = ev.title;
+      if (k === 'cx' && inp.value === ev.title) inp.value = '';
+      inp.focus(); if (k === 'adj') inp.select();
+    };
+    const go = () => {
+      const t = inp.value.trim(), ns = $('#ev-ns', el).value, ne0 = $('#ev-ne', el).value;
+      const s0 = D.toMin(ns), e0 = ne0 === '23:59' ? 1440 : D.toMin(ne0);
+      if (e0 <= s0) { $('#ev-ne', el).classList.add('is-err'); toast('종료 시간이 시작보다 늦어야 해요'); return; }
+      const moved = ns !== ev.start || D.fromMin(e0) !== ev.end;
+      const title = t || (kind === 'adj' || moved ? ev.title : '');
+      if (kind === 'adj' && title === ev.title && !moved) { inp.focus(); toast('바뀐 내용이나 시간을 적어 주세요'); return; }
+      closeSheet(); cancelSwap(date, ev.id, kind, title, D.fromMin(s0), D.fromMin(e0));
+    };
+    on('ev-cx', e => openForm('cx', e.currentTarget));
+    on('ev-adj', e => openForm('adj', e.currentTarget));
+    on('ev-addnew', e => openForm(kind, e.currentTarget));
+    on('ev-swapgo', go);
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
+    on('ev-uncx', () => { closeSheet(); setCancel(date, ev.id, false); });
+    on('ev-unswap', () => { closeSheet(); unswap(date, ev.id); });
+  }
+  function cancelSwap(date, id, kind, title, start, end) {
     const d = D.getDay(date), e = d.events.find(x => x.id === id);
     if (!e) return;
     const before = snapshot();
-    commit(() => { if (on) { e.cx = true; e.cxAt = Date.now(); e.done = false; e.doneAt = null; e.act = null; } else { delete e.cx; delete e.cxAt; } });
-    toast(on ? `'${e.title}' 취소됨 · 그 시간은 비어 있어요` : '취소를 되돌렸어요', on ? () => restore(before) : null);
+    commit(() => {
+      if (!e.cx) { e.cx = true; e.cxk = kind; e.cxAt = Date.now(); e.done = false; e.doneAt = null; e.act = null; }
+      if (title) { const n = D.eventFrom({ title, start: start || e.start, end: end || e.end, cat: e.cat, pri: e.pri, fixed: e.fixed, memo: '' }, { t: 'manual' }); n.swapOf = e.id; d.events.push(n); }
+      D.sortEv(d.events);
+    });
+    const w = cxWord(e);
+    toast(title ? `${w} · '${title}'(으)로 바꿨어요` : `'${e.title}' ${w}됨`, () => restore(before));
+  }
+  function unswap(date, id) {
+    const d = D.getDay(date), n = d.events.find(x => x.id === id), o = n && d.events.find(x => x.id === n.swapOf);
+    if (!n) return;
+    const before = snapshot();
+    commit(() => { d.events = d.events.filter(x => x !== n); if (o) { delete o.cx; delete o.cxk; delete o.cxAt; } });
+    toast(o ? `'${o.title}'(으)로 되돌렸어요` : '바뀐 일정을 지웠어요', () => restore(before));
+  }
+  function setCancel(date, id) {
+    const d = D.getDay(date), e = d.events.find(x => x.id === id);
+    if (!e) return;
+    const before = snapshot(), w = cxWord(e);
+    commit(() => { delete e.cx; delete e.cxk; delete e.cxAt; });
+    toast(`${w}을 되돌렸어요`, () => restore(before));
   }
   function toggleEvent(date, id, btn) {
     const d = D.getDay(date), e = d.events.find(x => x.id === id);
@@ -977,7 +1043,7 @@ window.A = (function () {
           ${issueBanner(day, date)}
           ${day.events.length ? (ui.plannerMode === 'timeline'
             ? `<div class="kcard tight">${timelineHTML(day, date)}</div><p class="muted">빈 칸을 누르면 그 시간에 일정이 생기고, 블록을 길게 누르면 옮길 수 있어요(PC는 끌기). 아래 끝을 끌면 길이가 바뀌어요. 끌기 단위 ${s.settings.snap}분.</p>`
-            : `<div class="sched">${day.events.map((e, i) => listRow(e, date, i, day.events.length)).join('')}</div>`)
+            : `<div class="sched">${shownEvents(day.events).map((e, i, a) => listRow(e, date, i, a.length)).join('')}</div>`)
             : emptyBox('이날은 아직 비어 있어요', '프리셋을 적용하면 30분 단위 시간표가 바로 채워져요.', 'ev-new', '일정 추가', `data-date="${date}"`)}
         </section>
         <aside class="aside stack">

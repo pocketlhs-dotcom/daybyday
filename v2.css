@@ -1019,25 +1019,42 @@ button.ai-main:active{opacity:.72}
 .fl-n{font:500 11px/1 var(--font-num);color:var(--dd-fl-dim)}
 .fl-n em{font-style:normal;font-weight:700;color:#fff}
 
-/* ---------- 취소된 일정 (v63) ----------
-   완료(채움 + 줄긋기)와 구분: 바탕을 비우고 점선 테두리 + 옅은 빗금, 제목은 흐리게(줄긋기 없음), 시간 앞에 '취소' 꼬리표 */
+/* ---------- 캔슬됨 · 일정 조정 (v63 → v65) ----------
+   원래 일정: 바탕을 비우고 옅은 빗금 + 테두리, 제목 줄긋기, 시간 앞에 '캔슬' · '조정' 꼬리표(완료의 채움 + 줄긋기와 구분).
+   바뀐 일정이 같은 시간이면 한 칸에: 위에 원래 제목(작게 · 줄긋기), 아래 바뀐 일정. */
 .blk[data-cx=true]{background:repeating-linear-gradient(135deg,transparent 0 7px,var(--color-line-3) 7px 8px),var(--color-bg);box-shadow:inset 0 0 0 1px var(--color-line-1);border:0}
-.blk[data-cx=true] b{color:var(--color-text-5);font-weight:500}
-.blk[data-cx=true] small{color:var(--color-text-5);display:flex;align-items:center;gap:var(--space-1)}
+.blk[data-cx=true] b{color:var(--color-text-5);font-weight:500;text-decoration:line-through;text-decoration-color:var(--color-text-off)}
+.blk[data-cx=true] small,.blk[data-swap=true] small{display:flex;align-items:center;gap:var(--space-1)}
+.blk[data-cx=true] small{color:var(--color-text-5)}
 .blk[data-cx=true] .rz::after{background:var(--color-text-off)}
+.blk .was{display:block;font-size:var(--fs-micro);font-weight:500;line-height:1.3;color:var(--color-text-5);text-decoration-color:var(--color-text-off);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cx-tag{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:var(--dd-r-s);background:var(--color-surface-strong);color:var(--color-text-3);font:600 10px/1 var(--font-kr);font-style:normal;letter-spacing:0;flex:none}
+.cx-tag[data-k=new]{background:var(--color-accent-soft);color:var(--color-accent-text)}
 .ev .bd .cx-tag{height:18px;font-size:var(--fs-micro)}
-.ev[data-cx=true] .bd b{color:var(--color-text-5);font-weight:500}
+.ev .bd .was{font-size:var(--fs-caption);color:var(--color-text-5);text-decoration-color:var(--color-text-off);line-height:1.3}
+.ev[data-cx=true] .bd b{color:var(--color-text-5);font-weight:500;text-decoration:line-through;text-decoration-color:var(--color-text-off)}
 .ev[data-cx=true] .tm{color:var(--color-text-5)}
 .cx-undo{display:inline-grid;place-items:center;width:var(--tap-min);height:var(--tap-min);border:0;background:none;color:var(--color-text-4);cursor:pointer;padding:0;margin-top:calc(var(--space-1) + (var(--dd-ev-l1) - var(--tap-min)) / 2)}
 .cx-undo:hover{color:var(--color-text-2)}
 /* 일정 시트 맨 위: 변동 빠른 처리 */
-.ev-chg{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface)}
-.ev-chg:not([data-cx]){flex-direction:column;align-items:stretch;gap:var(--space-2)}
+.ev-chg{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface)}
+.ev-chg-h{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .ev-chg .lbl{margin:0;color:var(--color-text-3)}
 .ev-chg .row{gap:var(--space-2);flex-wrap:nowrap}
-.ev-chg .row .btn{flex:1;justify-content:center}
-.ev-chg .btn{gap:var(--space-1);background:var(--color-bg)}
-.ev-chg p{margin:0;display:grid;gap:2px}
-.ev-chg p b{font-size:14px;font-weight:600;color:var(--color-text-1)}
+.ev-chg>.row .btn{flex:1;justify-content:center}
+.ev-chg-h .row{flex:none}
+.ev-chg .btn{gap:var(--space-1)}
+.ev-chg .btn--line{background:var(--color-bg)}
+.ev-chg .btn--line[aria-pressed=true]{background:var(--color-sel);color:var(--color-on-sel);border-color:var(--color-sel)}
+.ev-chg p{margin:0;display:grid;gap:2px;min-width:0}
+.ev-chg p b{font-size:14px;font-weight:600;color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-chg p b s{color:var(--color-text-4);text-decoration-color:var(--color-text-off)}
 .ev-chg p span{font-size:var(--fs-micro);color:var(--color-text-4)}
+.ev-swapf{display:grid;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--color-line-2);margin-top:var(--space-1)}
+.ev-swapf[hidden]{display:none}
+.ev-swapf .lbl{color:var(--color-text-2)}
+.ev-swapf .inp{background:var(--color-bg)}
+.ev-swapt{display:flex;align-items:center;gap:var(--space-2)}
+.ev-swapt .inp{flex:1;min-width:0}
+.ev-swapt>span{color:var(--color-text-5);flex:none}
+.ev-swapt .btn{flex:none;height:48px;padding:0 var(--space-4)}
