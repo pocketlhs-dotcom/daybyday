@@ -745,12 +745,24 @@
   // v72 시안: 카드 없이 글처럼 · 큰 제목 → '탭 · 12월7일 오후 8:01' → 내용 전부. 기록을 누르면 수정 시트(지우기도 거기서)
   const jlDay = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월${d.getDate()}일`; };
   const jlMeta = (x, tab, date) => `${JTABS.find(y => y.id === tab).label} · ${jlDay(date)}${x.at ? ' ' + jlAt(x.at) : ''}`;
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? (r => r ? `<span class="jl-b rt-v">${r}</span>` : `<span class="jl-b">${esc(b)}</span>`)(jlRich(x, b)) : ''}</button></li>`; };
+  // 별 (v81): 제목 오른쪽 작은 별. 누르면 그 기록을 맨 위에 고정(x.pin = 누른 때 · 나중에 누른 것이 위), 다시 누르면 풀려서 원래 시간순 자리로
+  const JL_STAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4.1 4.5.5-3.4 3 1 4.4L8 11.4l-4 2.2 1-4.4-3.4-3 4.5-.5z"/></svg>';
+  const jlSorted = list => list.filter(x => x.pin).sort((a, b) => b.pin - a.pin).concat(list.filter(x => !x.pin));
+  function jlPin(el) {
+    jRecStop(); jFlush();
+    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
+    const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
+    const on = !x.pin;
+    commit(() => { if (on) x.pin = Date.now(); else delete x.pin; j.savedAt = Date.now(); });
+    // 위로 올라간 기록이 화면 위로 가려지면 보이게
+    const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
+  }
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? (r => r ? `<span class="jl-b rt-v">${r}</span>` : `<span class="jl-b">${esc(b)}</span>`)(jlRich(x, b)) : ''}</button></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
       <section class="jl${list.length ? ' has-list' : ''}" data-tab="${t.id}" aria-label="오늘의 기록 · ${t.label}">
-        <ol class="jl-list">${list.map(x => jlItem(x, t.id, date)).join('')}</ol>
+        <ol class="jl-list">${jlSorted(list).map(x => jlItem(x, t.id, date)).join('')}</ol>
         <div class="jq jl-new${jHas(v) ? ' has' : ''}${rec ? ' open rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}">
           <button type="button" class="jq-q" hidden aria-expanded="${rec}"><span>오늘의 기록</span></button>
           <p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
@@ -1055,6 +1067,7 @@
     'j-tab': el => jTabGo(el.dataset.v),
     'jl-add': el => jlAdd(el),
     'jl-item': el => jlSheet(el),
+    'jl-pin': el => jlPin(el),
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
