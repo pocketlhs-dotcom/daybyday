@@ -1070,7 +1070,7 @@
   const proj = el => st().projects.find(p => p.id === el.dataset.p);
   function freeSlot(day, len) {
     const s = st().settings; let m = Math.max(D.toMin(s.dayStart), Math.ceil(D.nowMin() / 15) * 15);
-    const evs = day.events.slice().sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
+    const evs = day.events.filter(e => !e.cx).sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
     for (const e of evs) { if (D.toMin(e.start) - m >= len) break; m = Math.max(m, D.toMin(e.end)); }
     return Math.min(m, 1440 - len);
   }

@@ -222,8 +222,8 @@ window.A = (function () {
     const stt = D.dayStats(day);
     const evs = day.events;
     // '지금 · 다음' 과 집중 타이머처럼 지금 시각에 묶인 것은 오늘에서만
-    const cur = isT ? evs.find(e => D.toMin(e.start) <= nm && nm < D.toMin(e.end)) : null;
-    const next = isT ? evs.find(e => D.toMin(e.start) > nm && !e.done) : null;
+    const cur = isT ? evs.find(e => !e.cx && D.toMin(e.start) <= nm && nm < D.toMin(e.end)) : null;
+    const next = isT ? evs.find(e => !e.cx && D.toMin(e.start) > nm && !e.done) : null;
     const away = isT ? '' : T < D.today() ? `지난 날 · ${awayLabel(T)}` : `앞날 · ${awayLabel(T)}`;
     const ofDay = isT ? '오늘의 ' : '';
     const goalsDone = day.goals.filter(g => g.text && g.done).length;
@@ -323,7 +323,7 @@ window.A = (function () {
   function todaySched(evs, T, nm, cur, next) {
     const head = `<header><h2 id="h-sched">${T === D.today() ? '오늘 일정' : '일정'}</h2><div class="row"><button class="btn btn--ghost btn--sm" data-act="go" data-v="planner">시간표 편집</button><button class="btn btn--tint btn--sm" data-act="ev-new" data-date="${T}">${ICON.plus.replace('ico24', 'ico24 s20')}추가</button></div></header>`;
     if (!evs.length) return `<section class="sec" aria-labelledby="h-sched">${head}${emptyBox('아직 일정이 없어요', '프리셋을 적용하거나 일정을 추가해 하루를 설계해 보세요.', 'go', '플래너 열기', 'data-v="planner"')}</section>`;
-    const past = T === D.today() ? evs.filter(e => e.done && D.toMin(e.end) <= nm && e !== cur) : [];   // 다른 날은 접지 않고 다 보여요
+    const past = T === D.today() ? evs.filter(e => (e.done || e.cx) && D.toMin(e.end) <= nm && e !== cur) : [];   // 다른 날은 접지 않고 다 보여요
     const fold = past.length && !ui.showPast;
     const rows = evs.filter(e => !(fold && past.includes(e))).map(e => {
       if (e === cur) {
@@ -345,12 +345,12 @@ window.A = (function () {
     return `<section class="sec" aria-labelledby="h-sched">${head}<div class="sched">${toggle}${rows}</div>${doneAll}</section>`;
   }
   function evRow(e, date, nm, extra = '', o = {}) {
-    const isNow = date === D.today() && D.toMin(e.start) <= nm && nm < D.toMin(e.end);
-    return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}" data-now="${isNow}"${o.below ? ' data-open="true"' : ''}>
+    const isNow = !e.cx && date === D.today() && D.toMin(e.start) <= nm && nm < D.toMin(e.end);
+    return `<div class="ev cat" data-cat="${e.cat}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''} data-now="${isNow}"${o.below ? ' data-open="true"' : ''}>
       <span class="tm">${e.start}<small>${e.end}</small></span>
-      <button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>
+      ${e.cx ? `<button class="cx-undo" data-act="ev-uncx" data-id="${e.id}" data-date="${date}" aria-label="${esc(e.title)} 취소 되돌리기">${ICON.reset.replace('ico24', 'ico24 s16')}</button>` : `<button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>`}
       <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}"><b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
-        <span>${catTag(e.cat)}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
+        <span>${catTag(e.cat)}${e.cx ? '<span class="cx-tag">취소됨</span>' : ''}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
     </div>`;
   }
   function habitCard(day, ofDay = '오늘의 ') {
@@ -414,9 +414,9 @@ window.A = (function () {
       const w = 100 / x.cols, short = h < 40;
       // 짧은 블록(30분 미만)은 제목과 시간을 한 줄에. 나란히 겹쳐 좁을 땐 시작 시각만
       const tm = short ? (x.cols > 1 ? e.start : `${e.start}–${e.end}`) : `${e.start} – ${e.end}`;
-      return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}" data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
+      return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''} data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${e.cx ? ' · 취소됨' : ''}${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
         style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + ${x.col ? 2 : 4}px);width:calc(${w}% - ${x.cols > 1 ? 6 : 8}px)">
-        <b>${esc(e.title)}</b><small>${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
+        <b>${esc(e.title)}</b><small>${e.cx ? '<em class="cx-tag">취소</em>' : ''}${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
     }).join('');
     return `<div class="tl" data-date="${date}" data-a="${a}" style="height:${H + 8}px"><div class="hours">${hours}</div><div class="lane" style="height:${H}px">${grid}${nowl}<i class="ghost"></i>${blocks}</div></div>`;
   }
@@ -608,7 +608,7 @@ window.A = (function () {
   // 완료 · 반복 · 프로젝트 · 내일로 보낸 일정도 남겨요. 남는 일정과 겹치는 프리셋 블록은 빈 시간에 맞추거나 건너뛰어서, 결과에는 겹침이 없어요.
   function planApply(p, day) {
     const tb = tidyBlocks(p.blocks);
-    const fixed = day.events.filter(e => e.done || (e.src && KEEP_SRC.includes(e.src.t)));   // 기록 · 따로 잡은 일정은 그대로
+    const fixed = day.events.filter(e => e.done || e.cx || (e.src && KEEP_SRC.includes(e.src.t)));   // 기록 · 따로 잡은 일정은 그대로
     const pool = day.events.filter(e => !fixed.includes(e));
     const reuse = [], add = [], rows = [];
     tb.blocks.forEach(b => {
@@ -757,6 +757,9 @@ window.A = (function () {
     const wd = D.parseD(date).getDay();
     openSheet(`${sheetHead(ev ? '일정 수정' : '일정 추가', dateLabel(date))}
       <form class="form" id="evf" autocomplete="off">
+        ${ev && !ev.done ? (ev.cx
+          ? `<div class="ev-chg" data-cx="true"><p><b>취소된 일정</b><span>실행률 · 리포트에서 빠져 있어요</span></p><button type="button" class="btn btn--line btn--sm" id="ev-uncx">${ICON.reset.replace('ico24', 'ico24 s16')}되돌리기</button></div>`
+          : `<div class="ev-chg"><span class="lbl">일정이 바뀌었나요?</span><div class="row"><button type="button" class="btn btn--line btn--sm" id="ev-cx">${ICON.close.replace('ico24', 'ico24 s16')}취소됨</button><button type="button" class="btn btn--line btn--sm" id="ev-swap">${ICON.edit.replace('ico24', 'ico24 s16')}다른 일로 바꾸기</button></div></div>`) : ''}
         <div class="fld"><label for="ev-t">제목</label><input class="inp" id="ev-t" name="title" value="${esc(e.title)}" required placeholder="예: 투자 검토 보고서 작성" data-af></div>
         <div class="two"><div class="fld"><label for="ev-s">시작</label><input class="inp num" type="time" id="ev-s" name="start" value="${e.start}" step="300" required></div>
           <div class="fld"><label for="ev-e">종료</label><input class="inp num" type="time" id="ev-e" name="end" value="${e.end === '24:00' ? '23:59' : e.end}" step="300" required></div></div>
@@ -812,6 +815,11 @@ window.A = (function () {
           toast('바로 뒤에 복제했어요');
         });
         $('#ev-tmr', el).addEventListener('click', () => { closeSheet(); carryOver(date, [ev.id]); });
+        const cx = $('#ev-cx', el), ucx = $('#ev-uncx', el), sw = $('#ev-swap', el);
+        if (cx) cx.addEventListener('click', () => { closeSheet(); setCancel(date, ev.id, true); });
+        if (ucx) ucx.addEventListener('click', () => { closeSheet(); setCancel(date, ev.id, false); });
+        // 같은 시간에 다른 일: 제목만 비우고 바로 적게 해요(시간 · 카테고리는 그대로, 저장하면 바뀜)
+        if (sw) sw.addEventListener('click', () => { f.title.value = ''; f.title.placeholder = `'${ev.title}' 대신 할 일`; f.title.focus(); sw.closest('.ev-chg').remove(); });
         $('#ev-preset', el).addEventListener('click', () => { closeSheet(); startTimer(ev.id); });
       }
     });
@@ -837,6 +845,14 @@ window.A = (function () {
     toast(`${ids.length}개를 ${to === D.today() ? '오늘로' : '내일로'} 보냈어요`, () => restore(before));
   }
 
+  // 취소됨: 지우지 않고 자리에 남겨 '그날 이런 변동이 있었다'를 보이되, 실행률 · 리포트 · 빈 시간 찾기에선 빼요
+  function setCancel(date, id, on) {
+    const d = D.getDay(date), e = d.events.find(x => x.id === id);
+    if (!e) return;
+    const before = snapshot();
+    commit(() => { if (on) { e.cx = true; e.cxAt = Date.now(); e.done = false; e.doneAt = null; e.act = null; } else { delete e.cx; delete e.cxAt; } });
+    toast(on ? `'${e.title}' 취소됨 · 그 시간은 비어 있어요` : '취소를 되돌렸어요', on ? () => restore(before) : null);
+  }
   function toggleEvent(date, id, btn) {
     const d = D.getDay(date), e = d.events.find(x => x.id === id);
     if (!e) return;
@@ -846,7 +862,7 @@ window.A = (function () {
     if (!e.done) e.act = null;
     if (e.src && e.src.t === 'project') { const p = st().projects.find(p => p.id === e.src.ref); const t = p && p.tasks.find(t => t.id === e.src.task); if (t) { t.done = e.done; t.doneAt = e.done ? date : null; } }
     S.save();
-    if (e.done) { pop(btn); setTimeout(render, 380); const all = d.events.every(x => x.done); toast(all ? '오늘 계획한 일을 모두 마쳤어요' : cheer()); }
+    if (e.done) { pop(btn); setTimeout(render, 380); const all = d.events.every(x => x.done || x.cx); toast(all ? '오늘 계획한 일을 모두 마쳤어요' : cheer()); }
     else render();
   }
 
@@ -1000,7 +1016,7 @@ window.A = (function () {
     const nm = date === D.today() ? D.nowMin() : D.toMin(s.settings.dayStart);
     const t0 = Math.max(D.toMin(s.settings.dayStart), Math.ceil(nm / 5) * 5), dayEnd = D.toMin(s.settings.dayEnd);
     const cond = d.condition || 3;
-    const todo = d.events.filter(e => !e.done);
+    const todo = d.events.filter(e => !e.done && !e.cx);
     const fixed = todo.filter(e => e.fixed && D.toMin(e.end) > t0).map(e => ({ e, s: Math.max(t0, D.toMin(e.start)), t: D.toMin(e.end) }));
     const flex = todo.filter(e => !(e.fixed && D.toMin(e.end) > t0)).filter(e => !(e.fixed && D.toMin(e.end) <= t0));
     const missedFixed = todo.filter(e => e.fixed && D.toMin(e.end) <= t0);
@@ -1079,7 +1095,7 @@ window.A = (function () {
   /* ---------- 하루 마무리 ---------- */
   function openClose() {
     const T = homeDate(), d = D.getDay(T), stt = D.dayStats(d);
-    const left = d.events.filter(e => !e.done);
+    const left = d.events.filter(e => !e.done && !e.cx);
     const choice = {}; left.forEach(e => choice[e.id] = 'carry');
     openSheet(`${sheetHead('하루 마무리', dateLabel(T))}
       <div class="stack">
@@ -1105,7 +1121,7 @@ window.A = (function () {
     const t = st().timer;
     const ev = t && t.eventId ? D.getDay(t.date || D.today()).events.find(e => e.id === t.eventId) : null;
     const running = t && !t.pausedAt;
-    const opts = day.events.filter(e => !e.done);
+    const opts = day.events.filter(e => !e.done && !e.cx);
     const name = ev ? ev.title : t && t.label;
     const head = `<header><h2 id="h-timer">집중 타이머</h2><span class="meta num">오늘 ${D.dayStats(day).focus}분</span></header>`;
     if (t) return `<section class="sec" id="focus-live" aria-labelledby="h-timer">${head}
@@ -1238,6 +1254,7 @@ window.A = (function () {
     cond: el => commit(() => { const d = D.getDay(homeDate()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
     'ev-toggle': el => toggleEvent(el.dataset.date, el.dataset.id, el),
     'ev-edit': el => openEvent(el.dataset.date, el.dataset.id),
+    'ev-uncx': el => setCancel(el.dataset.date, el.dataset.id, false),
     'ev-new': el => {
       const date = el.dataset.date || ui.date, d = D.getDay(date);
       let m = date === D.today() ? Math.ceil(D.nowMin() / 30) * 30 : 9 * 60;

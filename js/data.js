@@ -468,9 +468,10 @@ window.DBD = (function () {
   /* ---------- 집계 (리포트 · 오늘 실행률이 같이 씀) ---------- */
   function dur(e) { return Math.max(0, toMin(e.end) - toMin(e.start)); }
   function dayStats(day) {
-    const o = { planned: 0, done: 0, count: 0, doneCount: 0, focus: 0, cat: {}, rate: null };
+    const o = { planned: 0, done: 0, count: 0, doneCount: 0, cx: 0, focus: 0, cat: {}, rate: null };
     if (!day) return o;
     day.events.forEach(e => {
+      if (e.cx) { o.cx++; return; }   // 취소된 일정은 계획 · 실행 어느 쪽에도 넣지 않아요
       const d = dur(e);
       o.planned += d; o.count++;
       const c = o.cat[e.cat] = o.cat[e.cat] || { planned: 0, actual: 0 };
@@ -521,7 +522,7 @@ window.DBD = (function () {
      더미 2종: ① 처음 열 때 넣는 예시 데이터(sampleState) ② 날짜를 열기만 해도 프리셋으로 채워진 날(손댄 것 없음)
      직접 쓴 기록(회고 · 묵상 · 메모 · 완료 표시 · 직접 고친 일정)은 남깁니다. 오늘은 건드리지 않습니다. */
   const sig = e => [e.start, e.end, e.title, e.cat, e.pri, !!e.fixed].join('|');
-  const userEvent = e => !(e.src && (e.src.t === 'preset' || e.src.t === 'recurring')) || e.done || e.act != null || e.memo || e.ext;
+  const userEvent = e => !(e.src && (e.src.t === 'preset' || e.src.t === 'recurring')) || e.done || e.cx || e.act != null || e.memo || e.ext;
   const DAY_KEYS = new Set(['date', 'presetId', 'verse', 'mood', 'condition', 'goals', 'events', 'habits', 'notes', 'focus', 'journal', 'closedAt', 'resets']);
   // 일정 말고는 아무것도 적거나 표시하지 않은 날
   function blankDay(d) {
