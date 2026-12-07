@@ -349,16 +349,36 @@ ${KO_STYLE}`;
     });
   });
   setInterval(() => { if (document.hidden) return; const now = Date.now(); LIVE.forEach(job => { if (now - job.at > job.ms + 5000) stopJob(job, 'time'); }); }, 5000);
+  /* 화면 꺼짐 막기 (v80): AI가 오래 일하는 동안(분석 · 질문 만들기 · 브리핑 · 일정 읽기)만 화면이 저절로 꺼지지 않게 해요.
+     · 아이폰 홈 화면 앱은 iOS 18.4부터 됩니다. 안 되는 기기는 조용히 넘어가요
+     · 끝나거나 실패 · 취소되면 바로 풀고, 앱을 나갔다 돌아왔을 때 아직 돌고 있으면 다시 걸어요 (나가면 기기가 저절로 풀어요) */
+  const WK = { lock: null, ask: null };
+  const wkNeed = () => [...LIVE].some(job => job.ms >= 60000);
+  async function wkSync() {
+    try {
+      if (wkNeed()) {
+        if (WK.lock || WK.ask || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+        WK.ask = navigator.wakeLock.request('screen');
+        const l = await WK.ask; WK.ask = null;
+        l.addEventListener('release', () => { if (WK.lock === l) WK.lock = null; });
+        WK.lock = l;
+        if (!wkNeed()) wkSync();   // 받는 사이에 끝났으면 바로 풀기
+      } else if (WK.lock) { const l = WK.lock; WK.lock = null; await l.release(); }
+    } catch (e) { WK.ask = null; }
+  }
+  // 안내 문구: 화면을 켜 둘 수 있는 기기면 그렇게 말하고, 아니면 화면도 켜 두라고 부탁해요
+  const keepTxt = () => navigator.wakeLock ? '화면은 켜 둘게요 · 앱을 나가면 끊겨요' : '앱을 나가거나 화면이 꺼지면 끊겨요';
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wkSync(); });
   async function req(method, url, headers, body, ms = 150000) {
     const ctl = new AbortController(), job = { ctl, at: Date.now(), ms, why: '', hidAt: document.hidden ? Date.now() : 0, hid: false };
     const t = setTimeout(() => stopJob(job, 'time'), ms);
-    LIVE.add(job);
+    LIVE.add(job); wkSync();
     let r, j = null;
     try {
       try { r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' }); }
       catch (e) { throw new AiErr(job.why === 'bg' || (job.hid && !(e && e.name === 'AbortError')) ? BG_MSG : e && e.name === 'AbortError' ? TIME_MSG : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '연결하지 못했어요. 인터넷 연결을 확인하고, 계속되면 키를 지우고 다시 넣어 주세요.'); }
       try { j = await r.json(); } catch (e) { if (job.why) throw new AiErr(job.why === 'bg' ? BG_MSG : TIME_MSG); }
-    } finally { clearTimeout(t); LIVE.delete(job); }
+    } finally { clearTimeout(t); LIVE.delete(job); wkSync(); }
     if (!r.ok) {
       const msg = (j && j.error && (j.error.message || j.error.type)) || '';
       const e = new AiErr(`${explain(r.status, msg)} (${r.status}${msg ? ' · ' + String(msg).slice(0, 120) : ''})`);
@@ -911,7 +931,7 @@ ${KO_STYLE}`;
     if (!cfg().on || !TABN[tab]) return '';
     const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab], on = tabBusy[date + tab];
     return `<div class="jq-tabai">${x ? `<button type="button" class="jq-tabai-card" data-act="ai-tab-open" data-date="${date}" data-tab="${tab}"><span class="ai-top">${SPARK}<span class="ai-lbl">${TABN[tab].ko} AI 인사이트</span><span class="ai-meta num">${hm(x.at)}</span></span><span class="ai-head">${esc(x.core)}</span></button>` : ''}
-      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '다시 분석' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
+      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '다시 분석' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · ${keepTxt()}</span>' : ''}</button></div>`;
   };
   const paintTabBtn = (date, tab) => { const w = document.querySelector(`.jpane[data-pane="${tab}"] .jq-tabai`); if (w) w.outerHTML = A.aiTabBtn(date, tab); };
   async function runTab(date, tab, force) {
@@ -988,7 +1008,7 @@ ${KO_STYLE}`;
     else if (AI.err) { meta = '만들지 못했어요 · 눌러서 설정 보기'; head = esc(AI.err); side = go('다시', 'ai-run'); main = 'ai-prefs'; cls = ' is-err'; }
     else { head = c.auto && D.nowMin() < 240 ? '새벽 4시가 지나면 앱을 열 때 만들어 드려요.' : '아직 오늘의 인사이트가 없어요. 지금 바로 받을 수 있어요.'; side = go('지금 분석', 'ai-run'); main = ''; }
     const top = `<span class="ai-top">${SPARK}<span class="ai-lbl">AI 인사이트</span>${meta ? `<span class="ai-meta num"${cls === ' is-busy' ? ` data-ai-since="${AI.at || Date.now()}"` : ''}>${meta}</span>` : ''}</span>`;
-    const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i><span class="ai-note">다른 탭은 봐도 돼요 · 앱을 나가거나 화면을 끄면 끊겨요</span>' : ''}`;
+    const inner = `${top}<span class="ai-head">${head}</span>${cls === ' is-busy' ? '<i class="ai-bar" aria-hidden="true"></i><span class="ai-note">다른 탭은 봐도 돼요 · ' + keepTxt() + '</span>' : ''}`;
     return `<section class="ai-card${cls}" aria-label="AI 인사이트" aria-busy="${isT && AI.busy}">${main ? `<button type="button" class="ai-main" data-act="${main}" data-date="${T}">${inner}</button>` : `<div class="ai-main">${inner}</div>`}${side}</section>`;
   };
 
