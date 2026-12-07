@@ -305,8 +305,8 @@ ${KO_STYLE}`;
     properties: {
       enough: { type: 'boolean', description: '새 인사이트를 낼 만큼 기록이 있는가' },
       insight: STR('오늘의 핵심 통찰 한 문장 (평서문, 쉬운 말, 45자 안팎)'),
-      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('이 분석의 요지를 쉬운 말로 한 문장 (평서문, 40자 안팎, 가설이면 \'~일 수 있습니다\')'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈)'), other: STR('해석의 한계 또는 다른 가능성') } } },
-      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('이 성찰의 요지를 쉬운 말로 한 문장 (질문형 금지, 40자 안팎)'), body: STR('본문의 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 관점 (문단은 줄바꿈, 문단 사이 연결을 드러내기)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
+      deep: { type: 'array', description: '깊은 분석 0–3개', items: { type: 'object', additionalProperties: false, required: ['title', 'body', 'other'], properties: { title: STR('이 분석의 요지를 쉬운 말로 한 문장 (평서문, 40자 안팎, 가설이면 \'~일 수 있습니다\')'), body: STR('근거 · 연결 · 새 관점 (문단은 줄바꿈 · 문단마다 가장 중요한 구절 하나만 **굵게**(섹션 전체에서 1–3번), 다른 기호는 쓰지 않음)'), other: STR('해석의 한계 또는 다른 가능성') } } },
+      bible: { type: 'object', additionalProperties: false, required: ['show', 'title', 'body', 'ref', 'refNote'], properties: { show: { type: 'boolean' }, title: STR('이 성찰의 요지를 쉬운 말로 한 문장 (질문형 금지, 40자 안팎)'), body: STR('본문의 문맥을 쉬운 말로 → 이 사람의 어떤 기록과 닿는지 → 복음에 비춘 관점 (문단은 줄바꿈, 문단 사이 연결을 드러내기 · 문단마다 가장 중요한 구절 하나만 **굵게**(섹션 전체에서 1–3번), 다른 기호는 쓰지 않음)'), ref: STR('함께 묵상할 말씀 장절 (예: 갈라디아서 6:9–10)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)') } },
       ask: { type: 'array', items: { type: 'string' }, description: '생각해 볼 질문 1–2개' },
       practical: { type: 'array', items: { type: 'string' }, description: '실제적인 적용 0–2개' },
       schedule: { type: 'array', items: { type: 'string' }, description: '일정 메모 0–3개' },
@@ -917,7 +917,7 @@ ${KO_STYLE}`;
     properties: {
       enough: { type: 'boolean' },
       core: STR('핵심 통찰 한 문장 (평서문, 쉬운 말, 50자 안팎)'),
-      sections: { type: 'array', description: '필요한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: TAB_SEC[tab] }, body: STR('충분히 깊게, 문단은 줄바꿈') } } },
+      sections: { type: 'array', description: '필요한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: TAB_SEC[tab] }, body: STR('충분히 깊게, 문단은 줄바꿈 · 문단마다 가장 중요한 구절 하나만 **굵게**(섹션 전체에서 1–3번), 다른 기호는 쓰지 않음') } } },
       ref: STR('함께 묵상할 말씀 장절 (신앙 · 관련 있을 때만, 없으면 빈 글)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)'),
       ask: { type: 'array', items: { type: 'string' }, description: '더 깊이 생각해 볼 질문 1–2개' },
       basis: STR('분석 근거: 어떤 날짜의 어떤 기록 · 컨텍스트를 썼는지, 장기 패턴인지 현재 가설인지 한 문장')
@@ -1034,12 +1034,30 @@ ${KO_STYLE}`;
 
   /* ---------- 자세히 보기 (시트) ---------- */
   const LBL = { morning: ['어제 돌아보기', '오늘 제안'], day: ['돌아보기', '남은 오늘 제안'], evening: ['오늘 돌아보기', '내일 제안'] };
-  const paras = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
+  // AI 본문 (v87): 줄마다 문단 + 가벼운 마크다운. '**굵게**' → 핵심 구절 강조 · '### 소제목' · '- 목록' · '1. 목록' · '> 인용' · '---' 가는 선
+  //   줄 전체가 **…** 이면 핵심 한 줄(ai-key)로 크게. 짝이 안 맞는 ** 는 지워요
+  const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*\*/g, '');
+  const paras = t => {
+    const out = []; let list = null;
+    const flush = () => { if (list) { out.push(`<${list.t} class="ai-ul${list.t === 'ol' ? ' ai-ol' : ''}">${list.a.map(x => `<li>${inl(x)}</li>`).join('')}</${list.t}>`); list = null; } };
+    String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      let m;
+      if ((m = /^(?:[-*•·]|\d{1,2}[.)])\s+(.+)$/.exec(x)) && !/^\*\*/.test(x)) { const tt = /^\d/.test(x) ? 'ol' : 'ul'; if (!list || list.t !== tt) { flush(); list = { t: tt, a: [] }; } list.a.push(m[1]); return; }
+      flush();
+      if (/^([-*_])\1{2,}$/.test(x)) out.push('<hr class="ai-hr">');
+      else if ((m = /^#{1,6}\s+(.+)$/.exec(x))) out.push(`<h6 class="ai-sub">${inl(m[1].replace(/\*\*/g, ''))}</h6>`);
+      else if ((m = /^>\s?(.+)$/.exec(x))) out.push(`<blockquote class="ai-bq">${inl(m[1])}</blockquote>`);
+      else if ((m = /^\*\*([^*]+)\*\*[.。]?$/.exec(x))) out.push(`<p class="ai-key">${esc(m[1])}</p>`);
+      else out.push(`<p>${inl(x)}</p>`);
+    });
+    flush(); return out.join('');
+  };
+  const plain = t => String(t || '').replace(/\*\*/g, '');
   const secH = (en, ko) => `<h5 class="ai-h"><span class="ai-en">${en}</span>${ko}</h5>`;
   /* ---------- 인사이트 복사 (v54): 시트 아래 작은 복사 아이콘 → 전체 글을 그대로 붙여 넣기 좋은 글로 ---------- */
   const COPY_ICO = '<svg class="ico24" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
   const copyBtn = (k, date, tab) => `<button type="button" class="btn btn--line ai-copy" data-act="ai-copy" data-k="${k}" data-date="${date}"${tab ? ` data-tab="${tab}"` : ''} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button>`;
-  const txtSec = (h, body) => body ? `[${h}]\n${body}` : '';
+  const txtSec = (h, body) => body ? `[${h}]\n${plain(body)}` : '';
   function insightText(k, date, tab) {
     const d = st().days[date]; if (!d) return '';
     const head = (t, at) => `${t} · ${dateLabel(date)}${at ? ' · ' + hm(at) : ''}`;
@@ -1260,7 +1278,7 @@ ${KO_STYLE}`;
       enough: { type: 'boolean' },
       headline: STR('이 기간을 꿰뚫는 핵심 통찰 한 문장 (평서문, 쉬운 말, 60자 안팎)'),
       overview: STR('이 기간 전체를 한 문단으로 (3–5문장, 다시 읽어 주기 말고 흐름을 해석)'),
-      sections: { type: 'array', description: '기록이 충분한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: PSEC }, body: STR('충분히 깊게, 근거 날짜를 짧게, 문단은 줄바꿈') } } },
+      sections: { type: 'array', description: '기록이 충분한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: PSEC }, body: STR('충분히 깊게, 근거 날짜를 짧게, 문단은 줄바꿈 · 문단마다 가장 중요한 구절 하나만 **굵게**(섹션 전체에서 1–3번), 다른 기호는 쓰지 않음') } } },
       keep: { type: 'array', items: { type: 'string' }, description: '이 기간에 잘 지켜 온 것 · 이어 가면 좋을 것 0–2개' },
       ask: { type: 'array', items: { type: 'string' }, description: '이 기간을 돌아보며 생각해 볼 질문 1–2개' },
       next: { type: 'array', items: { type: 'string' }, description: '다음 기간에 해 볼 작고 구체적인 것 1–3개 (의무 목록 금지)' },

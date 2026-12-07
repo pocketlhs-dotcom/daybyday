@@ -827,28 +827,43 @@ button.ai-main:active{opacity:.72}
 @keyframes ai-run{from{background-position:-40% 0,0 0}to{background-position:140% 0,0 0}}
 @media (prefers-reduced-motion:reduce){.ai-bar{animation:none}}
 /* 시트: 첫 줄 요약 크게 → 소제목 + 글 · 목록 (작은 네모 점) */
-.ai-full{display:grid;gap:var(--space-6);margin-top:var(--space-4)}
-.ai-lead{margin:0;font-size:17px;font-weight:600;line-height:1.55;letter-spacing:-.015em;color:var(--color-text-1);word-break:keep-all}
-.ai-sec{display:grid;gap:var(--space-2)}
-.ai-sec h5{margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:-.01em;color:var(--color-text-4)}
-.ai-sec p{margin:0;font-size:15px;line-height:1.7;color:var(--color-text-2);word-break:keep-all}
-.ai-ul{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.ai-ul li{position:relative;padding-left:14px;font-size:15px;line-height:1.6;color:var(--color-text-2);word-break:keep-all}
-.ai-ul li::before{content:'';position:absolute;left:1px;top:.68em;width:4px;height:4px;border-radius:1px;background:var(--color-accent)}
-/* AI 인사이트 시트 (v49): 영문 작은 머리글 + 한글 이름 · 깊은 분석은 문단 · 말씀 상자 · 질문은 강조 · 근거는 맨 아래 작게 */
-.ai-h{display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
+/* AI 인사이트 본문 (v87): 섹션마다 가는 선으로 나누고 숨 쉴 자리 · 영문 눈썹 위에 한글 소제목 · 핵심 구절 형광펜 · 읽기 좋은 폭(38em) */
+.ai-full{display:grid;gap:var(--space-6);margin-top:var(--space-4);counter-reset:aideep}
+.ai-full>.ai-sec:not(:first-child){padding-top:var(--space-6);border-top:1px solid var(--color-line-3)}
+.ai-full>*{min-width:0;max-width:38em}
+.ai-full>.ai-foot,.ai-full>.ai-sched{max-width:none}
+.ai-lead{margin:0;font-size:18px;font-weight:650;line-height:1.55;letter-spacing:-.02em;color:var(--color-text-1);word-break:keep-all;text-wrap:pretty}
+.ai-today .ai-lead{padding:var(--space-4) 18px;border-radius:var(--dd-r-m);background:var(--color-surface);box-shadow:inset 3px 0 0 var(--color-accent)}
+.ai-sec{display:grid;gap:var(--space-3)}
+.ai-sec h5{margin:0;font-size:17px;font-weight:700;line-height:1.4;letter-spacing:-.02em;color:var(--color-text-1)}
+.ai-sec p{margin:0;font-size:16px;line-height:1.8;letter-spacing:-.01em;color:var(--color-text-2);word-break:keep-all;text-wrap:pretty}
+.ai-h{display:grid;gap:6px;justify-items:start}
 .ai-en{font:700 11px/1 var(--font-num);letter-spacing:.08em;color:var(--color-accent-text)}
-.ai-sec h6{margin:0;font-size:16px;font-weight:700;line-height:1.5;letter-spacing:-.015em;color:var(--color-text-1);word-break:keep-all}
-.ai-p{display:grid;gap:var(--space-2)}
-.ai-deep{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--color-line-3)}
-.ai-deep:first-of-type{padding-top:0;border-top:0}
-.ai-sec .ai-other{padding:var(--space-2) var(--space-3);border-left:2px solid var(--color-line-2);font-size:14px;line-height:1.6;color:var(--color-text-3)}
-.ai-other span{display:block;margin-bottom:2px;font-size:var(--fs-caption);font-weight:700;color:var(--color-text-4)}
-.ai-verse{display:grid;gap:4px;padding:var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-surface)}
+.ai-sec h6{margin:0;font-size:16px;font-weight:700;line-height:1.5;letter-spacing:-.02em;color:var(--color-text-1);word-break:keep-all;text-wrap:pretty}
+.ai-p{display:grid;gap:14px}
+.ai-p strong{font-weight:700;color:var(--color-text-1);background:linear-gradient(transparent 62%,var(--color-accent-soft) 62%);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--color-accent) 20%,transparent) 62%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+[data-mode=dark] .ai-p strong{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--color-accent) 32%,transparent) 62%)}
+.ai-sec .ai-key{padding:2px 0 2px 14px;border-left:3px solid var(--color-accent);font-size:16.5px;font-weight:650;line-height:1.65;color:var(--color-text-1)}
+.ai-sec .ai-sub{margin:6px 0 -4px;font-size:15px}
+.ai-bq{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);background:var(--color-surface);font-size:15px;line-height:1.7;color:var(--color-text-2);word-break:keep-all}
+.ai-hr{width:100%;height:0;margin:2px 0;border:0;border-top:1px dashed var(--color-line-1)}
+.ai-ul{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:aiol}
+.ai-ul li{position:relative;padding-left:18px;font-size:16px;line-height:1.7;letter-spacing:-.01em;color:var(--color-text-2);word-break:keep-all}
+.ai-ul li::before{content:'';position:absolute;left:2px;top:.78em;width:5px;height:5px;border-radius:1px;background:var(--color-accent)}
+.ai-ol li{padding-left:24px}
+.ai-ol li::before{counter-increment:aiol;content:counter(aiol);top:.2em;width:auto;height:auto;background:none;font:700 13px/1.7 var(--font-num);color:var(--color-accent-text)}
+.ai-deep{display:grid;gap:var(--space-3);padding-top:var(--space-6);border-top:1px dashed var(--color-line-1)}
+.ai-deep:first-of-type{padding-top:var(--space-1);border-top:0}
+.ai-deep h6{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:baseline}
+.ai-deep h6::before{counter-increment:aideep;content:counter(aideep,decimal-leading-zero);font:700 12px/1 var(--font-num);letter-spacing:.04em;color:var(--color-accent-text)}
+.ai-sec .ai-other{padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);background:var(--color-surface);font-size:14px;line-height:1.65;color:var(--color-text-3)}
+.ai-other span{display:block;margin-bottom:4px;font-size:var(--fs-caption);font-weight:700;color:var(--color-text-4)}
+.ai-verse{display:grid;gap:4px;padding:var(--space-4);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-surface)}
 .ai-verse .lbl{margin:0}
 .ai-verse b{font-size:15px;font-weight:700;color:var(--color-text-1)}
-.ai-sec .ai-verse p{font-size:14px;line-height:1.6;color:var(--color-text-3)}
-.ai-sec .ai-q{padding-left:var(--space-3);border-left:2px solid var(--color-accent);font-size:16px;font-weight:600;line-height:1.65;color:var(--color-text-1)}
+.ai-sec .ai-verse p,.ai-verse p{margin:0;font-size:14px;line-height:1.65;color:var(--color-text-3);word-break:keep-all}
+.ai-askq{gap:var(--space-4)}
+.ai-sec .ai-q{padding-left:14px;border-left:3px solid var(--color-accent);font-size:16.5px;font-weight:600;line-height:1.65;color:var(--color-text-1)}
 .ai-sched summary{font-size:14px}
 .ai-sched .ai-ul{margin-top:var(--space-2)}
 .ai-basis{margin:0;font-size:13px;line-height:1.6;color:var(--color-text-4);word-break:keep-all}
