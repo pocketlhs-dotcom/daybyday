@@ -1022,6 +1022,67 @@ button.ai-main:active{opacity:.72}
 .jls-b{flex:1;min-height:120px;padding:47px 0 16px;line-height:1.6;resize:none;overflow-y:auto;overscroll-behavior:contain}
 .jl-sheet .sh-foot{flex:none;position:static;margin-top:0;padding-top:20px;background:linear-gradient(var(--color-line-2),var(--color-line-2)) top center/calc(100% - var(--mobile-gutter) * 2) 1px no-repeat,var(--color-bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 
+/* ---------- 글자 꾸미기: 기록 수정 시트 내용 칸 · 도구 막대(키보드 바로 위) · 저장된 꾸밈 보기
+   색은 표시값(#0101NN 글자 · #0202NN 형광)을 테마 색으로 바꿔 그립니다 → 라이트 · 다크 모두 읽힘 ---------- */
+[data-theme]{
+  --rt-tc1:var(--color-danger); --rt-tc2:var(--pt-4); --rt-tc3:var(--pt-2); --rt-tc4:var(--color-accent-text); --rt-tc5:var(--pt-6); --rt-tc6:var(--color-text-5);
+  --rt-hl1:#FFEE8A; --rt-hl2:#D6F5C2; --rt-hl3:#FFD6E0; --rt-hl4:#CFE6FF;
+}
+[data-theme][data-mode=dark]{ --rt-hl1:rgba(255,214,10,.34); --rt-hl2:rgba(52,199,89,.3); --rt-hl3:rgba(255,92,138,.32); --rt-hl4:rgba(10,132,255,.36); }
+.rt-ed,.rt-v{--rt-fs:16px;--rt-c:var(--color-text-1)}
+.rt-v{--rt-fs:15px;--rt-c:var(--color-text-2)}
+:is(.rt-ed,.rt-v) font[color="#010100" i]{color:var(--rt-c)}
+:is(.rt-ed,.rt-v) font[color="#010101" i]{color:var(--rt-tc1)}
+:is(.rt-ed,.rt-v) font[color="#010102" i]{color:var(--rt-tc2)}
+:is(.rt-ed,.rt-v) font[color="#010103" i]{color:var(--rt-tc3)}
+:is(.rt-ed,.rt-v) font[color="#010104" i]{color:var(--rt-tc4)}
+:is(.rt-ed,.rt-v) font[color="#010105" i]{color:var(--rt-tc5)}
+:is(.rt-ed,.rt-v) font[color="#010106" i]{color:var(--rt-tc6)}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2, 0)"]{background-color:transparent!important}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2, 1)"]{background-color:var(--rt-hl1)!important}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2, 2)"]{background-color:var(--rt-hl2)!important}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2, 3)"]{background-color:var(--rt-hl3)!important}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2, 4)"]{background-color:var(--rt-hl4)!important}
+:is(.rt-ed,.rt-v) [style*="rgb(2, 2,"]{padding:1px 0;border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+:is(.rt-ed,.rt-v) font[size]{font-size:var(--rt-fs);line-height:1.5}
+:is(.rt-ed,.rt-v) font[size="1"],:is(.rt-ed,.rt-v) font[size="2"]{font-size:calc(var(--rt-fs) * .84)}
+:is(.rt-ed,.rt-v) font[size="4"],:is(.rt-ed,.rt-v) font[size="5"]{font-size:calc(var(--rt-fs) * 1.25)}
+:is(.rt-ed,.rt-v) font[size="6"],:is(.rt-ed,.rt-v) font[size="7"]{font-size:calc(var(--rt-fs) * 1.55);line-height:1.4}
+:is(.rt-ed,.rt-v) b{font-weight:700}
+:is(.rt-ed,.rt-v) i{font-style:italic}
+:is(.rt-ed,.rt-v) u{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.rt-v{display:block}
+.jls-b.rt-ed{position:relative;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text}
+.jls-b.rt-ed.is-empty::before{content:attr(data-ph);position:absolute;left:0;top:47px;color:var(--color-placeholder,var(--color-text-off));pointer-events:none}
+/* 도구 막대: 평소엔 내용 칸 아래(버튼 위) · 키보드가 올라오면 키보드 바로 위에 붙음 */
+.rt-wrap{flex:none;height:44px;margin:0 calc(var(--mobile-gutter) * -1)}
+.rt-bar{height:44px;padding:0 calc(var(--mobile-gutter) - 8px);background:var(--color-bg);border-top:1px solid var(--color-line-2);box-sizing:border-box}
+.rt-bar.kb{position:fixed;left:0;right:0;z-index:calc(var(--z-modal, 50) + 1);border-bottom:1px solid var(--color-line-2)}
+.rt-row{display:flex;align-items:center;height:100%;gap:2px}
+.rt-row[hidden]{display:none}
+.rt-b,.rt-sz,.rt-sw{flex:none;display:inline-grid;place-items:center;position:relative;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:var(--r-chip,2px);background:none;color:var(--color-text-3);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background var(--dur-f),color var(--dur-f)}
+.rt-b svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.rt-b[data-rt=bold] svg{stroke-width:1.9}
+.rt-b[aria-pressed=true]{background:var(--color-accent-soft);color:var(--color-accent-text)}
+.rt-b:active,.rt-sz:active,.rt-sw:active{background:var(--color-surface)}
+.rt-sep{flex:none;width:1px;height:14px;margin:0 6px;background:var(--color-line-1)}
+.rt-has-bar svg{margin-top:-5px}
+.rt-cur{position:absolute;left:11px;right:11px;bottom:8px;height:3px;border-radius:0}
+.rt-cur.rt-tc0,.rt-cur.rt-tc1{background:var(--rt-tc1)}.rt-cur.rt-tc2{background:var(--rt-tc2)}.rt-cur.rt-tc3{background:var(--rt-tc3)}.rt-cur.rt-tc4{background:var(--rt-tc4)}.rt-cur.rt-tc5{background:var(--rt-tc5)}.rt-cur.rt-tc6{background:var(--rt-tc6)}
+.rt-cur.rt-hl0,.rt-cur.rt-hl1{background:var(--rt-hl1)}.rt-cur.rt-hl2{background:var(--rt-hl2)}.rt-cur.rt-hl3{background:var(--rt-hl3)}.rt-cur.rt-hl4{background:var(--rt-hl4)}
+[data-mode=dark] .rt-cur[class*=rt-hl]{filter:saturate(1.6) brightness(1.3)}
+.rt-dn{margin-left:auto;color:var(--color-accent-text)}
+.rt-dn::before{content:'';position:absolute;left:-4px;top:4px;bottom:4px;width:1px;background:var(--color-line-2)}
+.rt-bk{color:var(--color-text-4);margin-right:4px}
+.rt-sz{width:auto;min-width:40px;padding:0 6px;font-family:var(--font-kr);font-weight:500;color:var(--color-text-2);line-height:1}
+.rt-sz2{font-size:12px}.rt-sz3{font-size:15px}.rt-sz5{font-size:19px}.rt-sz6{font-size:23px}
+.rt-sw b{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r-chip,2px);font:700 14px/1 var(--font-kr)}
+.rt-sw.rt-tc0 b{color:var(--color-text-1)}.rt-sw.rt-tc1 b{color:var(--rt-tc1)}.rt-sw.rt-tc2 b{color:var(--rt-tc2)}.rt-sw.rt-tc3 b{color:var(--rt-tc3)}.rt-sw.rt-tc4 b{color:var(--rt-tc4)}.rt-sw.rt-tc5 b{color:var(--rt-tc5)}.rt-sw.rt-tc6 b{color:var(--rt-tc6)}
+.rt-sw.rt-hl b{color:var(--color-text-1);font-weight:500}
+.rt-sw.rt-hl0 b{box-shadow:inset 0 0 0 1px var(--color-line-1)}.rt-sw.rt-hl1 b{background:var(--rt-hl1)}.rt-sw.rt-hl2 b{background:var(--rt-hl2)}.rt-sw.rt-hl3 b{background:var(--rt-hl3)}.rt-sw.rt-hl4 b{background:var(--rt-hl4)}
+.jl-sheet .rt-wrap+.sh-foot{padding-top:12px;background:var(--color-bg)}
+@media (hover:hover){.rt-b:hover,.rt-sz:hover,.rt-sw:hover{background:var(--color-row-hover)}}
+
 /* ---------- AI 인사이트 채우기 (v60): 오늘 화면 맨 위 · 인사말 · 큰 날짜 대신 ---------- */
 [data-theme]{
   --dd-fl-bg:#1D1D1F; --dd-fl-tile:#000; --dd-fl-line:rgba(255,255,255,.14);

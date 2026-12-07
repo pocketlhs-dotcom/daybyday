@@ -720,7 +720,7 @@
   // v72 시안: 카드 없이 글처럼 · 큰 제목 → '탭 · 12월7일 오후 8:01' → 내용 전부. 기록을 누르면 수정 시트(지우기도 거기서)
   const jlDay = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월${d.getDate()}일`; };
   const jlMeta = (x, tab, date) => `${JTABS.find(y => y.id === tab).label} · ${jlDay(date)}${x.at ? ' ' + jlAt(x.at) : ''}`;
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b">${esc(b)}</span>` : ''}</button></li>`; };
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it"><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? (r => r ? `<span class="jl-b rt-v">${r}</span>` : `<span class="jl-b">${esc(b)}</span>`)(jlRich(x, b)) : ''}</button></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
@@ -823,6 +823,138 @@
     jDirty = true; jFlush();
     if (!wasRec) t.focus({ preventScroll: true });
   }
+  // 글자 꾸미기: 기록 수정 시트의 내용 칸을 서식 칸으로 · 굵게 · 기울이기 · 밑줄 · 크기 · 글자색 · 형광펜
+  // 저장 = x.t(서식 없는 글, 그대로) + x.h(꾸민 내용 HTML, 꾸몄을 때만). AI · 숫자 · 복사는 전부 x.t 만 읽어요
+  // x.h 는 저장할 때 · 그릴 때 · 시트에 넣을 때 매번 허용 목록으로 다시 만듭니다(b i u · font color/size · span 형광 · div br 만, 속성은 정해진 값만)
+  // 색은 진짜 색 대신 표시값(#0101NN 글자 · #0202NN 형광)을 넣고 CSS 가 테마 색으로 바꿔 그려요 → 다크 모드에서도 읽혀요
+  // 내용 글(x.t)과 x.h 의 글이 다르면(다른 곳에서 글만 바뀐 경우) x.h 는 버리고 글 그대로 보여 줘요
+  const RT_TC = [['기본', 0], ['빨강', 1], ['주황', 2], ['초록', 3], ['파랑', 4], ['보라', 5], ['회색', 6]];
+  const RT_HL = [['없음', 0], ['노랑', 1], ['연두', 2], ['분홍', 3], ['하늘', 4]];
+  const RT_SZ = [['작게', 2], ['보통', 3], ['크게', 5], ['아주 크게', 6]];
+  const rtHex = (a, n) => '#' + [a, a, n].map(v => D.pad(v.toString(16))).join('');
+  const RT_DROP = /^(script|style|iframe|frame|object|embed|template|svg|math|img|picture|video|audio|canvas|head|title|meta|link|base|noscript|textarea|input|button|select|option|form)$/;
+  const RT_BLOCK = /^(div|p|li|h[1-6]|blockquote|pre|section|article|header|footer|tr)$/;
+  const rtRgb = v => { v = String(v || '').trim().toLowerCase(); let m = /^#([0-9a-f]{6})$/.exec(v); if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)); m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(v); return m ? [+m[1], +m[2], +m[3]] : null; };
+  const rtIdx = (v, a, max) => { const c = rtRgb(v); return c && c[0] === a && c[1] === a && c[2] <= max ? c[2] : -1; };
+  const rtSize = v => { const n = parseInt(v, 10); return n >= 1 && n <= 7 ? (n <= 2 ? 2 : n === 3 ? 3 : n <= 5 ? 5 : 6) : 0; };
+  function rtParse(html) { const tp = document.createElement('template'); tp.innerHTML = String(html || ''); return tp.content; }   // template 안은 실행 · 이미지 읽기가 일어나지 않아요
+  function rtWalk(n) {
+    if (n.nodeType === 3) return esc(n.nodeValue);
+    if (n.nodeType !== 1 && n.nodeType !== 11) return '';
+    const tag = n.nodeType === 1 ? n.tagName.toLowerCase() : '#';
+    if (RT_DROP.test(tag)) return '';
+    if (tag === 'br') return '<br>';
+    const kids = [...n.childNodes].map(rtWalk).join('');
+    if (tag === '#') return kids;
+    if (RT_BLOCK.test(tag)) return `<div>${kids || '<br>'}</div>`;
+    if (!kids) return '';
+    const s = n.style || {}, fw = s.fontWeight || '';
+    const b = tag === 'b' || tag === 'strong' || fw === 'bold' || +fw >= 600;
+    const i = tag === 'i' || tag === 'em' || s.fontStyle === 'italic';
+    const u = tag === 'u' || /underline/.test(s.textDecoration || s.textDecorationLine || '');
+    const tc = rtIdx(tag === 'font' ? n.getAttribute('color') : s.color, 1, 6);
+    const hl = rtIdx(s.backgroundColor, 2, 4);
+    const sz = tag === 'font' ? rtSize(n.getAttribute('size')) : 0;
+    let o = kids;
+    if (u) o = `<u>${o}</u>`; if (i) o = `<i>${o}</i>`; if (b) o = `<b>${o}</b>`;
+    if (hl >= 0) o = `<span style="background-color: rgb(2, 2, ${hl});">${o}</span>`;
+    if (sz) o = `<font size="${sz}">${o}</font>`;
+    if (tc >= 0) o = `<font color="${rtHex(1, tc)}">${o}</font>`;
+    return o;
+  }
+  const rtClean = html => rtWalk(rtParse(html));
+  const rtRich = html => /<(b|i|u|font|span)\b/.test(html);
+  function rtText(html) {   // 서식 칸 → 서식 없는 글 (줄 = div · br)
+    let out = '';
+    const nl = () => { if (out && !out.endsWith('\n')) out += '\n'; };
+    (function go(n) {
+      if (n.nodeType === 3) { out += n.nodeValue.replace(/ /g, ' '); return; }
+      if (n.nodeType !== 1 && n.nodeType !== 11) return;
+      const tag = n.nodeType === 1 ? n.tagName.toLowerCase() : '#';
+      if (RT_DROP.test(tag)) return;
+      if (tag === 'br') { out += '\n'; return; }
+      const blk = RT_BLOCK.test(tag); if (blk) nl();
+      n.childNodes.forEach(go);
+      if (blk) nl();
+    })(typeof html === 'string' ? rtParse(html) : html);
+    return out;
+  }
+  const rtFromPlain = t => String(t || '').split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
+  const jlRich = (x, body) => x && typeof x.h === 'string' && x.h && body && rtText(x.h).trim() === body ? rtClean(x.h) : '';
+  const RT_I = {
+    b: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5h4.25a2.75 2.75 0 0 1 0 5.5H4.5zM4.5 8h5a2.75 2.75 0 0 1 0 5.5h-5z"/></svg>',
+    i: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h6M3.5 13.5h6M9.5 2.5l-3 11"/></svg>',
+    u: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2v5.5a3.5 3.5 0 0 0 7 0V2M3 14.5h10"/></svg>',
+    sz: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5 5.5 3l4 10.5M3 9.5h5M10.5 13.5l2.5-6.5 2.5 6.5M11.4 11.2h3.2"/></svg>',
+    tc: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11 8 1.5 12 11M5.6 7.2h4.8"/></svg>',
+    hl: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.5l4 4-5.5 5.5H4V7zM4 11l-1.5 1.5"/></svg>',
+    dn: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>',
+    bk: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>'
+  };
+  const rtBar = () => `<div class="rt-wrap"><div class="rt-bar" role="toolbar" aria-label="글자 꾸미기">
+      <div class="rt-row rt-main">
+        <button type="button" class="rt-b" data-rt="bold" aria-pressed="false" aria-label="굵게">${RT_I.b}</button>
+        <button type="button" class="rt-b" data-rt="italic" aria-pressed="false" aria-label="기울이기">${RT_I.i}</button>
+        <button type="button" class="rt-b" data-rt="underline" aria-pressed="false" aria-label="밑줄">${RT_I.u}</button>
+        <i class="rt-sep" aria-hidden="true"></i>
+        <button type="button" class="rt-b" data-rt-pane="sz" aria-label="글자 크기">${RT_I.sz}</button>
+        <button type="button" class="rt-b rt-has-bar" data-rt-pane="tc" aria-label="글자색">${RT_I.tc}<i class="rt-cur rt-tc1" data-rt-cur="tc"></i></button>
+        <button type="button" class="rt-b rt-has-bar" data-rt-pane="hl" aria-label="형광펜">${RT_I.hl}<i class="rt-cur rt-hl1" data-rt-cur="hl"></i></button>
+        <button type="button" class="rt-b rt-dn" data-rt="done" aria-label="키보드 내리기">${RT_I.dn}</button>
+      </div>
+      <div class="rt-row rt-pane" data-pane="sz" hidden><button type="button" class="rt-b rt-bk" data-rt-pane="" aria-label="뒤로">${RT_I.bk}</button>${RT_SZ.map(([l, n]) => `<button type="button" class="rt-sz rt-sz${n}" data-rt="fontSize" data-v="${n}" aria-label="${l}">가</button>`).join('')}</div>
+      <div class="rt-row rt-pane" data-pane="tc" hidden><button type="button" class="rt-b rt-bk" data-rt-pane="" aria-label="뒤로">${RT_I.bk}</button>${RT_TC.map(([l, n]) => `<button type="button" class="rt-sw rt-tc${n}" data-rt="foreColor" data-v="${n}" aria-label="글자색 ${l}"><b>가</b></button>`).join('')}</div>
+      <div class="rt-row rt-pane" data-pane="hl" hidden><button type="button" class="rt-b rt-bk" data-rt-pane="" aria-label="뒤로">${RT_I.bk}</button>${RT_HL.map(([l, n]) => `<button type="button" class="rt-sw rt-hl rt-hl${n}" data-rt="hiliteColor" data-v="${n}" aria-label="형광펜 ${l}"><b>가</b></button>`).join('')}</div>
+    </div></div>`;
+  // 서식 칸 붙이기: 붙여 넣기는 글만 · 끌어 놓기 막기 · 도구 막대를 눌러도 키보드 · 고른 글자가 그대로 · 키보드가 올라오면 막대가 키보드 바로 위로
+  function rtMount(sh, ed) {
+    const bar = $('.rt-bar', sh), vv = window.visualViewport;
+    let saved = null;
+    const inEd = n => n && (n === ed || ed.contains(n));
+    const empty = () => ed.classList.toggle('is-empty', !ed.textContent.replace(/​/g, ''));
+    const states = () => ['bold', 'italic', 'underline'].forEach(c => { const b = $(`[data-rt="${c}"]`, bar); let on = false; try { on = document.queryCommandState(c); } catch (e) { } b.setAttribute('aria-pressed', !!on); });
+    const onSel = () => { const s = getSelection(); if (s.rangeCount && inEd(s.anchorNode)) { saved = s.getRangeAt(0).cloneRange(); states(); } };
+    const place = () => {
+      const kb = vv && document.activeElement === ed && window.innerHeight - vv.height > 120;
+      bar.classList.toggle('kb', !!kb);
+      bar.style.top = kb ? (vv.offsetTop + vv.height - bar.offsetHeight) + 'px' : '';
+    };
+    const pane = id => { $$('.rt-row', bar).forEach(r => { r.hidden = r.classList.contains('rt-main') ? !!id : r.dataset.pane !== id; }); };
+    const refocus = () => {
+      if (document.activeElement !== ed) ed.focus({ preventScroll: true });
+      const s = getSelection();
+      if (saved && !(s.rangeCount && inEd(s.anchorNode))) { s.removeAllRanges(); s.addRange(saved); }
+    };
+    bar.addEventListener('mousedown', e => e.preventDefault());
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-rt-pane')) { pane(b.dataset.rtPane); return; }
+      const c = b.dataset.rt;
+      if (c === 'done') { pane(''); ed.blur(); return; }
+      refocus();
+      try { document.execCommand('styleWithCSS', false, false); } catch (x) { }
+      const n = +b.dataset.v;
+      if (c === 'foreColor') { document.execCommand(c, false, rtHex(1, n)); $('[data-rt-cur="tc"]', bar).className = 'rt-cur rt-tc' + (n || 1); }
+      else if (c === 'hiliteColor') { if (!document.execCommand(c, false, rtHex(2, n))) document.execCommand('backColor', false, rtHex(2, n)); $('[data-rt-cur="hl"]', bar).className = 'rt-cur rt-hl' + (n || 1); }
+      else if (c === 'fontSize') document.execCommand(c, false, String(n));
+      else document.execCommand(c);
+      if (b.dataset.v) pane('');
+      onSel(); empty();
+    });
+    ed.addEventListener('paste', e => {   // 붙여 넣기: 다른 앱의 글자 모양 · 링크 · 스크립트 없이 글만
+      e.preventDefault();
+      const t = ((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r\n?/g, '\n');
+      if (t) document.execCommand('insertText', false, t);
+    });
+    ed.addEventListener('drop', e => e.preventDefault());
+    ed.addEventListener('input', empty);
+    ed.addEventListener('focus', () => setTimeout(place, 60));
+    ed.addEventListener('blur', () => { setTimeout(place, 0); });
+    document.addEventListener('selectionchange', onSel);
+    if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+    empty();
+    return () => { document.removeEventListener('selectionchange', onSel); if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); } };
+  }
   // 기록 수정 · 지우기 (시트, v72 시안): 머리 한 줄 '기록 수정 | 탭 · 12월7일 오후 8:01' · 제목 칸(밑줄) · 내용 칸(테두리 없이 시트를 채움)
   // 저장 모양은 그대로 t 글 하나: 제목 + 줄바꿈 + 내용 (제목을 비우면 내용의 첫 줄이 제목으로 보여요)
   function jlSheet(el) {
@@ -834,17 +966,23 @@
       <form class="form jls" id="sf" autocomplete="off">
         <label class="jls-lbl" for="jl-h">오늘의 기록</label>
         <input class="jls-h" id="jl-h" name="h" value="${esc(h)}" placeholder="타이틀을 기록 해주세요" aria-label="제목" enterkeyhint="next">
-        <textarea class="jls-b" id="jl-b" name="b" placeholder="내용을 기록해주세요" aria-label="내용">${esc(bd)}</textarea>
+        <div class="jls-b rt-ed" id="jl-b" contenteditable="true" role="textbox" aria-multiline="true" aria-label="내용" data-ph="내용을 기록해주세요">${jlRich(x, bd) || rtFromPlain(bd)}</div>
+        ${rtBar()}
         ${foot('저장', `<button type="button" class="btn btn--danger" id="jl-del">지우기</button>`)}
       </form>`, sh => {
       sh.classList.add('jl-sheet');
-      const f = $('#sf', sh);
-      $('#jl-h', sh).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.b.focus(); } });   // 제목에서 엔터 → 내용으로
+      const f = $('#sf', sh), ed = $('#jl-b', sh);
+      sh._onClose = rtMount(sh, ed);
+      $('#jl-h', sh).addEventListener('keydown', e => {   // 제목에서 엔터 → 내용 끝으로
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault(); ed.focus({ preventScroll: true });
+        try { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (x) { }
+      });
       f.addEventListener('submit', e => {
         e.preventDefault();
-        const t1 = f.h.value.replace(/\s*\n\s*/g, ' ').trim(), t2 = f.b.value.trim(), v = t1 && t2 ? t1 + '\n' + t2 : t1 || t2;
+        const html = rtClean(ed.innerHTML), t1 = f.h.value.replace(/\s*\n\s*/g, ' ').trim(), t2 = rtText(html).trim(), v = t1 && t2 ? t1 + '\n' + t2 : t1 || t2;
         if (!v) { f.h.focus(); return; }
-        commit(() => { x.t = v; j.savedAt = Date.now(); });
+        commit(() => { x.t = v; if (t1 && t2 && rtRich(html)) x.h = html; else delete x.h; j.savedAt = Date.now(); });   // 꾸민 게 없으면 x.h 를 두지 않아요
         closeSheet();
       });
       $('#jl-del', sh).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j.savedAt = Date.now(); }); toast('기록을 지웠어요', () => restore(b)); });
