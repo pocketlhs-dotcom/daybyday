@@ -228,19 +228,14 @@ window.A = (function () {
     const ofDay = isT ? '오늘의 ' : '';
     const goalsDone = day.goals.filter(g => g.text && g.done).length;
     const preset = s.presets.find(p => p.id === day.presetId);
-    const hello = s.settings.name ? `${esc(s.settings.name)}님, ` : '';
-    const greet = nm < 660 ? '좋은 아침이에요' : nm < 1080 ? '오늘도 한 칸씩' : '오늘을 잘 마무리해요';
     return `<div class="page">
       ${s.meta.sample ? '<p class="sample-note">지금 보이는 일정과 기록은 예시 데이터예요. 설정 → 데이터에서 비우고 시작할 수 있어요.</p>' : ''}
       ${backupNudge(s)}
       ${dateBar('home')}
       <div class="cols">
         <div class="flow">
-          <section class="hello" aria-label="${isT ? '오늘' : '고른 날'}">
-            ${isT ? `<p class="muted">${hello}${greet}${preset ? ' · ' + esc(preset.name) : ''}</p>` : `<p class="away" data-past="${T < D.today()}"><span class="badge ${T < D.today() ? '' : 'info'}">${away}</span>${preset ? `<span class="muted">${esc(preset.name)}</span>` : ''}</p>`}
-            <h1 class="date">${dateLabel(T)}</h1>
-            ${isT ? '<p class="clock num" id="clock"></p>' : `<p class="muted">${T < D.today() ? '그날 기록을 보고, 빠뜨린 체크를 고칠 수 있어요.' : '미리 잡아 둔 일정과 목표를 볼 수 있어요.'}</p>`}
-          </section>
+          ${isT ? '<p class="dayleft num" id="clock"></p>' : `<p class="away" data-past="${T < D.today()}"><span class="badge ${T < D.today() ? '' : 'info'}">${away}</span>${preset ? `<span class="muted">${esc(preset.name)}</span>` : ''}</p>`}
+          ${T <= D.today() ? fillCard(T, day) : ''}
           ${(() => { const c = window.A && A.aiCard ? A.aiCard(T) : '', r = window.A && A.aiPasteRow ? A.aiPasteRow(T) : ''; return r ? `<div class="ai-wrap">${c}${r}</div>` : c; })()}
           ${isT && st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
@@ -270,6 +265,42 @@ window.A = (function () {
         </div>
       </div></div>`;
   };
+  /* AI 인사이트 채우기 (v60): 인사이트가 읽는 정성 기록이 그날 얼마나 쌓였는지 한눈에.
+     기준 = 말씀 본문 적기 1 · 묵상 1 · 회고 3칸(어느 탭이든 · 오늘의 기록 포함). 비중 20 · 30 · 50.
+     칸을 누르면 그 기록을 채우는 곳으로 바로 가요. */
+  const FILL_GOAL = { verse: 1, devo: 1, journal: 3 };
+  const filled = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().length >= 5;
+  function fillStat(T, day) {
+    const s = st(), v = day.verse && filled(day.verse.text) ? 1 : 0;
+    const skip = { id: 1, date: 1, via: 1, passage: 1, items: 1, savedAt: 1 };
+    const devo = s.faith.devotions.filter(d => d.date === T && Object.keys(d).some(k => !skip[k] && typeof d[k] === 'string' && filled(d[k]))).length;
+    const j = day.journal || {};
+    const jn = Object.keys(j).filter(k => k !== 'savedAt' && k !== 'via' && (Array.isArray(j[k]) ? j[k].some(x => x && filled(x.t)) : filled(j[k]))).length;
+    const pct = Math.round(20 * Math.min(v, 1) + 30 * Math.min(devo, 1) + 50 * Math.min(jn, FILL_GOAL.journal) / FILL_GOAL.journal);
+    return { v, devo, jn, pct };
+  }
+  const SEAL = '<svg class="fl-seal" viewBox="0 0 24 24" aria-hidden="true"><path class="fl-bg" d="M12 1.6l2.5 1.9 3.1-.3 1.2 2.9 2.9 1.2-.3 3.1 1.9 2.5-1.9 2.5.3 3.1-2.9 1.2-1.2 2.9-3.1-.3L12 22.4l-2.5-1.9-3.1.3-1.2-2.9-2.9-1.2.3-3.1L.7 12l1.9-2.5-.3-3.1 2.9-1.2 1.2-2.9 3.1.3z"/><path class="fl-ck" d="M7.6 12.2l3 3 5.8-6"/></svg>';
+  function fillCard(T, day) {
+    const f = fillStat(T, day), p2 = n => String(n).padStart(2, '0');
+    const tile = (k, lbl, n, goal) => `<button type="button" class="fl-t" data-act="fill-go" data-k="${k}" data-date="${T}" data-ok="${n >= goal}" aria-label="${lbl} ${n}/${goal}${n >= goal ? ' · 채움' : ' · 눌러서 채우기'}">
+        <span class="fl-ic">${SEAL}</span><b>${lbl}</b><span class="fl-n num"><em>${p2(Math.min(n, 99))}</em>/${p2(goal)}</span></button>`;
+    return `<section class="aifill" aria-label="AI 인사이트 채우기 · ${f.pct}%">
+      <div class="fl-g"><h2 class="fl-h"><b>AI</b> INSIGHT</h2>
+        <div class="fl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.pct}"><i style="--v:${f.pct}%"></i></div>
+        <p class="fl-pct num"><b>${f.pct}%</b><span>100%</span></p></div>
+      <div class="fl-ts">${tile('verse', '말씀', f.v, 1)}${tile('devo', '묵상', f.devo, 1)}${tile('journal', '회고', f.jn, FILL_GOAL.journal)}</div>
+    </section>`;
+  }
+  function fillGo(el) {
+    const T = el.dataset.date, k = el.dataset.k;
+    if (k === 'verse') return openVerse();
+    if (k === 'devo') {
+      ui.faithTab = 'devo'; ui.devoDate = T; go('faith');
+      if (!st().faith.devotions.some(d => d.date === T) && acts['devo-new']) setTimeout(() => acts['devo-new'](), 60);
+      return;
+    }
+    ui.journalDate = T; go('journal');
+  }
   function verseCard(day) {
     const v = day.verse;
     return `<section class="verse" aria-label="오늘의 말씀">
@@ -343,7 +374,7 @@ window.A = (function () {
     const el = $('#clock'); if (!el) return;
     const d = new Date(); const h = d.getHours(), m = d.getMinutes();
     const left = D.toMin(st().settings.dayEnd) - (h * 60 + m);
-    el.innerHTML = `<b>${D.pad(h)}:${D.pad(m)}</b>${left > 0 ? ` · 하루 마감(${st().settings.dayEnd})까지 ${fmtDur(left)}` : ''}`;
+    el.innerHTML = left > 0 ? `하루 마감(${st().settings.dayEnd})까지 <b>${fmtDur(left)}</b>` : `하루 마감(${st().settings.dayEnd})이 지났어요`;
   }
 
   /* ---------- 시간표 타임라인 · 드래그앤드롭 ---------- */
@@ -1216,6 +1247,7 @@ window.A = (function () {
     'reset-open': () => openReset(),
     'close-open': () => openClose(),
     'verse-edit': () => openVerse(),
+    'fill-go': el => fillGo(el),
     'timer-min': el => { ui.timerMin = +el.dataset.m; render(); },
     'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? (+el.dataset.m || 50) : null); },
     'timer-pause': () => commit(s => { const t = s.timer; if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now(); }),

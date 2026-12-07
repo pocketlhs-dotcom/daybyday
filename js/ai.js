@@ -165,6 +165,7 @@
     const s = st(), d = s.days[k], n = full ? 2000 : 450, L = [];
     if (d) {
       if (d.mood || d.condition) L.push(`마음 · 컨디션: ${d.mood || '–'}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}`);
+      const vs = d.verse; if (vs && !junk(vs.text)) L.push(`그날 직접 옮겨 적은 말씀 (${BIBLE.refLabel(vs.book, vs.ch, vs.vs)}): ${cut(vs.text, full ? 800 : 200)}`);   // v60: 말씀 쓰기도 인사이트가 읽어요
       const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]));
       const jl = jk.map(x => [jLabel(x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
       if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
