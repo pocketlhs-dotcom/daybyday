@@ -1117,11 +1117,12 @@ button.ai-main:active{opacity:.72}
   --dd-fl-off:#454545; --dd-fl-off-ck:#8C8C8C; --dd-fl-on:#007CFD; --dd-fl-dim:rgba(255,255,255,.34);
 }
 [data-theme][data-mode=dark]{ --dd-fl-bg:#1C1C1E; --dd-fl-tile:#2C2C2E; --dd-fl-off:#5A5A5E; }
-.flow>.dayleft{text-align:left;font:500 var(--fs-caption) var(--font-num);color:var(--color-text-4);margin-top:calc(-1 * var(--space-2))}
-.flow>.dayleft b{margin-left:2px;color:var(--color-text-1);font-weight:700}
+.flow>.dayrow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:28px;margin-top:calc(-1 * var(--space-2) - 3px)}   /* 하루 마감 줄 + 오른쪽 '오늘의 분석' */
+.dayleft{flex:1;min-width:0;margin:0;text-align:left;font:500 var(--fs-caption) var(--font-num);color:var(--color-text-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayleft b{margin-left:2px;color:var(--color-text-1);font-weight:700}
 .flow>.away{display:flex;align-items:center;gap:var(--space-2);min-height:22px;margin-top:calc(-1 * var(--space-2))}
 .flow>.away .badge{font-size:var(--fs-micro)}
-.flow>.dayleft+*,.flow>.away+*{margin-top:var(--space-3)}
+.flow>.dayrow+*,.flow>.away+*{margin-top:var(--space-3)}
 .flow>.aifill+*{margin-top:var(--space-4)}
 .aifill{display:flex;align-items:stretch;gap:var(--space-4);padding:var(--space-4) var(--space-4) var(--space-4) var(--space-l20);border-radius:var(--r-card);background:var(--dd-fl-bg);color:#fff}
 [data-mode=dark] .aifill{box-shadow:inset 0 0 0 1px var(--color-line-2)}
@@ -1345,3 +1346,14 @@ button.ai-main:active{opacity:.72}
 .cs-note{margin:0 0 var(--space-4) 52px;font-size:12px;line-height:1.5;color:var(--color-text-4)}
 .cs-foot{margin:0;font-size:12px;line-height:1.6;color:var(--color-text-4);word-break:keep-all}
 .cs-foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* 오늘의 분석 단추 (v86): 마감 전 = 흐리게(꺼진 듯) · 분석 중 · 끝나면 강조색 */
+.nightbtn{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:var(--color-bg);color:var(--color-text-off);font:600 var(--fs-micro)/1 var(--font-kr);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nightbtn::after{content:'';position:absolute;inset:-8px -4px}   /* 누르는 범위 44 */
+.nightbtn .nb-ico{width:9px;height:9px;fill:currentColor}
+.nightbtn[data-s=busy]{color:var(--color-text-3);cursor:default}
+.nightbtn[data-s=busy] .nb-ico{fill:var(--color-accent);animation:nb-pulse 1.4s var(--ease) infinite}
+.nightbtn[data-s=on]{border-color:transparent;background:var(--color-accent-soft);color:var(--color-accent-text)}
+.nightbtn[data-s=on] .nb-ico{fill:var(--color-accent)}
+.nightbtn:active{transform:scale(var(--press-scale))}
+@keyframes nb-pulse{50%{opacity:.3}}
