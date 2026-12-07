@@ -1,0 +1,13 @@
+{
+  "name": "daybyday-dayai",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DAY BY DAY · DAY OPEN(06:00) · DAY CLOSE(23:00) 자동 생성 (GitHub Actions 에서 실행)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "run-auto": "node dayai.mjs --type auto" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "firebase-admin": "^14.5.1"
+  }
+}

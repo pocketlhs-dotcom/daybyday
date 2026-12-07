@@ -976,7 +976,7 @@ ${KO_STYLE}`;
 
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
-    if (T !== D.today() || AI.busy || document.hidden) return;
+    if (T !== D.today() || AI.busy || document.hidden || (A.dayOn && A.dayOn())) return;   // v89: DAY OPEN 이 아침 인사이트를 대신해요
     const settling = Date.now() - AI.boot < 3500 || S.status === 'busy';
     if (settling && n < 15) { setTimeout(() => autoTry(T, n + 1), 1500); return; }
     const d = st().days[T]; if (d && d.brief) return;
@@ -988,7 +988,7 @@ ${KO_STYLE}`;
   // 마감 시각이 지나고 앱이 열려 있으면(또는 그 뒤 처음 열면) 그날 한 번. 이미 했거나 끊겼으면 다시 부르지 않아요
   function nightTry(T, n = 0) {
     const c = cfg(), d = st().days[T];
-    if (T !== D.today() || !c.on || !c.auto || !getKey(c.provider) || AI.busy || document.hidden || AI.nightTried[T] || (d && d.night) || D.nowMin() < endMin()) return;
+    if (T !== D.today() || !c.on || !c.auto || !getKey(c.provider) || AI.busy || document.hidden || AI.nightTried[T] || (d && d.night) || D.nowMin() < endMin() || (A.dayOn && A.dayOn())) return;   // v89: DAY CLOSE 가 대신해요
     const settling = Date.now() - AI.boot < 3500 || S.status === 'busy';
     if (settling && n < 15) { setTimeout(() => nightTry(T, n + 1), 1500); return; }
     const d2 = st().days[T]; if (d2 && d2.night) return;
@@ -996,6 +996,7 @@ ${KO_STYLE}`;
   }
   // 하루 마감 줄 오른쪽 '오늘의 분석' 단추: 마감 전 흐리게 · 분석 중 · 끝나면 진하게(누르면 결과)
   A.nightBtn = function (T) {
+    if (A.dayOn && A.dayOn()) return '';   // v89: 오늘 카드의 DAY CLOSE 줄이 대신해요
     const c = cfg(), isT = T === D.today(), d = st().days[T], n = d && d.night;
     if (!isT && !n) return '';
     if (isT && !c.on && !n) return '';
@@ -1016,6 +1017,7 @@ ${KO_STYLE}`;
     return cfg().on ? d.aiQs : d.aiQs.filter(x => x.k === pk[x.tab] || String(j[x.k] || '').trim());
   };
   A.aiCard = function (T) {
+    if (A.dayCard) { const x = A.dayCard(T); if (x != null) return x; }   // v89: DAY OPEN · CLOSE 카드 (켜져 있거나 그날 결과가 있으면)
     const c = cfg(), isT = T === D.today(), d = st().days[T], b = d && d.brief;
     if (!isT && !b) return '';
     if (isT && c.on && c.auto && !b && !AI.busy && !AI.err && !AI.tried[T] && getKey(c.provider) && D.nowMin() >= 240) { AI.tried[T] = true; setTimeout(() => autoTry(T), 0); }
@@ -1160,7 +1162,7 @@ ${KO_STYLE}`;
       </form>
       <div class="row ai-auto"><button class="sw" role="switch" aria-checked="${c.auto}" data-act="ai-auto" aria-label="아침 자동"></button><span>그날 앱을 처음 열 때 자동으로 만들기 <span class="muted">· 하루 한 번</span></span></div>
       <details class="more"><summary>보내는 내용 미리보기</summary><p class="muted">지금 분석하면 이 글이 그대로 전송돼요.</p><pre class="srlog-pre ai-pre" id="ai-pre"></pre></details>
-    </section>`;
+    </section>${A.dayPrefs ? A.dayPrefs() : ''}`;
   };
   // 키 저장: 칸에서 나갈 때(change) · 아래 '저장' 둘 다. 저장하면 바로 연결 확인
   function saveKey(raw, quietOk) {
@@ -1459,7 +1461,7 @@ ${KO_STYLE}`;
      그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(1만 원 상한 대비) · 기능별 · 날짜별로 보여 줘요.
      · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
      · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
-  const KIND_L = [[/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기']];
+  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기']];
   const kindL = k => { const m = KIND_L.find(x => x[0].test(String(k || ''))); return m ? m[1] : '기타'; };
   function costDays() {
     const days = st().days, out = [];
@@ -1510,4 +1512,6 @@ ${KO_STYLE}`;
   Object.assign(acts, {
     'cost-toggle': el => { const k = el.dataset.d; if (ui.costOpen[k]) delete ui.costOpen[k]; else ui.costOpen[k] = 1; const li = el.closest('.cs-day'), x = costDays().find(y => y.k === k); if (li && x) li.outerHTML = costDay(x); else render(); }
   });
+  // v89: DAY OPEN · CLOSE 화면(js/dayui.js)이 같은 부르기 · 비용 · 본문 도구를 씀
+  A.aiCore = { cfg, getKey, PROV, modelOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, CAP_WON, spentMonth };
 })();

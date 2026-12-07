@@ -67,9 +67,10 @@
       ${etc.length ? `<p class="rp-etc num">${etc.map(esc).join(' · ')}</p>` : ''}${cats.length || (d.focus || []).length || hd.length || etc.length ? '</div>' : ''}`;
   }
   function aiLinks(k) {
-    const d = st().days[k]; if (!d) return '';
+    const d = st().days[k], dl = A.dayLinks ? A.dayLinks(k) : [];   // v89: DAY OPEN · CLOSE 먼저
+    if (!d) return dl.length ? `<div class="rp-ais">${dl.join('')}</div>` : '';
     const sp = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
-    const L = [];
+    const L = dl.slice();
     if (d.brief) L.push(`<button type="button" class="rp-ai-link" data-act="ai-open" data-date="${k}">${sp}<span class="rp-ai-k">AI 인사이트</span><span class="rp-ai-t">${esc(d.brief.headline || d.brief.insight || '')}</span></button>`);
     TABS.forEach(([t, l]) => { const x = d.tabIns && d.tabIns[t]; if (x) L.push(`<button type="button" class="rp-ai-link" data-act="ai-tab-open" data-date="${k}" data-tab="${t}">${sp}<span class="rp-ai-k">${l} 회고 인사이트</span><span class="rp-ai-t">${esc(x.core)}</span></button>`); });
     return L.length ? `<div class="rp-ais">${L.join('')}</div>` : '';

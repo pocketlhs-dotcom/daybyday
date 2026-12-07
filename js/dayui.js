@@ -1,0 +1,260 @@
+/* DAY BY DAY · DAY OPEN · DAY CLOSE 화면 (v89)
+   · 오늘 화면 맨 위 카드: DAY OPEN(06:00) · DAY CLOSE(23:00) 두 줄. 만든 글은 제목 · 한 줄, 아직이면 언제 만들어지는지 → 누르면 자세히(시트)
+   · 자동 생성은 서버(GitHub Actions · server/dayai.mjs)가 해요. 서버 결과가 늦으면(또는 서버를 아직 설정하지 않았으면) 앱을 열 때 이 기기의 키로 대신 만들어요
+   · 결과 · 장기 기억은 Store.ai(ai-YYYY-MM · ai-mem)에. 금액은 그날 aiLog 에 한 번만 옮겨 적어 비용 화면 · 이번 달 합계가 그대로 동작해요
+   · 엔진(보낼 글 · 지시문 · 답 모양 · 기억)은 js/dayai.js — 서버와 같은 파일 */
+(function () {
+  const { D, S, st, acts, esc, $, dateLabel, commit, render, openSheet, closeSheet, sheetHead, confirmBox, toast } = A;
+  const C = A.aiCore, X = window.DAYAI;
+  if (!C || !X) return;
+  const DY = A.DY = { busy: null, err: {}, tried: {} };
+  const cfg = () => C.cfg();
+  const opts = () => X.opts(st());
+  A.dayOn = () => { const c = cfg(); return !!(c.on && c.dayai); };
+  const res = (date, type) => X.get(S.ai, date, type);
+  const mem = () => S.ai[X.MEM] || null;
+  const runInfo = () => S.ai[X.RUN] || null;
+  // 서버가 최근 3일 안에 돌았으면 '서버 있음' → 정해진 시각 뒤 45분은 서버를 기다렸다가 앱이 대신 만들어요
+  const serverLive = () => { const r = runInfo(); return !!r && ['open', 'close'].some(t => r[t] && r[t].at > Date.now() - 3 * 864e5); };
+  const GRACE = 45;
+  // 서울 시각 → 실제 시각(ms)
+  const seoulAt = (date, min) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d, 0, min) - 9 * 3600e3; };
+  const dueAt = (date, type) => seoulAt(date, X.AT[type]);
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  // 'DEC 08 · AM 06:00' (서울 시각)
+  function stamp(ts) {
+    const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h12' }).formatToParts(new Date(ts)).forEach(x => { p[x.type] = x.value; });
+    return `${MON[+p.month - 1]} ${p.day} · ${String(p.dayPeriod || '').toUpperCase()} ${D.pad(+p.hour)}:${p.minute}`;
+  }
+  const ICO = {
+    open: '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 11.5h13M4.5 11.5a3.5 3.5 0 0 1 7 0M8 3v2.5M3.2 5.7l1.5 1.5M12.8 5.7l-1.5 1.5"/></svg>',
+    close: '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z"/></svg>'
+  };
+  const WHEN = { open: '오전 6시', close: '오후 11시' };
+
+  /* ---------- 서버 결과를 앱 기록에 맞추기 ----------
+     · 금액: 결과마다 한 번만 그날 aiLog 에 { kind:'open'|'close', ref } 로 → 비용 화면 · 이번 달 합계 · 남은 잔액이 그대로 셈
+     · 오늘 DAY OPEN 의 회고 질문 9개를 오늘의 질문으로 (이미 고르거나 답한 탭은 그대로) */
+  let absorbing = false;
+  function absorb() {
+    if (absorbing) return;
+    const s = st(), todo = [];
+    Object.keys(S.ai).filter(k => /^ai-\d{4}-\d{2}$/.test(k)).forEach(mk => {
+      const mj = S.ai[mk] || {};
+      Object.keys(mj).forEach(date => ['open', 'close'].forEach(type => {
+        const r = mj[date] && mj[date][type]; if (!r || !r.at) return;
+        const ref = X.refId(date, type, r), d = s.days[date];
+        if (!(d && (d.aiLog || []).some(x => x.ref === ref))) todo.push([date, type, r, ref]);
+      }));
+    });
+    const T = D.today(), o = res(T, 'open'), qref = o && X.refId(T, 'open', o);
+    const qsNeed = o && (o.qs || []).length && cfg().on && !(s.days[T] && s.days[T].dayQsRef === qref);
+    if (!todo.length && !qsNeed) return;
+    absorbing = true;
+    setTimeout(() => {
+      try {
+        commit(() => {
+          todo.forEach(([date, type, r, ref]) => { const d = D.getDay(date); if ((d.aiLog || []).some(x => x.ref === ref)) return; d.aiLog = (d.aiLog || []).concat([{ at: r.at, kind: type, model: r.model, in: r.usage && r.usage.in || 0, out: r.usage && r.usage.out || 0, usd: r.usd == null ? null : r.usd, ref }]).slice(-100); });
+          if (qsNeed) { const d = D.getDay(T); C.setQs(d, o.qs, o.at); d.dayQsRef = qref; }
+        });
+      } finally { absorbing = false; }
+    }, 0);
+  }
+
+  /* ---------- 만들기 (앱에서: 서버가 늦을 때 · 직접 재생성) ---------- */
+  const overCap = () => { const o = opts(); return X.spentMonth(st(), S.ai, D.today().slice(0, 7)) * o.fx >= o.cap; };
+  function triedKey(k) { try { const o = JSON.parse(localStorage.getItem('dbd-day-tried') || '{}'); return o[k]; } catch (e) { return 0; } }
+  function markTried(k) { try { const o = JSON.parse(localStorage.getItem('dbd-day-tried') || '{}'); o[k] = Date.now(); Object.keys(o).forEach(x => { if (o[x] < Date.now() - 4 * 864e5) delete o[x]; }); localStorage.setItem('dbd-day-tried', JSON.stringify(o)); } catch (e) { } }
+  // 지금 만들 차례인데 없는 것 (아침엔 어젯밤 CLOSE 가 없으면 먼저)
+  function pending() {
+    const d = X.due(), o = opts(), list = d.type === 'open' ? [['close', D.addDays(d.date, -1)], ['open', d.date]] : [['close', d.date]];
+    return list.filter(([t, dt]) => !res(dt, t) && !(o.since && dt < o.since));
+  }
+  function tick() {
+    if (!A.dayOn() || DY.busy || document.hidden || st().meta.sample) return;
+    const c = cfg(); if (!C.getKey(c.provider)) return;
+    const settling = Date.now() - (A.AI && A.AI.boot || 0) < 3500 || S.status === 'busy';
+    if (settling) { setTimeout(tick, 1500); return; }
+    const wait = serverLive() ? GRACE * 60e3 : 0;
+    for (const [t, dt] of pending()) {
+      if (Date.now() < dueAt(dt, t) + wait) return;
+      const k = t + dt; if (DY.tried[k] || triedKey(k)) return;
+      if (overCap()) return;
+      DY.tried[k] = 1; markTried(k);
+      make(t, dt, false); return;
+    }
+  }
+  async function make(type, date, manual, force) {
+    const c = cfg(), key = C.getKey(c.provider);
+    if (!c.on) { if (manual) C.askOn(); return; }
+    if (!key) { if (manual) { toast('이 기기에 키를 먼저 넣어 주세요'); C.openPrefs(); } return; }
+    if (DY.busy) { if (manual) toast('다른 글을 만드는 중이에요. 끝난 뒤 다시 눌러 주세요'); return; }
+    if (st().meta.sample) { if (manual) toast('지금은 예시 데이터라 만들지 않아요. 설정에서 비우고 시작해 주세요.', null, 4000); return; }
+    if (res(date, type) && !force) return manual ? confirmBox(`${X.LABEL[type]} 다시 만들기`, '지금까지의 기록으로 새로 만들어요. 한 번 더 비용이 들어요(보통 ₩150–400).', '다시 만들기', () => make(type, date, true, true)) : undefined;
+    if (navigator.onLine === false) { DY.err[type + date] = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
+    const o = opts(), model = c.provider === 'claude' ? o.model : C.modelOf(c);
+    DY.busy = { type, date, at: Date.now() }; DY.err[type + date] = ''; render();
+    try {
+      A.jFlush && A.jFlush();
+      const z = X.seoul(), input = X.buildInput(st(), date, type, { ai: S.ai, mem: mem(), now: date === z.date ? z.hm : undefined });
+      if (!input) throw new C.AiErr('지금은 예시 데이터라 만들지 않아요.');
+      const opt = { schema: X.SCHEMA[type], effort: o.effort, max: 32000, ms: 300000, name: 'day_' + type };
+      const r = c.provider === 'gpt' ? await C.callGPT(key, model, X.SYS(type), input, opt) : await C.callClaude(key, model, X.SYS(type), input, false, opt);
+      let obj; try { obj = JSON.parse(r.text); } catch (e) { throw new C.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const usd = C.usdOf(r.model, r.usage);
+      let out; try { out = X.normalize(type, obj, { at: Date.now(), provider: c.provider, model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6, by: 'app', trigger: manual ? 'manual' : 'auto', ctx: String(c.about || '').trim().length }); }
+      catch (e) { throw new C.AiErr('답이 비어 있어요. 다시 해 주세요.'); }
+      const mk = X.monthDoc(date);
+      DY.busy = null;
+      S.aiSet(mk, X.put(S.ai[mk], date, type, out));
+      if (type === 'close') S.aiSet(X.MEM, X.applyMemory(mem(), date, out));
+      absorb();
+      if (manual && !document.querySelector('.app-sheet')) openDay(date, type);
+    } catch (e) {
+      DY.busy = null; DY.err[type + date] = e instanceof C.AiErr ? e.message : '알 수 없는 문제로 만들지 못했어요.';
+      if (!(e instanceof C.AiErr)) console.warn('DAY ' + type, e);
+      render();
+    }
+  }
+
+  /* ---------- 오늘 화면 카드 ---------- */
+  // null = 이 카드를 쓰지 않음(예전 AI 인사이트 카드로). 켜져 있거나 그날 결과가 있으면 씀
+  A.dayCard = function (T) {
+    const on = A.dayOn(), isT = T === D.today(), o = res(T, 'open'), c = res(T, 'close');
+    if (!o && !c && (!on || !isT)) return null;
+    absorb();
+    if (isT && on) setTimeout(tick, 0);
+    const rows = ['open', 'close'].map(t => row(T, t, isT && on)).filter(Boolean).join('');
+    return rows ? `<section class="dayc" aria-label="DAY OPEN · DAY CLOSE">${rows}</section>` : null;
+  };
+  function row(T, type, live) {
+    const r = res(T, type), lbl = X.LABEL[type], busy = DY.busy && DY.busy.type === type && DY.busy.date === T, err = DY.err[type + T];
+    const top = meta => `<span class="dc-top">${ICO[type]}<span class="dc-lbl">${lbl}</span>${meta ? `<span class="dc-meta num">${meta}</span>` : ''}</span>`;
+    if (busy) return `<div class="dc-row is-busy" data-type="${type}" role="status">${top(`<span data-ai-since="${DY.busy.at}">분석하는 중 · ${C.since(DY.busy.at)}</span>`)}<span class="dc-note">기록을 읽고 있어요… 보통 1–3분 · 앱을 켜 둔 채로 기다려 주세요</span><i class="ai-bar" aria-hidden="true"></i></div>`;
+    if (r) {
+      const sub = type === 'open' ? (r.word && r.word.ref ? `오늘 붙들고 갈 말씀 · ${r.word.ref}` : r.question) : (r.carry && r.carry.insight) || r.opening;
+      return `<button type="button" class="dc-row" data-type="${type}" data-act="day-open" data-date="${T}" data-t="${type}">${top(stamp(r.at))}<span class="dc-title">${esc(r.title)}</span>${sub ? `<span class="dc-sub">${esc(C.plain(sub))}</span>` : ''}<span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>`;
+    }
+    if (!live) return '';
+    if (err) return `<div class="dc-row is-wait is-err" data-type="${type}">${top('만들지 못했어요')}<span class="dc-note">${esc(err)}</span><button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">다시</button></div>`;
+    const due = Date.now() >= dueAt(T, type);
+    if (!due) return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note">${WHEN[type]}에 만들어져요</span></div>`;
+    const waitSrv = serverLive() && Date.now() < dueAt(T, type) + GRACE * 60e3;
+    const key = !!C.getKey(cfg().provider);
+    return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note">${waitSrv ? '서버에서 곧 만들어져요' : overCap() ? '이번 달 상한에 닿아 자동으로 만들지 않았어요' : '아직 만들지 않았어요'}</span>${key ? `<button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">지금 만들기</button>` : ''}</div>`;
+  }
+
+  /* ---------- 자세히 (시트) ---------- */
+  const secH = C.secH, paras = C.paras;
+  const li = (a, cls = '') => a && a.length ? `<ul class="ai-ul${cls}">${a.map(x => `<li>${esc(C.plain(x))}</li>`).join('')}</ul>` : '';
+  const sec = (en, ko, body, cls = '') => body ? `<section class="ai-sec${cls}">${secH(en, ko)}${body}</section>` : '';
+  function openBody(r) {
+    const w = r.word || {}, t = r.training || {};
+    const word = w.ref ? `<div class="day-word">${w.text ? `<p class="day-verse">${esc(w.text)}</p>` : ''}<b class="day-ref">${esc(w.ref)}</b></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">오늘 삶에 적용할 방향</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}` : '';
+    return [
+      r.message ? `<div class="ai-p day-msg">${paras(r.message)}</div>` : '',
+      sec("TODAY'S WORD", '오늘 붙들고 갈 말씀', word),
+      sec('INNER TRAINING', '오늘의 내면적 훈련', t.title ? `<p class="ai-key">${esc(C.plain(t.title))}</p>${t.body ? `<div class="ai-p">${paras(t.body)}</div>` : ''}` : ''),
+      sec('PRACTICE', '오늘의 실천', li(r.practice, ' ai-ol day-ol').replace('<ul', '<ol').replace(/<\/ul>$/, '</ol>')),
+      sec('QUESTION', '오늘 마음에 품을 질문', r.question ? `<p class="ai-q">${esc(C.plain(r.question))}</p>` : '', ' ai-askq'),
+      sec('PRAYER', '하루를 시작하는 기도', r.prayer ? `<p class="day-prayer">${esc(C.plain(r.prayer))}</p>` : '')
+    ].join('');
+  }
+  function closeBody(r) {
+    const h = r.heart || {}, w = r.word || {}, c = r.carry || {};
+    const heart = (h.facts ? `<div class="day-pair"><span class="lbl">기록에 남은 것</span><div class="ai-p">${paras(h.facts)}</div></div>` : '') + (h.reading ? `<div class="day-pair day-read"><span class="lbl">AI의 해석 · 단정이 아닌 가설</span><div class="ai-p">${paras(h.reading)}</div></div>` : '');
+    const carry = c.insight || c.tomorrow ? `${c.insight ? `<p class="ai-key">${esc(C.plain(c.insight))}</p>` : ''}${[['계속 살펴볼 내면의 과제', c.tasks], ['해결되지 않은 고민', c.unresolved], ['의미 있었던 변화', c.changes]].filter(x => (x[1] || []).length).map(([l, a]) => `<div class="day-pair"><span class="lbl">${l}</span>${li(a)}</div>`).join('')}${c.tomorrow ? `<div class="day-pair"><span class="lbl">내일 실천할 방향</span><p>${esc(C.plain(c.tomorrow))}</p></div>` : ''}<p class="day-carry-note">내일 아침 DAY OPEN 이 이 내용을 이어 받아요.</p>` : '';
+    return [
+      r.opening ? `<div class="ai-p day-msg">${paras(r.opening)}</div>` : '',
+      sec('STORY', '오늘 하루의 이야기', r.story ? `<div class="ai-p">${paras(r.story)}</div>` : ''),
+      sec('HEART', '오늘 내 마음은 어떠했는가', heart),
+      sec('GROWTH', '오늘 발견한 성장과 변화', r.growth ? `<div class="ai-p">${paras(r.growth)}</div>` : ''),
+      sec('WORD & LIFE', '말씀과 삶의 연결', w.body ? `${w.ref ? `<b class="day-ref day-ref-top">${esc(w.ref)}</b>` : ''}<div class="ai-p">${paras(w.body)}</div>` : ''),
+      sec('GRACE', '오늘 발견한 감사와 은혜', li(r.grace)),
+      sec('LET GO', '오늘 내려놓아도 되는 것', li(r.letgo, ' day-letgo')),
+      sec('CARRY ON', '내일로 이어갈 인사이트', carry, ' day-carry'),
+      sec('PRAYER', '하루를 마무리하는 기도', r.prayer ? `<p class="day-prayer">${esc(C.plain(r.prayer))}</p>` : '')
+    ].join('');
+  }
+  function openDay(date, type) {
+    const r = res(date, type); if (!r) return;
+    const other = type === 'open' ? 'close' : 'open', ro = res(date, other), isT = date === D.today(), Y = D.addDays(D.today(), -1);
+    const canRe = cfg().on && (isT || (type === 'close' && date === Y));
+    const by = r.by === 'server' ? '자동 생성' : r.trigger === 'manual' ? '직접 만듦' : '앱에서 만듦';
+    openSheet(`${sheetHead(X.LABEL[type], `${dateLabel(date)} · ${C.hm(r.at)} · ${by}`)}
+      <div class="ai-full day-full" data-type="${type}">
+        <header class="day-hero">${ICO[type]}<p class="day-kick num">${stamp(r.at)}</p><h3 class="day-title">${esc(r.title)}</h3></header>
+        ${type === 'open' ? openBody(r) : closeBody(r)}
+        ${r.gaps ? `<p class="day-gaps">${esc(r.gaps)}</p>` : ''}
+        ${r.basis ? `<p class="ai-basis">${esc(r.basis)}</p>` : ''}
+        ${ro ? `<button type="button" class="day-next" data-type="${other}" data-act="day-open" data-date="${date}" data-t="${other}"><span class="dc-top">${ICO[other]}<span class="dc-lbl">${X.LABEL[other]}</span></span><span class="dc-title">${esc(ro.title)}</span><span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>` : ''}
+        <div class="ai-foot num"><p>${esc(C.PROV[r.provider] ? C.PROV[r.provider].co : 'Anthropic')} · ${esc(r.model || '')}${r.ctx ? ` · <span class="nw">개인 컨텍스트 ${r.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${r.usage && r.usage.in ? ` · <span class="nw">읽은 양 ${r.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${r.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${C.costLine(r)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="day-copy" data-date="${date}" data-t="${type}" aria-label="전체 복사" title="전체 복사">${C.COPY_ICO}</button>${canRe ? `<button type="button" class="btn btn--line" data-act="day-rerun" data-date="${date}" data-t="${type}"${DY.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+  A.dayOpen = openDay;
+  function dayText(date, type) {
+    const r = res(date, type); if (!r) return '';
+    const T = (h, b) => b ? `[${h}]\n${C.plain(b)}` : '', L = a => (a || []).map(x => '- ' + C.plain(x)).join('\n');
+    const head = `${X.LABEL[type]} · ${stamp(r.at)}\n${r.title}`;
+    if (type === 'open') { const w = r.word || {}, t = r.training || {};
+      return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L(r.practice)), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
+    const h = r.heart || {}, w = r.word || {};
+    return [head, C.plain(r.opening), T('오늘 하루의 이야기', r.story), T('오늘 내 마음은 어떠했는가', [h.facts, h.reading ? '(AI의 해석) ' + h.reading : ''].filter(Boolean).join('\n')), T('오늘 발견한 성장과 변화', r.growth),
+      T('말씀과 삶의 연결', [w.ref, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
+  }
+  A.dayLinks = function (date) {   // 리포트 모음 · 그날 카드에서 이어 보기
+    return ['open', 'close'].filter(t => res(date, t)).map(t => `<button type="button" class="rp-ai-link day-link" data-type="${t}" data-act="day-open" data-date="${date}" data-t="${t}">${ICO[t]}<span class="rp-ai-k">${X.LABEL[t]}</span><span class="rp-ai-t">${esc(res(date, t).title)}</span></button>`);
+  };
+
+  /* ---------- 설정 ---------- */
+  A.dayPrefs = function () {
+    const c = cfg(), o = opts(), on = !!c.dayai, r = runInfo(), uid = S.adapter && S.adapter.kind === 'firebase' ? S.adapter.uid : '';
+    const mon = X.spentMonth(st(), S.ai, D.today().slice(0, 7));
+    const runL = t => { const x = r && r[t]; if (!x) return ''; const msg = x.ok ? (x.code === 'made' ? '만듦' : '이미 있어 건너뜀') : (x.msg || '실패'); return `<li><span>${X.LABEL[t]}</span><span class="num">${x.at ? `${dateLabel(D.dkey(new Date(x.at)), { noWd: true })} ${C.hm(x.at)}` : ''}</span><span${x.ok ? '' : ' class="is-bad"'}>${esc(msg)}</span></li>`; };
+    const runs = runL('open') + runL('close');
+    return `<section class="sec kcard day-prefs" id="day-prefs"><header><h2>DAY OPEN · CLOSE</h2><button class="sw" role="switch" aria-checked="${on}" data-act="day-on" aria-label="DAY OPEN · CLOSE 켜기"${c.on ? '' : ' disabled'}></button></header>
+      <p class="muted">매일 오전 6시에 하루를 여는 글, 오후 11시에 하루를 정리하는 글을 만들어요. 두 글은 서로 이어지고, 밤의 정리가 쌓여 장기 기억이 돼요. 켜면 아침 AI 인사이트와 '오늘의 분석' 대신 이 두 글이 만들어져요.${c.on ? '' : ' 먼저 위에서 AI 브리핑을 켜 주세요.'}</p>
+      ${on ? `<form class="form" data-form="day" autocomplete="off">
+        <div class="day-pf-row">
+          <label class="ai-num"><span>모델</span><input class="inp num" name="model" value="${esc(c.dayaiModel || '')}" placeholder="${X.DEF_MODEL}" spellcheck="false" autocapitalize="off"></label>
+          <label class="ai-num"><span>월 상한</span><b>₩</b><input class="inp num" name="cap" inputmode="numeric" value="${esc(String(c.dayaiCap || ''))}" placeholder="10000"></label>
+        </div>
+        <p class="muted ai-help">한 번에 보통 ${o.model.includes('opus') ? '₩300–400' : '₩150–250'} · 하루 두 번. 이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 상한에 닿으면 자동 생성을 멈춰요.</p>
+        <button class="btn btn--line btn--sm">저장</button>
+      </form>
+      <div class="fld day-srv"><span class="lbl">자동 생성 서버</span>
+        ${runs ? `<ul class="day-runs">${runs}</ul>` : `<p class="muted ai-help">아직 서버 실행 기록이 없어요. 서버를 설정하기 전에는 시각이 지난 뒤 앱을 열 때 이 기기의 키로 대신 만들어요.</p>`}
+        ${uid ? `<div class="day-uid"><span class="lbl">내 계정 ID <span class="muted">· 서버 설정의 DBD_UID</span></span><div class="row"><code class="num">${esc(uid)}</code><button type="button" class="link" data-act="day-uid-copy">복사</button></div></div>` : `<p class="muted ai-help">서버가 기록을 읽으려면 로그인(동기화)이 필요해요.</p>`}
+        <details class="more"><summary>서버 설정 방법</summary><ol class="day-steps">
+          <li>Firebase 콘솔 › 프로젝트 설정 › 서비스 계정 › <b>새 비공개 키 생성</b> → 받은 JSON 파일을 열어 내용 전체를 복사해요.</li>
+          <li>GitHub 저장소 › Settings › Secrets and variables › Actions › <b>New repository secret</b> 으로 셋을 넣어요: <code>FIREBASE_SERVICE_ACCOUNT</code>(위 JSON 전체) · <code>ANTHROPIC_API_KEY</code>(Claude 키) · <code>DBD_UID</code>(위 계정 ID).</li>
+          <li>Actions › <b>DAY OPEN · CLOSE</b> › Run workflow 로 한 번 돌려 보면 끝. 그 뒤로 매일 6시 · 23시에 알아서 돌아요.</li>
+        </ol></details>
+      </div>` : ''}
+    </section>`;
+  };
+
+  Object.assign(acts, {
+    'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
+    'day-run': el => make(el.dataset.t, el.dataset.date, true),
+    'day-rerun': el => { closeSheet(); make(el.dataset.t, el.dataset.date, true, true); },
+    'day-copy': async el => { const t = dayText(el.dataset.date, el.dataset.t); if (!t) return; toast(await C.copyText(t) ? '전체를 복사했어요' : '복사하지 못했어요'); },
+    'day-uid-copy': async () => { const u = S.adapter && S.adapter.uid; if (u) toast(await C.copyText(u) ? '계정 ID를 복사했어요' : '복사하지 못했어요'); },
+    'day-on': () => {
+      const c = cfg(); if (!c.on) return C.askOn();
+      if (c.dayai) { commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayai: false }); }); toast('DAY OPEN · CLOSE 를 껐어요. 아침 AI 인사이트로 돌아가요'); return; }
+      confirmBox('DAY OPEN · CLOSE 켜기', `매일 두 번(오전 6시 · 오후 11시) 회고 · 묵상 · 감정 · 일정 같은 사적인 기록이 ${C.PROV[c.provider].co}(${C.PROV[c.provider].label})로 전송돼 글을 만들어요. 서버를 설정하면 서버가, 아니면 시각이 지난 뒤 앱을 열 때 이 기기가 만들어요. 이번 달 상한(기본 ₩10,000)에 닿으면 자동 생성을 멈춰요.`, '켜기',
+        () => { commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayai: true, dayaiSince: cfg().dayaiSince || D.today() }); }); toast('켰어요. 오늘 화면에서 확인해 보세요'); });
+    }
+  });
+  Object.assign(A.forms, {
+    day: f => {
+      const m = f.model.value.trim(), cap = +String(f.cap.value).replace(/[^0-9]/g, '');
+      commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayaiModel: m, dayaiCap: cap > 0 ? cap : '' }); });
+      toast('저장했어요');
+    }
+  });
+  // 앱을 다시 앞으로 가져오면 차례가 된 글이 있는지 확인 (화면이 그려질 때도 확인)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && A.dayOn()) setTimeout(tick, 1200); });
+})();
