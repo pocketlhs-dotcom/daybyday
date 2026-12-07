@@ -80,7 +80,7 @@ async function make(type, date, why) {
   if (o.since && date < o.since && !FORCE) { say(`${type} ${date}: 켜기 전 날짜라 건너뜀`); return 'skip'; }
   if (X.get(ai, date, type) && !FORCE) { say(`${type} ${date}: 이미 있음`); return 'exists'; }
   const spent = X.spentMonth(s, ai, date.slice(0, 7)) * o.fx;
-  if (spent >= o.cap && !FORCE) { say(`${type} ${date}: 이번 달 상한(₩${o.cap}) 도달 · 건너뜀`); await status(type, { date, ok: false, code: 'cap', msg: `이번 달 쓴 금액이 상한 ₩${o.cap.toLocaleString('ko-KR')}에 닿아 멈췄어요` }); return 'skip'; }
+  if (spent + X.RESERVE(o.model) > o.cap && !FORCE) { say(`${type} ${date}: 이번 달 상한(₩${o.cap}) 도달 · 건너뜀`); await status(type, { date, ok: false, code: 'cap', msg: `이번 달 쓴 금액이 상한 ₩${o.cap.toLocaleString('ko-KR')}에 닿아 멈췄어요` }); return 'skip'; }
   const input = X.buildInput(s, date, type, { ai, mem, now: date === z.date ? z.hm : (type === 'open' ? '06:00' : '23:00') });
   if (!input) return 'skip';
   const t0 = Date.now();

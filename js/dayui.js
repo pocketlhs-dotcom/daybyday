@@ -62,7 +62,7 @@
   }
 
   /* ---------- 만들기 (앱에서: 서버가 늦을 때 · 직접 재생성) ---------- */
-  const overCap = () => { const o = opts(); return X.spentMonth(st(), S.ai, D.today().slice(0, 7)) * o.fx >= o.cap; };
+  const overCap = () => { const o = opts(); return X.spentMonth(st(), S.ai, D.today().slice(0, 7)) * o.fx + X.RESERVE(o.model) > o.cap; };
   function triedKey(k) { try { const o = JSON.parse(localStorage.getItem('dbd-day-tried') || '{}'); return o[k]; } catch (e) { return 0; } }
   function markTried(k) { try { const o = JSON.parse(localStorage.getItem('dbd-day-tried') || '{}'); o[k] = Date.now(); Object.keys(o).forEach(x => { if (o[x] < Date.now() - 4 * 864e5) delete o[x]; }); localStorage.setItem('dbd-day-tried', JSON.stringify(o)); } catch (e) { } }
   // 지금 만들 차례인데 없는 것 (아침엔 어젯밤 CLOSE 가 없으면 먼저)
@@ -220,7 +220,7 @@
           <label class="ai-num"><span>모델</span><input class="inp num" name="model" value="${esc(c.dayaiModel || '')}" placeholder="${X.DEF_MODEL}" spellcheck="false" autocapitalize="off"></label>
           <label class="ai-num"><span>월 상한</span><b>₩</b><input class="inp num" name="cap" inputmode="numeric" value="${esc(String(c.dayaiCap || ''))}" placeholder="10000"></label>
         </div>
-        <p class="muted ai-help">한 번에 보통 ${o.model.includes('opus') ? '₩300–400' : '₩150–250'} · 하루 두 번. 이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 상한에 닿으면 자동 생성을 멈춰요.</p>
+        <p class="muted ai-help">한 번에 보통 ${o.model.includes('opus') ? '₩300–400' : '₩150–250'} · 하루 두 번. 이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 한 번 더 만들면 상한을 넘을 때부터 자동 생성을 멈춰요.</p>
         <button class="btn btn--line btn--sm">저장</button>
       </form>
       <div class="fld day-srv"><span class="lbl">자동 생성 서버</span>

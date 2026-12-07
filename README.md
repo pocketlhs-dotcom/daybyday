@@ -656,7 +656,7 @@ AI 인사이트를 하루 단위 분석에서 '이어지는 동반자'로. 매�
 |---|---|
 | 파일 | `js/dayai.js` 엔진(보낼 글 · 지시문 · 답 모양 · 장기 기억 · 서울 시각, 앱과 서버가 같은 파일) · `js/dayui.js` 화면 · `server/dayai.mjs` 서버 · `.github/workflows/dayai.yml` 예약 실행 |
 | 켜기 | 설정 › AI 브리핑 아래 **DAY OPEN · CLOSE** 스위치 (`settings.ai.dayai`, 켠 날 `dayaiSince`). 켜면 아침 자동 AI 인사이트(`day.brief`)와 23:30 '오늘의 분석'(`day.night`)은 만들지 않고 이 두 글이 대신해요. 예전 결과는 그대로 보여요 |
-| 모델 · 상한 | `settings.ai.dayaiModel`(비우면 `claude-sonnet-5-5`) · effort high · `dayaiCap`(원, 기본 10,000). 이번 달 쓴 금액(모든 AI 기능 + 아직 옮겨 적지 않은 OPEN/CLOSE)이 상한에 닿으면 자동 생성을 멈춤(직접 만들기는 됨) |
+| 모델 · 상한 | `settings.ai.dayaiModel`(비우면 `claude-opus-5-5`) · effort high · `dayaiCap`(원, 기본 10,000). 이번 달 쓴 금액(모든 AI 기능 + 아직 옮겨 적지 않은 OPEN/CLOSE)에 한 번 예상 금액(Opus ₩450 · Sonnet ₩250)을 더해 상한을 넘으면 자동 생성을 멈춤(직접 만들기는 됨) |
 | 저장 | Firestore `users/<uid>/docs/ai-YYYY-MM` = `{ 'YYYY-MM-DD': { open, close } }` · `ai-mem` 장기 기억 · `ai-run` 서버 마지막 실행 결과. 모양은 다른 문서와 같은 `{ v, updatedAt, json }`. 앱은 state 와 따로 `Store.ai` 에 보관(localStorage `daybyday.v1.ai`) |
 | 한 번만 | 같은 날짜 · 같은 종류가 있으면 서버 · 앱 모두 부르지 않아요(서버는 트랜잭션 안에서 다시 확인). 다시 만들기는 시트의 '재생성' 또는 Actions 수동 실행의 force |
 | 이어짐 | CLOSE 의 `carry`(핵심 깨달음 · 계속 볼 과제 · 해결되지 않은 고민 · 변화 · 내일 방향)가 다음 날 OPEN 의 첫 입력. CLOSE 가 `memory`(주제 id · 이름 · 상태 active/easing/resolved · 메모, 가치관, 변화 한 줄)를 내고 `applyMemory` 가 `ai-mem` 을 고쳐 씀(진행 중 주제 12개 · 풀린 주제 8개 · 변화 30개까지). 23:00 뒤에 더한 기록은 다음 날 OPEN 이 '어제 기록 전체'로 읽어요 |
@@ -666,7 +666,7 @@ AI 인사이트를 하루 단위 분석에서 '이어지는 동반자'로. 매�
 | CLOSE 출력 | `title · opening · story · heart{facts, reading} · growth · word{ref, body} · grace[] · letgo[] · carry{insight, tasks, unresolved, changes, tomorrow} · prayer · gaps · basis` + `memo`(장기 기억 고치기) |
 | 페르소나 | 무조건 동조 · 위로 금지, 모든 갈등을 교만 · 죄로 보지 않기, 합리적 문제 제기와 자기중심적 욕구 구분, 현실 해결과 신앙 성찰을 함께, 성과로 삶을 평가하지 않기, 은혜가 먼저 · 성화 ≠ 자기계발, 정체성 단정 금지, 이전 분석도 고칠 수 있음, 하나님의 의도 단정 금지, 사실과 해석 구분, 기록이 적으면 추측하지 않고 `gaps` 에 적기 |
 | 화면 | 오늘 화면 맨 위 카드에 두 줄(OPEN 파랑 · CLOSE 보라 `--pt-6`). 만든 글은 제목 + 한 줄(말씀 · 이어갈 인사이트), 아직이면 '오전 6시에 만들어져요' · '서버에서 곧 만들어져요' · '지금 만들기'. 누르면 시트(섹션마다 영문 머리 · 한글 제목, 맨 아래 다른 쪽 글로 이어 보기 · 금액 · 복사 · 재생성). 리포트 모음 날짜 카드에도 링크. AI INSIGHT 게이지 · 오늘의 질문 · 탭 인사이트 · 비용 화면은 그대로 |
-| 비용 | 결과마다 `usd` 를 담고, 앱이 그날 `aiLog` 에 `{ kind:'open'|'close', ref }` 로 한 번만 옮겨 적어요 → 비용 화면 'DAY OPEN · DAY CLOSE' 줄 · 이번 달 합계 · 남은 잔액. Sonnet 5.5 기준 한 번 ₩150–250, 하루 두 번 → 월 약 ₩9,000–15,000 (Opus 5.5 면 약 두 배) |
+| 비용 | 결과마다 `usd` 를 담고, 앱이 그날 `aiLog` 에 `{ kind:'open'|'close', ref }` 로 한 번만 옮겨 적어요 → 비용 화면 'DAY OPEN · DAY CLOSE' 줄 · 이번 달 합계 · 남은 잔액. 기본 Opus 5.5 기준 한 번 ₩300–400, 하루 두 번 → 월 약 ₩19,000–25,000 이라 1만 원 상한이면 보통 매달 13~16일쯤 자동 생성이 멈춰요(다음 달 1일에 다시 시작). Sonnet 5.5 로 바꾸면 약 절반 |
 | 서버가 늦거나 없을 때 | 서버가 최근 3일 안에 돌았으면 정해진 시각 뒤 45분은 기다리고, 그 뒤(또는 서버 기록이 없으면 바로) 앱을 열 때 이 기기의 키로 대신 만들어요. 아침엔 어젯밤 CLOSE 가 없으면 그것부터. 한 기기에서 같은 몫은 하루 한 번만 자동 시도(`dbd-day-tried`) |
 
 ### DAY OPEN · CLOSE 서버 설정 (GitHub Actions)

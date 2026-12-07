@@ -422,8 +422,10 @@ ${KO_STYLE}`;
     return t;
   }
   const refId = (date, type, r) => `${type}-${date}-${r.at}`;
-  const DEF_MODEL = 'claude-sonnet-5-5';
+  const DEF_MODEL = 'claude-opus-5-5';
+  // 한 번 생성 예상 금액(원): 상한을 넘기지 않도록 이만큼 남아 있을 때만 자동 생성
+  const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, carryText };
+  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText };
 })(typeof window !== 'undefined' ? window : globalThis);
