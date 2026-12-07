@@ -996,7 +996,7 @@ button.ai-main:active{opacity:.72}
 .flow>.aifill+*{margin-top:var(--space-4)}
 .aifill{display:flex;align-items:stretch;gap:var(--space-4);padding:var(--space-4) var(--space-4) var(--space-4) var(--space-l20);border-radius:var(--r-card);background:var(--dd-fl-bg);color:#fff}
 [data-mode=dark] .aifill{box-shadow:inset 0 0 0 1px var(--color-line-2)}
-.fl-g{flex:1;min-width:0;display:grid;grid-template-rows:1fr auto auto 1fr auto;gap:10px}  /* v66: 제목·바는 그대로 가운데, 퍼센트는 맨 아래(오른쪽 칸 숫자와 같은 기준선) · 왼쪽 정렬 */
+.fl-g{flex:1;min-width:0;display:grid;grid-template-rows:1fr auto auto 1fr auto;gap:10px}  /* v67: 제목·바는 그대로 가운데, 퍼센트는 맨 아래(오른쪽 칸 숫자와 같은 기준선) · 왼쪽 정렬 */
 .fl-h{grid-row:2}.fl-bar{grid-row:3}.fl-pct{grid-row:5}
 .fl-h{margin:0;font:400 17px/1 var(--font-num);letter-spacing:-.01em;color:#fff}
 .fl-h b{font-weight:800}
