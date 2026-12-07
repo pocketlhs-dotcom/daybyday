@@ -674,7 +674,7 @@
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
     const id = bind === 'journal' ? 'jq-' + k : `jq-${bind}-${k}`;   // 회고 칸 id 는 예전 그대로
     return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
-      <div class="jq-h"><button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}${o.tag ? ` <em class="jq-opt jq-gone">${o.tag}</em>` : ''}</span></button>
+      <div class="jq-h">${o.qEdit ? '<div class="jq-qw">' : ''}<button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}${o.tag ? ` <em class="jq-opt jq-gone">${o.tag}</em>` : ''}</span></button>${o.qEdit ? `<textarea class="jq-qin" data-bind="aiq" data-k="${k}" rows="1" enterkeyhint="done" aria-label="질문 고치기">${q}</textarea></div>` : ''}
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
@@ -694,11 +694,28 @@
     const pk = jPickOf(date, tab), shown = list.filter(x => x.k === pk || jHas(j[x.k]));
     if (shown.length) {
       const re = list.length > 1 && !shown.some(x => jHas(j[x.k]));
-      return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문${re ? `<button type="button" class="jq-repick" data-act="jq-repick" data-tab="${tab}">다시 고르기</button>` : ''}</p>${shown.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+      return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문${re ? `<button type="button" class="jq-repick" data-act="jq-repick" data-tab="${tab}">다시 고르기</button>` : ''}</p>${shown.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요', qEdit: true })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
     }
     return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문 <span>하나를 골라 주세요</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>
       <div class="jq-picks" role="group" aria-label="오늘의 질문 후보">${list.map(x => `<button type="button" class="jq-pick" data-act="jq-pick" data-tab="${tab}" data-k="${esc(x.k)}"><i aria-hidden="true"></i><span>${esc(x.q)}</span></button>`).join('')}</div></div><p class="jq-ailbl jq-daily">매일 질문</p>`;
   }
+  // 고른 질문 고치기 (v75): 카드를 펼치면 질문 글자가 그 자리에서 바로 고칠 수 있는 칸이 돼요 (기도 제목처럼 · 적는 대로 저장)
+  // day.aiQs[k].q 를 바꾸고 처음 문구는 q0 에 남겨요 → 회고 저장 · AI 인사이트 · 고른 기록 모두 고친 문구로. 다 지우면 처음 문구로 돌아가요
+  const jQinGrow = t => { if (!t || !t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+  binds.aiq = el => {
+    const v = el.value.replace(/\s*\n+\s*/g, ' '); if (v !== el.value) el.value = v;
+    jQinGrow(el);
+    const date = el.closest('[data-journal]').dataset.journal, k = el.dataset.k;
+    quiet(s => { const d = s.days[date], x = d && Array.isArray(d.aiQs) && d.aiQs.find(y => y.k === k); if (!x) return; if (x.q0 == null) x.q0 = x.q; x.q = v.trim() || x.q0; });
+    const sp = el.parentNode.querySelector('.jq-q span'); if (sp) sp.textContent = v.trim() || el.defaultValue;
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.jq-qin')) { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('focusout', e => {
+    const t = e.target; if (!t.matches || !t.matches('.jq-qin')) return;
+    const date = t.closest('[data-journal]').dataset.journal, d = st().days[date], x = d && (d.aiQs || []).find(y => y.k === t.dataset.k);
+    if (x && t.value.trim() !== x.q) { t.value = x.q; jQinGrow(t); const sp = t.parentNode.querySelector('.jq-q span'); if (sp) sp.textContent = x.q; }
+    const c = t.closest('.jq'); if (c && x) { $('.jq-pen', c) && $('.jq-pen', c).setAttribute('aria-label', '글로 쓰기 · ' + x.q); $('.jq-ta', c) && $('.jq-ta', c).setAttribute('aria-label', x.q); }
+  });
   function jPick(el, k) {
     jRecStop(); jFlush();
     const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab;
@@ -882,7 +899,7 @@
     const c = jCardEl(k), t = jTa(k); if (!c || !t) return;
     const pane = c.closest('.jpane'); if (pane && pane.hidden) jTabGo(pane.dataset.pane);   // 다른 탭의 칸(받아쓰기 '다음')이면 그 탭으로
     const det = c.closest('details'); if (det && !det.open) det.open = true;
-    jGrow(t);
+    jGrow(t); jQinGrow($('.jq-qin', c));
     if (focus) { t.focus({ preventScroll: true }); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) { } }
     setTimeout(() => c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), focus ? 260 : 0);   // 키보드가 올라온 뒤 카드가 가려지지 않게
   }
