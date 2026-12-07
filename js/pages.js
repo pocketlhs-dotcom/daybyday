@@ -745,7 +745,7 @@
   // v72 시안: 카드 없이 글처럼 · 큰 제목 → '탭 · 12월7일 오후 8:01' → 내용 전부. 기록을 누르면 수정 시트(지우기도 거기서)
   const jlDay = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월${d.getDate()}일`; };
   const jlMeta = (x, tab, date) => `${JTABS.find(y => y.id === tab).label} · ${jlDay(date)}${x.at ? ' ' + jlAt(x.at) : ''}`;
-  // 별 (v81): 제목 오른쪽 작은 별. 누르면 그 기록을 맨 위에 고정(x.pin = 누른 때 · 나중에 누른 것이 위), 다시 누르면 풀려서 원래 시간순 자리로
+  // 별 (v82): 제목 오른쪽 작은 별. 누르면 그 기록을 맨 위에 고정(x.pin = 누른 때 · 나중에 누른 것이 위), 다시 누르면 풀려서 원래 시간순 자리로
   const JL_STAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4.1 4.5.5-3.4 3 1 4.4L8 11.4l-4 2.2 1-4.4-3.4-3 4.5-.5z"/></svg>';
   const jlSorted = list => list.filter(x => x.pin).sort((a, b) => b.pin - a.pin).concat(list.filter(x => !x.pin));
   function jlPin(el) {

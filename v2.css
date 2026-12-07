@@ -1003,7 +1003,7 @@ button.ai-main:active{opacity:.72}
 .jl-it+.jl-it{margin-top:var(--space-6,24px);padding-top:var(--space-6,24px);border-top:1px solid var(--color-line-2)}
 .jl-tx{display:grid;width:100%;margin:0;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity var(--dur-f)}
 .jl-tx:active{opacity:.6}
-/* 별 (v81): 제목 첫 줄 오른쪽 끝 · 작고 엣지 있게(뾰족한 꼭짓점) · 켜지면 파랑으로 채움. 누르는 범위 36 */
+/* 별 (v82): 제목 첫 줄 오른쪽 끝 · 작고 엣지 있게(뾰족한 꼭짓점) · 켜지면 파랑으로 채움. 누르는 범위 36 */
 .jl-it{position:relative}
 .jl-it .jl-t{padding-right:32px}
 .jl-star{position:absolute;top:calc((22px * 1.35 - 36px) / 2);right:-10px;z-index:1;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:var(--color-text-off);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color var(--dur-f),transform var(--dur-f)}
