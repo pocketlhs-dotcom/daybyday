@@ -610,6 +610,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .pr-top{display:grid;gap:3px;padding-right:calc(14px + var(--space-3))}
 .pr-in{display:block;width:100%;margin:0;padding:10px 12px;border:1px solid transparent;border-radius:var(--dd-r-m);background:var(--color-surface);resize:none;overflow:hidden;font:500 15px/1.55 var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);outline:0;transition:border-color var(--dur-f),background var(--dur-f)}
 .pr-in::placeholder{color:var(--color-placeholder)}
+.pr-in.pr-detail,.pr-in.pr-answer{min-height:168px}   /* 자세히 · 응답: 넉넉한 기본 높이, 적는 만큼 더 늘어남 */
 .pr-in:focus{border-color:var(--color-line-hover);background:var(--color-bg)}
 .pr-in.pr-title{padding:0;border:0;border-radius:0;background:none;font:600 16px/1.45 var(--font-kr);letter-spacing:-.01em;word-break:keep-all}
 .pr-in.pr-title:focus{background:none;box-shadow:0 1px 0 var(--color-line-hover)}
@@ -1021,7 +1022,7 @@ button.ai-main:active{opacity:.72}
 .jls-b{flex:1;min-height:120px;padding:47px 0 16px;line-height:1.6;resize:none;overflow-y:auto;overscroll-behavior:contain}
 .jl-sheet .sh-foot{flex:none;position:static;margin-top:0;padding-top:20px;background:linear-gradient(var(--color-line-2),var(--color-line-2)) top center/calc(100% - var(--mobile-gutter) * 2) 1px no-repeat,var(--color-bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 
-/* ---------- 글자 꾸미기 (v73): 기록 수정 시트 내용 칸 · 도구 막대(키보드 바로 위) · 저장된 꾸밈 보기
+/* ---------- 글자 꾸미기: 기록 수정 시트 내용 칸 · 도구 막대(키보드 바로 위) · 저장된 꾸밈 보기
    색은 표시값(#0101NN 글자 · #0202NN 형광)을 테마 색으로 바꿔 그립니다 → 라이트 · 다크 모두 읽힘 ---------- */
 [data-theme]{
   --rt-tc1:var(--color-danger); --rt-tc2:var(--pt-4); --rt-tc3:var(--pt-2); --rt-tc4:var(--color-accent-text); --rt-tc5:var(--pt-6); --rt-tc6:var(--color-text-5);

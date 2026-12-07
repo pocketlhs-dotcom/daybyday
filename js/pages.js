@@ -352,6 +352,7 @@
     if (!ui.prayerOpen) ui.prayerOpen = {};
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
     const anyOpen = list.some(p => ui.prayerOpen[p.id]);
+    requestAnimationFrame(() => $$('.pr.open textarea.pr-in').forEach(prGrow));   // 다시 그린 뒤에도 펼친 칸이 글 길이만큼
     return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
       ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
       ${list.length ? `${list.length > 1 ? `<div class="pr-tools"><button type="button" class="link pr-all" data-act="prayer-all" data-on="${anyOpen ? '' : '1'}">${anyOpen ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}<div class="prs">${list.map(prCard).join('')}</div>`
@@ -820,7 +821,7 @@
     jDirty = true; jFlush();
     if (!wasRec) t.focus({ preventScroll: true });
   }
-  // 글자 꾸미기 (v73): 기록 수정 시트의 내용 칸을 서식 칸으로 · 굵게 · 기울이기 · 밑줄 · 크기 · 글자색 · 형광펜
+  // 글자 꾸미기: 기록 수정 시트의 내용 칸을 서식 칸으로 · 굵게 · 기울이기 · 밑줄 · 크기 · 글자색 · 형광펜
   // 저장 = x.t(서식 없는 글, 그대로) + x.h(꾸민 내용 HTML, 꾸몄을 때만). AI · 숫자 · 복사는 전부 x.t 만 읽어요
   // x.h 는 저장할 때 · 그릴 때 · 시트에 넣을 때 매번 허용 목록으로 다시 만듭니다(b i u · font color/size · span 형광 · div br 만, 속성은 정해진 값만)
   // 색은 진짜 색 대신 표시값(#0101NN 글자 · #0202NN 형광)을 넣고 CSS 가 테마 색으로 바꿔 그려요 → 다크 모드에서도 읽혀요
