@@ -58,13 +58,13 @@
     const cats = Object.entries(t.cat).sort((a, b) => b[1].planned - a[1].planned);
     const etc = [rd ? `통독 ${rd}장` : '', h && h.sleep ? `수면 ${h.sleep}시간` : '', h && h.exMin ? `운동 ${fmtDur(h.exMin)}` : '', d.closedAt ? '하루 마무리' + (typeof d.closedAt === 'number' ? ' ' + hm(d.closedAt) : '') : '', (d.resets || []).length ? `다시 짜기 ${d.resets.length}번` : ''].filter(Boolean);
     if (!evs.length && !g.length && !t.focus && !hd.length && !etc.length) return '';
-    return `<div class="kpis rp-kpis"><div class="kpi"><span>실행률</span><b class="num">${t.rate == null ? '–' : t.rate}<small>%</small></b></div><div class="kpi"><span>완료</span><b class="num">${t.doneCount}<small>/${t.count}</small></b></div><div class="kpi"><span>집중</span><b class="num">${t.focus}<small>분</small></b></div><div class="kpi"><span>핵심 목표</span><b class="num">${g.filter(x => x.done).length}<small>/${g.length}</small></b></div></div>
-      ${g.length ? `<div class="rp-blk"><span class="rp-lbl">핵심 목표</span><ul class="rp-goals">${g.map(x => `<li data-done="${!!x.done}"><i aria-hidden="true">${x.done ? ICON.check.replace('ico24', 'ico24 s16') : ''}</i><span>${esc(x.text)}</span><span class="sr-only">${x.done ? '완료' : '미완'}</span></li>`).join('')}</ul></div>` : ''}
-      ${evs.length ? `<div class="rp-blk"><span class="rp-lbl">일정 <span class="num">${evs.length}</span>${t.cx ? ` <span class="rp-lbl-s">캔슬 · 조정 ${t.cx}</span>` : ''}</span><ul class="rp-evs">${evs.map(e => evRow(e, k, evs)).join('')}</ul></div>` : ''}
-      ${cats.length ? `<div class="rp-blk"><span class="rp-lbl">영역별 · 완료 / 계획</span><p class="rp-cats num">${cats.map(([c, v]) => `<span>${esc((D.CAT[c] || D.CAT.life).label)} <b>${fmtDur(v.actual)}</b> / ${fmtDur(v.planned)}</span>`).join('')}</p></div>` : ''}
+    return `<div class="rp-card rp-kcard"><div class="kpis rp-kpis"><div class="kpi"><span>실행률</span><b class="num">${t.rate == null ? '–' : t.rate}<small>%</small></b></div><div class="kpi"><span>완료</span><b class="num">${t.doneCount}<small>/${t.count}</small></b></div><div class="kpi"><span>집중</span><b class="num">${t.focus}<small>분</small></b></div><div class="kpi"><span>핵심 목표</span><b class="num">${g.filter(x => x.done).length}<small>/${g.length}</small></b></div></div></div>
+      ${g.length ? `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">핵심 목표</span></div><ul class="rp-goals">${g.map(x => `<li data-done="${!!x.done}"><i aria-hidden="true">${x.done ? ICON.check.replace('ico24', 'ico24 s16') : ''}</i><span>${esc(x.text)}</span><span class="sr-only">${x.done ? '완료' : '미완'}</span></li>`).join('')}</ul></div>` : ''}
+      ${evs.length ? `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">일정</span><span class="rp-cn num">${t.doneCount} 완료 · ${evs.length}개${t.cx ? ` · 캔슬/조정 ${t.cx}` : ''}</span></div><ul class="rp-evs">${evs.map(e => evRow(e, k, evs)).join('')}</ul></div>` : ''}
+      ${cats.length || (d.focus || []).length || hd.length || etc.length ? `<div class="rp-card rp-etc-card">` : ''}${cats.length ? `<div class="rp-blk"><span class="rp-lbl">영역별 · 완료 / 계획</span><p class="rp-cats num">${cats.map(([c, v]) => `<span>${esc((D.CAT[c] || D.CAT.life).label)} <b>${fmtDur(v.actual)}</b> / ${fmtDur(v.planned)}</span>`).join('')}</p></div>` : ''}
       ${(d.focus || []).length ? `<div class="rp-blk"><span class="rp-lbl">집중 기록</span><p class="rp-cats num">${d.focus.map(f => `<span>${esc(f.label || '집중')} <b>${f.min}분</b></span>`).join('')}</p></div>` : ''}
       ${hs.length && hd.length ? `<div class="rp-blk"><span class="rp-lbl">습관 <span class="num">${hd.length}/${hs.length}</span></span><p class="rp-cats">${hd.map(x => `<span>${esc(x.name)}</span>`).join('')}</p></div>` : ''}
-      ${etc.length ? `<p class="rp-etc num">${etc.map(esc).join(' · ')}</p>` : ''}`;
+      ${etc.length ? `<p class="rp-etc num">${etc.map(esc).join(' · ')}</p>` : ''}${cats.length || (d.focus || []).length || hd.length || etc.length ? '</div>' : ''}`;
   }
   function aiLinks(k) {
     const d = st().days[k]; if (!d) return '';
@@ -96,12 +96,12 @@
     const sp = open ? spent(k) : '';
     return `<li class="rp-day${open ? ' open' : ''}" data-d="${k}">
       <button type="button" class="rp-head" data-act="rp-toggle" data-d="${k}" aria-expanded="${open}" aria-controls="rp-b-${k}">
-        <span class="rp-date num"><b>${dt.getDate()}</b><small>${D.WEEKDAYS[dt.getDay()]}</small></span>
+        <span class="rp-date num"><b>${dt.getDate()}</b><small>${D.WEEKDAYS[dt.getDay()]}요일</small></span>
         <span class="rp-sum"><span class="rp-t">${dateLabel(k, { noWd: true })}${k === T ? '<em>오늘</em>' : k === D.addDays(T, -1) ? '<em>어제</em>' : ''}</span><span class="rp-bits num">${bits.map(esc).join('<i aria-hidden="true">·</i>') || '기록 조금'}</span>${lead ? `<span class="rp-lead">${esc(lead)}</span>` : ''}</span>
         <span class="rp-chev" aria-hidden="true">${ICON.down.replace('ico24', 'ico24 s16')}</span></button>
       ${open ? `<div class="rp-body" id="rp-b-${k}">
-        <section class="rp-sec"><h3 class="rp-h">내가 쓴 것</h3>${w.length ? w.map(g => `<div class="rp-blk"><span class="rp-lbl">${esc(g.h)}</span><ul class="rp-items">${g.items.map(x => `<li${x.log ? ' class="is-log"' : ''}>${x.sub ? `<span class="rp-sub">${esc(x.sub)}</span>` : ''}${x.l ? `<b class="rp-q">${esc(x.l)}</b>` : ''}${x.t ? `<div class="rp-a">${paras(x.t)}</div>` : ''}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">이날 쓴 글은 없어요.</p>'}${aiLinks(k)}</section>
-        <section class="rp-sec"><h3 class="rp-h">보낸 하루</h3>${sp || '<p class="muted">이날 일정 기록은 없어요.</p>'}</section>
+        <section class="rp-sec"><h3 class="rp-h">내가 쓴 것</h3>${w.length ? w.map(g => `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">${esc(g.h)}</span>${g.items.length > 1 ? `<span class="rp-cn num">${g.items.length}</span>` : ''}</div><ul class="rp-items">${g.items.map(x => `<li${x.log ? ' class="is-log"' : ''}>${x.sub ? `<span class="rp-sub">${esc(x.sub)}</span>` : ''}${x.l ? `<b class="rp-q">${esc(x.l)}</b>` : ''}${x.t ? `<div class="rp-a">${paras(x.t)}</div>` : ''}</li>`).join('')}</ul></div>`).join('') : '<p class="muted rp-none">이날 쓴 글은 없어요.</p>'}${aiLinks(k)}</section>
+        <section class="rp-sec"><h3 class="rp-h">보낸 하루</h3>${sp || '<p class="muted rp-none">이날 일정 기록은 없어요.</p>'}</section>
         <div class="rp-foot"><button type="button" class="link" data-act="rp-copy" data-d="${k}">이날 리포트 복사</button><a class="link" href="#journal" data-act="rp-go-j" data-d="${k}">회고 열기</a></div>
       </div>` : ''}</li>`;
   }

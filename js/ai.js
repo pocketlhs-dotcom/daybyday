@@ -1413,7 +1413,7 @@ ${KO_STYLE}`;
     const T = D.today(), dt = D.parseD(x.k), open = !!ui.costOpen[x.k];
     const kinds = []; x.log.forEach(l => { const n = kindL(l.kind); if (!kinds.includes(n)) kinds.push(n); });
     return `<li class="rp-day cs-day${open ? ' open' : ''}"><button type="button" class="rp-head cs-head" data-act="cost-toggle" data-d="${x.k}" aria-expanded="${open}">
-        <span class="rp-date"><b>${dt.getDate()}</b><small>${D.WEEKDAYS[dt.getDay()]}</small></span>
+        <span class="rp-date num"><b>${dt.getDate()}</b><small>${D.WEEKDAYS[dt.getDay()]}요일</small></span>
         <span class="rp-sum"><span class="rp-t">${dateLabel(x.k, { noWd: true })}${x.k === T ? '<em>오늘</em>' : x.k === D.addDays(T, -1) ? '<em>어제</em>' : ''}</span><span class="rp-bits num">${x.log.length}번<i aria-hidden="true">·</i>${esc(kinds.join(' · '))}</span></span>
         <span class="cs-amt num">${wonS(x.usd)}</span></button>
       ${open ? `<ul class="cs-calls">${x.log.map(l => `<li><span class="cs-tm num">${l.at ? hm(l.at) : ''}</span><span class="cs-k">${esc(kindL(l.kind))}${l.old ? ' <small>토큰으로 계산</small>' : ''}<small class="cs-m">${esc(l.model || '')}</small></span><span class="cs-v num">${l.usd == null ? '<small>금액 모름</small>' : wonS(l.usd)}</span></li>`).join('')}</ul>${x.full ? `<p class="cs-note">이날은 마지막 ${x.full}번만 남아 있어요. 그보다 앞선 호출은 빠져 있을 수 있어요.</p>` : ''}` : ''}</li>`;
