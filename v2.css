@@ -908,7 +908,7 @@ button.ai-main:active{opacity:.72}
 /* 말씀 기록한 때 (v56): 구절 이름 옆 작은 회색 글씨 */
 .entry .vs-hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
 .entry .vs-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5);white-space:nowrap}
-/* 오늘의 기록 (v58): 생각날 때마다 바로 한 건씩. 카드 한 장 = 쌓인 기록(위) + 쓰는 칸(아래) */
+/* 오늘의 기록 (v59): 생각날 때마다 바로 한 건씩. 카드 한 장 = 쌓인 기록(위) + 쓰는 칸(아래) */
 .jl{border:1px solid var(--dd-jq-line);border-radius:var(--dd-jq-r);background:var(--color-bg);overflow:hidden;transition:border-color var(--dur-f)}
 .jl:focus-within{border-color:var(--color-line-hover)}
 .jl-list{list-style:none;margin:0;padding:0}

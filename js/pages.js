@@ -639,7 +639,7 @@
     if (!list.length) return '';
     return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
   }
-  // 오늘의 기록 (v58): 정해진 항목 없이, 생각날 때마다 바로 한 건씩 쌓는 기록. 탭마다 · 하루에 여러 건 · 적은 시각을 작은 회색 글씨로
+  // 오늘의 기록 (v59): 정해진 항목 없이, 생각날 때마다 바로 한 건씩 쌓는 기록. 탭마다 · 하루에 여러 건 · 적은 시각을 작은 회색 글씨로
   // 저장 = day.journal['log-<탭>'] = [{ id, t, at, via }] (예전 한 칸 'free-<탭>'은 data.js 가 첫 기록으로 옮김)
   // 탭 숫자 · 'n개 중 n개 적음'에는 세지 않아요 (안 적어도 빠진 것이 아니게). AI 인사이트는 정성 기록으로 읽어요
   // 쓰는 칸은 회고 카드와 같은 받아쓰기(소리 막대)를 써요. 칸 이름 'logd-<탭>' · 적는 중인 글은 이 기기 메모리에만, 등록하면 기록으로

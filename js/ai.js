@@ -68,7 +68,7 @@
   const catL = c => (D.CAT[c] || D.CAT.life).label;
   const JQ_LABEL = { grateful: '하나님께 감사한 것', attitude: '나의 마음과 태도', valuable: '가장 가치 있게 쓴 시간', learned: '새롭게 깨달은 것', improve: '내일 개선할 한 가지', work: '업무 성과', fix: '개선이 필요한 부분', concern: '고민과 방향성', spouseThx: '배우자에게 고마운 것', spouse: '배우자와의 관계 · 대화' };
   const DQ = ['오늘 읽은 말씀', '하나님은 어떤 분으로 드러나는가', '중심 메시지', '삶에 적용할 부분', '드리고 싶은 기도'];
-  // 회고 칸 값 → 글. 오늘의 기록(log-<탭>)은 [{ t, at }] 목록이라 '오후 1:36 글' 줄로 이어 붙여요 (v58)
+  // 회고 칸 값 → 글. 오늘의 기록(log-<탭>)은 [{ t, at }] 목록이라 '오후 1:36 글' 줄로 이어 붙여요 (v59)
   const jAt = ts => { const d = new Date(ts); if (isNaN(d)) return ''; const h = d.getHours(); return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + D.pad(d.getMinutes()); };
   const jStr = v => typeof v === 'string' ? v : Array.isArray(v) ? v.filter(x => x && String(x.t || '').trim()).map(x => (x.at ? `[${jAt(x.at)}] ` : '') + String(x.t).trim()).join('\n') : '';
   function jLabel(k, d) {

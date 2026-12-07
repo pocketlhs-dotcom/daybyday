@@ -149,7 +149,7 @@ window.DBD = (function () {
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }
     return out;
   }
-  // 오늘의 기록 (v58): 예전 한 칸(journal['free-<탭>'] 글)을 그때그때 쌓는 목록(journal['log-<탭>'] = [{ id, t, at, via }])의 첫 기록으로 옮겨요
+  // 오늘의 기록 (v59): 예전 한 칸(journal['free-<탭>'] 글)을 그때그때 쌓는 목록(journal['log-<탭>'] = [{ id, t, at, via }])의 첫 기록으로 옮겨요
   function freeToLog(day) {
     const j = day.journal; if (!j || typeof j !== 'object') return;
     ['faith', 'insight', 'spouse'].forEach(tab => {
