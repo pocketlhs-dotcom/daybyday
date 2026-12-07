@@ -349,7 +349,7 @@ ${KO_STYLE}`;
     });
   });
   setInterval(() => { if (document.hidden) return; const now = Date.now(); LIVE.forEach(job => { if (now - job.at > job.ms + 5000) stopJob(job, 'time'); }); }, 5000);
-  /* 화면 꺼짐 막기 (v81): AI가 오래 일하는 동안(분석 · 질문 만들기 · 브리핑 · 일정 읽기)만 화면이 저절로 꺼지지 않게 해요.
+  /* 화면 꺼짐 막기 (v82): AI가 오래 일하는 동안(분석 · 질문 만들기 · 브리핑 · 일정 읽기)만 화면이 저절로 꺼지지 않게 해요.
      · 아이폰 홈 화면 앱은 iOS 18.4부터 됩니다. 안 되는 기기는 조용히 넘어가요
      · 끝나거나 실패 · 취소되면 바로 풀고, 앱을 나갔다 돌아왔을 때 아직 돌고 있으면 다시 걸어요 (나가면 기기가 저절로 풀어요) */
   const WK = { lock: null, ask: null };
@@ -1296,7 +1296,7 @@ ${KO_STYLE}`;
       body = `<div class="seg rp-seg" role="group" aria-label="분석할 기간">${Object.keys(PERIODS).map(k => `<button type="button" aria-pressed="${PB.p === k}" data-act="rp-period" data-v="${k}"${on ? ' disabled' : ''}>${PERIODS[k]}</button>`).join('')}</div>
         <p class="rp-ai-meta num"><span>${lbl(e.a)} – ${lbl(e.b)}</span><span>기록 ${e.days.length}일</span>${e.days.length && !e.sample ? `<span>${estTxt(e)} <em>추정</em></span>` : ''}</p>
         ${PB.err && !on ? `<p class="rp-ai-err" role="alert">${esc(PB.err)}</p>` : ''}
-        <button type="button" class="jq-tabai-go rp-ai-go${on ? ' is-busy' : ''}" data-act="rp-ai-run"${on || !e.days.length || e.sample ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : e.sample ? '예시 데이터라 분석하지 않아요' : e.days.length ? `${PERIODS[PB.p]} 종합 분석하기` : '이 기간에는 기록이 없어요'}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 다른 탭은 봐도 돼요 · 앱을 나가면 끊겨요</span>' : ''}</button>`;
+        <button type="button" class="jq-tabai-go rp-ai-go${on ? ' is-busy' : ''}" data-act="rp-ai-run"${on || !e.days.length || e.sample ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : e.sample ? '예시 데이터라 분석하지 않아요' : e.days.length ? `${PERIODS[PB.p]} 종합 분석하기` : '이 기간에는 기록이 없어요'}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 다른 탭은 봐도 돼요 · ' + keepTxt() + '</span>' : ''}</button>`;
     }
     const saved = list.slice(0, 20).map((x, i) => `<button type="button" class="rp-ai-card${i > 1 ? ' rp-more-it' : ''}" data-act="rp-ai-open" data-id="${esc(x.id)}"${i > 1 ? ' hidden' : ''}><span class="ai-top"><span class="ai-lbl">${esc(PERIODS[x.p] || '기간')}</span><span class="ai-meta num">${lbl(x.from)} – ${lbl(x.to)} · ${new Date(x.at).getMonth() + 1}.${new Date(x.at).getDate()} 분석</span></span><span class="ai-head">${esc(x.headline)}</span></button>`).join('');
     return `<section class="kcard rp-ai" aria-label="AI 종합 분석" aria-busy="${!!PB.busy}"><header class="rp-ai-h"><h2>${SPARK}AI 종합 분석</h2>${c.on ? `<span class="meta">${esc(PROV[c.provider].label)}</span>` : ''}</header>
