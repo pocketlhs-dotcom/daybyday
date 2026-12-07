@@ -1147,6 +1147,7 @@ button.ai-main:active{opacity:.72}
 .fl-t b{font-size:var(--fs-caption);font-weight:500;line-height:1.2;color:#fff}
 .fl-n{font:500 11px/1 var(--font-num);color:var(--dd-fl-dim)}
 .fl-n em{font-style:normal;font-weight:700;color:#fff}
+.fl-t[data-over=true] .fl-n em{color:#FF453A}   /* 목표보다 많이 적으면 빨강 (회고 탭 숫자와 같은 규칙) */
 
 /* ---------- 캔슬됨 · 일정 조정 (v63 → v65) ----------
    원래 일정: 바탕을 비우고 옅은 빗금 + 테두리, 제목 줄긋기, 시간 앞에 '캔슬' · '조정' 꼬리표(완료의 채움 + 줄긋기와 구분).

@@ -429,7 +429,7 @@ ${KO_STYLE}`;
     if (navigator.onLine === false) { AI.err = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
     const T = D.today(), mode = modeOf(D.nowMin()), model = modelOf(c), d0 = st().days[T];
     // 같은 날 여러 번 누르면 비용이 쌓이니 3번째부터는 한 번 물어봐요 (자동은 하루 한 번뿐)
-    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => makeBrief(true, true));
+    if (manual && !force && d0 && (d0.briefN || 0) >= 3) return confirmBox('오늘 또 분석할까요?', `오늘 이미 ${d0.briefN}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '재생성', () => makeBrief(true, true));
     AI.busy = true; AI.at = Date.now(); AI.err = ''; AI.tried[T] = true; liveMark({ T, at: AI.at }); render();
     try {
       const input = buildInput(T, mode), sys = SYS(mode);
@@ -912,7 +912,7 @@ ${KO_STYLE}`;
     if (!cfg().on || !TABN[tab]) return '';
     const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab], on = tabBusy[date + tab];
     return `<div class="jq-tabai">${x ? `<button type="button" class="jq-tabai-card" data-act="ai-tab-open" data-date="${date}" data-tab="${tab}"><span class="ai-top">${SPARK}<span class="ai-lbl">${TABN[tab].ko} AI 인사이트</span><span class="ai-meta num">${hm(x.at)}</span></span><span class="ai-head">${esc(x.core)}</span></button>` : ''}
-      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '다시 분석' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
+      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '재생성' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
   };
   const paintTabBtn = (date, tab) => { const w = document.querySelector(`.jpane[data-pane="${tab}"] .jq-tabai`); if (w) w.outerHTML = A.aiTabBtn(date, tab); };
   async function runTab(date, tab, force) {
@@ -924,7 +924,7 @@ ${KO_STYLE}`;
     if (!tabHas(date, tab)) return toast('아직 분석할 회고 기록이 없습니다.', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 분석할 수 있어요');
     const d0 = st().days[date], n = (d0 && d0.tabInsN && d0.tabInsN[tab]) || 0;
-    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 회고를 이미 ${n}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '다시 분석', () => runTab(date, tab, true));
+    if (!force && n >= 2) return confirmBox('또 분석할까요?', `이 날 ${TABN[tab].ko} 회고를 이미 ${n}번 분석했어요. 분석할 때마다 충전한 크레딧이 조금씩 쓰여요.`, '재생성', () => runTab(date, tab, true));
     tabBusy[date + tab] = Date.now(); paintTabBtn(date, tab);
     try {
       const opt = { schema: tabSchema(tab), effort: 'high', max: 16000, ms: 300000, name: 'tab_insight' };
@@ -955,7 +955,7 @@ ${KO_STYLE}`;
         ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">다시 분석</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
@@ -1040,7 +1040,7 @@ ${KO_STYLE}`;
         ${b.basis ? `<p class="ai-basis">${esc(b.basis)}</p>` : ''}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.ctx ? ` · <span class="nw">개인 컨텍스트 ${b.ctx.toLocaleString('ko-KR')}자 반영</span>` : ' · <span class="nw">개인 컨텍스트 없음</span>'}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
   function openBrief(T) {
     const d = st().days[T], b = d && d.brief; if (!b) return;
@@ -1054,7 +1054,7 @@ ${KO_STYLE}`;
         ${list('눈에 띄는 흐름', b.flow)}${list('놓치고 있는 것', b.missed)}${list(L[1], b.suggest)}
         <div class="ai-foot num"><p>${esc(PROV[b.provider] ? PROV[b.provider].co : '')} · ${esc(b.model || '')}${b.usage && b.usage.in ? ` · <span class="nw">읽은 양 ${b.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${b.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(b)}</div>
       </div>
-      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('brief', T)}${isT ? `<button type="button" class="btn btn--line" data-act="ai-rerun"${AI.busy ? ' disabled' : ''}>재생성</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
 
   // 시트 아래 금액 줄: 이번 분석 · 남은 잔액(추정). 잔액을 안 적었으면 적는 곳으로

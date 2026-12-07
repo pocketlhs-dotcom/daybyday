@@ -277,7 +277,8 @@ window.A = (function () {
     const skip = { id: 1, date: 1, via: 1, passage: 1, items: 1, savedAt: 1 };
     const devo = s.faith.devotions.filter(d => d.date === T && Object.keys(d).some(k => !skip[k] && typeof d[k] === 'string' && filled(d[k]))).length;
     const j = day.journal || {};
-    const jn = Object.keys(j).filter(k => k !== 'savedAt' && k !== 'via' && (Array.isArray(j[k]) ? j[k].some(x => x && filled(x.t)) : filled(j[k]))).length;
+    // 회고 탭 숫자와 같은 기준(v78): 질문에 적은 칸 1개씩 + 오늘의 기록은 건마다 1개 (전엔 오늘의 기록이 몇 건이든 1로 셌어요)
+    const jn = Object.keys(j).filter(k => k !== 'savedAt' && k !== 'via').reduce((n, k) => n + (Array.isArray(j[k]) ? j[k].filter(x => x && String(x.t || '').trim()).length : String(j[k] || '').trim() ? 1 : 0), 0);
     const pct = Math.round(20 * Math.min(v, 1) + 30 * Math.min(devo, 1) + 50 * Math.min(jn, FILL_GOAL.journal) / FILL_GOAL.journal);
     return { v, devo, jn, pct };
   }
@@ -285,7 +286,7 @@ window.A = (function () {
   const SEAL = '<svg class="fl-seal" viewBox="0 0 22 22" aria-hidden="true"><path class="fl-bg" d="M20.534 8.726H20.221C19.925 8.726 19.658 8.541 19.568 8.261C19.429 7.826 19.256 7.404 19.056 7.001C18.927 6.741 18.986 6.425 19.192 6.219L19.447 5.965C20.02 5.391 20.02 4.463 19.447 3.89L18.21 2.653C17.637 2.08 16.708 2.08 16.135 2.653L15.901 2.887C15.693 3.095 15.374 3.155 15.112 3.021C14.713 2.818 14.299 2.643 13.87 2.502C13.592 2.409 13.412 2.144 13.412 1.851V1.468C13.412 0.658 12.754 0 11.944 0H10.195C9.385 0 8.727 0.658 8.727 1.468V1.851C8.727 2.144 8.544 2.409 8.269 2.502C7.853 2.64 7.449 2.808 7.063 3.003C6.801 3.134 6.485 3.075 6.277 2.869L5.965 2.558C5.392 1.985 4.464 1.985 3.89 2.558L2.654 3.795C2.08 4.368 2.08 5.296 2.654 5.87L2.97 6.186C3.178 6.394 3.235 6.71 3.104 6.973C2.916 7.345 2.754 7.734 2.62 8.135C2.528 8.412 2.263 8.592 1.97 8.592H1.468C0.658 8.592 0 9.25 0 10.06V11.809C0 12.618 0.658 13.277 1.468 13.277H1.949C2.242 13.277 2.51 13.462 2.6 13.739C2.728 14.133 2.885 14.516 3.065 14.883C3.194 15.143 3.134 15.459 2.929 15.662L2.553 16.038C1.98 16.611 1.98 17.539 2.553 18.113L3.79 19.349C4.363 19.923 5.292 19.923 5.865 19.349L6.199 19.015C6.408 18.807 6.729 18.748 6.991 18.884C7.359 19.074 7.742 19.239 8.138 19.375C8.411 19.47 8.588 19.732 8.588 20.023V20.532C8.588 21.342 9.246 22 10.056 22H11.805C12.615 22 13.273 21.342 13.273 20.532V20.115C13.273 19.82 13.461 19.55 13.744 19.462C14.158 19.331 14.559 19.172 14.942 18.987C15.201 18.861 15.513 18.923 15.716 19.126L16.035 19.444C16.608 20.018 17.536 20.018 18.11 19.444L19.346 18.208C19.92 17.634 19.92 16.706 19.346 16.133L19.097 15.884C18.886 15.673 18.83 15.351 18.966 15.089C19.172 14.696 19.349 14.287 19.493 13.863C19.588 13.59 19.853 13.413 20.141 13.413H20.532C21.342 13.413 22 12.755 22 11.945V10.197C22 9.387 21.342 8.729 20.532 8.729L20.534 8.726Z"/><path class="fl-ck" d="M6.875 11.156L9.766 13.75L15.125 8.25"/></svg>';
   function fillCard(T, day) {
     const f = fillStat(T, day), p2 = n => String(n).padStart(2, '0');
-    const tile = (k, lbl, n, goal) => `<button type="button" class="fl-t" data-act="fill-go" data-k="${k}" data-date="${T}" data-ok="${n >= goal}" aria-label="${lbl} ${n}/${goal}${n >= goal ? ' · 채움' : ' · 눌러서 채우기'}">
+    const tile = (k, lbl, n, goal) => `<button type="button" class="fl-t" data-act="fill-go" data-k="${k}" data-date="${T}" data-ok="${n >= goal}" data-over="${n > goal}" aria-label="${lbl} ${n}/${goal}${n >= goal ? ' · 채움' : ' · 눌러서 채우기'}">
         <span class="fl-ic">${SEAL}</span><b>${lbl}</b><span class="fl-n num"><em>${p2(Math.min(n, 99))}</em>/${p2(goal)}</span></button>`;
     return `<section class="aifill" aria-label="AI 인사이트 채우기 · ${f.pct}%">
       <div class="fl-g"><h2 class="fl-h"><b>AI</b> INSIGHT</h2>
