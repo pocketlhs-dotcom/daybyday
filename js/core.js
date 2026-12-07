@@ -27,6 +27,7 @@ window.A = (function () {
     reports: '<svg viewBox="0 0 24 24"><path d="M6.5 5.5A2.5 2.5 0 0 1 9 3h5l4 4v11.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M14 3v4h4M9.5 12h5.5M9.5 15.5h3.5"/></svg>',
     report: '<svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V5M15 20v-7M20 20v-4"/></svg>',
     prefs: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
+    cost: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12.5" rx="2.5"/><path d="M3.5 10h17M7 14.5h3.5"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>',
     plus: '<svg class="ico24" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     close: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -49,7 +50,7 @@ window.A = (function () {
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
-    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음']
+    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음'], ['cost', 'Cost', '비용']
   ];
 
   /* ---------- 저장 · 다시 그리기 ---------- */
@@ -165,11 +166,11 @@ window.A = (function () {
       ${NAV.slice(0, 1).map(navLink).join('')}
       <div class="grp">계획 · 실행</div>${NAV.slice(1, 2).map(navLink).join('')}${NAV.slice(3, 4).map(navLink).join('')}
       <div class="grp">삶</div>${[NAV[2], NAV[4], NAV[5]].map(navLink).join('')}
-      <div class="grp">돌아보기</div>${[NAV[6], NAV[9], NAV[7]].map(navLink).join('')}
+      <div class="grp">돌아보기</div>${[NAV[6], NAV[9], NAV[7], NAV[10]].map(navLink).join('')}
       <div style="height:12px"></div>${navLink(NAV[8])}
       <p class="foot">${s.meta.sample ? '예시 데이터로 보고 있어요. 설정에서 비우고 시작할 수 있어요.' : '하루를 주도적으로 설계하고, 다시 시작할 수 있게.'}</p>`;
     const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '회고'], ['more', '더보기']];
-    const moreViews = ['reports', 'projects', 'growth', 'life', 'report', 'prefs'];
+    const moreViews = ['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'];
     $('#tabbar').innerHTML = tabs.map(([id, l]) => {
       const cur = id === 'more' ? moreViews.includes(ui.view) : ui.view === id;
       return id === 'more'
@@ -1349,7 +1350,7 @@ window.A = (function () {
     },
     more: (el, e) => {
       e.preventDefault();
-      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
+      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
     },
     'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
     mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
