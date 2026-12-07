@@ -634,7 +634,7 @@
      k = 그날 기록의 칸 이름(day.journal[k]). 이름(q)을 바꿔도 k 는 그대로라 지난 기록이 이어집니다.
      뺀 질문은 settings.journalQsGone 에 남겨, 그 칸에 글이 있는 날에는 계속 보여 줍니다(기록은 지우지 않음).
      설정이 없으면(처음) 아래 기본 배치. 탭은 신앙 · 인사이트 · 배우자 셋으로 고정 */
-  const JTABS = [{ id: 'faith', label: '신앙' }, { id: 'insight', label: '인사이트' }, { id: 'spouse', label: '배우자' }];
+  const JTABS = [{ id: 'faith', label: '신앙' }, { id: 'spouse', label: '배우자' }, { id: 'insight', label: '인사이트' }];   // v71: 배우자 2번째 · 인사이트 3번째
   const JQ_DEF = [
     ['grateful', '오늘 하나님께 감사한 것은?', 'faith'], ['attitude', '오늘 나의 마음과 태도는 어떠했는가?', 'faith'],
     ['valuable', '오늘 가장 가치 있게 사용한 시간은?', 'insight'], ['learned', '오늘 새롭게 깨달은 것은?', 'insight'], ['improve', '내일 한 가지 개선한다면 무엇인가?', 'insight'],
@@ -683,10 +683,25 @@
     const n = keys.filter(k => jHas(o[k])).length;
     return `${pre}${keys.length}개 중 <b class="num">${n}</b>개 적음 · ${saved ? '자동 저장됨' + (jSavedAt ? ' ' + jSavedAt : '') : '적는 대로 자동 저장돼요'}`;
   }
-  // AI 오늘의 질문 (ai.js 가 아침 브리핑과 함께 만든 탭마다 3개): 매일 질문 위에 작은 묶음으로. 같은 카드 · 같은 저장(day.journal[k]) · 질문 문구는 day.aiQs 에 함께 남음
+  // AI 오늘의 질문 (v71): ai.js 가 탭마다 후보 3개를 만들어요 → 하나를 고르면 그 질문 하나만 카드로 남아요 (고른 것 = day.aiPick[탭])
+  // 고르자마자 칸을 열지 않고, 고른 상태가 그날 저장돼서 나중에 와도 그 질문에 답할 수 있어요. 답을 적기 전에는 '다시 고르기'로 후보 3개로 돌아가요
+  // 같은 카드 · 같은 저장(day.journal[k]) · 질문 문구는 day.aiQs 에 함께 남음. 예전처럼 여러 질문에 답해 둔 날은 답한 질문을 모두 보여요
+  const AI_ICO = '<svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
+  const jPickOf = (date, tab) => { const d = st().days[date]; return (d && d.aiPick && d.aiPick[tab]) || ''; };
   function jAiBlock(list, j, date, tab) {
     if (!list.length) return '';
-    return `<div class="jq-aiq"><p class="jq-ailbl"><svg class="ai-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>오늘의 질문 <span>${list.filter(x => jHas(j[x.k])).length}/${list.length}</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>${list.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+    const pk = jPickOf(date, tab), shown = list.filter(x => x.k === pk || jHas(j[x.k]));
+    if (shown.length) {
+      const re = list.length > 1 && !shown.some(x => jHas(j[x.k]));
+      return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문${re ? `<button type="button" class="jq-repick" data-act="jq-repick" data-tab="${tab}">다시 고르기</button>` : ''}</p>${shown.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요' })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+    }
+    return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문 <span>하나를 골라 주세요</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>
+      <div class="jq-picks" role="group" aria-label="오늘의 질문 후보">${list.map(x => `<button type="button" class="jq-pick" data-act="jq-pick" data-tab="${tab}" data-k="${esc(x.k)}"><i aria-hidden="true"></i><span>${esc(x.q)}</span></button>`).join('')}</div></div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+  }
+  function jPick(el, k) {
+    jRecStop(); jFlush();
+    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab;
+    commit(() => { const d = D.getDay(date); d.aiPick = Object.assign({}, d.aiPick); if (k) d.aiPick[tab] = k; else delete d.aiPick[tab]; });
   }
   // 오늘의 기록 (v59): 정해진 항목 없이, 생각날 때마다 바로 한 건씩 쌓는 기록. 탭마다 · 하루에 여러 건 · 적은 시각을 작은 회색 글씨로
   // 저장 = day.journal['log-<탭>'] = [{ id, t, at, via }] (예전 한 칸 'free-<탭>'은 data.js 가 첫 기록으로 옮김)
@@ -869,6 +884,8 @@
     'jl-item': el => jlSheet(el),
     'jl-del': el => jlDel(el),
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
+    'jq-pick': el => jPick(el, el.dataset.k),
+    'jq-repick': el => jPick(el, ''),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
