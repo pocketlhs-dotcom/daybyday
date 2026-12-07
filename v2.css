@@ -418,6 +418,13 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 /* 펼친 칸: 머리 아래 구분선 · 테두리 없는 글 칸 (시안 4: 카드 262 = 머리 50 + 칸 212) */
 .jq-a{display:none;margin:0 var(--dd-jq-in);border-top:1px solid var(--dd-jq-line)}
 .jq.open .jq-a{display:block}
+/* 펼친 칸 접기 (v79): 글 칸 아래 오른쪽 끝에 작게. 글자 + 위 꺾쇠(10) · 누르는 범위는 넓게 */
+.jq-ft{display:flex;justify-content:flex-end;padding:0 0 var(--space-2)}
+.jq-fold{position:relative;display:inline-flex;align-items:center;gap:4px;height:24px;margin:0;padding:0 var(--space-1);border:0;background:none;font:600 var(--fs-caption) var(--font-kr);letter-spacing:-.01em;color:var(--color-text-4);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jq-fold::after{content:'';position:absolute;inset:-10px -8px}
+.jq-fold svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+@media (hover:hover){.jq-fold:hover{color:var(--color-text-2)}}
+.jq-fold:active{transform:scale(var(--press-scale))}
 .jq-ta{display:block;width:100%;min-height:var(--dd-jq-ta);margin:0;padding:var(--space-3) var(--space-1) var(--space-2);border:0;background:none;resize:none;overflow:hidden;font:500 16px/var(--dd-ta-lh) var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);outline:0}
 .jq-ta::placeholder{color:var(--color-placeholder)}
 .jq-ta[readonly]{cursor:pointer}
