@@ -1181,7 +1181,7 @@ window.A = (function () {
       bindVerseFields(el);
       const f = $('#vf', el);
       $$('[data-pick]', el).forEach(b => b.addEventListener('click', () => { const x = saved.find(s => s.id === b.dataset.pick); f.book.value = x.book; f.ch.value = x.ch; f.vs.value = x.vs || ''; f.text.value = x.text || ''; f.source.value = x.source || st().settings.bibleVersion; }));
-      $('#vf-save', el).addEventListener('click', () => { const v2 = readVerse(f); quiet(s => s.faith.verses.unshift(Object.assign({ id: D.uid('s'), date: T, note: '' }, v2))); toast('기억할 구절에 저장했어요'); });
+      $('#vf-save', el).addEventListener('click', () => { const v2 = readVerse(f); quiet(s => s.faith.verses.unshift(Object.assign({ id: D.uid('s'), date: D.today(), at: new Date().toISOString(), note: '' }, v2))); toast('기억할 구절에 저장했어요'); });
       f.addEventListener('submit', e => { e.preventDefault(); const v2 = readVerse(f); closeSheet(); commit(() => { d.verse = v2; }); });
     });
   }
