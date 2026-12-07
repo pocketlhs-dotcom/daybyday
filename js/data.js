@@ -315,7 +315,30 @@ window.DBD = (function () {
   const SYNC_KEY = 'daybyday.sync.';
   const Store = {
     state: null, listeners: [], adapter: null, unwatch: null, base: {}, timer: null, cloudTimer: null, status: 'local', writing: {}, user: null, pending: null, holdFn: null,
+    /* DAY OPEN · CLOSE (v89): 'ai-' 로 시작하는 문서(ai-YYYY-MM · ai-mem · ai-run)는 상태(state)와 따로 들고 있어요.
+       서버(GitHub Actions)도 쓰는 문서라 state 병합 규칙에 섞지 않고, 받은 그대로 보관 → 화면이 읽기만. 앱이 만든 결과만 aiSet 으로 올려요 */
+    ai: {}, aiAt: {},
+    aiLoad() { try { const o = JSON.parse(localStorage.getItem(LS_KEY + '.ai') || '{}'); this.ai = o.ai || {}; this.aiAt = o.at || {}; } catch (e) { this.ai = {}; this.aiAt = {}; } },
+    aiSave() { try { localStorage.setItem(LS_KEY + '.ai', JSON.stringify({ ai: this.ai, at: this.aiAt })); } catch (e) { } },
+    // 받은 문서 묶음에서 ai- 문서를 떼어 보관. 바뀐 게 있으면 true
+    aiTake(remote) {
+      let ch = false;
+      for (const k of Object.keys(remote)) {
+        if (!k.startsWith('ai-')) continue;
+        const r = remote[k]; delete remote[k];
+        if (!r || typeof r.json !== 'string' || (r.updatedAt || 0) < (this.aiAt[k] || 0)) continue;
+        try { this.ai[k] = JSON.parse(r.json); this.aiAt[k] = r.updatedAt || Date.now(); ch = true; } catch (e) { }
+      }
+      if (ch) this.aiSave();
+      return ch;
+    },
+    aiSet(k, v) {
+      const at = Date.now(); this.ai[k] = v; this.aiAt[k] = at; this.aiSave(); this.emit();
+      const ad = this.adapter; if (!ad || !this.online()) return Promise.resolve(false);
+      return Promise.resolve(ad.set(k, { v: SCHEMA, updatedAt: at, json: JSON.stringify(v) })).then(() => true, e => { console.warn('AI 결과 올리기 실패', e); return false; });
+    },
     load() {
+      this.aiLoad();
       let raw = null;
       try { raw = localStorage.getItem(LS_KEY); } catch (e) { /* 저장소 없음 */ }
       if (raw) { try { this.state = migrate(JSON.parse(raw)); } catch (e) { this.state = null; } }
@@ -386,7 +409,11 @@ window.DBD = (function () {
     // 입력 중이면 화면을 덮지 않도록 반영을 미룹니다 (holdFn 은 화면 쪽에서 넣어 줌)
     applyRemote(remote, first) {
       if (!first && this.holdFn && this.holdFn()) { this.pending = Object.assign(this.pending || {}, remote); return; }
-      if (this.merge(remote, first)) { this.writeLocal(); this.saveBase(); this.emit(); }
+      remote = Object.assign({}, remote);
+      const aiCh = this.aiTake(remote);
+      const ch = Object.keys(remote).length ? this.merge(remote, first) : false;
+      if (ch) { this.writeLocal(); this.saveBase(); }
+      if (ch || aiCh) this.emit();
     },
     flushPending() { if (this.pending && !(this.holdFn && this.holdFn())) { const p = this.pending; this.pending = null; this.applyRemote(p, false); } },
     connect(adapter, onFirst) {
