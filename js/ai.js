@@ -1130,7 +1130,230 @@ ${KO_STYLE}`;
     confirmBox('AI 브리핑 켜기', `분석할 때마다 일정 · 묵상 · 회고 · 인사이트 · 메모 같은 사적인 기록이 ${PROV[c.provider].co}(${PROV[c.provider].label})로 전송돼요. 선불 충전과 월 한도를 걸어 둔 키로 쓰세요.`, '켜기', () => { setCfg({ on: true }); toast('켰어요. 이 기기에 키를 넣으면 시작해요'); });
   }
 
+  /* ---------- 리포트 모음 (v80): 날짜별 기록 모으기 · 기간 종합 분석 ----------
+     · 날짜별 리포트 화면(js/reports.js)이 쓰는 기록 도구(A.rec)와, 고른 기간을 한꺼번에 읽는 '최종 AI 분석'
+     · 분석 전에 보낼 글 길이로 금액을 미리 어림해 보여 주고(원화 · 이번 달 1만 원 상한 대비), 결과는 state.aiReports 에 저장(동기화)
+     · 요청은 다른 AI 기능과 같은 req() 를 거쳐요 → 끊김 보호(v52) · 화면 켜 두기 같은 공통 처리를 그대로 받아요 */
+  const jHasAny = j => !!(j && Object.keys(j).some(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]).trim()));
+  const userEv = e => e.done || e.cx || e.act != null || e.memo || (e.src && !['preset', 'recurring'].includes(e.src.t));
+  // 그날 내가 남긴 것이 하나라도 있는 날 (프리셋으로 깔리기만 한 날은 빼요)
+  function hasRec(k) {
+    const s = st(), d = s.days[k];
+    if (d) {
+      if (d.mood || d.condition || d.closedAt || (d.notes || []).length || (d.focus || []).length || d.brief || d.tabIns) return true;
+      if (d.verse && String(d.verse.text || '').trim()) return true;
+      if (jHasAny(d.journal) || (d.goals || []).some(g => g && String(g.text || '').trim()) || Object.values(d.habits || {}).some(Boolean)) return true;
+      if ((d.events || []).some(userEv)) return true;
+    }
+    if (s.faith.devotions.some(v => v.date === k && (devoLines(v).length || String(v.passage || '').trim()))) return true;
+    if (s.growth.insights.some(x => x.date === k) || (s.faith.thanks || []).some(x => x.date === k) || (s.life.family || []).some(x => x.date === k)) return true;
+    if ((s.talks || []).some(t => t.date === k && String(t.text || '').trim())) return true;
+    if (s.faith.prayers.some(p => p.createdAt === k || p.answeredAt === k)) return true;
+    const h = s.life.health[k]; return !!(h && (h.sleep || h.exMin));
+  }
+  // 기록이 있는 날짜 전부 (최신순, 오늘까지)
+  function recDays() {
+    const s = st(), T = D.today(), set = new Set(Object.keys(s.days));
+    [s.faith.devotions, s.growth.insights, s.faith.thanks || [], s.life.family || [], s.talks || []].forEach(a => a.forEach(x => x && x.date && set.add(x.date)));
+    s.faith.prayers.forEach(p => { if (p.createdAt) set.add(String(p.createdAt).slice(0, 10)); if (p.answeredAt) set.add(String(p.answeredAt).slice(0, 10)); });
+    Object.keys(s.life.health || {}).forEach(k => set.add(k));
+    return [...set].filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && k <= T && hasRec(k)).sort().reverse();
+  }
+  const evState = (e, k) => e.cx ? (e.cxk === 'adj' ? '조정됨' : '캔슬됨') : e.done ? '완료' : k === D.today() && D.toMin(e.end) > D.nowMin() ? '예정' : '체크 안 함';
+  // 그날 보낸 방식 (AI 에 보낼 글)
+  function schedText(k, full) {
+    const s = st(), d = s.days[k], L = []; if (!d) return '';
+    const t = D.dayStats(d), evs = d.events || [];
+    if (evs.length) {
+      L.push(`일정 ${t.count}개 · 완료 체크 ${t.doneCount}개${t.cx ? ` · 캔슬/조정 ${t.cx}개` : ''} · 실행률 ${t.rate == null ? '–' : t.rate + '%'}${t.focus ? ' · 타이머 집중 ' + t.focus + '분' : ''}`);
+      if (full) evs.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 50)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${evState(e, k)}${e.done && e.act != null && e.act !== D.dur(e) ? ` (실제 ${e.act}분)` : ''}${e.swapOf ? ' (조정으로 바뀐 일정)' : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo && !junk(e.memo) ? ' 메모: ' + cut(e.memo, 100) : ''}`));
+      else {
+        const by = w => evs.filter(e => evState(e, k) === w).map(e => cut(e.title, 30));
+        [['완료', by('완료')], ['캔슬', by('캔슬됨')], ['조정', by('조정됨')], ['체크 안 함', by('체크 안 함')]].forEach(([l, a]) => { if (a.length) L.push(`- ${l}: ${a.join(', ')}`); });
+      }
+    } else if (t.focus) L.push(`타이머 집중 ${t.focus}분`);
+    const g = (d.goals || []).filter(x => x.text && !junk(x.text)); if (g.length) L.push('핵심 목표: ' + g.map(x => `${cut(x.text, 60)}${x.done ? '(완료)' : '(미완)'}`).join(' / '));
+    const hs = s.habits.filter(h => h.active); if (hs.length && Object.values(d.habits || {}).some(Boolean)) L.push(`습관 ${hs.filter(h => d.habits[h.id]).length}/${hs.length}: ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ')}`);
+    const rd = D.chaptersOn(k), h = s.life.health[k];
+    const ex = [rd ? '통독 ' + rd + '장' : '', h && h.sleep ? '수면 ' + h.sleep + '시간' : '', h && h.exMin ? '운동 ' + h.exMin + '분' : '', d.closedAt ? '하루 마무리 함' : '', (d.resets || []).length ? `남은 일정 다시 짜기 ${d.resets.length}번` : ''].filter(Boolean);
+    if (ex.length) L.push(ex.join(' · '));
+    return L.join('\n');
+  }
+  function totalText(a, b) {
+    const r = D.rangeStats(a, b), h = m => Math.round(m / 6) / 10;
+    const L = [`# 2순위 · 기간 합계 (${a} – ${b})`, `계획 ${h(r.planned)}시간 · 완료 체크 ${h(r.done)}시간 · 실행률 ${r.rate == null ? '–' : r.rate + '%'} · 타이머 집중 ${h(r.focus)}시간 · 완료한 일 ${r.tasks}건 · 통독 ${r.chapters}장 · 묵상 ${r.devotions}번 · 회고 쓴 날 ${r.journals}일`];
+    const cs = Object.entries(r.cat).sort((x, y) => y[1].planned - x[1].planned);
+    if (cs.length) L.push('영역별 계획 → 완료: ' + cs.map(([c, v]) => `${catL(c)} ${h(v.planned)}→${h(v.actual)}시간`).join(' · '));
+    const md = r.moods.map(m => `${m.date.slice(5)} ${m.mood}`); if (md.length) L.push('마음: ' + md.join(', '));
+    return L.join('\n');
+  }
+  const PERIODS = { w1: '최근 7일', w2: '최근 2주', m0: '이번 달', m1: '지난달' };
+  function periodRange(p, T = D.today()) {
+    if (p === 'w2') return [D.addDays(T, -13), T];
+    if (p === 'm0') return [T.slice(0, 8) + '01', T];
+    if (p === 'm1') { const e = D.addDays(T.slice(0, 8) + '01', -1); return [e.slice(0, 8) + '01', e]; }
+    return [D.addDays(T, -6), T];
+  }
+  const daysIn = (a, b) => { const out = []; for (let k = a; k <= b; k = D.addDays(k, 1)) if (hasRec(k)) out.push(k); return out; };
+  function periodInput(a, b) {
+    const s = st(), c = cfg(), n = Math.round((D.parseD(b) - D.parseD(a)) / 864e5) + 1, full = n <= 14;
+    const P = [`지금: ${D.today()} (${wd(D.today())}) ${D.fromMin(D.nowMin())}` + (s.settings.name ? ` · 부르는 이름: ${s.settings.name}` : ''), `분석 기간: ${a} (${wd(a)}) – ${b} (${wd(b)}) · ${n}일`];
+    const days = daysIn(a, b).map(k => { const q = qualText(k, full), sc = schedText(k, full); return `## ${k} (${wd(k)})\n[쓴 것]\n${q || '(없음)'}${sc ? '\n[보낸 하루]\n' + sc : ''}`; });
+    P.push('# 1순위 · 날짜별 리포트 (기록이 없는 날은 빠져 있음 · 앱을 쓰지 않은 날일 수 있음)\n' + (days.join('\n\n') || '(없음)'));
+    P.push(totalText(a, b));
+    const pr = s.faith.prayers.filter(p => !junk(p.title) && (p.status === 'praying' || (p.answeredAt && p.answeredAt >= a && p.answeredAt <= b))).slice(0, 12);
+    if (pr.length) P.push('## 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}${p.createdAt >= a && p.createdAt <= b ? ' (이 기간에 새로 적음)' : ''}${p.status === 'answered' ? ` (응답 ${p.answeredAt}${p.answer ? ': ' + keep(p.answer, 200) : ''})` : ''}`).join('\n'));
+    const ins = []; daysIn(a, b).forEach(k => { const d = s.days[k]; if (!d) return; if (d.brief && d.brief.v === 2 && d.brief.enough) ins.push(`- ${k} 하루 인사이트: ${cut(d.brief.insight, 140)}`); Object.keys(d.tabIns || {}).forEach(t => { const x = d.tabIns[t]; if (x && x.enough) ins.push(`- ${k} ${TABL[t] || t} 회고 인사이트: ${cut(x.core, 120)}`); }); });
+    if (ins.length) P.push('## 이 기간에 이미 전한 하루 AI 인사이트 (되풀이 말고 기간 흐름으로 엮을 때만 · 모두 검증되지 않은 가설)\n' + ins.slice(-20).join('\n'));
+    const prev = (s.aiReports || []).filter(x => x.enough && x.to < b).slice(0, 3);
+    if (prev.length) P.push('## 지난 기간 종합 분석 (달라진 점을 볼 때 · 같은 말 되풀이 금지)\n' + prev.map(x => `- ${x.from} – ${x.to}: ${cut(x.headline, 140)}${(x.next || []).length ? ' / 그때 제안: ' + x.next.map(y => cut(y, 60)).join(' · ') : ''}`).join('\n'));
+    const pj = s.projects.filter(p => p.status === 'active' && !junk(p.title));
+    if (pj.length) P.push('## 진행 중인 일 (맥락용)\n' + pj.map(p => `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}`).join('\n'));
+    P.push(String(c.about || '').trim() ? '# 3순위 · PERSONAL CONTEXT MASTER (배경지식 · 그 안의 해석 가설은 정답이 아님)\n' + cut(c.about, 24000) : '# 3순위 · PERSONAL CONTEXT MASTER\n(비어 있음)');
+    P.push(criteriaText());
+    return P.join('\n\n');
+  }
+  const PSEC = ['마음과 생각의 흐름', '신앙의 흐름', '관계 · 가정', '일과 생각의 확장', '시간을 쓴 방식', '쓴 것과 보낸 하루 사이'];
+  const PSCHEMA = {
+    type: 'object', additionalProperties: false, required: ['enough', 'headline', 'overview', 'sections', 'keep', 'ask', 'next', 'ref', 'refNote', 'basis'],
+    properties: {
+      enough: { type: 'boolean' },
+      headline: STR('이 기간을 꿰뚫는 핵심 통찰 한 문장 (평서문, 쉬운 말, 60자 안팎)'),
+      overview: STR('이 기간 전체를 한 문단으로 (3–5문장, 다시 읽어 주기 말고 흐름을 해석)'),
+      sections: { type: 'array', description: '기록이 충분한 섹션만, 순서대로', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: PSEC }, body: STR('충분히 깊게, 근거 날짜를 짧게, 문단은 줄바꿈') } } },
+      keep: { type: 'array', items: { type: 'string' }, description: '이 기간에 잘 지켜 온 것 · 이어 가면 좋을 것 0–2개' },
+      ask: { type: 'array', items: { type: 'string' }, description: '이 기간을 돌아보며 생각해 볼 질문 1–2개' },
+      next: { type: 'array', items: { type: 'string' }, description: '다음 기간에 해 볼 작고 구체적인 것 1–3개 (의무 목록 금지)' },
+      ref: STR('함께 묵상할 말씀 장절 (관련 있을 때만, 없으면 빈 글)'), refNote: STR('그 말씀이 무엇에 대한 말씀인지 한 문장 (본문 인용 금지)'),
+      basis: STR('분석 근거: 어떤 날짜 · 어떤 기록을 주로 썼는지, 기록이 적어 가설에 머문 부분이 있으면 한 문장')
+    }
+  };
+  const PSYS = `당신은 'DAY BY DAY' 리포트 모음의 기간 종합 분석가예요. 한 사람(개혁주의 신학을 지향하는 그리스도인)이 고른 기간 동안 날마다 쓴 기록(회고 · 오늘의 질문 · 오늘의 기록 · 묵상 · 말씀 적기 · 기도 · 메모 · 마음과 컨디션 · 중요한 대화)과, 그 기간을 실제로 보낸 방식(계획한 일정 · 완료 · 캔슬 · 조정 · 집중 시간 · 핵심 목표 · 습관)을 함께 읽고, 하루 단위로는 보이지 않던 흐름을 찾아 주는 역할이에요.
+
+## 이 분석이 하는 일
+- 하루 인사이트를 다시 요약하지 않아요. 여러 날을 가로질러 되풀이되는 주제, 달라진 점, 서로 이어진 고민, 새로 나타나거나 사라진 것을 찾아요.
+- '쓴 것'과 '보낸 하루'를 맞대어 봐요: 회고와 묵상에서 중요하다고 한 것이 실제 시간과 일정에 어떻게 드러났는지, 캔슬 · 조정된 일정이 어떤 날 어떤 마음과 함께 있었는지, 컨디션과 실행이 어떻게 함께 움직였는지. 함께 나타난 것을 원인과 결과로 단정하지 마세요.
+- 시간 기록은 평가가 아니라 이해의 재료예요. 실행률이 낮으면 실패, 높으면 성공으로 보지 말고, 무엇을 지키고 무엇을 내려놓았는지로 읽어요. 계획 · 완료 체크 · 타이머는 서로 다른 기록이고, 체크하지 않았다고 하지 않은 것은 아닐 수 있어요.
+- 기록이 없는 날은 앱을 쓰지 않은 날일 수 있어요. 공백을 게으름이나 실패로 해석하지 마세요.
+
+## 데이터 우선순위
+1순위: 기간 안 날짜별 리포트. 2순위: 기간 합계, 기도 제목, 이 기간의 하루 AI 인사이트(되풀이 말고 엮기), 지난 기간 분석(이어서 달라진 점 보기), 진행 중인 일. 3순위: PERSONAL CONTEXT MASTER — 해석 배경으로 실제로 쓰되, 모든 것을 한 성향(통제 · 인정 · 성취 욕구 등)으로 귀결시키지 마세요.
+
+## 원칙
+- 기록을 그대로 다시 읽어 주지 마세요. 근거가 필요할 때만 날짜와 함께 짧게.
+- 섹션은 기록이 충분한 것만, 개수를 채우지 마세요. 여러 개의 얕은 관찰보다 하나의 깊은 관찰.
+- 기록된 사실 · 이 사람의 해석 · 당신의 가설을 구분해요. 배우자나 다른 사람의 의도와 내면을 단정하지 마세요.
+- 신앙 해석은 성경과 개혁주의 신학(은혜 · 그리스도 안의 정체성 · 칭의와 성화의 구분 · 율법주의와 신앙적 성과주의 경계)에 맞게. 통독량 · 묵상 횟수를 성숙의 기준으로 삼지 않아요. 성경 구절은 장절과 내용 설명만, 본문을 따옴표로 인용하거나 지어내지 마세요.
+- 다음 기간 제안은 작고 구체적으로 1–3개. 의무 목록이나 '더 기도하라 · 더 노력하라'로 끝내지 마세요.
+- 의미 있는 흐름을 찾기 어려우면 형식적으로 채우지 말고 enough=false, headline 에 그렇다고 짧게 써요.
+
+## 문체
+자연스럽고 정돈된 한국어 존댓말, 깊고 논리적으로, 따뜻하지만 감성 과잉 없이. 칭찬 · 위로 문구 · 자기계발 문구 · 단정적 심리 분석 · 감독하는 말투를 피해요.
+
+${KO_STYLE}`;
+  // 금액 어림: 보낼 글자 수 × 글자당 토큰(처음엔 넉넉히 0.9, 분석할 때마다 실제 값으로 맞춰 이 기기에 기억) · 쓴 양은 4천–1만6천 토큰
+  const CAP_WON = 10000;   // 월 상한 (프로젝트 약속: 선불 · 월 1만 원)
+  const tpc = () => { try { const v = +localStorage.getItem('dbd-ai-tpc'); return v > 0.2 && v < 2 ? v : 0.9; } catch (e) { return 0.9; } };
+  function periodEst(p) {
+    const [a, b] = periodRange(p), days = daysIn(a, b), c = cfg();
+    if (!days.length || st().meta.sample) return { a, b, days, chars: 0, sample: !!st().meta.sample };
+    const chars = PSYS.length + periodInput(a, b).length, tin = Math.round(chars * tpc()), m = modelOf(c);
+    const lo = usdOf(m, { in: Math.round(tin * 0.85), out: 4000 }), hi = usdOf(m, { in: Math.round(tin * 1.15), out: 16000 });
+    return { a, b, days, chars, tin, lo, hi };
+  }
+  const wonN = usd => Math.round(usd * fxOf());
+  const estTxt = e => e.lo == null ? `읽는 양 약 ${Math.round(e.tin / 1000)}천 토큰` : `약 ₩${wonN(e.lo).toLocaleString('ko-KR')}–${wonN(e.hi).toLocaleString('ko-KR')}`;
+  const PB = { p: 'w1', busy: 0, err: '' };
+  A.rec = { hasRec, recDays, jStr, jLabel, tabOfKey, devoLines, evState, schedText, qualText, cut };
+  A.aiReportBlock = function () {
+    const c = cfg(), list = (st().aiReports || []), e = periodEst(PB.p);
+    const lbl = k => k === D.today() ? '오늘' : `${+k.slice(5, 7)}.${+k.slice(8)}`;
+    let body;
+    if (!c.on) body = `<p class="rp-ai-msg">설정에서 AI 브리핑을 켜면 쓸 수 있어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ai-prefs">설정에서 켜기</button>`;
+    else if (!getKey(c.provider)) body = `<p class="rp-ai-msg">이 기기에 ${PROV[c.provider].label} 키를 넣으면 분석할 수 있어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ai-prefs">키 넣기</button>`;
+    else {
+      const on = PB.busy;
+      body = `<div class="seg rp-seg" role="group" aria-label="분석할 기간">${Object.keys(PERIODS).map(k => `<button type="button" aria-pressed="${PB.p === k}" data-act="rp-period" data-v="${k}"${on ? ' disabled' : ''}>${PERIODS[k]}</button>`).join('')}</div>
+        <p class="rp-ai-meta num"><span>${lbl(e.a)} – ${lbl(e.b)}</span><span>기록 ${e.days.length}일</span>${e.days.length && !e.sample ? `<span>${estTxt(e)} <em>추정</em></span>` : ''}</p>
+        ${PB.err && !on ? `<p class="rp-ai-err" role="alert">${esc(PB.err)}</p>` : ''}
+        <button type="button" class="jq-tabai-go rp-ai-go${on ? ' is-busy' : ''}" data-act="rp-ai-run"${on || !e.days.length || e.sample ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : e.sample ? '예시 데이터라 분석하지 않아요' : e.days.length ? `${PERIODS[PB.p]} 종합 분석하기` : '이 기간에는 기록이 없어요'}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 다른 탭은 봐도 돼요 · 앱을 나가면 끊겨요</span>' : ''}</button>`;
+    }
+    const saved = list.slice(0, 20).map((x, i) => `<button type="button" class="rp-ai-card${i > 1 ? ' rp-more-it' : ''}" data-act="rp-ai-open" data-id="${esc(x.id)}"${i > 1 ? ' hidden' : ''}><span class="ai-top"><span class="ai-lbl">${esc(PERIODS[x.p] || '기간')}</span><span class="ai-meta num">${lbl(x.from)} – ${lbl(x.to)} · ${new Date(x.at).getMonth() + 1}.${new Date(x.at).getDate()} 분석</span></span><span class="ai-head">${esc(x.headline)}</span></button>`).join('');
+    return `<section class="kcard rp-ai" aria-label="AI 종합 분석" aria-busy="${!!PB.busy}"><header class="rp-ai-h"><h2>${SPARK}AI 종합 분석</h2>${c.on ? `<span class="meta">${esc(PROV[c.provider].label)}</span>` : ''}</header>
+      <p class="muted rp-ai-desc">고른 기간의 리포트를 한꺼번에 읽고, 쓴 것과 보낸 하루 사이의 흐름을 찾아요.</p>${body}
+      ${saved ? `<div class="rp-ai-list"><span class="lbl">저장된 분석 ${list.length}개</span>${saved}${list.length > 2 ? `<button type="button" class="link rp-ai-all" data-act="rp-ai-all">모두 보기</button>` : ''}</div>` : ''}</section>`;
+  };
+  const paintRp = () => { if (ui.view === 'reports') { const el = document.querySelector('.rp-ai'); if (el) el.outerHTML = A.aiReportBlock(); else render(); } };
+  function askPeriod() {
+    const c = cfg(), key = getKey(c.provider);
+    if (!c.on) return askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (PB.busy) return;
+    if (st().meta.sample) return toast('지금은 예시 데이터라 분석하지 않아요. 설정에서 비우고 시작해 주세요.', null, 4000);
+    A.jFlush && A.jFlush();
+    const e = periodEst(PB.p); if (!e.days.length) return toast('이 기간에는 분석할 기록이 없어요');
+    const mon = spentMonth(), left = leftUsd(), over = e.hi != null && wonN(mon + e.hi) > CAP_WON;
+    const P = PROV[c.provider];
+    openSheet(`${sheetHead(`${PERIODS[PB.p]} 종합 분석`, `${dateLabel(e.a, { noWd: true })} – ${dateLabel(e.b, { noWd: true })} · 기록 있는 날 ${e.days.length}일`)}
+      <dl class="ai-cost rp-est${over ? ' is-low' : ''}"><div><dt>예상 금액 <em>추정</em></dt><dd>${estTxt(e)}</dd></div><div><dt>이번 달 쓴 금액</dt><dd>${won(mon)} <span class="ai-usd">/ ₩${CAP_WON.toLocaleString('ko-KR')}</span></dd></div>${left != null ? `<div><dt>남은 잔액</dt><dd>${money(Math.max(0, left))}</dd></div>` : ''}</dl>
+      ${over ? `<p class="rp-ai-err">이번 분석까지 하면 이번 달 1만 원을 넘을 수 있어요.</p>` : ''}
+      <p class="rp-est-note">회고 · 묵상 · 기도 · 일정 같은 사적인 기록이 ${esc(P.co)}(${esc(P.label)})로 전송돼요. 보통 1–3분 걸리고, 그동안 앱을 켜 두세요. 결과는 리포트 모음에 저장돼요.</p>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="rp-go" style="flex:1">분석 시작</button></div>`,
+    el => $('#rp-go', el).addEventListener('click', () => { closeSheet(); runPeriod(PB.p, e); }));
+  }
+  async function runPeriod(p, e) {
+    const c = cfg(), key = getKey(c.provider); if (!key || PB.busy) return;
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 분석할 수 있어요');
+    const [a, b] = periodRange(p), input = periodInput(a, b), chars = PSYS.length + input.length;
+    PB.busy = Date.now(); PB.err = ''; paintRp();
+    try {
+      const opt = { schema: PSCHEMA, effort: 'high', max: 24000, ms: 300000, name: 'period_report' };
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), PSYS, input, opt) : await callClaude(key, modelOf(c), PSYS, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (er) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      if (r.usage && r.usage.in && c.provider === 'claude') try { localStorage.setItem('dbd-ai-tpc', String(Math.round(r.usage.in / chars * 1000) / 1000)); } catch (er) { }
+      const tx = v => String(v || '').trim();
+      const res = { id: D.uid('ar'), at: Date.now(), p, from: a, to: b, days: daysIn(a, b).length, provider: c.provider, model: r.model, usage: r.usage, ctx: String(c.about || '').trim().length,
+        enough: o.enough !== false, headline: tx(o.headline) || '아직 기간 흐름을 찾을 만큼 기록이 쌓이지 않았어요.', overview: tx(o.overview),
+        sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 6),
+        keep: strs(o.keep).slice(0, 2), ask: strs(o.ask).slice(0, 2), next: strs(o.next).slice(0, 3), ref: tx(o.ref), refNote: tx(o.refNote), basis: tx(o.basis) };
+      PB.busy = 0;
+      commit(s => { const u = logCost(D.getDay(D.today()), r, 'period'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; s.aiReports = [res].concat(s.aiReports || []).slice(0, 30); });
+      if (!document.querySelector('.app-sheet')) openPeriod(res.id);
+    } catch (er) {
+      PB.busy = 0; PB.err = er instanceof AiErr ? er.message : '분석하지 못했어요. 잠시 뒤 다시 해 주세요.';
+      if (!(er instanceof AiErr)) console.warn('AI 기간 분석', er);
+      paintRp(); toast(PB.err, null, 6000);
+    }
+  }
+  function periodText(x) {
+    const li = arr => (arr || []).map(y => '- ' + y).join('\n');
+    return [`AI 종합 분석 · ${PERIODS[x.p] || ''} ${dateLabel(x.from, { noWd: true })} – ${dateLabel(x.to, { noWd: true })}`, txtSec('핵심 통찰', x.headline), txtSec('이 기간 한눈에', x.overview), ...x.sections.map(s0 => txtSec(s0.h, s0.body)),
+      txtSec('이어 가면 좋을 것', li(x.keep)), x.ref ? txtSec('함께 묵상할 말씀', x.ref + (x.refNote ? '\n' + x.refNote : '')) : '', txtSec('생각해 볼 질문', li(x.ask)), txtSec('다음 기간에 해 볼 것', li(x.next)), x.basis].filter(Boolean).join('\n\n');
+  }
+  function openPeriod(id) {
+    const x = (st().aiReports || []).find(y => y.id === id); if (!x) return;
+    const list = (en, ko, arr) => arr && arr.length ? `<section class="ai-sec">${secH(en, ko)}<ul class="ai-ul">${arr.map(y => `<li>${esc(y)}</li>`).join('')}</ul></section>` : '';
+    openSheet(`${sheetHead('AI 종합 분석', `${PERIODS[x.p] || '기간'} · ${dateLabel(x.from, { noWd: true })} – ${dateLabel(x.to, { noWd: true })} · 기록 ${x.days}일`)}
+      <div class="ai-full">
+        <section class="ai-sec ai-today">${secH('PERIOD INSIGHT', '핵심 통찰')}<p class="ai-lead">${esc(x.headline)}</p>${x.overview ? `<div class="ai-p">${paras(x.overview)}</div>` : ''}</section>
+        ${x.sections.map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div></section>`).join('')}
+        ${list('KEEP', '이어 가면 좋을 것', x.keep)}
+        ${x.ref ? `<div class="ai-verse"><span class="lbl">함께 묵상할 말씀</span><b>${esc(x.ref)}</b>${x.refNote ? `<p>${esc(x.refNote)}</p>` : ''}</div>` : ''}
+        ${x.ask.length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}
+        ${list('NEXT', '다음 기간에 해 볼 것', x.next)}
+        ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}
+        <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')} · ${hm(x.at)}에 만듦${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="rp-ai-copy" data-id="${esc(x.id)}" aria-label="분석 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="rp-ai-del" data-id="${esc(x.id)}">지우기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+
   Object.assign(acts, {
+    'rp-period': el => { PB.p = el.dataset.v; PB.err = ''; paintRp(); },
+    'rp-ai-run': () => askPeriod(),
+    'rp-ai-open': el => openPeriod(el.dataset.id),
+    'rp-ai-all': el => { const w = el.closest('.rp-ai-list'); w.querySelectorAll('.rp-more-it').forEach(x => { x.hidden = false; }); el.remove(); },
+    'rp-ai-copy': async el => { const x = (st().aiReports || []).find(y => y.id === el.dataset.id); if (x) toast(await copyText(periodText(x)) ? '분석 전체를 복사했어요' : '복사하지 못했어요'); },
+    'rp-ai-del': el => { const id = el.dataset.id, b = snapshot(); closeSheet(); commit(s => { s.aiReports = (s.aiReports || []).filter(y => y.id !== id); }); toast('분석을 지웠어요', () => restore(b)); },
     'ai-open': el => openBrief(el.dataset.date || D.today()),
     'ai-run': () => makeBrief(true),
     'ai-rerun': () => { closeSheet(); makeBrief(true); },
