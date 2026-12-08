@@ -169,7 +169,7 @@
   // 사용자 평가: ai-fb = { 'YYYY-MM-DD:open|close': { r:'good'|'ok'|'bad', note, at, title } }
   const FB = 'ai-fb', FB_L = { good: '좋음', ok: '보통', bad: '별로' };
   const fbKey = (date, type) => `${date}:${type}`;
-  // 실천에 남긴 답 (v118): ai-ans = { 'YYYY-MM-DD#i': { t: 답, p: 실천 문장, at } } · DAY OPEN 의 오늘의 실천 항목마다
+  // 실천에 남긴 답 (v119): ai-ans = { 'YYYY-MM-DD#i': { t: 답, p: 실천 문장, at } } · DAY OPEN 의 오늘의 실천 항목마다
   const ANS = 'ai-ans', ansKey = (date, i) => `${date}#${i}`;
   function ansText(ai, date, head) {
     const a = ai && ai[ANS]; if (!a) return '';

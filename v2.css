@@ -1552,7 +1552,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtd-done{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3)}
 .dtd-done .num{color:var(--color-text-2)}
 .dtd-acts{display:inline-flex;align-items:center;gap:var(--space-2);margin-left:auto}
-/* 답변하기 (v118): 할일로 만들기 옆 · 한 단계 낮춘 선 단추 */
+/* 답변하기 (v119): 할일로 만들기 옆 · 한 단계 낮춘 선 단추 */
 .dtd-ans-btn{position:relative;display:inline-flex;align-items:center;gap:5px;flex:none;height:30px;padding:0 var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:transparent;color:var(--color-text-2);font:600 var(--fs-caption) var(--font-kr);white-space:nowrap;cursor:pointer}
 .dtd-ans-btn::after{content:'';position:absolute;inset:-7px}
 .dtd-ans-btn:active{transform:scale(var(--press-scale))}
