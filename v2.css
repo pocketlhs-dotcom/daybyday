@@ -1578,8 +1578,9 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .gs-sheet{--dc-c:var(--color-accent);--dc-t:var(--color-accent-text)}
 .gs{display:grid;gap:var(--space-4)}
 .gs-pick{margin-top:0}
-.gs-head{margin-bottom:0;align-items:flex-start}
-.gs-head h4{font-size:var(--fs-h2, 22px);line-height:1.3;font-weight:700;letter-spacing:-.03em;word-break:keep-all}
+.sheet .gs-head{margin-bottom:0;align-items:flex-start}
+.sheet .gs-head h4{margin:0;font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.03em;word-break:keep-all}
+.sheet .gs-head .ibtn{flex:none;margin:-6px -12px -8px 0}
 .gs-n{margin-top:4px;font-size:13px;font-weight:600;color:var(--color-text-4)}
 .gs-n b{color:var(--color-accent-text)}
 .gs-pick textarea.inp.gs-memo{height:76px;min-height:0;padding-top:12px;padding-bottom:12px;line-height:1.5;resize:none;font:inherit}
