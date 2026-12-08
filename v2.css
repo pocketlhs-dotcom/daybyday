@@ -1615,3 +1615,18 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .tk-write .sh-foot{flex:none;margin-top:var(--space-4)}
 .tk-write.kb{padding-bottom:20px}
 .tk-write.kb .sh-foot{margin-bottom:-20px;padding-bottom:14px}
+/* v106: 빠른 메모 · 적는 칸이 글만큼 늘고, 오른쪽 아래 손잡이로 끌어 키워요. 저장한 메모는 글을 눌러 고쳐요 */
+.memo-in{align-items:start}
+.memo-box{position:relative;min-width:0}
+.memo-box textarea.inp{display:block;height:48px;min-height:48px;max-height:70vh;padding:12px 30px 12px 14px;line-height:22px;resize:none;overflow-y:auto;font:500 16px var(--font-kr)}
+.memo-grip{position:absolute;right:1px;bottom:1px;width:26px;height:26px;display:grid;place-items:end;padding:0 5px 5px 0;cursor:ns-resize;touch-action:none;color:var(--color-text-5);border-radius:0 0 var(--r-ctl) 0}
+.memo-grip svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+.memo-grip:hover,.memo-grip.on{color:var(--color-accent)}
+.memo .memo-t{all:unset;display:block;min-width:0;white-space:pre-wrap;word-break:break-word;line-height:1.5;cursor:text;border-radius:4px}
+.memo .memo-t .badge{margin-right:6px;vertical-align:1px}
+.memo .memo-t:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.memo[data-edit=true]{grid-template-columns:auto minmax(0,1fr)}
+.memo-ed{display:grid;gap:var(--space-2);min-width:0}
+.memo-ed textarea.inp{height:auto;min-height:48px;font-size:15px;background:var(--color-bg)}
+.memo-ed-b{display:flex;justify-content:flex-end;gap:var(--space-2)}
+.memo[data-edit=true] time{padding-top:15px}
