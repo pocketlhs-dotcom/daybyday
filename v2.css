@@ -658,6 +658,25 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .timer .hint{margin:0;line-height:1.45;word-break:keep-all}
 .timer .btn .ico24{stroke-width:2}
 .mini-timer[data-run=false]{opacity:.72}
+/* 집중 띠 (v97): 타이머가 켜져 있으면 모든 화면 아래(탭 위)에 [무엇 · 집중 중] 남은 시간 + 진행 막대. 모서리 5 · 높이 48 */
+.focus-band{position:fixed;left:calc(var(--frame-x) + var(--space-3));right:calc(var(--frame-x) + var(--space-3));bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:flex;align-items:center;gap:var(--space-3);height:48px;padding:0 var(--space-4);border:0;border-radius:var(--dd-r-m);background:var(--color-inverse);color:var(--color-on-inverse);box-shadow:var(--sh-float);overflow:hidden;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.focus-band[hidden]{display:none}
+.focus-band .fb-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
+.focus-band .fb-nm{flex:1;min-width:0;display:flex;align-items:baseline;gap:var(--space-2);white-space:nowrap}
+.focus-band .fb-nm b{min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 var(--fs-body-s, 14px)/1.2 var(--font-kr);letter-spacing:-.01em}
+.focus-band .fb-nm small,.focus-band .fb-t small{flex:none;font:500 12px/1 var(--font-kr);opacity:.6}
+.focus-band .fb-t{flex:none;display:flex;align-items:baseline;gap:var(--space-1)}
+.focus-band .fb-t b{font:700 17px/1 var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.focus-band .fb-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in srgb,var(--color-on-inverse) 18%,transparent)}
+.focus-band .fb-bar::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--v,0%);background:currentColor;transition:width 1s linear}
+.focus-band[data-run=false] .fb-dot{animation:none;background:currentColor;opacity:.5}
+.focus-band[data-run=false] .fb-t b{opacity:.6}
+.focus-band[data-run=false] .fb-bar::after{opacity:.45}
+.focus-band:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+body.voicing .focus-band,body.jq-voicing .focus-band{display:none}                  /* 말로 쓰기 · 대화 띠와 겹치지 않게 */
+body.focusing .main{padding-bottom:calc(var(--tabbar-h) + 48px + var(--space-3) + var(--space-16) + env(safe-area-inset-bottom))}
+body.focusing:not(:has(.app-sheet)) .toasts{bottom:calc(var(--tabbar-h) + 48px + var(--space-3) * 2 + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){.focus-band .fb-dot{animation:none}.focus-band .fb-bar::after{transition:none}}
 @keyframes tm-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.timer .pulse{animation:none}}
 .toolbar .btn{--bh:var(--h-44)}   /* 툴바 버튼 = 입력 · 세그먼트와 같은 높이 */
