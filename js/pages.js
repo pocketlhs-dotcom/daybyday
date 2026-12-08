@@ -29,7 +29,7 @@
   function faithRead() {
     const f = st().faith, read = f.read;
     let tot = 0, ot = 0; BIBLE.books.forEach(b => { const n = D.readCount(b.id); tot += n; if (b.t === 'OT') ot += n; });
-    const nt = tot - ot, todayN = D.chaptersOn(T());
+    const nt = tot - ot, todayN = D.chaptersOn(T()), todayR = D.readOn(T()), nx = nextRead();
     const cur = BIBLE.byId[f.current] || BIBLE.books.find(b => D.readCount(b.id) < b.ch) || BIBLE.books[0];
     const curN = D.readCount(cur.id), r = read[cur.id] || {}, done = curN === cur.ch;
     // 다 읽은 책 다음: 뒤로 가며 아직 덜 읽은 첫 책 (끝까지 가면 처음부터)
@@ -66,7 +66,12 @@
           <div class="sum"><span class="big num" style="border:0;padding:0">${(tot / BIBLE.total * 100).toFixed(1)}<u>%</u></span><span>읽은 장<b>${tot}</b></span><span>남은 장<b>${BIBLE.total - tot}</b></span></div>
           <div class="bar" style="--v:${ot / BIBLE.otTotal * 100}%"><div><span>구약</span><b>${ot}/${BIBLE.otTotal}</b></div><i></i></div>
           <div class="bar" style="--v:${nt / (BIBLE.total - BIBLE.otTotal) * 100}%"><div><span>신약</span><b>${nt}/${BIBLE.total - BIBLE.otTotal}</b></div><i></i></div>
-          <p class="muted">오늘 읽은 장 <b class="num" style="color:var(--color-text-1)">${todayN}</b> · 하루 3–4장이면 약 1년에 한 번 통독해요.</p>
+          <div class="rd-today">
+            <div class="rd-hd"><span>오늘 읽은 장</span><b class="num">${todayN}</b></div>
+            ${todayR.length ? `<p class="rd-list">${todayR.map(x => `<span>${esc(x.label)}</span>`).join('')}</p>` : '<p class="rd-none">아직 체크한 장이 없어요</p>'}
+            ${nx ? `<button class="rd-next" data-act="rd-next" data-b="${nx.bk.id}" data-c="${nx.c}">${ICON.plus}<span>${esc(nx.label)} 읽음</span></button>` : ''}
+          </div>
+          <p class="muted">하루 3–4장이면 약 1년에 한 번 통독해요.</p>
           ${tot === BIBLE.total ? '<button class="btn btn--primary btn--sm" data-act="new-round">새 회차 시작</button>' : ''}
         </div>
         ${f.rounds.length ? `<div class="kcard soft"><span class="lbl">지난 통독</span>${f.rounds.map(r => `<p class="muted">${r.n}독 · ${esc(r.finishedAt)} 완료</p>`).join('')}</div>` : ''}
@@ -317,16 +322,18 @@
   /* 묵상 본문 기본값 (v61): 통독에서 마지막으로 체크한 장의 다음 장. 예) 호세아 9장까지 체크 → '호세아 10장'
      마지막 = 가장 최근 날짜에 체크한 장 중 성경 순서로 가장 뒤의 장. 그 뒤로 아직 안 읽은 첫 장을 고르고,
      책을 다 읽었으면 다음 책으로 넘어가요. 계시록까지 다 읽었거나 통독 기록이 없으면 빈칸 */
-  function nextReadLabel() {
+  function nextReadLabel() { const n = nextRead(); return n ? n.label : ''; }
+  // 다음에 읽을 장 { bk, c, label } · 통독 진도 카드의 '이어서 읽기' 단추도 같은 기준 (v114)
+  function nextRead() {
     const r = st().faith.read || {}; let top = null;
     for (const b in r) { const bk = BIBLE.byId[b]; if (!bk) continue; for (const c in r[b]) { const t = r[b][c]; if (!t) continue;
       const k = [t, bk.order, +c]; if (!top || k[0] > top[0] || (k[0] === top[0] && (k[1] > top[1] || (k[1] === top[1] && k[2] > top[2])))) top = k; } }
-    if (!top) return '';
+    if (!top) return null;
     for (let o = top[1], c = top[2] + 1; o < BIBLE.books.length; o++, c = 1) {
       const bk = BIBLE.books[o], rb = r[bk.id] || {};
-      for (; c <= bk.ch; c++) if (!rb[c]) return bk.name + ' ' + c + (bk.id === 'PSA' ? '편' : '장');
+      for (; c <= bk.ch; c++) if (!rb[c]) return { bk, c, label: bk.name + ' ' + c + (bk.id === 'PSA' ? '편' : '장') };
     }
-    return '';
+    return null;
   }
   // 기도 제목 (v63): 눌러서 접고 펼치기 · 펼치면 그 자리에서 바로 고치기(적는 대로 저장). 다시 그리지 않고 클래스만 바꿔 키보드가 그대로
   const prMeta = p => p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.cat ? ' · ' + esc(p.cat) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`;
@@ -464,6 +471,14 @@
       setTimeout(render, 300);
     },
     'ch-next': el => { const b = BIBLE.byId[el.dataset.b], r = st().faith.read[b.id] = st().faith.read[b.id] || {}; for (let c = 1; c <= b.ch; c++) if (!r[c]) { r[c] = T(); markHabit('통독'); S.save(); render(); toast(`${b.name} ${c}장 읽음`); return; } const nb = BIBLE.books[b.order + 1]; if (nb) commit(s => { s.faith.current = nb.id; }); },
+    // 진도 카드 '이어서 읽기' (v114): 마지막으로 체크한 장의 다음 장을 오늘 날짜로 · 그 책을 지금 책으로 · 되돌리기 가능
+    'rd-next': el => {
+      const bk = BIBLE.byId[el.dataset.b], c = +el.dataset.c; if (!bk || !c) return;
+      const b = snapshot(), r = st().faith.read[bk.id] = st().faith.read[bk.id] || {};
+      if (!r[c]) r[c] = T();
+      st().faith.current = bk.id; markHabit('통독'); S.save(); render();
+      toast(`${bk.name} ${c}${bk.id === 'PSA' ? '편' : '장'} 읽음`, () => restore(b));
+    },
     // 책 한 권 모두 읽음 표시 (이미 읽은 장의 날짜는 그대로) · 되돌리기 가능
     'ch-all': el => {
       const bk = BIBLE.byId[el.dataset.b], b = snapshot();
