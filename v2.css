@@ -1559,6 +1559,8 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtd-slots .lbl{flex:0 0 100%}
 .dtd-slot{height:32px;padding:0 12px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:var(--color-bg);font:600 14px var(--font-num);color:var(--color-text-2);cursor:pointer}
 .dtd-slot[aria-pressed=true]{border-color:var(--dc-c);color:var(--dc-t);background:color-mix(in srgb,var(--dc-c) 8%,var(--color-bg))}
+.dtd-slot.past{border-style:dashed;background:transparent;color:var(--color-text-4)}
+.dtd-slot.past[aria-pressed=true]{border-style:solid;border-color:var(--dc-c);color:var(--dc-t);background:color-mix(in srgb,var(--dc-c) 8%,var(--color-bg))}
 .dtd-none{font-size:var(--fs-caption);color:var(--color-text-4)}
 .dtd-warn{margin:0;font-size:var(--fs-caption);line-height:1.5;color:var(--color-warn-text, #b35c00)}
 .dtd-warn[hidden]{display:none}

@@ -285,6 +285,19 @@ window.A = (function () {
     if (out.length < n) gap(endM);
     return out.slice(0, n);
   }
+  // 오늘 이미 지난 빈 시간 시작 시각(분) 최대 n개 (v112): 하루 시작 ~ 지금 사이, 지금에 가까운 것부터 고른 뒤 시간순으로.
+  // 아침에 이미 한 목표(예: 묵상과 통독)를 지난 자리에 넣을 수 있게
+  function pastSlots(date, len, n = 3) {
+    if (date !== D.today()) return [];
+    const s0 = st().settings, from = D.toMin(s0.dayStart || '06:00'), endM = Math.floor(D.nowMin() / 5) * 5;
+    if (endM - from < len) return [];
+    const evs = D.getDay(date).events.filter(e => !e.cx).map(e => [D.toMin(e.start), D.toMin(e.end)]).sort((a, b) => a[0] - b[0]);
+    const out = []; let m = from;
+    const gap = to => { if (to - m >= len) out.push(m); };
+    for (const [a, b] of evs) { if (b <= m) continue; if (a >= endM) break; if (a > m) gap(a); m = Math.max(m, b); if (m >= endM) break; }
+    if (m < endM) gap(endM);
+    return out.slice(-n);
+  }
   const clashAt = (date, a, b) => D.getDay(date).events.find(e => !e.cx && D.toMin(e.start) < b && a < D.toMin(e.end));
   /* 시간 고르기 미니 시간표 (v102): 그날 일정 블록 위에 넣을 일정(점선 블록)을 보여 줘요.
      빈 곳을 누르면 그 시각에서 시작, 점선 블록을 위아래로 끌면 5분 단위로 옮겨요. 겹치면 블록이 주황으로 바뀌어요.
@@ -292,7 +305,9 @@ window.A = (function () {
   const PLM_PX = 1.2;
   function plmRange(date, a, len) {
     const s0 = st().settings, T = D.today();
-    let from = date === T ? Math.max(0, Math.floor((D.nowMin() - 30) / 60) * 60) : Math.floor(D.toMin(s0.dayStart || '06:00') / 60) * 60;
+    // 오늘도 하루 시작부터 보여 줘요 (v112 · 위로 올리면 지난 시간). 처음 열 때는 넣을 자리 근처로 스크롤돼요
+    const ds = Math.floor(D.toMin(s0.dayStart || '06:00') / 60) * 60;
+    let from = date === T ? Math.max(0, Math.min(ds, Math.floor((D.nowMin() - 30) / 60) * 60)) : ds;
     let to = Math.ceil(D.toMin(s0.dayEnd || '23:30') / 60) * 60;
     from = Math.min(from, Math.floor(a / 60) * 60); to = Math.min(1440, Math.max(to, Math.ceil((a + len) / 60) * 60, from + 120));
     return [from, to];
@@ -330,6 +345,7 @@ window.A = (function () {
     g.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setStart(D.toMin($('[name=start]', pick).value || '00:00') + (e.key === 'ArrowUp' ? -5 : 5)); } });
     inner.addEventListener('click', e => { if (e.target.closest('.plm-new')) return; const r = inner.getBoundingClientRect(); setStart(from + (e.clientY - r.top) / PLM_PX); });
     syncPickLine(pick);
+    // 처음엔 넣을 자리 근처로 (위로 올리면 하루 시작부터 지난 시간까지 · v112)
     requestAnimationFrame(() => { line.scrollTop = Math.max(0, g.offsetTop - 64); });
   }
   const goalTodo = (date, day) => day.goals.filter(g => (g.text || '').trim() && !g.done && !goalEv(date, g));
@@ -361,9 +377,12 @@ window.A = (function () {
       sh._onClose = () => { if (f.end) return; render(); if (f.put) toast(`핵심 목표 ${f.put}개를 일정에 넣었어요`, () => restore(f.before), 7000); };
       gsStep(sh); });
   }
+  // 빈 시간 추천: 지난 빈 시간(흐리게 · v112) 다음에 앞으로의 빈 시간
   function gsSlots(date, len, a) {
-    const sl = freeSlots(date, len);
-    return '<span class="lbl">빈 시간 추천</span>' + (sl.length ? sl.map(m => `<button type="button" class="dtd-slot num" data-act="goal-sched-slot" data-m="${m}" aria-pressed="${m === a}">${D.fromMin(m)}</button>`).join('') : '<span class="dtd-none">하루 끝까지 빈 시간이 없어요 · 시작을 직접 골라 주세요</span>');
+    const sl = freeSlots(date, len), ps = pastSlots(date, len);
+    const chip = (m, past) => `<button type="button" class="dtd-slot num${past ? ' past' : ''}" data-act="goal-sched-slot" data-m="${m}" aria-pressed="${m === a}"${past ? ` aria-label="${D.fromMin(m)} · 지난 시간"` : ''}>${D.fromMin(m)}</button>`;
+    return '<span class="lbl">빈 시간 추천</span>' + ps.map(m => chip(m, true)).join('') + (sl.length ? sl.map(m => chip(m)).join('')
+      : `<span class="dtd-none">${ps.length ? '지금부터는 빈 시간이 없어요' : '하루 끝까지 빈 시간이 없어요 · 시작을 직접 골라 주세요'}</span>`);
   }
   function gsStep(sh) {
     const f = sh._gs, box = $('.gs', sh); if (!box) return;
@@ -1681,7 +1700,10 @@ window.A = (function () {
       openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
     },
     'goal-sched': () => goalSched(),
-    'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsCheck(pick); },
+    'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsCheck(pick);
+      // 고른 자리가 시간표 밖이면 그쪽으로 (지난 시간을 고르면 위로)
+      const line = $('.plm', pick), g = line && $('.plm-new', line);
+      if (g && (g.offsetTop < line.scrollTop || g.offsetTop + g.offsetHeight > line.scrollTop + line.clientHeight)) line.scrollTo({ top: Math.max(0, g.offsetTop - 64), behavior: 'smooth' }); },
     'goal-sched-go': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i = +el.dataset.k; gsStep(sh); } },
     'goal-sched-mode': el => { const sh = el.closest('.app-sheet'), pick = sh && $('.gs-pick', sh); if (!pick) return; sh._gs.mode = pick.dataset.mode = el.dataset.m; el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === el))); gsCheck(pick); const line = $('.plm', pick), gn = line && $('.plm-new', line); if (gn && el.dataset.m === 'new') line.scrollTop = Math.max(0, gn.offsetTop - 64); },
     'goal-sched-ev': el => { const sh = el.closest('.app-sheet'); if (!sh || !sh._gs) return; sh._gs.inSel = el.dataset.id; el.parentNode.querySelectorAll('.gs-ev').forEach(b => b.setAttribute('aria-checked', String(b === el))); },
