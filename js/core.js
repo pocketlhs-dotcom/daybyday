@@ -308,7 +308,7 @@ window.A = (function () {
   function verseCard(day) {
     const v = day.verse;
     return `<section class="verse" aria-label="오늘의 말씀">
-      <div class="row between"><span class="lbl">${homeDate() === D.today() ? '오늘의 말씀' : '그날의 말씀'}</span><button class="link" data-act="verse-edit">바꾸기 · 본문 적기</button></div>
+      <div class="row between"><span class="lbl">${homeDate() === D.today() ? '오늘의 말씀' : '그날의 말씀'}</span><button class="v-btn" data-act="verse-edit" aria-label="말씀 바꾸기 · 본문 적기">본문 적기</button></div>
       <p class="ref">${esc(verseRef(v)) || '말씀을 정해 주세요'}</p>
       ${v && v.text ? `<blockquote>${esc(v.text)}</blockquote><p class="src">${esc(v.source || st().settings.bibleVersion)}</p>`
         : `<p class="muted">본문은 성경에서 직접 옮겨 적어 두세요. 앱이 성경 문구를 만들어 넣지 않아요.</p>`}
