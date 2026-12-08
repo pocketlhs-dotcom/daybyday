@@ -977,6 +977,84 @@ ${KO_STYLE}`;
         ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}`;
   }
 
+  /* ---------- 빠른 메모 AI 인사이트 (v107) ----------
+     · 오늘 화면 '빠른 메모 · 아이디어'에서 저장한 메모 아래 작은 'AI 인사이트' 단추. 누를 때만 그 메모 하나로 부르고, 자동으로는 만들지 않아요(비용)
+     · 결과: 메모의 맥락을 새로 비추는 2–3문장 + 스스로 생각하게 만드는 질문 하나 → 그 메모 바로 아래에 보여요
+     · 저장: 메모 자체(note.ai) → 동기화 · 다른 기기에서도 보임. 금액은 그날 day.aiLog(kind 'memo') → 이번 달 금액 · AI 비용 화면에 함께 잡혀요
+     · 보내는 것: 그 메모 · 같은 날 다른 메모 몇 줄(맥락) · 개인 컨텍스트 앞부분. 짧게 보내서 한 번에 몇십 원 수준 */
+  const MSCHEMA = { type: 'object', additionalProperties: false, required: ['insight', 'question'], properties: {
+    insight: STR('메모의 맥락을 새로 비추는 인사이트 2–3문장. 문장마다 줄바꿈. 가장 중요한 구절 하나만 **굵게**'),
+    question: STR('스스로 생각하게 만드는 질문 한 문장 (물음표로 끝남)')
+  } };
+  const MSYS = `당신은 'DAY BY DAY' 안의 생각 파트너예요. 이 사람이 하루 중에 떠오른 생각을 적은 '빠른 메모' 하나를 읽고, 그 메모가 놓인 맥락을 한 번 다르게 비춰 주는 짧고 강한 인사이트와, 스스로 더 생각하게 만드는 질문 하나를 써요. 이 사람(개혁주의 신학을 지향하는 그리스도인)은 자기가 쓴 메모를 이미 알아요.
+
+## 인사이트 (2–3문장)
+- 요약 · 재진술 · 칭찬 · 위로 · 뻔한 조언은 쓰지 않아요.
+- 메모 속 생각이 깔고 있는 전제를 드러내거나, 문제를 다른 틀에 다시 놓거나(누가 정한 기준인지, 무엇을 지키려는 마음인지, 진짜 질문은 무엇인지), 이 사람이 미처 보지 못한 긴장을 짚어요.
+- 첫 문장에서 읽자마자 멈추게 되는 관점을 바로 말해요. 나머지 문장은 그 관점이 이 메모의 어떤 말과 닿는지 구체적으로 풀어요.
+- 가설은 한 번만 표시하고, 단정하지 않아요. 이 사람의 판단에 무조건 동의하지 않아요.
+- 메모가 단순한 할 일이나 짧은 사실이면 그 뒤에 있는 의도나 우선순위를 가볍게 비추고, 억지로 깊게 만들지 않아요. 신앙 이야기는 메모가 신앙과 닿을 때만 해요.
+
+## 질문 (한 문장)
+- 예/아니오로 끝나지 않는 열린 질문. 메모의 단어를 써서 구체적으로.
+- 바로 답하기는 어렵지만, 답하고 나면 다음 생각이나 행동이 보이는 질문.
+
+## 참고 기록
+- 같은 날 다른 메모와 개인 컨텍스트는 배경일 뿐이에요. 이 메모와 직접 닿을 때만 써요.
+
+${KO_STYLE}`;
+  function memoInput(date, n) {
+    const s = st(), c = cfg(), d = s.days[date], P = [];
+    P.push(`# 이 메모 (${date} ${wd(date)}요일 ${n.at || ''}${n.type === 'idea' ? ' · 아이디어' : n.type === 'insight' ? ' · 통찰' : ''})\n${cut(n.text, 3000)}`);
+    const other = ((d && d.notes) || []).filter(x => x.id !== n.id && !junk(x.text)).slice(-6).map(x => `- ${x.at || ''} ${cut(x.text, 200)}`);
+    if (other.length) P.push('# 같은 날 다른 메모 (맥락 참고)\n' + other.join('\n'));
+    if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 앞부분만)\n' + cut(c.about, 4000));
+    return P.join('\n\n');
+  }
+  const memoBusy = {};
+  const memoOf = (date, id) => { const d = st().days[date]; return d && (d.notes || []).find(x => x.id === id); };
+  const MAI_AGAIN = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>';
+  A.aiMemo = function (date, n) {
+    if (!cfg().on || !n || !n.id) return '';
+    const on = memoBusy[n.id], x = n.ai, at = `data-date="${date}" data-id="${n.id}"`;
+    if (on) return `<div class="mai-w" data-id="${n.id}"><span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 10–30초</small></span></div>`;
+    if (!x) return `<div class="mai-w" data-id="${n.id}"><button type="button" class="mai-go" data-act="ai-memo-run" ${at}>${SPARK}<span>AI 인사이트</span></button></div>`;
+    return `<div class="mai-w" data-id="${n.id}"><div class="mai">
+      <div class="mai-h">${SPARK}<span class="mai-l">AI 인사이트</span><span class="mai-m num">${hm(x.at)}</span><button type="button" class="mai-re" data-act="ai-memo-run" ${at} data-again="1" aria-label="이 메모 인사이트 다시 만들기" title="다시 만들기">${MAI_AGAIN}</button></div>
+      <div class="mai-p">${String(x.insight || '').split(/\n+/).filter(Boolean).map(p => `<p>${inl(p)}</p>`).join('')}</div>
+      ${x.question ? `<p class="mai-q"><b>Q</b><span>${esc(x.question)}</span></p>` : ''}
+    </div></div>`;
+  };
+  const paintMemo = (date, id) => { const w = document.querySelector(`.mai-w[data-id="${id}"]`), n = memoOf(date, id); if (w && n) w.outerHTML = A.aiMemo(date, n); };
+  setInterval(() => { document.querySelectorAll('[data-mai-since]').forEach(el => { el.textContent = '생각 정리 중 · ' + since(+el.dataset.maiSince); }); }, 1000);
+  async function runMemo(date, id, again, force) {
+    const c = cfg(), key = getKey(c.provider), n = memoOf(date, id);
+    if (!n) return;
+    if (!c.on) return askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (memoBusy[id]) return;
+    if (junk(n.text)) return toast('메모가 너무 짧아서 인사이트를 만들기 어려워요', null, 4000);
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
+    if (!force && again) return confirmBox('다시 만들까요?', '지금 인사이트는 새 것으로 바뀌어요. 만들 때마다 충전한 크레딧이 조금씩(몇십 원) 쓰여요.', '다시 만들기', () => runMemo(date, id, true, true));
+    if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (몇십 원)`, '그래도 만들기', () => runMemo(date, id, again, true));
+    memoBusy[id] = Date.now(); paintMemo(date, id);
+    try {
+      const opt = { schema: MSCHEMA, effort: 'medium', max: 6000, ms: 120000, name: 'memo_insight' };
+      const input = memoInput(date, n);
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), MSYS, input, opt) : await callClaude(key, modelOf(c), MSYS, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tx = v => String(v || '').trim();
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, insight: tx(o.insight), question: tx(o.question), of: cut(n.text, 80) };
+      if (!res.insight) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      delete memoBusy[id];
+      commit(() => { const u = logCost(D.getDay(D.today()), r, 'memo'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const m = (D.getDay(date).notes || []).find(x => x.id === id); if (m) m.ai = res; });
+    } catch (e) {
+      delete memoBusy[id]; paintMemo(date, id);
+      toast(e instanceof AiErr ? e.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(e instanceof AiErr)) console.warn('메모 AI 인사이트', e);
+    }
+  }
+
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
     if (T !== D.today() || AI.busy || document.hidden || (A.dayOn && A.dayOn())) return;   // v89: DAY OPEN 이 아침 인사이트를 대신해요
@@ -1462,6 +1540,7 @@ ${KO_STYLE}`;
     'ai-q-regen': el => regenQs(el.dataset.tab),
     'tp-open': () => tpOpen(),
     'ai-tab-run': el => runTab(el.dataset.date, el.dataset.tab),
+    'ai-memo-run': el => runMemo(el.dataset.date, el.dataset.id, !!el.dataset.again),
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
     'ai-tab-rerun': el => { closeSheet(); runTab(el.dataset.date, el.dataset.tab); },
     'tp-last': () => { const d = st().days[D.today()]; if (d && d.aiPaste) tpShow(d.aiPaste, TP.res !== d.aiPaste); },
@@ -1494,7 +1573,7 @@ ${KO_STYLE}`;
      그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(1만 원 상한 대비) · 기능별 · 날짜별로 보여 줘요.
      · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
      · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
-  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기']];
+  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기']];
   const kindL = k => { const m = KIND_L.find(x => x[0].test(String(k || ''))); return m ? m[1] : '기타'; };
   function costDays() {
     const days = st().days, out = [];

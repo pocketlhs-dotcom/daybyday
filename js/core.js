@@ -581,15 +581,16 @@ window.A = (function () {
     return `<section class="sec" aria-labelledby="h-hb"><header><h2 id="h-hb">${ofDay}습관</h2><span class="meta num">${n}/${hs.length}</span></header>
       <div class="habits">${hs.map(h => `<button class="hb cat" data-cat="${h.cat}" aria-pressed="${!!day.habits[h.id]}" data-act="habit" data-id="${h.id}"><span class="chk" role="presentation" aria-checked="${!!day.habits[h.id]}"></span>${esc(h.name)}</button>`).join('')}</div></section>`;
   }
-  /* 빠른 메모 (v106): 적는 칸은 글만큼 늘어나고, 오른쪽 아래 손잡이로 끌어 더 키울 수 있어요. 저장한 메모는 글을 눌러 바로 고쳐요 */
+  /* 빠른 메모 (v106): 적는 칸은 글만큼 늘어나고, 오른쪽 아래 손잡이로 끌어 더 키울 수 있어요. 저장한 메모는 글을 눌러 바로 고쳐요
+     v107: 메모 아래 작은 'AI 인사이트' 단추 (js/ai.js A.aiMemo · 누를 때만 만들어요) */
   const MEMO_GRIP = '<span class="memo-grip" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M11 4 4 11M11 8 8 11"/></svg></span>';
   const memoH = () => { try { return +localStorage.getItem('dbd-memo-h') || 0; } catch (e) { return 0; } };
   function memoGrow(t) { if (!t || !t.offsetParent) return; const min = t.classList.contains('memo-ta') ? memoH() : 0; t.style.height = 'auto'; t.style.height = Math.max(min, t.scrollHeight + 2) + 'px'; }
   const memoBadge = n => n.type === 'idea' ? '<span class="badge info">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3">통찰</span>' : '';
-  function memoRow(n) {
+  function memoRow(n, date) {
     if (ui.memoEdit === n.id) return `<div class="memo" data-edit="true"><time>${esc(n.at)}</time><form class="memo-ed" data-form="memo-edit" data-id="${n.id}"><div class="memo-box"><textarea class="inp memo-ta2" name="t" rows="1" data-bind="memogrow" aria-label="메모 고치기">${esc(n.text)}</textarea>${MEMO_GRIP}</div>
       <div class="memo-ed-b"><button class="btn btn--ghost btn--sm" type="button" data-act="memo-edit-x">취소</button><button class="btn btn--tint btn--sm" type="submit">저장</button></div></form></div>`;
-    return `<div class="memo"><time>${esc(n.at)}</time><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${esc(n.text)}</button><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>`;
+    return `<div class="memo"><time>${esc(n.at)}</time><div class="memo-c"><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${esc(n.text)}</button>${window.A && A.aiMemo ? A.aiMemo(date, n) : ''}</div><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>`;
   }
   // 손잡이 끌기 (마우스 · 손가락 모두). 적는 칸에서 정한 높이는 기억해 두고 다음에도 그 높이로 열어요
   document.addEventListener('pointerdown', e => {
@@ -615,7 +616,7 @@ window.A = (function () {
       <form class="memo-in" data-form="memo"><div class="memo-box"><textarea class="inp memo-ta" name="t" rows="1" data-bind="memogrow" placeholder="떠오른 생각을 바로 적어요" aria-label="메모" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}</div>
         <button class="btn btn--tint" type="submit">저장</button></form>
       <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
-      ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => memoRow(n)).join('')}</div>` : ''}
+      ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => memoRow(n, homeDate())).join('')}</div>` : ''}
     </section>`;
   }
   const emptyBox = (t, p, act, label, attr = '') => `<div class="kcard soft empty"><b>${esc(t)}</b><p>${esc(p)}</p>${act ? `<button class="btn btn--line btn--sm" data-act="${act}" ${attr}>${esc(label)}</button>` : ''}</div>`;
