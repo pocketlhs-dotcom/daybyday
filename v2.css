@@ -657,10 +657,11 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 
 /* 집중 타이머 · 진행 중 카드 (오늘 맨 위) */
 .timer.on{border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent) inset}
-.timer.on .face{align-items:flex-end}
-.timer.on .lab{display:grid;justify-items:end;gap:var(--space-1);min-width:0}
+.timer.on .face{align-items:flex-end;gap:var(--space-4)}
+.timer .clk{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}         /* v109: 남은 시간은 절대 줄바꿈 안 함, 옆 글자가 대신 줄어들어요 */
+.timer.on .lab{flex:1 1 0;display:grid;justify-items:end;gap:var(--space-1);min-width:0}
 .timer.on .st{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--fs-caption);font-weight:600;color:var(--color-accent-text)}
-.timer.on .nm{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-caption);color:var(--color-text-3)}
+.timer.on .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-caption);color:var(--color-text-3)}
 .timer .pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
 .timer.on[data-run=false]{border-color:var(--color-line-2);box-shadow:none}
 .timer.on[data-run=false] .clk{color:var(--color-text-4)}
@@ -675,8 +676,9 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .mini-timer[data-run=false]{opacity:.72}
 /* 집중 띠 (v97 · v104): 타이머가 켜져 있으면 모든 화면 위(머리줄 바로 아래, 따라 붙음)에 [무엇 · 집중 중] 남은 시간 + 진행 막대
    + 오른쪽 32px 단추 셋(일시정지/다시 시작 · 끝내고 기록 · 취소). 모서리 5 · 높이 44. 단추 밖을 누르면 타이머 카드로 */
-.focus-band{position:sticky;top:var(--header-h);z-index:calc(var(--z-topbar) + 1);display:flex;align-items:center;gap:var(--space-1);height:44px;margin:0 0 var(--space-3);padding:0 var(--space-1) 0 var(--space-4);border-radius:var(--dd-r-m);background:var(--color-inverse);color:var(--color-on-inverse);box-shadow:var(--sh-float);overflow:hidden}
+.focus-band{position:sticky;top:var(--header-h);z-index:calc(var(--z-topbar) + 1);display:flex;align-items:center;gap:var(--space-1);height:44px;margin:0 0 var(--space-3);padding:0 var(--space-1) 0 var(--space-4);border-radius:var(--dd-r-m);background:linear-gradient(var(--color-inverse),var(--color-inverse)),var(--color-bg);color:var(--color-on-inverse);box-shadow:var(--sh-float);overflow:hidden}  /* v109: 띠 바탕을 불투명하게 (아래 글자가 비치지 않게) */
 .focus-band[hidden]{display:none}
+@media (max-width:360px){.focus-band .fb-nm small{display:none}}                    /* v109: 좁은 화면은 '집중 중' 글자를 빼고 이름 자리를 남겨요 (상태는 점 · 일시정지 단추로 보임) */
 .focus-band .fb-main{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-2) 0 0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .focus-band .fb-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
 .focus-band .fb-nm{flex:1;min-width:0;display:flex;align-items:baseline;gap:var(--space-2);white-space:nowrap}
