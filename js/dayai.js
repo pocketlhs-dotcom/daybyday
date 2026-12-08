@@ -166,6 +166,18 @@
 
   /* ---------- 보내는 글 ---------- */
   // ctx = { ai, mem, now:'HH:MM' }. 예시 데이터면 null (분석하지 않음)
+  // 사용자 평가: ai-fb = { 'YYYY-MM-DD:open|close': { r:'good'|'ok'|'bad', note, at, title } }
+  const FB = 'ai-fb', FB_L = { good: '좋음', ok: '보통', bad: '별로' };
+  const fbKey = (date, type) => `${date}:${type}`;
+  function fbText(ai, T) {
+    const f = ai && ai[FB]; if (!f) return '';
+    const from = D.addDays(T, -45);
+    const L = Object.keys(f).filter(k => k.slice(0, 10) >= from && k.slice(0, 10) <= T && f[k] && FB_L[f[k].r]).sort().reverse().slice(0, 15).map(k => {
+      const x = f[k], [d, ty] = k.split(':');
+      return `- ${d} ${LABEL[ty] || ty}${x.title ? ` '${cut(x.title, 40)}'` : ''} · ${FB_L[x.r]}${x.note ? ` · 의견: ${cut(x.note, 240)}` : ''}`;
+    });
+    return L.length ? '# 이 사람이 남긴 평가 (지난 글에 대한 반응 · 좋았던 점은 이어 가고 아쉬운 점은 고치기)\n' + L.join('\n') : '';
+  }
   function buildInput(s, T, type, ctx = {}) {
     if (s.meta && s.meta.sample) return null;
     const ai = ctx.ai || {}, mem = ctx.mem || null, Y = D.addDays(T, -1);
@@ -192,6 +204,7 @@
       if (pj.length) P.push('# 진행 중인 일 (맥락용)\n' + pj.map(p => { const ms = (p.milestones || []).filter(m => !m.done && m.due && m.due <= D.addDays(T, 7)).map(m => `${m.title}(${m.due})`); return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${ms.length ? ' · 이번 주 마일스톤: ' + ms.join(', ') : ''}`; }).join('\n'));
       const pr = s.faith.prayers.filter(p => p.status === 'praying' && !junk(p.title)).slice(0, 10);
       if (pr.length) P.push('# 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}`).join('\n'));
+      P.push(fbText(ai, T));
       P.push(ctxText(s));
       P.push([criteriaText(s), pickText(s, T, 7)].filter(Boolean).join('\n\n'));
     } else {
@@ -205,6 +218,7 @@
       P.push('# 지난 14일 정리 (과거 비슷한 상황과 지금 반응을 비교하는 재료)\n' + (prev.join('\n') || '(없음)'));
       const rec = []; for (let i = 1; i <= 6; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
       if (rec.length) P.push('# 최근 6일 기록 (짧게)\n' + rec.join('\n\n'));
+      P.push(fbText(ai, T));
       P.push(ctxText(s));
     }
     return P.filter(Boolean).join('\n\n');
@@ -239,6 +253,7 @@
 - 장기 기억과 지난 분석은 검증되지 않은 가설이에요. 새 기록이 다른 방향을 보이면 그렇다고 말하고 고쳐요.
 - 기록이 부족한 날에는 없는 정보를 추측해 채우지 말고, 확인할 수 있는 기록을 중심으로 짧게 써요. 무엇이 부족했는지는 gaps 에 적어요. 그래도 글은 써요.
 - 기록이 없는 날을 실패나 공백으로 해석하지 않아요. 테스트 문장 · 예시 데이터 · 의미 없는 반복은 이 사람의 생각으로 보지 않아요.
+- '이 사람이 남긴 평가'는 지난 글에 대한 이 사람의 반응이에요(좋음 · 보통 · 별로 + 의견). 좋았다고 한 점(구체성 · 깊이 · 말투 · 분량 · 실천의 크기 등)은 이어 가고, 아쉬웠다고 한 점은 고쳐요. 다만 글의 결과 원칙(무조건 동의하지 않기 · 은혜가 먼저 · 단정하지 않기)은 평가 때문에 바꾸지 않아요. 평가는 형식과 접근에 대한 취향으로 읽고, 내용을 듣기 좋은 쪽으로만 맞추지 않아요.
 - PERSONAL CONTEXT MASTER는 해석의 배경지식이에요. 적극적으로 연결하되 그 안의 해석은 정답이 아니에요.
 - 정량 기록(일정 완료 · 집중 · 습관)은 정성 기록을 이해하는 데 도움이 될 때만 보조로 써요. 체크하지 않은 일정을 하지 않은 일로 단정하지 않아요.
 
@@ -435,5 +450,5 @@ ${KO_STYLE}`;
   const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf };
+  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
 })(typeof window !== 'undefined' ? window : globalThis);

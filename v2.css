@@ -1490,3 +1490,14 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtd-add .dc-ico,.dtd-done .dc-ico{width:12px;height:12px}
 .dtd-done{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3)}
 .dtd-done .num{color:var(--color-text-2)}
+
+/* DAY OPEN · CLOSE 평가하기 (v92): 근거 바로 위 · 고르면 의견 칸이 열려요 */
+.day-rate{display:grid;gap:var(--space-3);padding:var(--space-4) 0 0;border-top:1px solid var(--color-line-3)}
+.day-rate-top{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
+.day-rate-h{margin:0;font-size:15px;font-weight:700;color:var(--color-text-1)}
+.day-rate-sub{font-size:var(--fs-caption);color:var(--color-text-4)}
+.day-rate .seg button[aria-pressed=true]{color:var(--dc-t)}
+.day-rate-note{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--space-2)}
+.day-rate-note[hidden]{display:none}
+.day-rate-note textarea.inp{min-height:64px;resize:vertical;font-size:15px}
+.day-rate-note .btn{height:var(--h-44, 44px);padding:0 var(--space-4)}

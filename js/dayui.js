@@ -148,6 +148,35 @@
   const secH = C.secH, paras = C.paras;
   const li = (a, cls = '') => a && a.length ? `<ul class="ai-ul${cls}">${a.map(x => `<li>${esc(C.plain(x))}</li>`).join('')}</ul>` : '';
   const sec = (en, ko, body, cls = '') => body ? `<section class="ai-sec${cls}">${secH(en, ko)}${body}</section>` : '';
+  // 평가하기: [별로 · 보통 · 좋음] + 의견 → ai-fb 에 저장, 다음 OPEN · CLOSE 를 만들 때 보낼 글에 들어가요
+  const fbOf = (date, type) => (S.ai[X.FB] || {})[X.fbKey(date, type)] || null;
+  const RATE_PH = { good: '무엇이 좋았나요? (예: 실천이 구체적이라 좋았어요)', ok: '무엇이 더 있었으면 하나요?', bad: '무엇이 아쉬웠나요? (예: 너무 길어요, 내 상황과 안 맞아요)' };
+  function rateBox(date, type) {
+    const f = fbOf(date, type), r = f && f.r;
+    return `<section class="day-rate" data-date="${date}" data-t="${type}">
+      <div class="day-rate-top"><p class="day-rate-h">이 글은 어땠나요?</p><span class="day-rate-sub">${f && f.at ? '남긴 평가는 다음 글에 반영돼요' : '평가는 다음 글에 반영돼요'}</span></div>
+      <div class="seg fill" role="group" aria-label="평가">${['bad', 'ok', 'good'].map(k => `<button type="button" data-act="day-rate" data-r="${k}" aria-pressed="${r === k}">${X.FB_L[k]}</button>`).join('')}</div>
+      <div class="day-rate-note"${r ? '' : ' hidden'}><textarea class="inp" rows="2" placeholder="${esc(RATE_PH[r] || RATE_PH.good)}" aria-label="의견">${esc(f && f.note || '')}</textarea><button type="button" class="btn btn--line" data-act="day-rate-save">${f && f.note ? '고치기' : '남기기'}</button></div>
+    </section>`;
+  }
+  function saveFb(date, type, patch) {
+    const r = res(date, type), k = X.fbKey(date, type), all = Object.assign({}, S.ai[X.FB] || {});
+    all[k] = Object.assign({}, all[k] || {}, patch, { at: Date.now(), title: r ? r.title : '' });
+    S.aiSet(X.FB, all);
+    return all[k];
+  }
+  function rateAct(el, withNote) {
+    const box = el.closest('.day-rate'); if (!box) return;
+    const date = box.dataset.date, type = box.dataset.t, ta = $('textarea', box);
+    const cur = fbOf(date, type) || {};
+    const r = withNote ? cur.r : el.dataset.r; if (!r) return;
+    const f = saveFb(date, type, withNote ? { note: String(ta.value || '').trim().slice(0, 600) } : { r });
+    box.querySelectorAll('[data-act=day-rate]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === f.r)));
+    const nt = $('.day-rate-note', box); nt.hidden = false; ta.placeholder = RATE_PH[f.r];
+    $('.day-rate-sub', box).textContent = '남긴 평가는 다음 글에 반영돼요';
+    if (withNote) { $('[data-act=day-rate-save]', box).textContent = f.note ? '고치기' : '남기기'; ta.blur(); toast(f.note ? '의견을 남겼어요 · 다음 글에 반영돼요' : '의견을 지웠어요'); }
+    else if (!f.note) setTimeout(() => ta.focus({ preventScroll: true }), 50);
+  }
   // 오늘의 실천: 항목마다 권장 시간 · [할일로 만들기] → 그날 일정의 빈 시간에 넣어요 (오늘 · 내일 결과만)
   const todoRef = (date, i) => `${date}#${i}`;
   const todoEv = (date, i) => { const d = D.getDay(date, false); return d && d.events.find(e => e.src && e.src.t === 'day-open' && e.src.ref === todoRef(date, i) && !e.cx); };
@@ -172,8 +201,9 @@
     if (m + x.min > endM) { toast(`${date === T ? '오늘' : '그날'} 일정에 ${x.min}분 빈 시간이 없어요. 시간표에서 자리를 비워 주세요`, null, 6000); return; }
     const b = A.snapshot();
     commit(() => { const d = D.getDay(date); d.events.push(D.eventFrom({ title: x.title, start: D.fromMin(m), end: D.fromMin(m + x.min), cat: x.cat, pri: 2, memo: C.plain(r.practice[+i] || '') }, { t: 'day-open', ref: todoRef(date, i) })); D.sortEv(d.events); });
-    closeSheet(true); openDay(date, 'open');
-    toast(`${D.fromMin(m)}에 '${x.title}' 넣었어요`, () => { A.restore(b); }, 7000);
+    const li = document.querySelector(`[data-act=day-todo][data-date="${date}"][data-i="${i}"]`), ev = todoEv(date, i);
+    if (li && ev) li.outerHTML = `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>`;
+    toast(`${D.fromMin(m)}에 '${x.title}' 넣었어요`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
@@ -213,6 +243,7 @@
         <header class="day-hero">${ICO[type]}<p class="day-kick num">${stamp(r.at)}</p><h3 class="day-title">${esc(r.title)}</h3></header>
         ${type === 'open' ? openBody(r, date) : closeBody(r)}
         ${r.gaps ? `<p class="day-gaps">${esc(r.gaps)}</p>` : ''}
+        ${rateBox(date, type)}
         ${r.basis ? `<p class="ai-basis">${esc(r.basis)}</p>` : ''}
         ${ro ? `<button type="button" class="day-next" data-type="${other}" data-act="day-open" data-date="${date}" data-t="${other}"><span class="dc-top">${ICO[other]}<span class="dc-lbl">${X.LABEL[other]}</span></span><span class="dc-title">${esc(ro.title)}</span><span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>` : ''}
         <div class="ai-foot num"><p>${esc(C.PROV[r.provider] ? C.PROV[r.provider].co : 'Anthropic')} · ${esc(r.model || '')}${r.ctx ? ` · <span class="nw">개인 컨텍스트 ${r.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${r.usage && r.usage.in ? ` · <span class="nw">읽은 양 ${r.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${r.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${C.costLine(r)}</div>
@@ -274,6 +305,8 @@
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
     'day-todo': el => addTodo(el.dataset.date, el.dataset.i),
+    'day-rate': el => rateAct(el, false),
+    'day-rate-save': el => rateAct(el, true),
     'day-rerun': el => { closeSheet(); make(el.dataset.t, el.dataset.date, true, true); },
     'day-copy': async el => { const t = dayText(el.dataset.date, el.dataset.t); if (!t) return; toast(await C.copyText(t) ? '전체를 복사했어요' : '복사하지 못했어요'); },
     'day-uid-copy': async () => { const u = S.adapter && S.adapter.uid; if (u) toast(await C.copyText(u) ? '계정 ID를 복사했어요' : '복사하지 못했어요'); },
