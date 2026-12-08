@@ -22,9 +22,10 @@
   const dueAt = (date, type) => seoulAt(date, X.AT[type]);
   const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   // 'DEC 08 · AM 06:00' (서울 시각)
-  function stamp(ts) {
+  function stamp(ts, timeOnly) {
     const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h12' }).formatToParts(new Date(ts)).forEach(x => { p[x.type] = x.value; });
-    return `${MON[+p.month - 1]} ${p.day} · ${String(p.dayPeriod || '').toUpperCase()} ${D.pad(+p.hour)}:${p.minute}`;
+    const tm = `${String(p.dayPeriod || '').toUpperCase()} ${D.pad(+p.hour)}:${p.minute}`;
+    return timeOnly ? tm : `${MON[+p.month - 1]} ${p.day} · ${tm}`;
   }
   const ICO = {
     open: '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 11.5h13M4.5 11.5a3.5 3.5 0 0 1 7 0M8 3v2.5M3.2 5.7l1.5 1.5M12.8 5.7l-1.5 1.5"/></svg>',
@@ -133,7 +134,7 @@
     if (busy) return `<div class="dc-row is-busy" data-type="${type}" role="status">${top(`<span data-ai-since="${DY.busy.at}">분석하는 중 · ${C.since(DY.busy.at)}</span>`)}<span class="dc-note">기록을 읽고 있어요… 보통 1–3분 · 앱을 켜 둔 채로 기다려 주세요</span><i class="ai-bar" aria-hidden="true"></i></div>`;
     if (r) {
       const sub = type === 'open' ? (r.word && r.word.ref ? `오늘 붙들고 갈 말씀 · ${r.word.ref}` : r.question) : (r.carry && r.carry.insight) || r.opening;
-      return `<button type="button" class="dc-row" data-type="${type}" data-act="day-open" data-date="${T}" data-t="${type}">${top(stamp(r.at))}<span class="dc-title">${esc(r.title)}</span>${sub ? `<span class="dc-sub">${esc(C.plain(sub))}</span>` : ''}<span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>`;
+      return `<button type="button" class="dc-row" data-type="${type}" data-act="day-open" data-date="${T}" data-t="${type}">${top(stamp(r.at, true))}<span class="dc-title">${esc(r.title)}</span>${sub ? `<span class="dc-sub">${esc(C.plain(sub))}</span>` : ''}<span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>`;
     }
     if (!live) return '';
     if (err) return `<div class="dc-row is-wait is-err" data-type="${type}">${top('만들지 못했어요')}<span class="dc-note">${esc(err)}</span><button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">다시</button></div>`;
