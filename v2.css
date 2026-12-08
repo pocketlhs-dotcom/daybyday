@@ -1602,14 +1602,18 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .gs-tab[aria-pressed=true]{background:var(--color-accent);color:#fff}
 .gs-tab[data-put=true]{background:var(--color-accent-soft);color:var(--color-accent-text);cursor:default}
 .gs-tab .ico24{width:13px;height:13px;stroke-width:2.4}
-.gs-mode button{height:34px}
-.gs-pick[data-mode=in] .gs-new,.gs-pick[data-mode=new] .gs-in{display:none}
-.gs-evs{display:grid;gap:6px;max-height:300px;overflow-y:auto;overscroll-behavior:contain}
-.gs-ev{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;min-height:44px;padding:0 12px 0 14px;border:1px solid transparent;border-radius:var(--dd-r-s, 8px);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--c);text-align:left;font:inherit;cursor:pointer}
-.gs-ev span{font:600 13px var(--font-num);color:var(--color-text-4);white-space:nowrap}
-.gs-ev b{font-size:15px;font-weight:600;color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gs-ev[aria-checked=true]{border-color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 8%,var(--color-bg))}
 .gs-hint{margin:2px 0 0;font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-4)}
+.gs-at{margin-top:-4px}
+.gs-at[data-on=true]{color:var(--color-accent-text);font-weight:600}
+/* 기존 일정에 넣기 (v115): 시간표의 일정을 누르면 그 일정에 · 새 일정 칸은 흐리게 */
+.plm-ev.can{pointer-events:auto;cursor:pointer;transition:box-shadow .15s}
+.plm-ev .plm-at{display:none;position:absolute;right:6px;top:5px;font-style:normal;line-height:0;color:var(--color-accent)}
+.plm-ev.short .plm-at{top:50%;transform:translateY(-50%)}
+.plm-ev.can[aria-pressed=true]{background:color-mix(in srgb,var(--color-accent) 10%,var(--cs));box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1.5px var(--color-accent);padding-right:24px}
+.plm-ev.can[aria-pressed=true] .plm-at{display:block}
+.plm-ev.can:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}
+.gs-pick[data-mode=in] .plm-new{display:none}
+.gs-pick[data-mode=in] .dtd-two{opacity:.45}
 /* 일정 줄: 그 일정에 넣은 핵심 목표 */
 .ev .bd .ev-goal{gap:4px;font-size:var(--fs-micro);font-weight:600;color:var(--color-accent-text)}
 .ev .bd .ev-goal .ico24{width:12px;height:12px;flex:none}
