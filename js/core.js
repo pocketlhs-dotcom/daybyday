@@ -350,6 +350,10 @@ window.A = (function () {
     // 처음엔 넣을 자리 근처로 (위로 올리면 하루 시작부터 지난 시간까지 · v113)
     requestAnimationFrame(() => { line.scrollTop = Math.max(0, g.offsetTop - 64); });
   }
+  // 핵심 목표 칩: 시작 시각 옆에 걸리는 분 (따로 만든 일정은 일정 길이, 기존 일정에 넣은 목표는 적어 둔 분 · v117)
+  const goalAtMin = (g, ev) => { const m = s => { const [h, mm] = String(s || '').split(':').map(Number); return h * 60 + mm; };
+    let n = goalIn(g, ev) ? +g.min || 0 : m(ev.end) - m(ev.start); if (n < 0) n += 1440;
+    return n > 0 ? `<span class="goal-at-min">${n}분</span>` : ''; };
   const goalTodo = (date, day) => day.goals.filter(g => (g.text || '').trim() && !g.done && !goalEv(date, g));
   function goalsCard(T, day, ofDay) {
     // 일정에 넣은 목표는 그 일정의 완료를 따라가요 (다른 기기 · 예전 기록에서 어긋났으면 여기서 맞춤)
@@ -360,7 +364,7 @@ window.A = (function () {
       <div class="goals">${day.goals.map((g, i) => { const ev = goalEv(T, g); return `<div class="goal" data-done="${!!g.done}">
         <button type="button" class="goal-no num" aria-pressed="${!!g.done}" aria-label="목표 ${i + 1}${g.done ? ' · 완료 · 눌러서 되돌리기' : ev ? ' · 일정을 마치면 완료돼요 · 눌러서 바로 완료' : ' · 눌러서 완료'}" data-act="goal-toggle" data-i="${i}">${g.done ? GOAL_CHECK : i + 1}</button>
         <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${GOAL_PH[i] || '할 일'}" aria-label="목표 ${i + 1}" enterkeyhint="next">
-        ${ev ? `<button type="button" class="goal-at num" data-act="ev-edit" data-date="${T}" data-id="${ev.id}" aria-label="${goalIn(g, ev) ? `'${esc(ev.title)}' 일정에 넣음 · ` : '일정 '}${esc(ev.start)}–${esc(ev.end)} 보기">${CLOCK}${esc(ev.start)}</button>`
+        ${ev ? `<button type="button" class="goal-at num" data-act="ev-edit" data-date="${T}" data-id="${ev.id}" aria-label="${goalIn(g, ev) ? `'${esc(ev.title)}' 일정에 넣음 · ` : '일정 '}${esc(ev.start)}–${esc(ev.end)} 보기">${CLOCK}${esc(ev.start)}${goalAtMin(g, ev)}</button>`
           : `<label class="goal-min"><input class="num" data-bind="goalmin" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${g.min || ''}" placeholder="30" aria-label="목표 ${i + 1} 걸릴 시간(분)" enterkeyhint="${i < day.goals.length - 1 ? 'next' : 'done'}"><span>분</span></label>`}</div>`; }).join('')}</div>
       ${canPut ? `<button type="button" class="btn btn--tint goal-go" data-act="goal-sched">${CLOCK}스케줄에 넣기<span class="num">${canPut}</span></button>` : ''}
     </section>`;
