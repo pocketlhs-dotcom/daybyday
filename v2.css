@@ -1597,3 +1597,36 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .goal .goal-no{justify-self:center;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:var(--color-bg);font-size:13px;font-weight:700;color:var(--color-text-4);cursor:pointer;transition:background var(--dur-f, .15s),color var(--dur-f, .15s)}
 .goal .goal-no[aria-pressed=true]{background:var(--color-accent);color:#fff}
 .goal .goal-no .ico24{width:14px;height:14px;stroke-width:2.4}
+
+/* 남은 하루 다시 짜기 (v103): 바뀌는 것(못 한 일 → 새 시각)만 또렷하게, 나머지는 흐리게. 항목마다 빼기 */
+.rs{display:grid;gap:var(--space-4)}
+.rs-sum{font-size:20px;font-weight:700;line-height:1.35;letter-spacing:-.02em;color:var(--color-text-1);word-break:keep-all}
+.rs-sum b{color:var(--color-accent-text)}
+.rs-sub{margin-top:-8px;font-size:14px;line-height:1.55;word-break:keep-all}
+.rs-empty{display:grid;gap:12px}
+.rs-empty .rs-sub{margin-top:0}
+.rs-list{display:grid}
+.rs-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;min-height:56px;margin-left:-11px}
+.rs-row::after{content:'';position:absolute;left:11px;right:0;bottom:0;border-bottom:1px solid var(--color-line-1, var(--color-line-2))}
+.rs-row:last-child::after{content:none}
+.rs-over:last-child{border-bottom:0}
+.rs-bd{display:grid;gap:3px;min-width:0}
+.rs-bd b{font-size:15px;font-weight:600;color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-bd span{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:600;color:var(--color-text-4)}
+.rs-bd s{color:var(--color-text-5);text-decoration-color:var(--color-text-off, var(--color-text-5))}
+.rs-bd i{font-style:normal;color:var(--color-text-5)}
+.rs-bd em{font-style:normal;color:var(--color-accent-text)}
+.rs-bd small{font-size:13px;font-weight:500;color:var(--color-text-4)}
+.rs-row[data-on=false] .rs-bd b{color:var(--color-text-4)}
+.rs-row[data-on=false]{opacity:.7}
+.rs-over{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--color-line-1, var(--color-line-2))}
+.rs-sec{display:grid;gap:8px}
+.rs-sec h5{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--color-text-2)}
+.rs-sec h5 .num{font-size:13px;color:var(--color-text-4)}
+.rs-fx{font-size:13px;line-height:1.5}
+.rs-plm{max-height:260px}
+.rs-plm .rs-keep{opacity:.42}
+.rs-plm .rs-mv{cursor:default;left:58px;right:0}
+.rs-over .rs-bd span{flex-wrap:nowrap;min-width:0}
+.rs-over .rs-bd small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-over .seg button{padding:0 10px}
