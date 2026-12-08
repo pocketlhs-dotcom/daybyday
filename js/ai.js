@@ -977,56 +977,86 @@ ${KO_STYLE}`;
         ${x.basis ? `<p class="ai-basis">${esc(x.basis)}</p>` : ''}`;
   }
 
-  /* ---------- 빠른 메모 AI 인사이트 (v107) ----------
+  /* ---------- 빠른 메모 AI 인사이트 (v107 → v108 시트로 깊게) ----------
      · 오늘 화면 '빠른 메모 · 아이디어'에서 저장한 메모 아래 작은 'AI 인사이트' 단추. 누를 때만 그 메모 하나로 부르고, 자동으로는 만들지 않아요(비용)
-     · 결과: 메모의 맥락을 새로 비추는 2–3문장 + 스스로 생각하게 만드는 질문 하나 → 그 메모 바로 아래에 보여요
+     · v108: 메모 아래 2–3줄로는 얕다는 의견 → 결과는 아래에서 올라오는 시트로 깊게(핵심 한 줄 · 맥락 다시 보기 · 숨은 전제 · 다르게 보기 · 다음 한 걸음 · 질문 2개).
+       메모 아래에는 핵심 한 줄만 미리 보여 주고, 누르면 시트가 열려요
      · 저장: 메모 자체(note.ai) → 동기화 · 다른 기기에서도 보임. 금액은 그날 day.aiLog(kind 'memo') → 이번 달 금액 · AI 비용 화면에 함께 잡혀요
-     · 보내는 것: 그 메모 · 같은 날 다른 메모 몇 줄(맥락) · 개인 컨텍스트 앞부분. 짧게 보내서 한 번에 몇십 원 수준 */
-  const MSCHEMA = { type: 'object', additionalProperties: false, required: ['insight', 'question'], properties: {
-    insight: STR('메모의 맥락을 새로 비추는 인사이트 2–3문장. 문장마다 줄바꿈. 가장 중요한 구절 하나만 **굵게**'),
-    question: STR('스스로 생각하게 만드는 질문 한 문장 (물음표로 끝남)')
+     · 보내는 것: 그 메모 · 최근 7일 메모 · 최근 2주 개인 인사이트 몇 줄 · 개인 컨텍스트 앞부분 */
+  const MSEC = ['맥락 다시 보기', '숨은 전제', '다르게 보기', '다음 한 걸음'];
+  const MSCHEMA = { type: 'object', additionalProperties: false, required: ['core', 'sections', 'ask'], properties: {
+    core: STR('핵심 통찰 한 문장. 읽자마자 멈추게 되는 관점 (평서문, 50자 안팎)'),
+    sections: { type: 'array', description: '필요한 섹션만, 정해진 순서대로 (보통 3–4개)', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: MSEC }, body: STR('3–6문장. 문단은 줄바꿈. 섹션마다 가장 중요한 구절 하나만 **굵게**, 다른 기호는 쓰지 않음') } } },
+    ask: { type: 'array', items: { type: 'string' }, description: '스스로 생각하게 만드는 질문 정확히 2개 (각 한 문장, 물음표로 끝남)' }
   } };
-  const MSYS = `당신은 'DAY BY DAY' 안의 생각 파트너예요. 이 사람이 하루 중에 떠오른 생각을 적은 '빠른 메모' 하나를 읽고, 그 메모가 놓인 맥락을 한 번 다르게 비춰 주는 짧고 강한 인사이트와, 스스로 더 생각하게 만드는 질문 하나를 써요. 이 사람(개혁주의 신학을 지향하는 그리스도인)은 자기가 쓴 메모를 이미 알아요.
+  const MSYS = `당신은 'DAY BY DAY' 안의 생각 파트너예요. 이 사람이 하루 중에 떠오른 생각을 적은 '빠른 메모' 하나를 읽고, 그 생각을 한 단계 더 깊고 넓게 발전시키는 인사이트를 써요. 이 사람(개혁주의 신학을 지향하는 그리스도인)은 자기가 쓴 메모를 이미 알아요. 요약이나 문장 정돈이 아니라, 혼자서는 보기 어려웠던 관점을 주는 것이 목적이에요.
 
-## 인사이트 (2–3문장)
-- 요약 · 재진술 · 칭찬 · 위로 · 뻔한 조언은 쓰지 않아요.
-- 메모 속 생각이 깔고 있는 전제를 드러내거나, 문제를 다른 틀에 다시 놓거나(누가 정한 기준인지, 무엇을 지키려는 마음인지, 진짜 질문은 무엇인지), 이 사람이 미처 보지 못한 긴장을 짚어요.
-- 첫 문장에서 읽자마자 멈추게 되는 관점을 바로 말해요. 나머지 문장은 그 관점이 이 메모의 어떤 말과 닿는지 구체적으로 풀어요.
-- 가설은 한 번만 표시하고, 단정하지 않아요. 이 사람의 판단에 무조건 동의하지 않아요.
-- 메모가 단순한 할 일이나 짧은 사실이면 그 뒤에 있는 의도나 우선순위를 가볍게 비추고, 억지로 깊게 만들지 않아요. 신앙 이야기는 메모가 신앙과 닿을 때만 해요.
+## 핵심 통찰 (core)
+- 한 문장. 메모를 다른 틀에 다시 놓는, 읽자마자 멈추게 되는 관점. 짧고 또렷하게, 평서문으로.
 
-## 질문 (한 문장)
-- 예/아니오로 끝나지 않는 열린 질문. 메모의 단어를 써서 구체적으로.
-- 바로 답하기는 어렵지만, 답하고 나면 다음 생각이나 행동이 보이는 질문.
+## 섹션 (필요한 것만, 이 순서로)
+- 맥락 다시 보기: 이 메모가 지금 이 사람의 상황(최근 메모 · 인사이트 · 개인 컨텍스트)에서 어떤 자리에 있는지. 메모 밖의 더 큰 흐름과 연결해요. 메모 속 말을 되풀이하지 말고, 그 말이 왜 지금 나왔는지를 비춰요.
+- 숨은 전제: 이 생각이 당연하게 깔고 있는 가정이나 기준. 누가 정한 기준인지, 무엇을 지키려는 마음인지, 그 전제가 틀렸다면 무엇이 달라지는지.
+- 다르게 보기: 같은 사실을 전혀 다른 틀로 보면 어떻게 되는지. 반대 입장 · 다른 이해관계자 · 더 긴 시간 축 · 신앙의 관점(메모가 신앙과 닿을 때만) 중 가장 힘 있는 하나를 골라 깊게.
+- 다음 한 걸음: 생각을 붙잡기 위해 이번 주 안에 해 볼 수 있는 아주 구체적인 행동이나 관찰 하나. 뻔한 조언(대화해 보세요 · 정리해 보세요)은 쓰지 않아요.
 
-## 참고 기록
-- 같은 날 다른 메모와 개인 컨텍스트는 배경일 뿐이에요. 이 메모와 직접 닿을 때만 써요.
+## 질문 (2개)
+- 예/아니오로 끝나지 않는 열린 질문. 메모의 단어를 써서 구체적으로. 바로 답하기는 어렵지만, 답하고 나면 다음 생각이나 행동이 보이는 질문. 두 질문은 서로 다른 각도로.
+
+## 원칙
+- 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적인 심리 분석은 쓰지 않아요. 이 사람의 판단에 무조건 동의하지 않아요.
+- 가설은 한 번만 표시하고, 같은 문단에서 단서를 거듭 달지 않아요.
+- 메모가 단순한 할 일이나 짧은 사실이면 섹션을 줄이고(1–2개) 그 뒤의 의도나 우선순위를 비춰요. 억지로 늘리지 않아요.
+- 다른 기록과 개인 컨텍스트는 배경이에요. 이 메모와 직접 닿을 때만, 어떤 기록인지 짚으면서 써요.
 
 ${KO_STYLE}`;
   function memoInput(date, n) {
-    const s = st(), c = cfg(), d = s.days[date], P = [];
+    const s = st(), c = cfg(), P = [];
     P.push(`# 이 메모 (${date} ${wd(date)}요일 ${n.at || ''}${n.type === 'idea' ? ' · 아이디어' : n.type === 'insight' ? ' · 통찰' : ''})\n${cut(n.text, 3000)}`);
-    const other = ((d && d.notes) || []).filter(x => x.id !== n.id && !junk(x.text)).slice(-6).map(x => `- ${x.at || ''} ${cut(x.text, 200)}`);
-    if (other.length) P.push('# 같은 날 다른 메모 (맥락 참고)\n' + other.join('\n'));
-    if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 앞부분만)\n' + cut(c.about, 4000));
+    const R = [];
+    const mem = []; for (let i = 0; i <= 7; i++) { const k = D.addDays(date, -i), d = s.days[k]; ((d && d.notes) || []).forEach(x => { if (x.id !== n.id && !junk(x.text)) mem.push(`- ${k} ${x.at || ''} ${cut(x.text, 240)}`); }); }
+    if (mem.length) R.push('## 최근 7일 다른 메모\n' + mem.slice(0, 14).join('\n'));
+    const ins = ((s.growth && s.growth.insights) || []).filter(x => x.date <= date && x.date >= D.addDays(date, -14) && !junk(x.text)).slice(0, 6);
+    if (ins.length) R.push('## 최근 2주 개인 인사이트\n' + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n'));
+    if (R.length) P.push('# 관련된 다른 기록 (맥락 참고)\n' + R.join('\n\n'));
+    if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 8000));
     return P.join('\n\n');
   }
   const memoBusy = {};
   const memoOf = (date, id) => { const d = st().days[date]; return d && (d.notes || []).find(x => x.id === id); };
-  const MAI_AGAIN = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>';
+  const memoCore = x => String(x.core || x.insight || '').split(/\n+/)[0].replace(/\*\*/g, '');   // v107 짧은 결과(insight)도 그대로 보여요
   A.aiMemo = function (date, n) {
     if (!cfg().on || !n || !n.id) return '';
     const on = memoBusy[n.id], x = n.ai, at = `data-date="${date}" data-id="${n.id}"`;
-    if (on) return `<div class="mai-w" data-id="${n.id}"><span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 10–30초</small></span></div>`;
+    if (on) return `<div class="mai-w" data-id="${n.id}"><span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 30초–1분</small></span></div>`;
     if (!x) return `<div class="mai-w" data-id="${n.id}"><button type="button" class="mai-go" data-act="ai-memo-run" ${at}>${SPARK}<span>AI 인사이트</span></button></div>`;
-    return `<div class="mai-w" data-id="${n.id}"><div class="mai">
-      <div class="mai-h">${SPARK}<span class="mai-l">AI 인사이트</span><span class="mai-m num">${hm(x.at)}</span><button type="button" class="mai-re" data-act="ai-memo-run" ${at} data-again="1" aria-label="이 메모 인사이트 다시 만들기" title="다시 만들기">${MAI_AGAIN}</button></div>
-      <div class="mai-p">${String(x.insight || '').split(/\n+/).filter(Boolean).map(p => `<p>${inl(p)}</p>`).join('')}</div>
-      ${x.question ? `<p class="mai-q"><b>Q</b><span>${esc(x.question)}</span></p>` : ''}
-    </div></div>`;
+    return `<div class="mai-w" data-id="${n.id}"><button type="button" class="mai" data-act="ai-memo-open" ${at}>
+      <span class="mai-h">${SPARK}<span class="mai-l">AI 인사이트</span><span class="mai-m num">${hm(x.at)}</span><span class="mai-more">자세히${ICON.right ? ICON.right.replace('ico24', 'ico24 mai-chev') : ''}</span></span>
+      <span class="mai-core">${esc(memoCore(x))}</span></button></div>`;
   };
   const paintMemo = (date, id) => { const w = document.querySelector(`.mai-w[data-id="${id}"]`), n = memoOf(date, id); if (w && n) w.outerHTML = A.aiMemo(date, n); };
   setInterval(() => { document.querySelectorAll('[data-mai-since]').forEach(el => { el.textContent = '생각 정리 중 · ' + since(+el.dataset.maiSince); }); }, 1000);
+  function memoBody(x) {
+    if (!x.sections) return `<section class="ai-sec ai-today">${secH('MEMO INSIGHT', '핵심 통찰')}<div class="ai-p">${paras(x.insight || '')}</div></section>${x.question ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}<p class="ai-q">${esc(x.question)}</p></section>` : ''}`;
+    return `<section class="ai-sec ai-today">${secH('MEMO INSIGHT', '핵심 통찰')}<p class="ai-lead">${esc(x.core)}</p></section>
+      ${(x.sections || []).map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div></section>`).join('')}
+      ${(x.ask || []).length ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}${x.ask.map(q => `<p class="ai-q">${esc(q)}</p>`).join('')}</section>` : ''}`;
+  }
+  function memoText(date, id) {
+    const n = memoOf(date, id), x = n && n.ai; if (!x) return '';
+    if (!x.sections) return [`메모 AI 인사이트 · ${dateLabel(date)}`, '[메모]\n' + n.text, plain(x.insight), x.question ? txtSec('생각해 볼 질문', x.question) : ''].filter(Boolean).join('\n\n');
+    return [`메모 AI 인사이트 · ${dateLabel(date)} · ${hm(x.at)}`, '[메모]\n' + n.text, txtSec('핵심 통찰', x.core), ...x.sections.map(s0 => txtSec(s0.h, s0.body)), txtSec('생각해 볼 질문', (x.ask || []).map(q => '- ' + q).join('\n'))].filter(Boolean).join('\n\n');
+  }
+  function openMemo(date, id) {
+    const n = memoOf(date, id), x = n && n.ai; if (!x) return;
+    openSheet(`${sheetHead('메모 AI 인사이트', `${dateLabel(date)} ${esc(n.at || '')} 메모 · ${hm(x.at)}에 만듦`)}
+      <div class="ai-full">
+        <blockquote class="mai-quote">${esc(n.text)}</blockquote>
+        ${memoBody(x)}
+        <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-memo-copy" data-date="${date}" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-memo-run" data-date="${date}" data-id="${id}" data-again="1">${x.sections ? '다시 만들기' : '깊게 다시 만들기'}</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
   async function runMemo(date, id, again, force) {
     const c = cfg(), key = getKey(c.provider), n = memoOf(date, id);
     if (!n) return;
@@ -1035,19 +1065,22 @@ ${KO_STYLE}`;
     if (memoBusy[id]) return;
     if (junk(n.text)) return toast('메모가 너무 짧아서 인사이트를 만들기 어려워요', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
-    if (!force && again) return confirmBox('다시 만들까요?', '지금 인사이트는 새 것으로 바뀌어요. 만들 때마다 충전한 크레딧이 조금씩(몇십 원) 쓰여요.', '다시 만들기', () => runMemo(date, id, true, true));
-    if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (몇십 원)`, '그래도 만들기', () => runMemo(date, id, again, true));
+    if (!force && again) return confirmBox('다시 만들까요?', '지금 인사이트는 새 것으로 바뀌어요. 만들 때마다 충전한 크레딧이 조금씩(백 원 안팎) 쓰여요.', '다시 만들기', () => runMemo(date, id, true, true));
+    if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runMemo(date, id, again, true));
+    closeSheet();
     memoBusy[id] = Date.now(); paintMemo(date, id);
     try {
-      const opt = { schema: MSCHEMA, effort: 'medium', max: 6000, ms: 120000, name: 'memo_insight' };
+      const opt = { schema: MSCHEMA, effort: 'high', max: 12000, ms: 240000, name: 'memo_insight' };
       const input = memoInput(date, n);
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), MSYS, input, opt) : await callClaude(key, modelOf(c), MSYS, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim();
-      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, insight: tx(o.insight), question: tx(o.question), of: cut(n.text, 80) };
-      if (!res.insight) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      const res = { v: 2, at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, core: tx(o.core),
+        sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 4), ask: strs(o.ask).slice(0, 2), of: cut(n.text, 80) };
+      if (!res.core) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
       delete memoBusy[id];
       commit(() => { const u = logCost(D.getDay(D.today()), r, 'memo'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const m = (D.getDay(date).notes || []).find(x => x.id === id); if (m) m.ai = res; });
+      openMemo(date, id);
     } catch (e) {
       delete memoBusy[id]; paintMemo(date, id);
       toast(e instanceof AiErr ? e.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
@@ -1541,6 +1574,8 @@ ${KO_STYLE}`;
     'tp-open': () => tpOpen(),
     'ai-tab-run': el => runTab(el.dataset.date, el.dataset.tab),
     'ai-memo-run': el => runMemo(el.dataset.date, el.dataset.id, !!el.dataset.again),
+    'ai-memo-open': el => openMemo(el.dataset.date, el.dataset.id),
+    'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
     'ai-tab-rerun': el => { closeSheet(); runTab(el.dataset.date, el.dataset.tab); },
     'tp-last': () => { const d = st().days[D.today()]; if (d && d.aiPaste) tpShow(d.aiPaste, TP.res !== d.aiPaste); },
