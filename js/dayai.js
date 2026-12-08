@@ -166,6 +166,18 @@
 
   /* ---------- 보내는 글 ---------- */
   // ctx = { ai, mem, now:'HH:MM' }. 예시 데이터면 null (분석하지 않음)
+  // 사용자 평가: ai-fb = { 'YYYY-MM-DD:open|close': { r:'good'|'ok'|'bad', note, at, title } }
+  const FB = 'ai-fb', FB_L = { good: '좋음', ok: '보통', bad: '별로' };
+  const fbKey = (date, type) => `${date}:${type}`;
+  function fbText(ai, T) {
+    const f = ai && ai[FB]; if (!f) return '';
+    const from = D.addDays(T, -45);
+    const L = Object.keys(f).filter(k => k.slice(0, 10) >= from && k.slice(0, 10) <= T && f[k] && FB_L[f[k].r]).sort().reverse().slice(0, 15).map(k => {
+      const x = f[k], [d, ty] = k.split(':');
+      return `- ${d} ${LABEL[ty] || ty}${x.title ? ` '${cut(x.title, 40)}'` : ''} · ${FB_L[x.r]}${x.note ? ` · 의견: ${cut(x.note, 240)}` : ''}`;
+    });
+    return L.length ? '# 이 사람이 남긴 평가 (지난 글에 대한 반응 · 좋았던 점은 이어 가고 아쉬운 점은 고치기)\n' + L.join('\n') : '';
+  }
   function buildInput(s, T, type, ctx = {}) {
     if (s.meta && s.meta.sample) return null;
     const ai = ctx.ai || {}, mem = ctx.mem || null, Y = D.addDays(T, -1);
@@ -192,6 +204,7 @@
       if (pj.length) P.push('# 진행 중인 일 (맥락용)\n' + pj.map(p => { const ms = (p.milestones || []).filter(m => !m.done && m.due && m.due <= D.addDays(T, 7)).map(m => `${m.title}(${m.due})`); return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${ms.length ? ' · 이번 주 마일스톤: ' + ms.join(', ') : ''}`; }).join('\n'));
       const pr = s.faith.prayers.filter(p => p.status === 'praying' && !junk(p.title)).slice(0, 10);
       if (pr.length) P.push('# 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}`).join('\n'));
+      P.push(fbText(ai, T));
       P.push(ctxText(s));
       P.push([criteriaText(s), pickText(s, T, 7)].filter(Boolean).join('\n\n'));
     } else {
@@ -205,6 +218,7 @@
       P.push('# 지난 14일 정리 (과거 비슷한 상황과 지금 반응을 비교하는 재료)\n' + (prev.join('\n') || '(없음)'));
       const rec = []; for (let i = 1; i <= 6; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
       if (rec.length) P.push('# 최근 6일 기록 (짧게)\n' + rec.join('\n\n'));
+      P.push(fbText(ai, T));
       P.push(ctxText(s));
     }
     return P.filter(Boolean).join('\n\n');
@@ -239,6 +253,7 @@
 - 장기 기억과 지난 분석은 검증되지 않은 가설이에요. 새 기록이 다른 방향을 보이면 그렇다고 말하고 고쳐요.
 - 기록이 부족한 날에는 없는 정보를 추측해 채우지 말고, 확인할 수 있는 기록을 중심으로 짧게 써요. 무엇이 부족했는지는 gaps 에 적어요. 그래도 글은 써요.
 - 기록이 없는 날을 실패나 공백으로 해석하지 않아요. 테스트 문장 · 예시 데이터 · 의미 없는 반복은 이 사람의 생각으로 보지 않아요.
+- '이 사람이 남긴 평가'는 지난 글에 대한 이 사람의 반응이에요(좋음 · 보통 · 별로 + 의견). 좋았다고 한 점(구체성 · 깊이 · 말투 · 분량 · 실천의 크기 등)은 이어 가고, 아쉬웠다고 한 점은 고쳐요. 다만 글의 결과 원칙(무조건 동의하지 않기 · 은혜가 먼저 · 단정하지 않기)은 평가 때문에 바꾸지 않아요. 평가는 형식과 접근에 대한 취향으로 읽고, 내용을 듣기 좋은 쪽으로만 맞추지 않아요.
 - PERSONAL CONTEXT MASTER는 해석의 배경지식이에요. 적극적으로 연결하되 그 안의 해석은 정답이 아니에요.
 - 정량 기록(일정 완료 · 집중 · 습관)은 정성 기록을 이해하는 데 도움이 될 때만 보조로 써요. 체크하지 않은 일정을 하지 않은 일로 단정하지 않아요.
 
@@ -267,6 +282,7 @@ ${KO_STYLE}`;
 - word: 오늘 붙들고 갈 말씀. ref(정확한 장절) · text(개역개정 본문, 확실할 때만) · context(그 말씀의 본래 문맥과 의미 2–3문장) · apply(오늘 삶에 적용할 방향 2–3문장, 억지 적용 금지). 최근 30일에 쓴 말씀은 피해요.
 - training: 오늘의 내면적 훈련 한 가지. title(한 줄, 예: '인정받지 못하더라도 나의 평안을 잃지 않는 자유'), body(왜 지금 이 훈련인지 · 기록의 근거 · 은혜 안에서 누릴 자유에 초점, 2–4문장). 문제를 지적하는 글이 아니라 자유로 초대하는 글. 최근에 쓴 훈련은 되풀이하지 않아요.
 - practice: 오늘의 실천 0–3개. 오늘 일정과 상황을 고려해 구체적이고 할 수 있는 행동만. 과도한 목표나 새로운 부담을 만들지 않아요. 할 일을 늘리는 대신 태도와 선택에 대한 것으로.
+- todo: practice 와 같은 순서 · 같은 개수로, 각 실천을 오늘 일정에 넣을 할 일로 바꾼 것. title(시간표에 들어갈 짧은 이름, 18자 안팎, 예: '집중 목표와 가설 한 줄 적기'), min(권장 시간 분, 5–60, 5분 단위 · 실제로 드는 시간만큼 작게. 태도에 대한 실천이면 멈추고 돌아보는 5–10분), cat(faith 신앙 · work 업무 · biz 디벨롭 · growth 지적 성장 · family 가정 · health 건강 · rest 휴식 · life 생활 중 하나).
 - question: 오늘 하루 동안 마음에 품을 깊이 있는 질문 한 가지. 예/아니오로 끝나지 않게.
 - prayer: 말씀과 오늘의 방향을 연결한 짧은 기도문(3–5문장, '아멘'으로 끝맺기).
 - gaps: 기록이 부족해서 추측하지 않은 부분이 있으면 한 문장으로. 충분하면 빈 글.
@@ -319,6 +335,7 @@ ${KO_STYLE}`;
       word: O_({ ref: S_('정확한 장절 (개역개정 책 이름)'), text: S_('개역개정 본문 1–2절, 확실할 때만 · 아니면 빈 글'), context: S_('본래 문맥과 의미 2–3문장'), apply: S_('오늘 삶에 적용할 방향 2–3문장') }),
       training: O_({ title: S_('오늘의 내면적 훈련 한 줄'), body: S_('왜 지금 이 훈련인지 · 은혜 안의 자유 2–4문장') }),
       practice: A_('오늘의 실천 0–3개 (구체적 · 부담 없이)'),
+      todo: A_('practice 와 같은 순서 · 개수의 할 일', O_({ title: S_('시간표에 들어갈 짧은 이름 (18자 안팎)'), min: { type: 'integer', description: '권장 시간(분) 5–60, 5분 단위' }, cat: { type: 'string', enum: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'] } })),
       question: S_('오늘 마음에 품을 질문 한 문장'),
       prayer: S_('하루를 시작하는 기도 3–5문장, 아멘으로 끝맺기'),
       gaps: S_('부족한 기록에 대한 한 문장 또는 빈 글'),
@@ -350,6 +367,11 @@ ${KO_STYLE}`;
   /* ---------- 받은 답 다듬기 ---------- */
   const tx = v => String(v == null ? '' : v).trim();
   const arr = (v, n) => (Array.isArray(v) ? v : []).map(tx).filter(Boolean).slice(0, n);
+  const clip = (s, n) => { s = tx(s).replace(/[.。]$/, ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  // 권장 시간(분): 5–60, 5분 단위 (없으면 10분)
+  const tmin = v => { const n = Math.round((+v || 10) / 5) * 5; return Math.min(60, Math.max(5, n)); };
+  // 예전 결과(todo 없음)에도 버튼이 동작하게
+  const todoOf = r => (r && r.practice || []).map((p, i) => (r.todo && r.todo[i]) || { title: clip(p, 24), min: 10, cat: 'faith' });
   // meta = { at, model, usage, usd, by:'server'|'app', trigger:'auto'|'manual' }
   function normalize(type, o, meta) {
     o = o || {};
@@ -357,6 +379,7 @@ ${KO_STYLE}`;
     if (type === 'open') {
       const w = o.word || {}, t = o.training || {};
       const r = Object.assign(base, { message: tx(o.message), word: { ref: tx(w.ref), text: tx(w.text), context: tx(w.context), apply: tx(w.apply) }, training: { title: tx(t.title), body: tx(t.body) }, practice: arr(o.practice, 3), question: tx(o.question) });
+      r.todo = r.practice.map((p, i) => { const x = (Array.isArray(o.todo) ? o.todo[i] : null) || {}; return { title: tx(x.title) || clip(p, 24), min: tmin(x.min), cat: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'].includes(x.cat) ? x.cat : 'faith' }; });
       const raw = (Array.isArray(o.journal) ? o.journal : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: tx(x && x.q) })).filter(x => x.q);
       r.qs = ['faith', 'insight', 'spouse'].flatMap(t2 => raw.filter(x => x.tab === t2).slice(0, 3));
       if (!r.title || !r.message) throw new Error('empty');
@@ -427,5 +450,5 @@ ${KO_STYLE}`;
   const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText };
+  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
 })(typeof window !== 'undefined' ? window : globalThis);

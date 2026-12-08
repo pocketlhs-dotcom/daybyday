@@ -41,7 +41,7 @@ async function load() {
     const j = typeof docs[k].json === 'string' ? pj(docs[k].json) : null; if (!j) continue;
     if (k.startsWith('m-')) Object.assign(s.days, j);
     else if (k.startsWith('t-')) s.talks.push(...j);
-    else if (/^ai-\d{4}-\d{2}$/.test(k)) ai[k] = j;
+    else if (/^ai-\d{4}-\d{2}$/.test(k) || k === X.FB) ai[k] = j;   // ai-fb: 사용자 평가 (다음 글에 반영)
   }
   const state = D.migrate(s); D.Store.state = state;
   return { s: state, ai, mem: docs[X.MEM] ? pj(docs[X.MEM].json) : null, run: docs[X.RUN] ? pj(docs[X.RUN].json) || {} : {} };

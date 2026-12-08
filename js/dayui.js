@@ -1,4 +1,4 @@
-/* DAY BY DAY · DAY OPEN · DAY CLOSE 화면 (v89)
+/* DAY BY DAY · DAY OPEN · DAY CLOSE 화면 (v92)
    · 오늘 화면 맨 위 카드: DAY OPEN(06:00) · DAY CLOSE(23:00) 두 줄. 만든 글은 제목 · 한 줄, 아직이면 언제 만들어지는지 → 누르면 자세히(시트)
    · 자동 생성은 서버(GitHub Actions · server/dayai.mjs)가 해요. 서버 결과가 늦으면(또는 서버를 아직 설정하지 않았으면) 앱을 열 때 이 기기의 키로 대신 만들어요
    · 결과 · 장기 기억은 Store.ai(ai-YYYY-MM · ai-mem)에. 금액은 그날 aiLog 에 한 번만 옮겨 적어 비용 화면 · 이번 달 합계가 그대로 동작해요
@@ -148,14 +148,71 @@
   const secH = C.secH, paras = C.paras;
   const li = (a, cls = '') => a && a.length ? `<ul class="ai-ul${cls}">${a.map(x => `<li>${esc(C.plain(x))}</li>`).join('')}</ul>` : '';
   const sec = (en, ko, body, cls = '') => body ? `<section class="ai-sec${cls}">${secH(en, ko)}${body}</section>` : '';
-  function openBody(r) {
+  // 평가하기: [별로 · 보통 · 좋음] + 의견 → ai-fb 에 저장, 다음 OPEN · CLOSE 를 만들 때 보낼 글에 들어가요
+  const fbOf = (date, type) => (S.ai[X.FB] || {})[X.fbKey(date, type)] || null;
+  const RATE_PH = { good: '무엇이 좋았나요? (예: 실천이 구체적이라 좋았어요)', ok: '무엇이 더 있었으면 하나요?', bad: '무엇이 아쉬웠나요? (예: 너무 길어요, 내 상황과 안 맞아요)' };
+  function rateBox(date, type) {
+    const f = fbOf(date, type), r = f && f.r;
+    return `<section class="day-rate" data-date="${date}" data-t="${type}">
+      <div class="day-rate-top"><p class="day-rate-h">이 글은 어땠나요?</p><span class="day-rate-sub">${f && f.at ? '남긴 평가는 다음 글에 반영돼요' : '평가는 다음 글에 반영돼요'}</span></div>
+      <div class="seg fill" role="group" aria-label="평가">${['bad', 'ok', 'good'].map(k => `<button type="button" data-act="day-rate" data-r="${k}" aria-pressed="${r === k}">${X.FB_L[k]}</button>`).join('')}</div>
+      <div class="day-rate-note"${r ? '' : ' hidden'}><textarea class="inp" rows="2" placeholder="${esc(RATE_PH[r] || RATE_PH.good)}" aria-label="의견">${esc(f && f.note || '')}</textarea><button type="button" class="btn btn--line" data-act="day-rate-save">${f && f.note ? '고치기' : '남기기'}</button></div>
+    </section>`;
+  }
+  function saveFb(date, type, patch) {
+    const r = res(date, type), k = X.fbKey(date, type), all = Object.assign({}, S.ai[X.FB] || {});
+    all[k] = Object.assign({}, all[k] || {}, patch, { at: Date.now(), title: r ? r.title : '' });
+    S.aiSet(X.FB, all);
+    return all[k];
+  }
+  function rateAct(el, withNote) {
+    const box = el.closest('.day-rate'); if (!box) return;
+    const date = box.dataset.date, type = box.dataset.t, ta = $('textarea', box);
+    const cur = fbOf(date, type) || {};
+    const r = withNote ? cur.r : el.dataset.r; if (!r) return;
+    const f = saveFb(date, type, withNote ? { note: String(ta.value || '').trim().slice(0, 600) } : { r });
+    box.querySelectorAll('[data-act=day-rate]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === f.r)));
+    const nt = $('.day-rate-note', box); nt.hidden = false; ta.placeholder = RATE_PH[f.r];
+    $('.day-rate-sub', box).textContent = '남긴 평가는 다음 글에 반영돼요';
+    if (withNote) { $('[data-act=day-rate-save]', box).textContent = f.note ? '고치기' : '남기기'; ta.blur(); toast(f.note ? '의견을 남겼어요 · 다음 글에 반영돼요' : '의견을 지웠어요'); }
+    else if (!f.note) setTimeout(() => ta.focus({ preventScroll: true }), 50);
+  }
+  // 오늘의 실천: 항목마다 권장 시간 · [할일로 만들기] → 그날 일정의 빈 시간에 넣어요 (오늘 · 내일 결과만)
+  const todoRef = (date, i) => `${date}#${i}`;
+  const todoEv = (date, i) => { const d = D.getDay(date, false); return d && d.events.find(e => e.src && e.src.t === 'day-open' && e.src.ref === todoRef(date, i) && !e.cx); };
+  const PLUS = '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>';
+  const CHECK = '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+  function practiceList(r, date) {
+    const P = r.practice || []; if (!P.length) return '';
+    const todo = X.todoOf(r), canAdd = date >= D.today();
+    return `<ol class="ai-ul ai-ol day-ol day-todo">${P.map((p, i) => {
+      const x = todo[i], ev = canAdd && todoEv(date, i);
+      const act = !canAdd ? '' : ev ? `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>` : `<button type="button" class="ai-go dtd-add" data-act="day-todo" data-date="${date}" data-i="${i}">${PLUS}할일로 만들기</button>`;
+      return `<li><span class="dtd-text">${esc(C.plain(p))}</span><span class="dtd-row"><span class="dtd-min">권장 시간 <b class="num">${x.min}분</b></span>${act}</span></li>`;
+    }).join('')}</ol>`;
+  }
+  function addTodo(date, i) {
+    const r = res(date, 'open'); if (!r) return;
+    const x = X.todoOf(r)[+i]; if (!x || todoEv(date, i)) return;
+    const s0 = st().settings, T = D.today();
+    const from = Math.max(D.toMin(s0.dayStart || '06:00'), date === T ? Math.ceil(D.nowMin() / 15) * 15 : 0), endM = D.toMin(s0.dayEnd || '23:30');
+    const d0 = D.getDay(date), evs = d0.events.filter(e => !e.cx).sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
+    let m = from; for (const e of evs) { if (D.toMin(e.start) - m >= x.min) break; m = Math.max(m, D.toMin(e.end)); }
+    if (m + x.min > endM) { toast(`${date === T ? '오늘' : '그날'} 일정에 ${x.min}분 빈 시간이 없어요. 시간표에서 자리를 비워 주세요`, null, 6000); return; }
+    const b = A.snapshot();
+    commit(() => { const d = D.getDay(date); d.events.push(D.eventFrom({ title: x.title, start: D.fromMin(m), end: D.fromMin(m + x.min), cat: x.cat, pri: 2, memo: C.plain(r.practice[+i] || '') }, { t: 'day-open', ref: todoRef(date, i) })); D.sortEv(d.events); });
+    const li = document.querySelector(`[data-act=day-todo][data-date="${date}"][data-i="${i}"]`), ev = todoEv(date, i);
+    if (li && ev) li.outerHTML = `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>`;
+    toast(`${D.fromMin(m)}에 '${x.title}' 넣었어요`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
+  }
+  function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
     const word = w.ref ? `<div class="day-word">${w.text ? `<p class="day-verse">${esc(w.text)}</p>` : ''}<b class="day-ref">${esc(w.ref)}</b></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">오늘 삶에 적용할 방향</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}` : '';
     return [
       r.message ? `<div class="ai-p day-msg">${paras(r.message)}</div>` : '',
       sec("TODAY'S WORD", '오늘 붙들고 갈 말씀', word),
       sec('INNER TRAINING', '오늘의 내면적 훈련', t.title ? `<p class="ai-key">${esc(C.plain(t.title))}</p>${t.body ? `<div class="ai-p">${paras(t.body)}</div>` : ''}` : ''),
-      sec('PRACTICE', '오늘의 실천', li(r.practice, ' ai-ol day-ol').replace('<ul', '<ol').replace(/<\/ul>$/, '</ol>')),
+      sec('PRACTICE', '오늘의 실천', practiceList(r, date)),
       sec('QUESTION', '오늘 마음에 품을 질문', r.question ? `<p class="ai-q">${esc(C.plain(r.question))}</p>` : '', ' ai-askq'),
       sec('PRAYER', '하루를 시작하는 기도', r.prayer ? `<p class="day-prayer">${esc(C.plain(r.prayer))}</p>` : '')
     ].join('');
@@ -184,8 +241,9 @@
     openSheet(`${sheetHead(X.LABEL[type], `${dateLabel(date)} · ${C.hm(r.at)} · ${by}`)}
       <div class="ai-full day-full" data-type="${type}">
         <header class="day-hero">${ICO[type]}<p class="day-kick num">${stamp(r.at)}</p><h3 class="day-title">${esc(r.title)}</h3></header>
-        ${type === 'open' ? openBody(r) : closeBody(r)}
+        ${type === 'open' ? openBody(r, date) : closeBody(r)}
         ${r.gaps ? `<p class="day-gaps">${esc(r.gaps)}</p>` : ''}
+        ${rateBox(date, type)}
         ${r.basis ? `<p class="ai-basis">${esc(r.basis)}</p>` : ''}
         ${ro ? `<button type="button" class="day-next" data-type="${other}" data-act="day-open" data-date="${date}" data-t="${other}"><span class="dc-top">${ICO[other]}<span class="dc-lbl">${X.LABEL[other]}</span></span><span class="dc-title">${esc(ro.title)}</span><span class="dc-chev" aria-hidden="true">${A.ICON.right.replace('ico24', 'ico24 s16')}</span></button>` : ''}
         <div class="ai-foot num"><p>${esc(C.PROV[r.provider] ? C.PROV[r.provider].co : 'Anthropic')} · ${esc(r.model || '')}${r.ctx ? ` · <span class="nw">개인 컨텍스트 ${r.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${r.usage && r.usage.in ? ` · <span class="nw">읽은 양 ${r.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${r.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${C.costLine(r)}</div>
@@ -198,7 +256,7 @@
     const T = (h, b) => b ? `[${h}]\n${C.plain(b)}` : '', L = a => (a || []).map(x => '- ' + C.plain(x)).join('\n');
     const head = `${X.LABEL[type]} · ${stamp(r.at)}\n${r.title}`;
     if (type === 'open') { const w = r.word || {}, t = r.training || {};
-      return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L(r.practice)), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
+      return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L((r.practice || []).map((p, i) => `${p} (권장 ${X.todoOf(r)[i].min}분)`))), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
     const h = r.heart || {}, w = r.word || {};
     return [head, C.plain(r.opening), T('오늘 하루의 이야기', r.story), T('오늘 내 마음은 어떠했는가', [h.facts, h.reading ? '(AI의 해석) ' + h.reading : ''].filter(Boolean).join('\n')), T('오늘 발견한 성장과 변화', r.growth),
       T('말씀과 삶의 연결', [w.ref, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
@@ -246,6 +304,9 @@
   Object.assign(acts, {
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
+    'day-todo': el => addTodo(el.dataset.date, el.dataset.i),
+    'day-rate': el => rateAct(el, false),
+    'day-rate-save': el => rateAct(el, true),
     'day-rerun': el => { closeSheet(); make(el.dataset.t, el.dataset.date, true, true); },
     'day-copy': async el => { const t = dayText(el.dataset.date, el.dataset.t); if (!t) return; toast(await C.copyText(t) ? '전체를 복사했어요' : '복사하지 못했어요'); },
     'day-uid-copy': async () => { const u = S.adapter && S.adapter.uid; if (u) toast(await C.copyText(u) ? '계정 ID를 복사했어요' : '복사하지 못했어요'); },
