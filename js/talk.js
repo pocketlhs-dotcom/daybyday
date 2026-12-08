@@ -76,6 +76,7 @@
     const n = talks().length;
     return `<button type="button" class="ibtn db-talk" data-act="tk-sheet" aria-pressed="${TK.on}" aria-label="중요한 대화${TK.on ? ' · 녹음 중' : n ? ` · 기록 ${n}개` : ''}" title="중요한 대화">${WAVE24}</button>`;
   };
+  const TRASH = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>';
   A.talkCard = () => '';   // 예전 호출 자리 (오늘 화면에선 더 이상 카드를 그리지 않아요)
   function openTalks() {
     const list = talks().filter(t => t.id !== TK.id || !TK.on);
@@ -83,8 +84,12 @@
     const top = TK.on
       ? `<button type="button" class="tk-go tk-on" data-act="tk-rec" aria-label="대화 녹음 끝내기">${WAVE}<span class="tk-t">녹음 중</span><span class="tk-m num" data-tk-clock>${clock(tkDur())}</span><span class="tk-end">끝내기</span></button>`
       : `<button type="button" class="tk-go" data-act="tk-rec" aria-label="${canSR ? '중요한 대화 녹음하기' : '대화 기록하기 (키보드 받아쓰기)'}"><i class="tk-dotb" aria-hidden="true">${WAVE}</i><span class="tk-t">${canSR ? '새 대화 녹음' : '새 대화 기록'}</span><span class="tk-m">${canSR ? '말을 글로 받아 적어요' : '키보드 🎤로 받아 적어요'}</span></button>`;
-    const body = list.length ? `<div class="tk-list">${list.map(tkRow).join('')}</div>` : `<p class="tk-line tk-none">${WAVE}<span class="tk-m">녹음한 대화가 아직 없어요</span></p>`;
-    openSheet(`${sheetHead('중요한 대화', list.length ? `기록 ${list.length}개` : '')}<div class="tk-hub">${top}${body}</div>`);
+    const body = list.length ? `<div class="tk-list">${list.map(t => `<div class="tk-item">${tkRow(t)}<button type="button" class="ibtn tk-x" data-act="tk-del" data-id="${t.id}" aria-label="'${esc(t.title || autoTitle(t, analyze(t.text)))}' 기록 지우기">${TRASH}</button></div>`).join('')}</div>` : `<p class="tk-line tk-none">${WAVE}<span class="tk-m">녹음한 대화가 아직 없어요</span></p>`;
+    const html = `<div class="tk-hub">${top}${body}</div>`, sub = list.length ? `기록 ${list.length}개` : '';
+    // 이미 열려 있으면 시트를 다시 띄우지 않고 안만 바꿔요 (지우기 · 되돌리기 때 시트가 다시 올라오지 않게)
+    const hub = $('.app-sheet .tk-hub');
+    if (hub) { hub.outerHTML = html; const p = $('.app-sheet .sh-head .muted'); if (p) p.textContent = sub; return; }
+    openSheet(`${sheetHead('중요한 대화', sub || ' ')}${html}`);
   }
   function tkRow(t) {
     const a = analyze(t.text), left = a.todos.filter(x => !(t.sent || []).includes(x)).length;
@@ -346,7 +351,9 @@
     'tk-focus': () => { const d = $('.tk-dock:not(.out)'); if (d && TK.st === 'paused') tkResume(); },
     'tk-open': el => { closeSheet(true); openTalk(el.dataset.id); },
     'tk-all': () => openTalks(),
-    'tk-sheet': () => openTalks()
+    'tk-sheet': () => openTalks(),
+    // v104: 목록 줄 오른쪽 휴지통 → 바로 지우고 '되돌리기'를 잠깐 띄워요 (시트는 그대로, 목록만 다시)
+    'tk-del': el => { const id = el.dataset.id; if (!byId(id)) return; const b = snapshot(); commit(s => { s.talks = s.talks.filter(x => x.id !== id); }); openTalks(); toast('대화 기록을 지웠어요', () => { restore(b); openTalks(); }); }
   });
   // 화면이 꺼지거나 다른 앱으로 가면 기기가 받아쓰기를 끊습니다 → 지금까지 저장하고 멈춤으로. 돌아오면 눌러서 이어 받아쓰기
   document.addEventListener('visibilitychange', () => {
