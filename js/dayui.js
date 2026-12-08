@@ -203,7 +203,7 @@
       return `<li data-date="${date || ''}" data-i="${i}"><span class="dtd-text">${esc(C.plain(p))}</span>${ansView(a, !!date)}<span class="dtd-row"><span class="dtd-min">권장 시간 <b class="num">${x.min}분</b></span><span class="dtd-acts">${a || !date ? '' : ANS_BTN}${act}</span></span></li>`;
     }).join('')}</ol>`;
   }
-  // [답변하기] (v119): 실천 항목마다 짧은 답 → ai-ans 에 저장(동기화) · 항목 아래에 보이고 [고치기]로 다시 써요. 그날 CLOSE · 다음 날 OPEN 이 읽어요
+  // [답변하기] (v120): 실천 항목마다 짧은 답 → ai-ans 에 저장(동기화) · 항목 아래에 보이고 [고치기]로 다시 써요. 그날 CLOSE · 다음 날 OPEN 이 읽어요
   const PEN = '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z"/></svg>';
   const ANS_BTN = `<button type="button" class="dtd-ans-btn" data-act="day-ans">${PEN}답변하기</button>`;
   const ansOf = (date, i) => { const a = (S.ai[X.ANS] || {})[X.ansKey(date, i)]; return a && a.t ? a : null; };
