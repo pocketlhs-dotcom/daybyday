@@ -254,7 +254,7 @@
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
-    const word = w.ref ? `<div class="day-word">${w.text ? `<p class="day-verse">${esc(w.text)}</p>` : ''}<b class="day-ref">${esc(w.ref)}</b></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">오늘 삶에 적용할 방향</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}` : '';
+    const word = w.ref ? `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">오늘 삶에 적용할 방향</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}` : '';
     return [
       r.message ? `<div class="ai-p day-msg">${paras(r.message)}</div>` : '',
       sec("TODAY'S WORD", '오늘 붙들고 갈 말씀', word),
@@ -349,6 +349,8 @@
   };
 
   Object.assign(acts, {
+    // 오늘 붙들고 갈 말씀 → 이미지 저장 (v95)
+    'day-word-save': el => { const card = el.closest('.day-word'); if (!card) return; const date = el.dataset.date; A.saveVerse({ label: $('.lbl', card).textContent, ref: $('.ref', card).textContent, text: ($('blockquote', card) || {}).textContent || '', src: $('.src', card).textContent, date }); },
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
     'day-todo': el => { const li = el.closest('li'); if (li && li.classList.contains('is-pick')) closePick(el); else openPick(el); },
