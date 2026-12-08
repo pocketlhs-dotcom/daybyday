@@ -1325,84 +1325,113 @@ window.A = (function () {
     D.sortEv(d.events);
   }
 
-  /* ---------- Day Reset (규칙 기반 재설계) ---------- */
-  function computeReset(date) {
+  /* ---------- 남은 하루 다시 짜기 (v104) ----------
+     전에는 남은 일을 전부 우선순위 순서로 다시 쌓아서, 아직 오지 않은 일정까지 시간이 바뀌거나(저녁이 오후 3시로)
+     반대로 바뀌는 게 거의 없어 '보기만 하는 화면'처럼 느껴졌어요.
+     이제는 '못 한 일'(지금 전에 끝나야 했는데 체크하지 않은 일정)만 지금 이후 빈 시간으로 옮기고, 나머지 일정은 그대로 둬요.
+     고정 일정은 옮기지 않아요. 항목마다 빼기(skip)할 수 있고, 빼면 그 자리를 다음 일이 써요. */
+  function computeReset(date, skip = {}) {
     const s = st(), d = D.getDay(date);
     const nm = date === D.today() ? D.nowMin() : D.toMin(s.settings.dayStart);
-    const t0 = Math.max(D.toMin(s.settings.dayStart), Math.ceil(nm / 5) * 5), dayEnd = D.toMin(s.settings.dayEnd);
-    const cond = d.condition || 3;
-    const todo = d.events.filter(e => !e.done && !e.cx);
-    const fixed = todo.filter(e => e.fixed && D.toMin(e.end) > t0).map(e => ({ e, s: Math.max(t0, D.toMin(e.start)), t: D.toMin(e.end) }));
-    const flex = todo.filter(e => !(e.fixed && D.toMin(e.end) > t0)).filter(e => !(e.fixed && D.toMin(e.end) <= t0));
-    const missedFixed = todo.filter(e => e.fixed && D.toMin(e.end) <= t0);
-    // 우선순위 높은 순, 같은 우선순위는 원래 순서
-    flex.sort((a, b) => a.pri - b.pri || D.toMin(a.start) - D.toMin(b.start));
-    const pool = flex.map(e => {
-      let len = D.dur(e);
-      if (D.toMin(e.start) < t0 && D.toMin(e.end) > t0) len = D.toMin(e.end) - t0 > 15 ? len : len; // 진행 중이던 일은 원래 길이 유지
-      if (cond <= 2 && e.pri === 3) return { e, len, drop: true };
-      return { e, len: cond <= 2 ? Math.max(15, Math.round(len * 0.8 / 5) * 5) : len };
-    });
-    const busy = fixed.slice().sort((a, b) => a.s - b.s);
-    const placed = [], over = [];
-    const buffer = cond <= 3 ? 10 : 0;
-    const extras = [];
-    if (cond <= 2) extras.push({ title: '회복 휴식', len: 20, cat: 'rest' });
-    let cursor = t0;
-    const free = () => { // 남은 빈 구간 목록
-      const gaps = []; let c = t0;
-      busy.concat(placed.map(p => ({ s: p.s, t: p.t }))).sort((a, b) => a.s - b.s).forEach(b => { if (b.s > c) gaps.push([c, b.s]); c = Math.max(c, b.t); });
-      if (c < dayEnd) gaps.push([c, dayEnd]);
-      return gaps;
+    const t0 = Math.max(D.toMin(s.settings.dayStart), Math.ceil(nm / 5) * 5), dayEnd = Math.max(t0, D.toMin(s.settings.dayEnd));
+    const cond = d.condition || 3, buffer = cond <= 3 ? 10 : 0;
+    const live = d.events.filter(e => !e.cx);
+    const missed = live.filter(e => !e.done && D.toMin(e.end) <= nm);
+    const fixedMissed = missed.filter(e => e.fixed);
+    const cand = missed.filter(e => !e.fixed).sort((a, b) => a.pri - b.pri || D.toMin(a.start) - D.toMin(b.start));
+    const busy = live.filter(e => D.toMin(e.end) > t0).map(e => ({ s: Math.max(t0, D.toMin(e.start)), t: D.toMin(e.end) }));
+    const placed = [];
+    const gaps = () => {
+      const out = []; let c = t0;
+      busy.concat(placed).sort((a, b) => a.s - b.s).forEach(b => { if (b.s > c) out.push([c, b.s]); c = Math.max(c, b.t); });
+      if (c < dayEnd) out.push([c, dayEnd]);
+      return out;
     };
-    const fit = len => { for (const [a, b] of free()) { const st0 = a === t0 ? a : a + (placed.length ? buffer : 0); if (b - st0 >= len) return st0; } return null; };
-    extras.forEach(x => { const at = fit(x.len); if (at != null) placed.push({ extra: x, s: at, t: at + x.len }); });
-    pool.forEach(p => {
-      if (p.drop) { over.push({ e: p.e, why: '컨디션을 고려해 미룸' }); return; }
-      const at = fit(p.len);
-      if (at == null) over.push({ e: p.e, why: '남은 시간이 부족함' });
-      else placed.push({ e: p.e, s: at, t: at + p.len });
+    const fit = len => { for (const [a, b] of gaps()) { const at = a === t0 ? a : Math.ceil((a + buffer) / 5) * 5; if (b - at >= len) return at; } return null; };
+    const moves = [], over = [], skipped = [];
+    let extra = null;
+    if (cond <= 2 && cand.length) {
+      extra = { id: 'rest', title: '회복 휴식', len: 20, cat: 'rest', skip: !!skip.rest };
+      if (!extra.skip) { const at = fit(20); if (at != null) { extra.s = at; extra.t = at + 20; placed.push({ s: at, t: at + 20 }); } else extra = null; }
+    }
+    cand.forEach(e => {
+      if (skip[e.id]) { skipped.push(e); return; }
+      if (cond <= 2 && e.pri === 3) { over.push({ e, why: '컨디션 생각해 미룸' }); return; }
+      const len = cond <= 2 ? Math.max(15, Math.round(D.dur(e) * 0.8 / 5) * 5) : D.dur(e);
+      const at = fit(len);
+      if (at == null) { over.push({ e, why: '빈 시간 부족' }); return; }
+      placed.push({ s: at, t: at + len }); moves.push({ e, s: at, t: at + len });
     });
-    missedFixed.forEach(e => over.push({ e, why: '이미 지난 고정 일정' }));
-    cursor = dayEnd;
-    return { t0, cond, plan: placed.concat(fixed.map(f => ({ e: f.e, s: D.toMin(f.e.start), t: f.t, keep: true }))).sort((a, b) => a.s - b.s), over, free: free().reduce((a, [x, y]) => a + (y - x), 0), avail: Math.max(0, dayEnd - t0) };
+    moves.sort((a, b) => a.s - b.s);
+    return { t0, cond, dayEnd, moves, over, skipped, extra, fixedMissed, missed: cand.length };
+  }
+  // 바뀐 뒤 남은 하루 미니 시간표: 그대로인 일정은 흐리게, 옮겨 오는 일은 점선 블록으로 (스케줄에 넣기 미니 시간표와 같은 모양)
+  function resetLine(date, r) {
+    const from = Math.floor(Math.max(0, r.t0 - 30) / 60) * 60;
+    const lastT = Math.max(r.t0 + 60, ...r.moves.map(m => m.t), (r.extra && r.extra.t) || 0);
+    const to = Math.min(1440, Math.max(Math.ceil(r.dayEnd / 60) * 60, Math.ceil(lastT / 60) * 60, from + 120));
+    const y = m => ((m - from) * PLM_PX).toFixed(1);
+    const hrs = []; for (let h = from; h <= to; h += 60) hrs.push(`<i class="plm-hr" style="top:${y(h)}px"><span class="num">${D.fromMin(h % 1440)}</span></i>`);
+    const blk = (s, t, title, cls, cat, lab) => { const h = Math.max(14, (t - s) * PLM_PX - 2); return `<div class="${cls}${h < (cat ? 30 : 40) ? ' short' : ''}"${cat ? ` data-cat="${cat}"` : ''} style="top:${y(s)}px;height:${h.toFixed(1)}px"><b>${esc(title)}</b><small class="num">${lab || D.fromMin(s) + '–' + D.fromMin(t)}</small></div>`; };
+    const movedIds = new Set(r.moves.map(m => m.e.id));
+    const keep = D.getDay(date).events.filter(e => !e.cx && !movedIds.has(e.id) && D.toMin(e.end) > from && D.toMin(e.start) < to)
+      .map(e => blk(Math.max(from, D.toMin(e.start)), Math.min(to, D.toMin(e.end)), e.title, 'plm-ev cat rs-keep', e.cat, `${e.start}–${e.end}`)).join('');
+    const mv = r.moves.map(m => blk(m.s, m.t, m.e.title, 'plm-new rs-mv')).join('') + (r.extra && r.extra.s != null ? blk(r.extra.s, r.extra.t, r.extra.title, 'plm-new rs-mv') : '');
+    const now = date === D.today() ? `<i class="plm-now" style="top:${y(Math.max(from, D.nowMin()))}px"></i>` : '';
+    return `<div class="plm rs-plm" aria-label="옮긴 뒤 남은 하루 시간표"><div class="plm-in" style="height:${((to - from) * PLM_PX).toFixed(0)}px;cursor:default">${hrs.join('')}${keep}${now}${mv}</div></div>`;
   }
   function openReset(date = D.today()) {
-    const r = computeReset(date);
-    const condLabel = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'][r.cond];
-    const choice = {};
-    r.over.forEach(o => choice[o.e.id] = 'carry');
-    const overRow = o => `<div class="ev cat" data-cat="${o.e.cat}" style="grid-template-columns:minmax(0,1fr) auto"><div class="bd" style="cursor:default"><b>${esc(o.e.title)}</b><span>${fmtDur(D.dur(o.e))} · ${o.why}</span></div>
-      <div class="seg" role="group" aria-label="${esc(o.e.title)} 처리"><button type="button" data-oid="${o.e.id}" data-c="carry" aria-pressed="true">내일로</button><button type="button" data-oid="${o.e.id}" data-c="drop" aria-pressed="false">삭제</button><button type="button" data-oid="${o.e.id}" data-c="keep" aria-pressed="false">그대로</button></div></div>`;
-    openSheet(`${sheetHead('남은 하루 다시 짜기', '규칙 기반 제안 · 반영 전에 확인해요')}
-      <div class="stack">
-        <div class="kpis"><div class="kpi"><span>지금부터</span><b class="num">${D.fromMin(r.t0)}</b></div><div class="kpi"><span>남은 가용 시간</span><b class="num">${fmtH(r.avail)}<small>시간</small></b></div><div class="kpi"><span>컨디션</span><b>${condLabel}</b><em>Today에서 바꿀 수 있어요</em></div></div>
-        <p class="note">고정 일정은 그대로 두고, 남은 일과 놓친 일을 중요한 순서로 빈 시간에 다시 놓았어요.${r.cond <= 3 ? ' 일정 사이에 10분 여유를 넣었어요.' : ''}${r.cond <= 2 ? ' 컨디션이 낮아 회복 휴식을 먼저 넣고, 낮은 우선순위 일은 미뤘어요.' : ''}</p>
-        <section class="sec"><header><h2 style="font-size:16px">새 시간표</h2><span class="meta">${r.plan.length}개</span></header>
-          ${r.plan.length ? `<div class="diff">${r.plan.map(p => p.extra ? `<div class="ev cat" data-cat="rest"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.extra.title)}</b><span>새로 넣음</span></div><span></span></div>`
-            : `<div class="ev cat" data-cat="${p.e.cat}"><span class="tm">${D.fromMin(p.s)}<small>${D.fromMin(p.t)}</small></span><div class="bd" style="cursor:default"><b>${esc(p.e.title)}${p.keep ? '<span class="badge">고정</span>' : ''}</b><span>${p.keep || p.e.start === D.fromMin(p.s) ? '그대로' : `<span class="old">${p.e.start}</span> 에서 옮김`}</span></div><span></span></div>`).join('')}</div>` : '<p class="muted">남은 시간에 놓을 일이 없어요.</p>'}
-        </section>
-        ${r.over.length ? `<section class="sec"><header><h2 style="font-size:16px">오늘 넣지 못한 일</h2><span class="meta">${r.over.length}개</span></header><div class="diff" id="over">${r.over.map(overRow).join('')}</div></section>` : ''}
-        <p class="muted">계획이 틀어져도 괜찮아요. 지금부터 다시 시작하면 돼요.</p>
-      </div>
-      <div class="sh-foot"><button class="btn btn--line" data-act="close-sheet">그만두기</button><button class="btn btn--primary" id="rs-ok">이대로 반영</button></div>`, el => {
-      $$('#over [data-oid]', el).forEach(b => b.addEventListener('click', () => { choice[b.dataset.oid] = b.dataset.c; $$(`#over [data-oid="${b.dataset.oid}"]`, el).forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-      $('#rs-ok', el).addEventListener('click', () => {
-        const before = snapshot();
+    const skip = {}, choice = {};
+    let r = computeReset(date);
+    const count = r => r.moves.length + (r.extra && r.extra.s != null ? 1 : 0);
+    const condNote = c => c <= 2 ? '컨디션이 낮아 회복 휴식을 먼저 넣고, 옮기는 일은 조금 짧게 잡았어요.' : c <= 3 ? '옮긴 일 앞에는 10분 여유를 두었어요.' : '';
+    const fixedNote = r => r.fixedMissed.length ? `<p class="rs-fx muted">지난 고정 일정 ${r.fixedMissed.length}개(${r.fixedMissed.slice(0, 2).map(e => esc(e.title)).join(', ')}${r.fixedMissed.length > 2 ? ' 등' : ''})는 옮기지 않아요.</p>` : '';
+    const row = (id, title, cat, on, old, nw, sub) => `<div class="rs-row cat" data-cat="${cat}" data-on="${on}">
+        <button type="button" class="chk" role="checkbox" aria-checked="${on}" data-rid="${id}" aria-label="${esc(title)} ${on ? '옮기기 · 눌러서 빼기' : '빼 둠 · 눌러서 다시 옮기기'}"></button>
+        <div class="rs-bd"><b>${esc(title)}</b><span class="num">${old ? `<s>${old}</s>` : ''}${on && nw ? `${old ? '<i aria-hidden="true">→</i>' : ''}<em>${nw}</em>` : ''}${sub ? `<small>${sub}</small>` : ''}</span></div></div>`;
+    const body = () => {
+      if (!r.missed) return `<div class="rs-empty"><p class="rs-sum">옮길 일이 없어요</p><p class="rs-sub muted">지금(${D.fromMin(D.nowMin())}) 전에 끝나야 했는데 아직 체크하지 않은 일정이 없어요. 남은 일정은 지금 시간표대로 하면 돼요.</p>${fixedNote(r)}<p class="rs-sub muted">다 한 일은 오늘 일정에서 체크해 두면, 못 한 일만 골라 옮길 수 있어요.</p></div>`;
+      const n = count(r);
+      const rows = r.moves.map(m => row(m.e.id, m.e.title, m.e.cat, true, m.e.start, `${D.fromMin(m.s)}–${D.fromMin(m.t)}`, ''))
+        .concat(r.skipped.map(e => row(e.id, e.title, e.cat, false, '', '', `${e.start} 그대로 둬요`)));
+      if (r.extra) rows.unshift(row('rest', r.extra.title, 'rest', !r.extra.skip, '', r.extra.s != null ? `${D.fromMin(r.extra.s)}–${D.fromMin(r.extra.t)}` : '', r.extra.skip ? '넣지 않아요' : '새로 넣어요'));
+      const overRow = o => { const c = choice[o.e.id] || 'carry'; return `<div class="rs-over cat" data-cat="${o.e.cat}"><div class="rs-bd"><b>${esc(o.e.title)}</b><span class="num"><s>${o.e.start}</s><small>${fmtDur(D.dur(o.e))} · ${o.why}</small></span></div>
+        <div class="seg" role="group" aria-label="${esc(o.e.title)} 처리">${[['carry', '내일로'], ['drop', '삭제'], ['keep', '그대로']].map(([k, l]) => `<button type="button" data-oid="${o.e.id}" data-c="${k}" aria-pressed="${c === k}">${l}</button>`).join('')}</div></div>`; };
+      return `<p class="rs-sum">${r.moves.length ? `못 한 일 <b class="num">${r.moves.length}개</b>를 지금 이후로 옮겨요` : n ? '회복 휴식을 넣어요' : '옮길 일을 모두 뺐어요'}</p>
+        <p class="rs-sub muted">${D.fromMin(r.t0)}부터 빈 시간에 넣어요. 나머지 일정은 그대로예요.${condNote(r.cond) ? ' ' + condNote(r.cond) : ''}</p>
+        <div class="rs-list">${rows.join('')}</div>
+        ${r.over.length ? `<section class="rs-sec"><h5>오늘 넣지 못한 일 <span class="num">${r.over.length}</span></h5><div class="rs-list">${r.over.map(overRow).join('')}</div></section>` : ''}
+        ${fixedNote(r)}
+        ${n ? `<section class="rs-sec"><h5>옮긴 뒤 시간표</h5>${resetLine(date, r)}</section>` : ''}`;
+    };
+    const foot = () => {
+      if (!r.missed) return `<button class="btn btn--primary" data-act="close-sheet" style="flex:1">닫기</button>`;
+      const n = count(r);
+      return `<button class="btn btn--line" data-act="close-sheet">그만두기</button><button class="btn btn--primary" id="rs-ok"${n || r.over.length ? '' : ' disabled'}>${r.moves.length ? `${r.moves.length}개 옮기기` : n ? '휴식 넣기' : '정리하기'}</button>`;
+    };
+    openSheet(`${sheetHead('남은 하루 다시 짜기', '못 한 일만 지금 이후로 옮겨요')}<div class="rs" id="rs-body">${body()}</div><div class="sh-foot" id="rs-foot">${foot()}</div>`, el => {
+      const toFirst = () => { const ln = $('.rs-plm', el), m = ln && $('.rs-mv', ln); if (m) ln.scrollTop = Math.max(0, m.offsetTop - 48); };
+      const paint = () => { $('#rs-body', el).innerHTML = body(); $('#rs-foot', el).innerHTML = foot(); toFirst(); };
+      requestAnimationFrame(toFirst);
+      el.addEventListener('click', e => {
+        const t = e.target.closest('[data-rid]');
+        if (t) { const id = t.dataset.rid; skip[id] = !skip[id]; r = computeReset(date, skip); paint(); const b = $(`[data-rid="${id}"]`, el); if (b) b.focus({ preventScroll: true }); return; }
+        const o = e.target.closest('[data-oid]');
+        if (o) { choice[o.dataset.oid] = o.dataset.c; $$(`[data-oid="${o.dataset.oid}"]`, el).forEach(x => x.setAttribute('aria-pressed', x === o)); return; }
+        if (!e.target.closest('#rs-ok')) return;
+        const before = snapshot(), carryIds = [];
+        let moved = 0;
         closeSheet();
-        const carryIds = [];
-        commit(s => {
-          const d = D.getDay(date);
-          r.plan.forEach(p => {
-            if (p.extra) d.events.push(D.eventFrom({ title: p.extra.title, start: D.fromMin(p.s), end: D.fromMin(p.t), cat: p.extra.cat, pri: 2 }, { t: 'reset' }));
-            else if (!p.keep) { p.e.start = D.fromMin(p.s); p.e.end = D.fromMin(p.t); }
-          });
-          r.over.forEach(o => { if (choice[o.e.id] === 'drop') d.events = d.events.filter(e => e.id !== o.e.id); if (choice[o.e.id] === 'carry') carryIds.push(o.e.id); });
+        commit(() => {
+          const d = D.getDay(date), byId = id => d.events.find(x => x.id === id);   // 시트를 연 뒤 기록이 새로 받아졌어도 지금 기록에 반영
+          r.moves.forEach(m => { const ev = byId(m.e.id); if (ev && !ev.done && !ev.cx) { ev.start = D.fromMin(m.s); ev.end = D.fromMin(m.t); moved++; } });
+          if (r.extra && r.extra.s != null) d.events.push(D.eventFrom({ title: r.extra.title, start: D.fromMin(r.extra.s), end: D.fromMin(r.extra.t), cat: r.extra.cat, pri: 2 }, { t: 'reset' }));
+          r.over.forEach(o => { const c = choice[o.e.id] || 'carry'; if (c === 'drop') d.events = d.events.filter(x => x.id !== o.e.id); if (c === 'carry') carryIds.push(o.e.id); });
           D.sortEv(d.events);
-          d.resets.push({ at: Date.now(), t0: r.t0, moved: r.plan.filter(p => !p.keep).length, carried: carryIds.length });
+          (d.resets = d.resets || []).push({ at: Date.now(), t0: r.t0, moved, carried: carryIds.length });
         });
         if (carryIds.length) carryOver(date, carryIds);
-        toast('남은 하루를 다시 짰어요', () => restore(before), 6000);
+        toast(moved ? `못 한 일 ${moved}개를 ${D.fromMin(r.t0)} 이후로 옮겼어요` : '남은 일을 정리했어요', () => restore(before), 6000);
       });
     });
   }
