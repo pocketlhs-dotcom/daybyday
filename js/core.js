@@ -1308,13 +1308,14 @@ window.A = (function () {
         <div class="prog"><i data-timer="bar" style="--v:${timerPct(t)}%"></i></div>
         <p class="sub num"><span data-timer="el">${timerElapsedTxt(t)}</span><span>${t.durMin}분 목표</span></p>
         <div class="acts"><button class="btn btn--tint btn--sm" data-act="timer-pause">${running ? ICON_PAUSE + '일시정지' : ICON_PLAY + '다시 시작'}</button><button class="btn btn--primary btn--sm" data-act="timer-stop">${ICON_STOP}끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="timer-cancel">취소</button></div>
-        <p class="hint">끝나면 집중 시간이 오늘 기록과 리포트에${ev ? ', 이 일정의 실제 시간에도' : ''} 더해져요. 앱을 닫아도 시간은 계속 흘러요.</p>
+        <p class="hint">타이머가 도는 동안 화면이 켜져 있어요. 끝나면 집중 시간이 오늘 기록과 리포트에${ev ? ', 이 일정의 실제 시간에도' : ''} 더해져요.</p>
       </div></section>`;
     return `<section class="sec" aria-labelledby="h-timer">${head}
       <div class="kcard timer">
         <p class="muted">정한 시간 동안 한 가지에 집중해요. 끝나면 집중한 시간이 오늘 기록과 리포트에 쌓여요.</p>
         <div class="seg fill" role="group" aria-label="시간">${[25, 50, 90].map(m => `<button aria-pressed="${(ui.timerMin || 50) === m}" data-act="timer-min" data-m="${m}">${m}분</button>`).join('')}</div>
-        <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}">${e.start} ${esc(e.title)}</option>`).join('')}</select>
+        <input class="inp" id="timer-what" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="무엇에 집중할까요? (예: 투자 검토 보고서)" aria-label="집중할 것" value="${esc(ui.timerLabel || '')}">
+        <select class="inp" id="timer-ev" aria-label="연결할 일정"><option value="">연결할 일정 고르기 (선택)</option>${opts.map(e => `<option value="${e.id}" ${ui.timerEv === e.id ? 'selected' : ''}>${e.start} ${esc(e.title)}</option>`).join('')}</select>
         <button class="btn btn--tint btn--block" data-act="timer-start">${ICON_PLAY}${ui.timerMin || 50}분 집중 시작</button>
       </div></section>`;
   }
@@ -1324,12 +1325,14 @@ window.A = (function () {
   const fmtLeft = ms => D.pad(Math.floor(ms / 60000)) + ':' + D.pad(Math.floor(ms / 1000) % 60);
   const timerPct = t => Math.min(100, Math.max(0, 100 - timerLeft(t) / (t.durMin * 600)));
   const timerElapsedTxt = t => '경과 ' + fmtLeft(t.durMin * 60000 - timerLeft(t));
-  function startTimer(eventId, min) {
+  function startTimer(eventId, min, what) {
     const T = D.today();
     const ev = eventId ? D.getDay(T).events.find(e => e.id === eventId) : null;
-    commit(s => { s.timer = { startAt: Date.now(), durMin: min || ui.timerMin || 50, pausedAt: null, pausedMs: 0, eventId: ev ? ev.id : null, date: T, label: ev ? ev.title : '' }; });
+    const label = (what || '').trim() || (ev ? ev.title : '');
+    ui.timerLabel = ''; ui.timerEv = ''; ui.timerAuto = '';
+    commit(s => { s.timer = { startAt: Date.now(), durMin: min || ui.timerMin || 50, pausedAt: null, pausedMs: 0, eventId: ev ? ev.id : null, date: T, label }; });
     showTimer();
-    toast('집중을 시작했어요. 앱을 닫아도 시간은 이어져요.');
+    toast('집중을 시작했어요. 도는 동안 화면은 켜 둘게요.');
   }
   function showTimer() {
     if (ui.homeDate) { ui.homeDate = null; if (ui.view === 'today') render(); }
@@ -1349,26 +1352,58 @@ window.A = (function () {
     toast(auto ? `${usedMin}분 집중을 마쳤어요. 잠깐 쉬어 가요.` : `${usedMin}분 집중을 기록했어요`);
     try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { }
   }
+  // 집중 띠 (v97): 타이머가 켜져 있으면 어느 화면에서든 아래에 [무엇 · 집중 중] 남은 시간(초 단위) + 진행 막대
   function tickTimer() {
     const t = st().timer;
-    let mini = $('#mini-timer');
-    if (!t) { if (mini) mini.remove(); return; }
+    let band = $('#focus-band');
+    if (!t) { if (band) band.hidden = true; document.body.classList.remove('focusing'); timerWake(false); return; }
     const left = timerLeft(t);
     if (left <= 0 && !t.pausedAt) { finishTimer(true); return; }
-    const txt = fmtLeft(left);
+    const txt = fmtLeft(left), pct = timerPct(t) + '%';
     $$('[data-timer=clk]').forEach(el => el.textContent = txt);
-    $$('[data-timer=bar]').forEach(el => el.style.setProperty('--v', timerPct(t) + '%'));
+    $$('[data-timer=bar]').forEach(el => el.style.setProperty('--v', pct));
     $$('[data-timer=el]').forEach(el => el.textContent = timerElapsedTxt(t));
-    // 오늘 화면에서도 타이머 카드가 화면 밖이면 떠 있는 작은 타이머를 보여 줌
-    const live = $('#focus-live'); let off = ui.view !== 'today' || !live;
-    if (!off && live) { const r = live.getBoundingClientRect(); off = r.bottom < 56 || r.top > innerHeight - 80; }
-    if (off) {
-      if (!mini) { mini = document.createElement('button'); mini.id = 'mini-timer'; mini.className = 'mini-timer'; mini.setAttribute('data-act', 'timer-show'); document.body.append(mini); }
-      mini.dataset.run = !t.pausedAt;
-      mini.innerHTML = ICON.timer.replace('ico24', 'ico24" style="width:18px;height:18px') + `<span>${txt}</span>`;
-      mini.setAttribute('aria-label', '집중 타이머 ' + txt + ' 남음' + (t.pausedAt ? ', 멈춤' : '') + '. 눌러서 보기');
-    } else if (mini) mini.remove();
+    const ev = t.eventId ? D.getDay(t.date || D.today()).events.find(e => e.id === t.eventId) : null;
+    const name = t.label || (ev && ev.title) || '집중';
+    const run = !t.pausedAt;
+    if (!band) {
+      band = document.createElement('button'); band.type = 'button'; band.id = 'focus-band'; band.className = 'focus-band'; band.setAttribute('data-act', 'timer-show');
+      band.innerHTML = `<i class="fb-dot" aria-hidden="true"></i><span class="fb-nm"><b></b><small></small></span><span class="fb-t num"><b></b><small>남음</small></span><i class="fb-bar" aria-hidden="true"></i>`;
+      document.body.append(band);
+    }
+    band.hidden = false;
+    document.body.classList.add('focusing');
+    band.dataset.run = run;
+    $('.fb-nm b', band).textContent = name;
+    $('.fb-nm small', band).textContent = run ? '집중 중' : '멈춤';
+    $('.fb-t b', band).textContent = txt;
+    band.style.setProperty('--v', pct);
+    band.setAttribute('aria-label', `${name} ${run ? '집중 중' : '멈춤'}, ${txt} 남음. 눌러서 타이머 보기`);
+    timerWake(run);
   }
+  // 화면 켜 두기: 타이머가 도는 동안만 (아이폰 홈 화면 앱은 iOS 18.4부터). 안 되는 기기는 조용히 넘어가요
+  const TW = { lock: null, busy: false };
+  async function timerWake(on) {
+    if (on && (TW.lock || TW.busy || !navigator.wakeLock || document.visibilityState !== 'visible')) return;
+    if (!on && !TW.lock) return;
+    TW.busy = true;
+    try {
+      if (on) { TW.lock = await navigator.wakeLock.request('screen'); TW.lock.addEventListener('release', () => { TW.lock = null; }); }
+      else { const w = TW.lock; TW.lock = null; await w.release(); }
+    } catch (e) { TW.lock = null; }
+    TW.busy = false;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tickTimer(); });
+  // 시작 전 '무엇에 집중할까요?': 적은 것은 다시 그려도 남고, 일정을 고르면 비어 있을 때 그 이름으로 채워요
+  document.addEventListener('input', e => { if (e.target.id === 'timer-what') ui.timerLabel = e.target.value; });
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'timer-ev') return;
+    const inp = $('#timer-what'), prev = ui.timerAuto || '';
+    const ev = D.getDay(D.today()).events.find(x => x.id === e.target.value);
+    ui.timerEv = e.target.value;
+    if (inp && (!inp.value.trim() || inp.value === prev)) { inp.value = ev ? ev.title : ''; ui.timerLabel = inp.value; }
+    ui.timerAuto = ev ? ev.title : '';
+  });
 
   /* ---------- 말씀 바꾸기 ---------- */
   function bookOptions(sel) {
@@ -1454,7 +1489,7 @@ window.A = (function () {
     'verse-save': () => { const T = homeDate(), v = D.getDay(T).verse; if (v && v.text) saveVerse({ label: T === D.today() ? '오늘의 말씀' : dateLabel(T), ref: verseRef(v), text: v.text, src: v.source || st().settings.bibleVersion, date: T }); },
     'fill-go': el => fillGo(el),
     'timer-min': el => { ui.timerMin = +el.dataset.m; render(); },
-    'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? (+el.dataset.m || 50) : null); },
+    'timer-start': el => { const sel = $('#timer-ev'), w = $('#timer-what'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? (+el.dataset.m || 50) : null, el.dataset.id ? '' : (w && w.value)); },
     'timer-pause': () => commit(s => { const t = s.timer; if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now(); }),
     'timer-stop': () => finishTimer(false),
     'timer-show': () => showTimer(),
