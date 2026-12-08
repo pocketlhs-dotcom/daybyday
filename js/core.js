@@ -268,9 +268,12 @@ window.A = (function () {
      넣은 일정은 src { t: 'goal', ref: 목표 id } 로 이어져 목표 칸에 시작 시각이 보여요. 다 끝나면 한 번에 되돌리기 */
   const GOAL_PH = ['가장 중요한 한 가지', '두 번째로 중요한 일', '마음을 담을 일'];
   const GOAL_CHECK = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>';
+  const GOAL_DOT = '<svg class="ico24 s12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>';
   const GOAL_LENS = [10, 15, 20, 30, 45, 60, 90, 120];
   const CLOCK = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.2l2.6 1.6"/></svg>';
-  const goalEv = (date, g) => { const d = st().days[date]; return d && g && g.id ? (d.events || []).find(e => e.src && e.src.t === 'goal' && e.src.ref === g.id && !e.cx) : null; };
+  // 목표가 들어간 일정: 목표로 새로 만든 일정(src goal) 또는 기존 일정에 넣은 경우(g.ev = 그 일정 id, v110)
+  const goalEv = (date, g) => { const d = st().days[date]; return d && g && g.id ? (d.events || []).find(e => !e.cx && ((e.src && e.src.t === 'goal' && e.src.ref === g.id) || (g.ev && e.id === g.ev))) : null; };
+  const goalIn = (g, e) => !!(g.ev && e && e.id === g.ev && !(e.src && e.src.t === 'goal'));   // 기존 일정 안에 넣은 목표
   // 그날 일정의 빈 시간 시작 시각(분) 최대 n개: 하루 시작(오늘이면 지금 이후) ~ 하루 끝 사이, 캔슬 · 조정된 일정 자리는 빈 시간
   function freeSlots(date, len, n = 4) {
     const s0 = st().settings, T = D.today();
@@ -332,23 +335,31 @@ window.A = (function () {
   const goalTodo = (date, day) => day.goals.filter(g => (g.text || '').trim() && !g.done && !goalEv(date, g));
   function goalsCard(T, day, ofDay) {
     // 일정에 넣은 목표는 그 일정의 완료를 따라가요 (다른 기기 · 예전 기록에서 어긋났으면 여기서 맞춤)
-    let fix = false; day.goals.forEach(g => { const ev = goalEv(T, g); if (ev && !!g.done !== !!ev.done) { g.done = !!ev.done; fix = true; } }); if (fix) S.save();
+    // 기존 일정에 넣은 목표는 일정을 마치면 완료만 따라가요 (목표 하나만 먼저 끝낼 수 있게)
+    let fix = false; day.goals.forEach(g => { const ev = goalEv(T, g); if (ev && !!g.done !== !!ev.done && (!goalIn(g, ev) || ev.done)) { g.done = !!ev.done; fix = true; } }); if (fix) S.save();
     const done = day.goals.filter(g => g.text && g.done).length, canPut = T >= D.today() && goalTodo(T, day).length;
     return `<section class="sec" aria-labelledby="h-goals"><header><h2 id="h-goals">${ofDay}핵심 목표 3가지</h2><span class="meta num">${done}/3</span></header>
       <div class="goals">${day.goals.map((g, i) => { const ev = goalEv(T, g); return `<div class="goal" data-done="${!!g.done}">
         <button type="button" class="goal-no num" aria-pressed="${!!g.done}" aria-label="목표 ${i + 1}${g.done ? ' · 완료 · 눌러서 되돌리기' : ev ? ' · 일정을 마치면 완료돼요 · 눌러서 바로 완료' : ' · 눌러서 완료'}" data-act="goal-toggle" data-i="${i}">${g.done ? GOAL_CHECK : i + 1}</button>
         <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${GOAL_PH[i] || '할 일'}" aria-label="목표 ${i + 1}" enterkeyhint="next">
-        ${ev ? `<button type="button" class="goal-at num" data-act="ev-edit" data-date="${T}" data-id="${ev.id}" aria-label="일정 ${esc(ev.start)}–${esc(ev.end)} 보기">${CLOCK}${esc(ev.start)}</button>`
+        ${ev ? `<button type="button" class="goal-at num" data-act="ev-edit" data-date="${T}" data-id="${ev.id}" aria-label="${goalIn(g, ev) ? `'${esc(ev.title)}' 일정에 넣음 · ` : '일정 '}${esc(ev.start)}–${esc(ev.end)} 보기">${CLOCK}${esc(ev.start)}</button>`
           : `<label class="goal-min"><input class="num" data-bind="goalmin" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${g.min || ''}" placeholder="30" aria-label="목표 ${i + 1} 걸릴 시간(분)" enterkeyhint="${i < day.goals.length - 1 ? 'next' : 'done'}"><span>분</span></label>`}</div>`; }).join('')}</div>
       ${canPut ? `<button type="button" class="btn btn--tint goal-go" data-act="goal-sched">${CLOCK}스케줄에 넣기<span class="num">${canPut}</span></button>` : ''}
     </section>`;
   }
   function goalSched() {
-    const T = homeDate(), q = goalTodo(T, D.getDay(T)).map(g => g.id);
+    const T = homeDate(), day = D.getDay(T); let q = goalTodo(T, day).map(g => g.id);
     if (!q.length) { toast('넣을 목표가 없어요. 먼저 목표를 적어 주세요'); return; }
+    // 마지막으로 손댄 목표 칸부터 열어요 (3번을 적고 누르면 3번부터 · v110). 나머지는 그 뒤로 차례대로
+    const pg = day.goals[ui.goalPick], k = pg ? q.indexOf(pg.id) : -1;
+    if (k > 0) q = q.slice(k).concat(q.slice(0, k));
+    ui.goalPick = null;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    const f = { T, q, i: 0, put: 0, before: snapshot() };
-    openSheet(`<div class="gs"></div>`, sh => { sh.classList.add('gs-sheet'); sh.setAttribute('aria-labelledby', 'sheet-title'); sh._gs = f; gsStep(sh); });
+    const f = { T, q, i: 0, put: 0, before: snapshot(), mode: null };
+    openSheet(`<div class="gs"></div>`, sh => { sh.classList.add('gs-sheet'); sh.setAttribute('aria-labelledby', 'sheet-title'); sh._gs = f;
+      // 중간에 닫아도 넣은 것까지는 화면에 보이고 되돌릴 수 있게 (v110)
+      sh._onClose = () => { if (f.end) return; render(); if (f.put) toast(`핵심 목표 ${f.put}개를 일정에 넣었어요`, () => restore(f.before), 7000); };
+      gsStep(sh); });
   }
   function gsSlots(date, len, a) {
     const sl = freeSlots(date, len);
@@ -357,34 +368,49 @@ window.A = (function () {
   function gsStep(sh) {
     const f = sh._gs, box = $('.gs', sh); if (!box) return;
     if (f.i >= f.q.length) {
-      closeSheet(); render();
+      f.end = true; closeSheet(); render();
       if (f.put) toast(`핵심 목표 ${f.put}개를 일정에 넣었어요`, () => restore(f.before), 7000); else toast('넣은 일정이 없어요');
       return;
     }
     const g = D.getDay(f.T).goals.find(x => x.id === f.q[f.i]);
     if (!g || goalEv(f.T, g)) { f.i++; return gsStep(sh); }
     const len = Math.max(5, Math.min(600, +g.min || 30)), sl = freeSlots(f.T, len), a = sl.length ? sl[0] : Math.min(Math.ceil(D.nowMin() / 5) * 5, 1440 - len);
-    const last = f.i === f.q.length - 1;
-    box.innerHTML = `<div class="sh-head gs-head"><div><h4 id="sheet-title">${esc(g.text)}</h4>${f.q.length > 1 ? `<p class="gs-n num"><b>${f.i + 1}</b> / ${f.q.length}</p>` : ''}</div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
-      <div class="dtd-pick gs-pick" data-date="${f.T}">
+    const last = f.i === f.q.length - 1, goals = D.getDay(f.T).goals, evs = gsBlocks(f.T);
+    // 기존 일정에 넣기 (v110): 빈 시간이 없으면 처음부터 '기존 일정에'로 열어요
+    const mode = f.mode || (!sl.length && evs.length ? 'in' : 'new'), inSel = evs.some(e => e.id === f.inSel) ? f.inSel : '';
+    // 목표 번호 단추: 지금 목표는 채움, 넣은 목표는 체크 · 눌러서 그 목표로 바로 가기
+    const tabs = f.q.length > 1 ? `<div class="gs-tabs" role="group" aria-label="넣을 목표 고르기">${f.q.map((id, k) => [goals.findIndex(x => x.id === id), k]).filter(([n]) => n >= 0).sort((a, b) => a[0] - b[0]).map(([n, k]) => { const gx = goals[n], on = goalEv(f.T, gx); return `<button type="button" class="gs-tab num" data-act="goal-sched-go" data-k="${k}" aria-pressed="${k === f.i}" data-put="${!!on}"${on ? ' disabled' : ''} aria-label="목표 ${n + 1} · ${esc(gx.text)}${on ? ' · 넣음' : ''}">${on ? GOAL_CHECK.replace('ico24', 'ico24 s16') : n + 1}</button>`; }).join('')}</div>` : '';
+    box.innerHTML = `<div class="sh-head gs-head"><div><h4 id="sheet-title">${esc(g.text)}</h4>${tabs}</div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
+      <div class="seg fill gs-mode" role="group" aria-label="넣는 방법"><button type="button" data-act="goal-sched-mode" data-m="new" aria-pressed="${mode === 'new'}">새 일정으로</button><button type="button" data-act="goal-sched-mode" data-m="in" aria-pressed="${mode === 'in'}">기존 일정에</button></div>
+      <div class="dtd-pick gs-pick" data-date="${f.T}" data-mode="${mode}">
         <label class="dtd-f"><span class="lbl">할 일</span><input class="inp" name="title" value="${esc(g.text)}" maxlength="40" enterkeyhint="done"></label>
         <label class="dtd-f"><span class="lbl">메모</span><textarea class="inp gs-memo" name="memo" rows="2" maxlength="500" placeholder="준비할 것 · 참고할 점">${esc(g.memo || '')}</textarea></label>
-        <div class="dtd-two">
+        <div class="dtd-f gs-in"><span class="lbl">어느 일정에 넣을까요</span>${evs.length ? `<div class="gs-evs" role="radiogroup" aria-label="넣을 일정">${evs.map(e => `<button type="button" class="gs-ev cat" data-cat="${e.cat}" role="radio" data-act="goal-sched-ev" data-id="${e.id}" aria-checked="${e.id === inSel}"><span class="num">${e.start}–${e.end}</span><b>${esc(e.title)}</b></button>`).join('')}</div><p class="gs-hint">일정을 마치면 목표도 완료되고, 이 일정에 건 집중 타이머 시간이 함께 쌓여요</p>` : '<p class="dtd-none">넣을 수 있는 일정이 없어요</p>'}</div>
+        <div class="dtd-two gs-new">
           <label class="dtd-f"><span class="lbl">시작</span><input class="inp num" type="time" name="start" step="300" value="${D.fromMin(a)}"></label>
           <label class="dtd-f"><span class="lbl">걸릴 시간</span><select class="inp num" name="len">${[...new Set([...GOAL_LENS, len])].sort((x, y) => x - y).map(n => `<option value="${n}"${n === len ? ' selected' : ''}>${n}분</option>`).join('')}</select></label>
         </div>
-        <div class="dtd-slots">${gsSlots(f.T, len, a)}</div>
-        ${pickLine(f.T, a, len, g.text)}
+        <div class="dtd-slots gs-new">${gsSlots(f.T, len, a)}</div>
+        <div class="gs-new">${pickLine(f.T, a, len, g.text)}</div>
         <p class="dtd-warn" hidden></p>
       </div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="goal-sched-skip">건너뛰기</button><button type="button" class="btn btn--primary" data-act="goal-sched-put">${last ? '넣고 마치기' : '넣고 다음'}</button></div>`;
     const pick = $('.gs-pick', box);
+    pick._sl = sl;
     pick.addEventListener('input', e => { if (e.target.name === 'title') $('#sheet-title', box).textContent = e.target.value.trim() || g.text; gsCheck(pick); });
     pick.addEventListener('change', e => { if (e.target.name === 'len') $('.dtd-slots', pick).innerHTML = gsSlots(f.T, +e.target.value, D.toMin($('[name=start]', pick).value || '00:00')); gsCheck(pick); });
     bindPickLine(pick, () => gsCheck(pick));
     gsCheck(pick);
   }
+  // 기존 일정에 넣을 후보: 그날 캔슬 · 완료 안 된 일정 (오늘이면 아직 안 끝난 것 먼저, 없으면 전부)
+  function gsBlocks(date) {
+    const all = D.getDay(date).events.filter(e => !e.cx && !e.done && !(e.src && e.src.t === 'goal'));
+    if (date !== D.today()) return all;
+    const left = all.filter(e => D.toMin(e.end) > D.nowMin());
+    return left.length ? left : all;
+  }
   function gsCheck(pick) {
+    if (pick.dataset.mode === 'in') { $('.dtd-warn', pick).hidden = true; return; }
     const date = pick.dataset.date, a = D.toMin($('[name=start]', pick).value || '00:00'), len = +$('[name=len]', pick).value, c = clashAt(date, a, a + len), w = $('.dtd-warn', pick);
     w.hidden = !c; if (c) w.textContent = `'${c.title}'(${c.start}–${c.end})과 겹쳐요. 그래도 넣을 수 있어요`;
     pick.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === a)));
@@ -392,6 +418,18 @@ window.A = (function () {
   }
   function gsPut(sh) {
     const f = sh._gs, pick = $('.gs-pick', sh); if (!pick) return;
+    if (pick.dataset.mode === 'in') {
+      const ev = D.getDay(f.T).events.find(e => e.id === f.inSel && !e.cx);
+      if (!ev) { toast('넣을 일정을 골라 주세요'); return; }
+      const id = f.q[f.i];
+      quiet(() => {
+        const d = D.getDay(f.T), g = d.goals.find(x => x.id === id); if (!g) return;
+        g.text = String($('[name=title]', pick).value || '').trim() || g.text;
+        const memo = String($('[name=memo]', pick).value || '').trim(); if (memo) g.memo = memo; else delete g.memo;
+        g.ev = ev.id;
+      });
+      f.put++; f.i++; gsStep(sh); return;
+    }
     const v = $('[name=start]', pick).value, len = +$('[name=len]', pick).value || 30;
     if (!/^\d{2}:\d{2}$/.test(v)) { toast('시작 시각을 골라 주세요'); return; }
     const m = Math.min(D.toMin(v), 1440 - len), id = f.q[f.i];
@@ -399,7 +437,7 @@ window.A = (function () {
       const d = D.getDay(f.T), g = d.goals.find(x => x.id === id); if (!g) return;
       const title = String($('[name=title]', pick).value || '').trim() || g.text;
       const memo = String($('[name=memo]', pick).value || '').trim();
-      g.text = title; g.min = len; if (memo) g.memo = memo; else delete g.memo;
+      g.text = title; g.min = len; if (memo) g.memo = memo; else delete g.memo; delete g.ev;
       d.events.push(D.eventFrom({ title, start: D.fromMin(m), end: D.fromMin(m + len), cat: 'work', pri: 1, memo }, { t: 'goal', ref: g.id })); D.sortEv(d.events);
     });
     f.put++; f.i++; gsStep(sh);
@@ -571,7 +609,7 @@ window.A = (function () {
       <span class="tm">${e.start}<small>${e.end}</small></span>
       ${e.cx ? `<button class="cx-undo" data-act="ev-uncx" data-id="${e.id}" data-date="${date}" aria-label="${esc(e.title)} ${cxWord(e)} 되돌리기">${ICON.reset.replace('ico24', 'ico24 s16')}</button>` : `<button class="chk" role="checkbox" aria-checked="${e.done}" aria-label="${esc(e.title)} 완료" data-act="ev-toggle" data-id="${e.id}" data-date="${date}"></button>`}
       <button class="bd" data-act="ev-edit" data-id="${e.id}" data-date="${date}">${o.was ? `<s class="was">${esc(o.was.title)}</s>` : ''}<b>${esc(e.title)}${e.pri === 1 ? '<span class="badge">중요</span>' : ''}${e.fixed ? '<span class="badge">고정</span>' : ''}</b>
-        <span>${catTag(e.cat)}${e.cx ? `<span class="cx-tag">${cxWord(e)}됨</span>` : o.was ? `<span class="cx-tag" data-k="new">${cxWord(o.was)}</span>` : ''}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${o.tag || ''}</button>${extra}${o.below || ''}
+        <span>${catTag(e.cat)}${e.cx ? `<span class="cx-tag">${cxWord(e)}됨</span>` : o.was ? `<span class="cx-tag" data-k="new">${cxWord(o.was)}</span>` : ''}<span class="num">${fmtDur(D.dur(e))}${e.done && e.act != null && e.act !== D.dur(e) ? ' · 실제 ' + fmtDur(e.act) : ''}</span>${e.src && e.src.t === 'carry' ? '<span>어제에서 이어옴</span>' : ''}${e.memo ? '<span>메모</span>' : ''}</span>${(D.getDay(date).goals || []).filter(g => g.ev === e.id && (g.text || '').trim()).map(g => `<span class="ev-goal" data-done="${!!g.done}">${GOAL_DOT}${esc(g.text)}</span>`).join('')}${o.tag || ''}</button>${extra}${o.below || ''}
     </div>`;
   }
   function habitCard(day, ofDay = '오늘의 ') {
@@ -1205,6 +1243,7 @@ window.A = (function () {
     if (e.done && e.act == null) e.act = D.dur(e);
     if (!e.done) e.act = null;
     if (e.src && e.src.t === 'goal') { const g = d.goals.find(x => x.id === e.src.ref); if (g) g.done = e.done; }   // 핵심 목표 일정 → 목표도 같이 완료 (v102)
+    d.goals.forEach(g => { if (g.ev === e.id) g.done = e.done; });   // 기존 일정에 넣은 목표도 같이 (v110)
     if (e.src && e.src.t === 'project') { const p = st().projects.find(p => p.id === e.src.ref); const t = p && p.tasks.find(t => t.id === e.src.task); if (t) { t.done = e.done; t.doneAt = e.done ? date : null; } }
     S.save();
     if (e.done) { pop(btn); setTimeout(render, 380); const all = d.events.every(x => x.done || x.cx); toast(all ? '오늘 계획한 일을 모두 마쳤어요' : cheer()); }
@@ -1574,6 +1613,8 @@ window.A = (function () {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tickTimer(); });
   // 시작 전 '무엇에 집중할까요?': 적은 것은 다시 그려도 남고, 일정을 고르면 비어 있을 때 그 이름으로 채워요
   document.addEventListener('input', e => { if (e.target.id === 'timer-what') ui.timerLabel = e.target.value; });
+  // 마지막으로 손댄 핵심 목표 칸 (스케줄에 넣기를 그 목표부터 열려고 · v110)
+  document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-bind=goal],[data-bind=goalmin]'); if (t) ui.goalPick = +t.dataset.i; });
   document.addEventListener('change', e => {
     if (e.target.id !== 'timer-ev') return;
     const inp = $('#timer-what'), prev = ui.timerAuto || '';
@@ -1641,9 +1682,12 @@ window.A = (function () {
     },
     'goal-sched': () => goalSched(),
     'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsCheck(pick); },
+    'goal-sched-go': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i = +el.dataset.k; gsStep(sh); } },
+    'goal-sched-mode': el => { const sh = el.closest('.app-sheet'), pick = sh && $('.gs-pick', sh); if (!pick) return; sh._gs.mode = pick.dataset.mode = el.dataset.m; el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === el))); gsCheck(pick); const line = $('.plm', pick), gn = line && $('.plm-new', line); if (gn && el.dataset.m === 'new') line.scrollTop = Math.max(0, gn.offsetTop - 64); },
+    'goal-sched-ev': el => { const sh = el.closest('.app-sheet'); if (!sh || !sh._gs) return; sh._gs.inSel = el.dataset.id; el.parentNode.querySelectorAll('.gs-ev').forEach(b => b.setAttribute('aria-checked', String(b === el))); },
     'goal-sched-skip': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i++; gsStep(sh); } },
     'goal-sched-put': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) gsPut(sh); },
-    'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; const gev = goalEv(homeDate(), g); if (gev) { gev.done = g.done; gev.doneAt = g.done ? Date.now() : null; gev.act = g.done ? (gev.act == null ? D.dur(gev) : gev.act) : null; } S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
+    'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; const gev = goalEv(homeDate(), g); if (gev && !goalIn(g, gev)) { gev.done = g.done; gev.doneAt = g.done ? Date.now() : null; gev.act = g.done ? (gev.act == null ? D.dur(gev) : gev.act) : null; } S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
     mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
     cond: el => commit(() => { const d = D.getDay(homeDate()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
     'mood-edit': () => { ui.moodEdit = homeDate(); render(); },
