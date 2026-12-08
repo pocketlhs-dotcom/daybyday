@@ -132,10 +132,17 @@ button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-
 .hello .date{font-size:var(--fs-h1);line-height:1.15;font-weight:700;letter-spacing:-.035em}
 .hello .clock{font:600 15px var(--font-num);color:var(--color-text-4)}
 .hello .clock b{color:var(--color-text-1);font-weight:700}
-.verse{display:grid;gap:8px;padding:20px;border-radius:var(--r-card);background:var(--color-surface)}
-.verse .ref{font-size:var(--fs-h3);font-weight:700;letter-spacing:-.02em}
-.verse blockquote{margin:0;font-size:16px;line-height:1.7;color:var(--color-text-2);white-space:pre-wrap}
-.verse .src{font-size:12px;color:var(--color-text-5)}
+/* 오늘의 말씀 (v91): 시안대로 어두운 사진 카드 한 장. 라이트 · 다크 모두 같은 카드(사진 위 흰 글자), 다크에선 바탕과 가르는 얇은 선만 더해요 */
+.verse{position:relative;display:grid;gap:10px;padding:18px 18px 20px;border-radius:var(--r-card);background:#050403 url(icons/verse-bg.webp) center/cover no-repeat;color:#FFFFFF;overflow:hidden;isolation:isolate}
+.verse>.row{align-items:center;margin-bottom:16px}
+.verse .lbl{font-size:13px;font-weight:500;color:#9E9E9E}
+.verse .v-btn{flex:none;height:30px;padding:0 11px;border:1px solid #575757;border-radius:5px;background:rgba(255,255,255,.1);color:#D3D3D3;font:500 13px var(--font-kr);letter-spacing:-.01em;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.verse .v-btn:active{background:rgba(255,255,255,.18)}
+.verse .ref{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em;color:#FFFFFF}
+.verse blockquote{margin:2px 0 0;font-size:17px;font-weight:500;line-height:1.65;letter-spacing:-.01em;color:#FFFFFF;white-space:pre-wrap;word-break:keep-all;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.verse .src{margin:4px 0 0;font-size:13px;color:#9E9E9E}
+.verse .muted{margin:0;font-size:14px;line-height:1.6;color:rgba(255,255,255,.6);word-break:keep-all}
+[data-mode=dark] .verse{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .prog{height:6px;border-radius:3px;background:var(--color-surface-strong);overflow:hidden}
 .prog i{display:block;height:100%;width:var(--v,0%);background:var(--c,var(--color-accent));border-radius:3px;transition:width var(--dur-s) var(--ease)}
 .rate{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
