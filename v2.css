@@ -1502,3 +1502,19 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .day-rate-note[hidden]{display:none}
 .day-rate-note textarea.inp{min-height:64px;resize:vertical;font-size:15px}
 .day-rate-note .btn{height:var(--h-44, 44px);padding:0 var(--space-4)}
+
+/* 할일로 만들기 → 시간 고르기 (v94): 항목 아래로 펼쳐져요 */
+.day-todo li.is-pick .dtd-add{background:var(--color-surface);color:var(--color-text-3)}
+.dtd-pick{display:grid;gap:var(--space-3);margin-top:var(--space-2);padding:var(--space-4);border-radius:var(--dd-r-m);background:var(--color-surface);font-size:15px}
+.dtd-f{display:grid;gap:6px;min-width:0}
+.dtd-f .lbl,.dtd-slots .lbl{margin:0;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
+.dtd-f .inp{background:var(--color-bg)}
+.dtd-two{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.dtd-slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dtd-slots .lbl{flex:0 0 100%}
+.dtd-slot{height:32px;padding:0 12px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:var(--color-bg);font:600 14px var(--font-num);color:var(--color-text-2);cursor:pointer}
+.dtd-slot[aria-pressed=true]{border-color:var(--dc-c);color:var(--dc-t);background:color-mix(in srgb,var(--dc-c) 8%,var(--color-bg))}
+.dtd-none{font-size:var(--fs-caption);color:var(--color-text-4)}
+.dtd-warn{margin:0;font-size:var(--fs-caption);line-height:1.5;color:var(--color-warn-text, #b35c00)}
+.dtd-warn[hidden]{display:none}
+.dtd-btns{display:grid;grid-template-columns:1fr 2fr;gap:var(--space-2)}

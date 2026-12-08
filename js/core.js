@@ -592,6 +592,8 @@ window.A = (function () {
       clearTimeout(drag.lp);
       const d = drag; drag = null;
       if (d.tip) d.tip.remove();
+      // 길이 바꾸기 손잡이를 누르기만 하고 떼면 = 탭 → 열기. 짧은 블록(10분 등)은 손잡이가 블록 대부분을 덮어서 전엔 눌러도 아무 일도 없었어요
+      if (d.active && d.mode === 'resize' && d.ns == null) { d.blk.dataset.drag = 'false'; if (e.type === 'pointerup') d.open(d.ev.id); return; }
       if (d.active) {
         d.blk.dataset.drag = 'false';
         if (d.ns != null && (d.ns !== d.s0 || d.ne !== d.e0) && d.ps) {
