@@ -312,12 +312,13 @@ window.A = (function () {
     from = Math.min(from, Math.floor(a / 60) * 60); to = Math.min(1440, Math.max(to, Math.ceil((a + len) / 60) * 60, from + 120));
     return [from, to];
   }
-  function pickLine(date, a, len, title) {
+  function pickLine(date, a, len, title, can) {
     const [from, to] = plmRange(date, a, len), y = m => ((m - from) * PLM_PX).toFixed(1), T = D.today();
     const hrs = []; for (let h = from; h <= to; h += 60) hrs.push(`<i class="plm-hr" style="top:${y(h)}px"><span class="num">${D.fromMin(h % 1440)}</span></i>`);
     const evs = D.getDay(date).events.filter(e => !e.cx && D.toMin(e.end) > from && D.toMin(e.start) < to).map(e => {
       const s = Math.max(from, D.toMin(e.start)), en = Math.min(to, D.toMin(e.end)), h = Math.max(14, (en - s) * PLM_PX - 2);
-      return `<div class="plm-ev cat${h < 30 ? ' short' : ''}" data-cat="${e.cat}" style="top:${y(s)}px;height:${h.toFixed(1)}px"><b>${esc(e.title)}</b><small class="num">${e.start}–${e.end}</small></div>`;
+      const c = can && can.includes(e.id);   // 스케줄에 넣기: 눌러서 이 일정에 목표 넣기 (v115)
+      return `<div class="plm-ev cat${h < 30 ? ' short' : ''}${c ? ' can' : ''}" data-cat="${e.cat}"${c ? ` data-id="${e.id}" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(e.title)} ${e.start}–${e.end} · 이 일정에 넣기"` : ''} style="top:${y(s)}px;height:${h.toFixed(1)}px"><b>${esc(e.title)}</b><small class="num">${e.start}–${e.end}</small>${c ? `<i class="plm-at">${GOAL_DOT}</i>` : ''}</div>`;
     }).join('');
     const now = date === T && D.nowMin() >= from && D.nowMin() <= to ? `<i class="plm-now" style="top:${y(D.nowMin())}px"></i>` : '';
     return `<div class="plm" data-from="${from}" data-to="${to}" aria-label="그날 시간표 · 빈 곳을 눌러 시작 시각 고르기"><div class="plm-in" style="height:${((to - from) * PLM_PX).toFixed(0)}px">${hrs.join('')}${evs}${now}
@@ -332,18 +333,19 @@ window.A = (function () {
     g.dataset.clash = String(!!clashAt(pick.dataset.date, a, a + len));
     g.classList.toggle('short', len * PLM_PX < 34);
   }
-  function bindPickLine(pick, changed) {
+  function bindPickLine(pick, changed, onEv) {
     const line = $('.plm', pick); if (!line) return;
     const g = $('.plm-new', line), inner = $('.plm-in', line), from = +line.dataset.from, to = +line.dataset.to;
     const lenOf = () => +$('[name=len]', pick).value || 30;
     const setStart = m => { m = Math.max(from, Math.min(Math.min(to, 1440) - Math.min(lenOf(), to - from), Math.round(m / 5) * 5)); $('[name=start]', pick).value = D.fromMin(m); syncPickLine(pick); changed(); };
     let drag = null;
-    g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drag = { y: e.clientY, a: D.toMin($('[name=start]', pick).value || '00:00') }; g.setPointerCapture(e.pointerId); g.classList.add('on'); });
+    g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (onEv) onEv(null); drag = { y: e.clientY, a: D.toMin($('[name=start]', pick).value || '00:00') }; g.setPointerCapture(e.pointerId); g.classList.add('on'); });
     g.addEventListener('pointermove', e => { if (drag) setStart(drag.a + (e.clientY - drag.y) / PLM_PX); });
     const end = () => { if (drag) { drag = null; g.classList.remove('on'); } };
     g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
     g.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setStart(D.toMin($('[name=start]', pick).value || '00:00') + (e.key === 'ArrowUp' ? -5 : 5)); } });
-    inner.addEventListener('click', e => { if (e.target.closest('.plm-new')) return; const r = inner.getBoundingClientRect(); setStart(from + (e.clientY - r.top) / PLM_PX); });
+    inner.addEventListener('click', e => { if (e.target.closest('.plm-new')) return; const ev = onEv && e.target.closest('.plm-ev.can'); if (ev) { onEv(ev.dataset.id); return; } if (onEv) onEv(null); const r = inner.getBoundingClientRect(); setStart(from + (e.clientY - r.top) / PLM_PX); });
+    if (onEv) inner.addEventListener('keydown', e => { const ev = e.target.closest('.plm-ev.can'); if (ev && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onEv(ev.dataset.id); } });
     syncPickLine(pick);
     // 처음엔 넣을 자리 근처로 (위로 올리면 하루 시작부터 지난 시간까지 · v113)
     requestAnimationFrame(() => { line.scrollTop = Math.max(0, g.offsetTop - 64); });
@@ -395,30 +397,42 @@ window.A = (function () {
     if (!g || goalEv(f.T, g)) { f.i++; return gsStep(sh); }
     const len = Math.max(5, Math.min(600, +g.min || 30)), sl = freeSlots(f.T, len), a = sl.length ? sl[0] : Math.min(Math.ceil(D.nowMin() / 5) * 5, 1440 - len);
     const last = f.i === f.q.length - 1, goals = D.getDay(f.T).goals, evs = gsBlocks(f.T);
-    // 기존 일정에 넣기 (v110): 빈 시간이 없으면 처음부터 '기존 일정에'로 열어요
-    const mode = f.mode || (!sl.length && evs.length ? 'in' : 'new'), inSel = evs.some(e => e.id === f.inSel) ? f.inSel : '';
+    // 기존 일정에 넣기 (v110 → v115): 따로 탭 없이, 시간표에서 일정을 누르면 그 일정에 넣어요
+    f.inSel = '';
     // 목표 번호 단추: 지금 목표는 채움, 넣은 목표는 체크 · 눌러서 그 목표로 바로 가기
     const tabs = f.q.length > 1 ? `<div class="gs-tabs" role="group" aria-label="넣을 목표 고르기">${f.q.map((id, k) => [goals.findIndex(x => x.id === id), k]).filter(([n]) => n >= 0).sort((a, b) => a[0] - b[0]).map(([n, k]) => { const gx = goals[n], on = goalEv(f.T, gx); return `<button type="button" class="gs-tab num" data-act="goal-sched-go" data-k="${k}" aria-pressed="${k === f.i}" data-put="${!!on}"${on ? ' disabled' : ''} aria-label="목표 ${n + 1} · ${esc(gx.text)}${on ? ' · 넣음' : ''}">${on ? GOAL_CHECK.replace('ico24', 'ico24 s16') : n + 1}</button>`; }).join('')}</div>` : '';
     box.innerHTML = `<div class="sh-head gs-head"><div><h4 id="sheet-title">${esc(g.text)}</h4>${tabs}</div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
-      <div class="seg fill gs-mode" role="group" aria-label="넣는 방법"><button type="button" data-act="goal-sched-mode" data-m="new" aria-pressed="${mode === 'new'}">새 일정으로</button><button type="button" data-act="goal-sched-mode" data-m="in" aria-pressed="${mode === 'in'}">기존 일정에</button></div>
-      <div class="dtd-pick gs-pick" data-date="${f.T}" data-mode="${mode}">
+      <div class="dtd-pick gs-pick" data-date="${f.T}" data-mode="new">
         <label class="dtd-f"><span class="lbl">할 일</span><input class="inp" name="title" value="${esc(g.text)}" maxlength="40" enterkeyhint="done"></label>
         <label class="dtd-f"><span class="lbl">메모</span><textarea class="inp gs-memo" name="memo" rows="2" maxlength="500" placeholder="준비할 것 · 참고할 점">${esc(g.memo || '')}</textarea></label>
-        <div class="dtd-f gs-in"><span class="lbl">어느 일정에 넣을까요</span>${evs.length ? `<div class="gs-evs" role="radiogroup" aria-label="넣을 일정">${evs.map(e => `<button type="button" class="gs-ev cat" data-cat="${e.cat}" role="radio" data-act="goal-sched-ev" data-id="${e.id}" aria-checked="${e.id === inSel}"><span class="num">${e.start}–${e.end}</span><b>${esc(e.title)}</b></button>`).join('')}</div><p class="gs-hint">일정을 마치면 목표도 완료되고, 이 일정에 건 집중 타이머 시간이 함께 쌓여요</p>` : '<p class="dtd-none">넣을 수 있는 일정이 없어요</p>'}</div>
         <div class="dtd-two gs-new">
           <label class="dtd-f"><span class="lbl">시작</span><input class="inp num" type="time" name="start" step="300" value="${D.fromMin(a)}"></label>
           <label class="dtd-f"><span class="lbl">걸릴 시간</span><select class="inp num" name="len">${[...new Set([...GOAL_LENS, len])].sort((x, y) => x - y).map(n => `<option value="${n}"${n === len ? ' selected' : ''}>${n}분</option>`).join('')}</select></label>
         </div>
         <div class="dtd-slots gs-new">${gsSlots(f.T, len, a)}</div>
-        <div class="gs-new">${pickLine(f.T, a, len, g.text)}</div>
+        <div class="gs-new">${pickLine(f.T, a, len, g.text, evs.map(e => e.id))}</div>
+        ${evs.length ? `<p class="gs-hint gs-at">${GS_AT}</p>` : ''}
         <p class="dtd-warn" hidden></p>
       </div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="goal-sched-skip">건너뛰기</button><button type="button" class="btn btn--primary" data-act="goal-sched-put">${last ? '넣고 마치기' : '넣고 다음'}</button></div>`;
     const pick = $('.gs-pick', box);
     pick._sl = sl;
-    pick.addEventListener('input', e => { if (e.target.name === 'title') $('#sheet-title', box).textContent = e.target.value.trim() || g.text; gsCheck(pick); });
-    pick.addEventListener('change', e => { if (e.target.name === 'len') $('.dtd-slots', pick).innerHTML = gsSlots(f.T, +e.target.value, D.toMin($('[name=start]', pick).value || '00:00')); gsCheck(pick); });
-    bindPickLine(pick, () => gsCheck(pick));
+    pick.addEventListener('input', e => { if (e.target.name === 'title') $('#sheet-title', box).textContent = e.target.value.trim() || g.text; if (e.target.name === 'start') gsSel(pick, null); gsCheck(pick); });
+    pick.addEventListener('change', e => { if (e.target.name === 'start' || e.target.name === 'len') gsSel(pick, null); if (e.target.name === 'len') $('.dtd-slots', pick).innerHTML = gsSlots(f.T, +e.target.value, D.toMin($('[name=start]', pick).value || '00:00')); gsCheck(pick); });
+    bindPickLine(pick, () => gsCheck(pick), id => gsSel(pick, id));
+    gsCheck(pick);
+  }
+  // 시간표에서 고른 기존 일정 (같은 일정을 다시 누르면 풀려요 · 빈 곳 · 빈 시간 · 시작을 고르면 새 일정으로)
+  const GS_AT = '빈 곳을 누르면 새 일정, 일정을 누르면 그 일정에 넣어요';
+  function gsSel(pick, id) {
+    const sh = pick.closest('.app-sheet'), f = sh && sh._gs; if (!f) return;
+    if (id && id === f.inSel) id = null;
+    if (!id && !f.inSel) return;
+    const ev = id && D.getDay(f.T).events.find(e => e.id === id);
+    f.inSel = ev ? id : ''; pick.dataset.mode = ev ? 'in' : 'new';
+    pick.querySelectorAll('.plm-ev.can').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === f.inSel)));
+    const at = $('.gs-at', pick);
+    if (at) { at.textContent = ev ? `'${ev.title}'에 넣어요 · 일정을 마치면 목표도 완료되고, 집중 시간이 함께 쌓여요` : GS_AT; at.dataset.on = String(!!ev); }
     gsCheck(pick);
   }
   // 기존 일정에 넣을 후보: 그날 캔슬 · 완료 안 된 일정 (오늘이면 아직 안 끝난 것 먼저, 없으면 전부)
@@ -429,7 +443,7 @@ window.A = (function () {
     return left.length ? left : all;
   }
   function gsCheck(pick) {
-    if (pick.dataset.mode === 'in') { $('.dtd-warn', pick).hidden = true; return; }
+    if (pick.dataset.mode === 'in') { $('.dtd-warn', pick).hidden = true; pick.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', 'false')); return; }
     const date = pick.dataset.date, a = D.toMin($('[name=start]', pick).value || '00:00'), len = +$('[name=len]', pick).value, c = clashAt(date, a, a + len), w = $('.dtd-warn', pick);
     w.hidden = !c; if (c) w.textContent = `'${c.title}'(${c.start}–${c.end})과 겹쳐요. 그래도 넣을 수 있어요`;
     pick.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === a)));
@@ -439,7 +453,7 @@ window.A = (function () {
     const f = sh._gs, pick = $('.gs-pick', sh); if (!pick) return;
     if (pick.dataset.mode === 'in') {
       const ev = D.getDay(f.T).events.find(e => e.id === f.inSel && !e.cx);
-      if (!ev) { toast('넣을 일정을 골라 주세요'); return; }
+      if (!ev) { gsSel(pick, null); toast('넣을 일정을 다시 골라 주세요'); return; }
       const id = f.q[f.i];
       quiet(() => {
         const d = D.getDay(f.T), g = d.goals.find(x => x.id === id); if (!g) return;
@@ -1700,13 +1714,11 @@ window.A = (function () {
       openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
     },
     'goal-sched': () => goalSched(),
-    'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsCheck(pick);
+    'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsSel(pick, null); gsCheck(pick);
       // 고른 자리가 시간표 밖이면 그쪽으로 (지난 시간을 고르면 위로)
       const line = $('.plm', pick), g = line && $('.plm-new', line);
       if (g && (g.offsetTop < line.scrollTop || g.offsetTop + g.offsetHeight > line.scrollTop + line.clientHeight)) line.scrollTo({ top: Math.max(0, g.offsetTop - 64), behavior: 'smooth' }); },
     'goal-sched-go': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i = +el.dataset.k; gsStep(sh); } },
-    'goal-sched-mode': el => { const sh = el.closest('.app-sheet'), pick = sh && $('.gs-pick', sh); if (!pick) return; sh._gs.mode = pick.dataset.mode = el.dataset.m; el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === el))); gsCheck(pick); const line = $('.plm', pick), gn = line && $('.plm-new', line); if (gn && el.dataset.m === 'new') line.scrollTop = Math.max(0, gn.offsetTop - 64); },
-    'goal-sched-ev': el => { const sh = el.closest('.app-sheet'); if (!sh || !sh._gs) return; sh._gs.inSel = el.dataset.id; el.parentNode.querySelectorAll('.gs-ev').forEach(b => b.setAttribute('aria-checked', String(b === el))); },
     'goal-sched-skip': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i++; gsStep(sh); } },
     'goal-sched-put': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) gsPut(sh); },
     'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; const gev = goalEv(homeDate(), g); if (gev && !goalIn(g, gev)) { gev.done = g.done; gev.doneAt = g.done ? Date.now() : null; gev.act = g.done ? (gev.act == null ? D.dur(gev) : gev.act) : null; } S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
