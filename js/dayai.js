@@ -267,6 +267,7 @@ ${KO_STYLE}`;
 - word: 오늘 붙들고 갈 말씀. ref(정확한 장절) · text(개역개정 본문, 확실할 때만) · context(그 말씀의 본래 문맥과 의미 2–3문장) · apply(오늘 삶에 적용할 방향 2–3문장, 억지 적용 금지). 최근 30일에 쓴 말씀은 피해요.
 - training: 오늘의 내면적 훈련 한 가지. title(한 줄, 예: '인정받지 못하더라도 나의 평안을 잃지 않는 자유'), body(왜 지금 이 훈련인지 · 기록의 근거 · 은혜 안에서 누릴 자유에 초점, 2–4문장). 문제를 지적하는 글이 아니라 자유로 초대하는 글. 최근에 쓴 훈련은 되풀이하지 않아요.
 - practice: 오늘의 실천 0–3개. 오늘 일정과 상황을 고려해 구체적이고 할 수 있는 행동만. 과도한 목표나 새로운 부담을 만들지 않아요. 할 일을 늘리는 대신 태도와 선택에 대한 것으로.
+- todo: practice 와 같은 순서 · 같은 개수로, 각 실천을 오늘 일정에 넣을 할 일로 바꾼 것. title(시간표에 들어갈 짧은 이름, 18자 안팎, 예: '집중 목표와 가설 한 줄 적기'), min(권장 시간 분, 5–60, 5분 단위 · 실제로 드는 시간만큼 작게. 태도에 대한 실천이면 멈추고 돌아보는 5–10분), cat(faith 신앙 · work 업무 · biz 디벨롭 · growth 지적 성장 · family 가정 · health 건강 · rest 휴식 · life 생활 중 하나).
 - question: 오늘 하루 동안 마음에 품을 깊이 있는 질문 한 가지. 예/아니오로 끝나지 않게.
 - prayer: 말씀과 오늘의 방향을 연결한 짧은 기도문(3–5문장, '아멘'으로 끝맺기).
 - gaps: 기록이 부족해서 추측하지 않은 부분이 있으면 한 문장으로. 충분하면 빈 글.
@@ -319,6 +320,7 @@ ${KO_STYLE}`;
       word: O_({ ref: S_('정확한 장절 (개역개정 책 이름)'), text: S_('개역개정 본문 1–2절, 확실할 때만 · 아니면 빈 글'), context: S_('본래 문맥과 의미 2–3문장'), apply: S_('오늘 삶에 적용할 방향 2–3문장') }),
       training: O_({ title: S_('오늘의 내면적 훈련 한 줄'), body: S_('왜 지금 이 훈련인지 · 은혜 안의 자유 2–4문장') }),
       practice: A_('오늘의 실천 0–3개 (구체적 · 부담 없이)'),
+      todo: A_('practice 와 같은 순서 · 개수의 할 일', O_({ title: S_('시간표에 들어갈 짧은 이름 (18자 안팎)'), min: { type: 'integer', description: '권장 시간(분) 5–60, 5분 단위' }, cat: { type: 'string', enum: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'] } })),
       question: S_('오늘 마음에 품을 질문 한 문장'),
       prayer: S_('하루를 시작하는 기도 3–5문장, 아멘으로 끝맺기'),
       gaps: S_('부족한 기록에 대한 한 문장 또는 빈 글'),
@@ -350,6 +352,11 @@ ${KO_STYLE}`;
   /* ---------- 받은 답 다듬기 ---------- */
   const tx = v => String(v == null ? '' : v).trim();
   const arr = (v, n) => (Array.isArray(v) ? v : []).map(tx).filter(Boolean).slice(0, n);
+  const clip = (s, n) => { s = tx(s).replace(/[.。]$/, ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  // 권장 시간(분): 5–60, 5분 단위 (없으면 10분)
+  const tmin = v => { const n = Math.round((+v || 10) / 5) * 5; return Math.min(60, Math.max(5, n)); };
+  // 예전 결과(todo 없음)에도 버튼이 동작하게
+  const todoOf = r => (r && r.practice || []).map((p, i) => (r.todo && r.todo[i]) || { title: clip(p, 24), min: 10, cat: 'faith' });
   // meta = { at, model, usage, usd, by:'server'|'app', trigger:'auto'|'manual' }
   function normalize(type, o, meta) {
     o = o || {};
@@ -357,6 +364,7 @@ ${KO_STYLE}`;
     if (type === 'open') {
       const w = o.word || {}, t = o.training || {};
       const r = Object.assign(base, { message: tx(o.message), word: { ref: tx(w.ref), text: tx(w.text), context: tx(w.context), apply: tx(w.apply) }, training: { title: tx(t.title), body: tx(t.body) }, practice: arr(o.practice, 3), question: tx(o.question) });
+      r.todo = r.practice.map((p, i) => { const x = (Array.isArray(o.todo) ? o.todo[i] : null) || {}; return { title: tx(x.title) || clip(p, 24), min: tmin(x.min), cat: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'].includes(x.cat) ? x.cat : 'faith' }; });
       const raw = (Array.isArray(o.journal) ? o.journal : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: tx(x && x.q) })).filter(x => x.q);
       r.qs = ['faith', 'insight', 'spouse'].flatMap(t2 => raw.filter(x => x.tab === t2).slice(0, 3));
       if (!r.title || !r.message) throw new Error('empty');
@@ -427,5 +435,5 @@ ${KO_STYLE}`;
   const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText };
+  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf };
 })(typeof window !== 'undefined' ? window : globalThis);
