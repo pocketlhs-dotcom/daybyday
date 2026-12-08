@@ -1476,6 +1476,9 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dc-row.is-wait .dc-top{flex:none}
 .dc-note{flex:1;min-width:0;font-size:13px;line-height:1.5;color:var(--color-text-4);word-break:keep-all}
 .dc-row.is-wait .dc-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-dot{font-style:normal;margin:0 6px;color:var(--color-text-5)}
+.dc-left{color:var(--color-text-3);font-variant-numeric:tabular-nums}
+@media (max-width:374px){.dc-when{display:none}}   /* 좁은 화면: 남은 시간만 */
 .dc-row.is-err{flex-wrap:wrap}
 .dc-row.is-err .dc-note{order:3;flex-basis:100%;white-space:normal;color:var(--color-text-3)}
 .dc-row.is-err .dc-meta{color:var(--color-danger-text)}
