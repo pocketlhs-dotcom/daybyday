@@ -512,6 +512,21 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .tk-none>.tk-wave{color:var(--color-line-hover)}
 .tk-on .tk-t{color:var(--dd-tk-green-text)}
 .tk-on>.tk-wave path{animation:tk-wave .9s var(--ease) infinite;transform-origin:center}
+/* v101: 중요한 대화 → 상단 아이콘(리포트 앞) + 시트. 아이콘은 이웃 아이콘과 같은 24 · 선 1.5, 녹음 중엔 초록으로 움직임 */
+.db-talk[aria-pressed=true]{color:var(--dd-tk-green)}
+.db-talk[aria-pressed=true] path{animation:tk-wave .9s var(--ease) infinite;transform-origin:center;transform-box:fill-box}
+.db-talk[aria-pressed=true] path:nth-child(2n){animation-delay:-.45s}
+.tk-hub{display:grid;gap:var(--space-2)}
+.tk-go{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--h-52,52px);padding:0 var(--space-4);border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-bg);color:inherit;text-align:left;font:inherit;cursor:pointer}
+.tk-go:active{transform:scale(var(--press-scale))}
+.tk-go .tk-t{font-size:var(--fs-body);font-weight:700;color:var(--color-text-1);white-space:nowrap}
+.tk-go .tk-m{margin-left:auto;font-size:var(--fs-caption);color:var(--color-text-off);white-space:nowrap}
+.tk-dotb{flex:none;display:inline-grid;place-items:center;width:var(--dd-tk-b);height:var(--dd-tk-b);border-radius:var(--dd-tk-br);background:var(--dd-tk-green);color:#fff}
+.tk-dotb .tk-wave{width:var(--dd-tk-ico);height:var(--dd-tk-ico);stroke-width:1.4;stroke-linecap:square}
+.tk-go>.tk-wave{color:var(--dd-tk-green)}
+.tk-go.tk-on .tk-m{margin-left:var(--space-1);color:var(--dd-tk-green-text);font-weight:600}
+.tk-go .tk-end{margin-left:auto;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3);text-decoration:underline;text-underline-offset:3px}
+.tk-hub .tk-list .tk-line,.tk-hub>.tk-none{padding:0 var(--space-4) 0 calc(var(--space-4) + (var(--dd-tk-b) - var(--dd-tk-wave)) / 2)}   /* 줄 앞 소리 막대를 위 초록 단추 가운데에 맞춤 */
 .tk-list{display:grid}
 .tk-list .tk-line{min-height:var(--dd-tk-row);border-bottom:1px solid var(--color-line-3)}
 .tk-list .tk-line:last-child{border-bottom:0}
