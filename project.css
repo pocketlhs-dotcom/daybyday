@@ -132,8 +132,8 @@ button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-
 .hello .date{font-size:var(--fs-h1);line-height:1.15;font-weight:700;letter-spacing:-.035em}
 .hello .clock{font:600 15px var(--font-num);color:var(--color-text-4)}
 .hello .clock b{color:var(--color-text-1);font-weight:700}
-/* 오늘의 말씀 (v91): 시안대로 어두운 사진 카드 한 장. 라이트 · 다크 모두 같은 카드(사진 위 흰 글자), 다크에선 바탕과 가르는 얇은 선만 더해요 */
-.verse{position:relative;display:grid;gap:10px;padding:18px 18px 20px;border-radius:var(--r-card);background:#050403 url(icons/verse-bg.webp) center/cover no-repeat;color:#FFFFFF;overflow:hidden;isolation:isolate}
+/* 오늘의 말씀 (v91): 시안대로 어두운 사진 카드 한 장. 라이트 · 다크 모두 같은 카드(사진 위 흰 글자), 다크에선 바탕과 가르는 얇은 선만 더해요 · v93: 높이는 글 길이대로, 사진은 오른쪽 위에 붙여 별이 단추 아래 자리를 지켜요 */
+.verse{position:relative;display:grid;gap:10px;padding:18px 18px 20px;border-radius:var(--r-card);background:#050403 url(icons/verse-bg.webp) right top/cover no-repeat;color:#FFFFFF;overflow:hidden;isolation:isolate}
 .verse>.row{align-items:center;margin-bottom:16px}
 .verse .lbl{font-size:13px;font-weight:500;color:#9E9E9E}
 .verse .v-btn{flex:none;height:30px;padding:0 11px;border:1px solid #575757;border-radius:5px;background:rgba(255,255,255,.1);color:#D3D3D3;font:500 13px var(--font-kr);letter-spacing:-.01em;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
