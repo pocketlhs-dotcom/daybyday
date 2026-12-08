@@ -1219,6 +1219,7 @@ button.ai-main:active{opacity:.72}
 .fl-t b{font-size:var(--fs-caption);font-weight:500;line-height:1.2;color:#fff}
 .fl-n{font:500 11px/1 var(--font-num);color:var(--dd-fl-dim)}
 .fl-n em{font-style:normal;font-weight:700;color:#fff}
+.fl-t[data-ok=true] .fl-n,.fl-t[data-ok=true] .fl-n em{color:var(--dd-fl-on)}   /* 목표를 채우면 숫자도 위 배지와 같은 파랑 (v116) */
 .fl-t[data-over=true] .fl-n em{color:#FF453A}   /* 목표보다 많이 적으면 빨강 (회고 탭 숫자와 같은 규칙) */
 
 /* ---------- 캔슬됨 · 일정 조정 (v63 → v65) ----------
