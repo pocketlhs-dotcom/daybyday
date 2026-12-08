@@ -1597,3 +1597,11 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .goal .goal-no{justify-self:center;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:var(--color-bg);font-size:13px;font-weight:700;color:var(--color-text-4);cursor:pointer;transition:background var(--dur-f, .15s),color var(--dur-f, .15s)}
 .goal .goal-no[aria-pressed=true]{background:var(--color-accent);color:#fff}
 .goal .goal-no .ico24{width:14px;height:14px;stroke-width:2.4}
+/* v103: 대화 쓰기 시트 (키보드 🎤 받아쓰기) · 글 칸이 맨 위에서 남은 높이를 다 쓰고, 키보드가 올라오면 시트가 키보드 바로 위까지 맞춰져요 (talk.js fitKb) */
+.sheet.app-sheet.tk-write{display:flex;flex-direction:column;height:86dvh;transition:transform var(--dur-s) var(--ease-sheet),height var(--dur-f) var(--ease),bottom var(--dur-f) var(--ease)}
+.tk-write .sh-head{flex:none}
+.tk-write .tk-kb{flex:none;margin:0 0 var(--space-3)}
+.tk-write .tk-wtext{flex:1 1 auto;min-height:120px;resize:none;line-height:1.6;font-size:var(--fs-body)}
+.tk-write .sh-foot{flex:none;margin-top:var(--space-4)}
+.tk-write.kb{padding-bottom:20px}
+.tk-write.kb .sh-foot{margin-bottom:-20px;padding-bottom:14px}

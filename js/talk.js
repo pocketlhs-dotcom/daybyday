@@ -112,14 +112,46 @@
     clearInterval(TK.t.clock); TK.t.clock = setInterval(tkClock, 1000);
     render();
   }
-  // 받아쓰기가 없는 브라우저: 빈 기록을 만들고 글 칸을 열어 키보드 🎤 받아쓰기로
+  // 받아쓰기가 없는 브라우저(아이폰 홈 화면 앱 등): 키보드 🎤로 적는 '쓰기 시트'를 엽니다 (v103)
+  // · 글 칸이 시트 맨 위 · 시트가 키보드 바로 위까지 꽉 차게 맞춰져서 화면이 따로 밀려 올라가지 않아요
+  // · 기록은 첫 글자를 적을 때 만들어요 (빈 기록이 목록에 쌓이지 않게)
   function tkNo(resumeId) {
-    let t = resumeId && byId(resumeId);
-    if (!t) { t = { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: Date.now(), dur: 0, text: '', sent: [], ai: null }; commit(s => { (s.talks = s.talks || []).unshift(t); }); }
-    openTalk(t.id, true, true);
+    const old = resumeId && byId(resumeId);
+    const t = old || { id: D.uid('tk'), date: D.today(), at: D.fromMin(D.nowMin()), title: '', startedAt: Date.now(), dur: 0, text: '', sent: [], ai: null };
+    let added = !!old;
+    openSheet(`${sheetHead(old ? '이어 적기' : '새 대화 기록', `${D.parseD(t.date).getMonth() + 1}월 ${D.parseD(t.date).getDate()}일 ${t.at || ''}`)}
+      <p class="tk-kb">키보드의 🎤를 눌러 말해 주세요. 멈추면 🎤를 다시 누르면 이어서 적혀요</p>
+      <textarea class="inp tk-wtext" id="tk-text" placeholder="여기에 바로 적거나 키보드 🎤로 받아 적어도 돼요">${esc(t.text)}</textarea>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">닫기</button><button type="button" class="btn btn--primary" id="tk-wdone">정리 보기</button></div>`, el => {
+      el.classList.add('tk-sheet', 'tk-write');
+      const ta = $('#tk-text', el);
+      ta.addEventListener('input', () => {
+        t.text = ta.value;
+        if (!added && t.text.trim()) { added = true; quiet(s => { (s.talks = s.talks || []).unshift(t); }); }
+        if (added) S.save();
+      });
+      $('#tk-wdone', el).addEventListener('click', () => { if (!t.text.trim()) { closeSheet(); return; } t.text = t.text.trim(); S.save(true); closeSheet(true); render(); openTalk(t.id); });
+      const unfit = fitKb(el);
+      el._onClose = () => { unfit(); if (added) { if (!t.text.trim()) commit(s => { s.talks = s.talks.filter(x => x.id !== t.id); }); else { S.save(true); render(); } } };
+      // 누름 안에서 바로 커서(끝) → 키보드가 올라와 🎤를 바로 누를 수 있게. 화면은 움직이지 않게(preventScroll)
+      try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+      const n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) { }
+    });
     A.srLog('대화 키보드 받아쓰기');
-    // 누름 안에서 바로 글 칸에 커서(끝) → 키보드가 올라와 🎤를 바로 누를 수 있게. 멈췄다가 다시 🎤를 누르면 이어서 적힘
-    const ta = $('#tk-text'); if (ta) { ta.focus(); const n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) { } setTimeout(() => ta.scrollIntoView({ block: 'center', behavior: 'smooth' }), 280); }
+  }
+  // 키보드가 올라오면 시트 바닥을 키보드 바로 위에, 높이는 보이는 화면에 꽉 차게 (아이폰이 화면을 밀어 올리는 것 대신)
+  function fitKb(el) {
+    const vv = window.visualViewport; if (!vv) return () => { };
+    const fit = () => {
+      if (!el.isConnected) return;
+      const kb = window.innerHeight - vv.height > 120;
+      const bottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+      el.style.bottom = kb ? bottom + 'px' : '';
+      el.style.height = el.style.maxHeight = kb ? Math.round(vv.height - 8) + 'px' : '';
+      el.classList.toggle('kb', kb);
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
   }
   function tkListen() {
     tkAbort();
@@ -272,7 +304,7 @@
       </div>
       <div class="sh-foot"><button type="button" class="ibtn" id="tk-del" aria-label="이 기록 지우기"><svg class="ico24" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
         <button type="button" class="ibtn" id="tk-copy" aria-label="정리와 전체 글 복사"><svg class="ico24" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg></button>
-        <button type="button" class="btn btn--line" id="tk-more">${SR ? ICON.mic.replace('ico24', 'ico24 s16') : ''}이어 녹음</button>
+        <button type="button" class="btn btn--line" id="tk-more">${SR && !srOff() ? ICON.mic.replace('ico24', 'ico24 s16') + '이어 녹음' : '이어 적기'}</button>
         <button type="button" class="btn btn--primary" id="tk-done">완료</button></div>`, el => {
       el.classList.add('tk-sheet');
       // 고친 내용은 바로 기록에 넣고 저장(기기 0.25초 · 클라우드 1.5초 뒤). 위 줄에 '저장 중…' → '저장됨 · 동기화됨'
