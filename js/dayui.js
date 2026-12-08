@@ -205,6 +205,7 @@
         <label class="dtd-f"><span class="lbl">길이</span><select class="inp num" name="len">${[...new Set([...LENS, x.min])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === x.min ? ' selected' : ''}>${n}분${n === x.min ? ' · 권장' : ''}</option>`).join('')}</select></label>
       </div>
       <div class="dtd-slots"><span class="lbl">빈 시간</span>${sl.length ? sl.map((m, k) => `<button type="button" class="dtd-slot num" data-act="day-todo-slot" data-m="${m}" aria-pressed="${k === 0}">${D.fromMin(m)}</button>`).join('') : '<span class="dtd-none">하루 끝까지 빈 시간이 없어요 · 시작을 직접 골라 주세요</span>'}</div>
+      ${A.pickLine ? A.pickLine(date, st0, x.min, x.title) : ''}
       <p class="dtd-warn" hidden></p>
       <div class="dtd-btns"><button type="button" class="btn btn--line" data-act="day-todo-cancel">취소</button><button type="button" class="btn btn--primary" data-act="day-todo-put">일정에 넣기</button></div>
     </div>`;
@@ -213,13 +214,14 @@
     const date = box.dataset.date, a = D.toMin($('[name=start]', box).value || '00:00'), len = +$('[name=len]', box).value, c = clashAt(date, a, a + len), w = $('.dtd-warn', box);
     w.hidden = !c; if (c) w.textContent = `'${c.title}'(${c.start}–${c.end})과 겹쳐요. 그래도 넣을 수 있어요`;
     box.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === a)));
+    if (A.syncPickLine) A.syncPickLine(box);
   }
   function openPick(el) {
     const li = el.closest('li'), date = el.dataset.date, i = el.dataset.i; if (!li || !res(date, 'open')) return;
     document.querySelectorAll('.dtd-pick').forEach(b => b.remove());
     document.querySelectorAll('.day-todo li.is-pick').forEach(x => x.classList.remove('is-pick'));
     li.classList.add('is-pick'); li.insertAdjacentHTML('beforeend', pickBox(date, i));
-    const box = $('.dtd-pick', li); pickCheck(box);
+    const box = $('.dtd-pick', li); if (A.bindPickLine) A.bindPickLine(box, () => pickCheck(box)); pickCheck(box);
     box.addEventListener('input', () => pickCheck(box));
     box.addEventListener('change', e => {
       if (e.target.name === 'len') {   // 길이가 바뀌면 그 길이가 들어갈 빈 시간으로 다시 추천

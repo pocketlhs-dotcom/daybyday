@@ -268,6 +268,7 @@ window.A = (function () {
      아직 넣지 않은 목표를 하나씩 차례대로 보여 주며 빈 시간 추천(최대 4개) · 직접 고르기 · 겹침 경고로 일정에 넣어요.
      넣은 일정은 src { t: 'goal', ref: 목표 id } 로 이어져 목표 칸에 시작 시각이 보여요. 다 끝나면 한 번에 되돌리기 */
   const GOAL_PH = ['가장 중요한 한 가지', '두 번째로 중요한 일', '마음을 담을 일'];
+  const GOAL_CHECK = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>';
   const GOAL_LENS = [10, 15, 20, 30, 45, 60, 90, 120];
   const CLOCK = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.2l2.6 1.6"/></svg>';
   const goalEv = (date, g) => { const d = st().days[date]; return d && g && g.id ? (d.events || []).find(e => e.src && e.src.t === 'goal' && e.src.ref === g.id && !e.cx) : null; };
@@ -283,12 +284,60 @@ window.A = (function () {
     return out.slice(0, n);
   }
   const clashAt = (date, a, b) => D.getDay(date).events.find(e => !e.cx && D.toMin(e.start) < b && a < D.toMin(e.end));
+  /* 시간 고르기 미니 시간표 (v101): 그날 일정 블록 위에 넣을 일정(점선 블록)을 보여 줘요.
+     빈 곳을 누르면 그 시각에서 시작, 점선 블록을 위아래로 끌면 5분 단위로 옮겨요. 겹치면 블록이 주황으로 바뀌어요.
+     pick 안의 [name=start] · [name=len] 과 서로 맞춰요 (핵심 목표 스케줄에 넣기 · DAY OPEN 할일로 만들기 공용) */
+  const PLM_PX = 1.2;
+  function plmRange(date, a, len) {
+    const s0 = st().settings, T = D.today();
+    let from = date === T ? Math.max(0, Math.floor((D.nowMin() - 30) / 60) * 60) : Math.floor(D.toMin(s0.dayStart || '06:00') / 60) * 60;
+    let to = Math.ceil(D.toMin(s0.dayEnd || '23:30') / 60) * 60;
+    from = Math.min(from, Math.floor(a / 60) * 60); to = Math.min(1440, Math.max(to, Math.ceil((a + len) / 60) * 60, from + 120));
+    return [from, to];
+  }
+  function pickLine(date, a, len, title) {
+    const [from, to] = plmRange(date, a, len), y = m => ((m - from) * PLM_PX).toFixed(1), T = D.today();
+    const hrs = []; for (let h = from; h <= to; h += 60) hrs.push(`<i class="plm-hr" style="top:${y(h)}px"><span class="num">${D.fromMin(h % 1440)}</span></i>`);
+    const evs = D.getDay(date).events.filter(e => !e.cx && D.toMin(e.end) > from && D.toMin(e.start) < to).map(e => {
+      const s = Math.max(from, D.toMin(e.start)), en = Math.min(to, D.toMin(e.end)), h = Math.max(14, (en - s) * PLM_PX - 2);
+      return `<div class="plm-ev cat${h < 30 ? ' short' : ''}" data-cat="${e.cat}" style="top:${y(s)}px;height:${h.toFixed(1)}px"><b>${esc(e.title)}</b><small class="num">${e.start}–${e.end}</small></div>`;
+    }).join('');
+    const now = date === T && D.nowMin() >= from && D.nowMin() <= to ? `<i class="plm-now" style="top:${y(D.nowMin())}px"></i>` : '';
+    return `<div class="plm" data-from="${from}" data-to="${to}" aria-label="그날 시간표 · 빈 곳을 눌러 시작 시각 고르기"><div class="plm-in" style="height:${((to - from) * PLM_PX).toFixed(0)}px">${hrs.join('')}${evs}${now}
+      <div class="plm-new" role="slider" aria-label="넣을 일정 · 끌어서 옮기기" tabindex="0"><b>${esc(title || '새 일정')}</b><small class="num"></small></div></div></div>`;
+  }
+  function syncPickLine(pick) {
+    const line = $('.plm', pick), g = line && $('.plm-new', line); if (!g) return;
+    const from = +line.dataset.from, a = D.toMin($('[name=start]', pick).value || '00:00'), len = +$('[name=len]', pick).value || 30;
+    const t = $('[name=title]', pick); $('b', g).textContent = (t && t.value.trim()) || '새 일정';
+    g.style.top = ((a - from) * PLM_PX).toFixed(1) + 'px'; g.style.height = Math.max(22, len * PLM_PX - 2).toFixed(1) + 'px';
+    $('small', g).textContent = `${D.fromMin(a)}–${D.fromMin(Math.min(1440, a + len))}`;
+    g.dataset.clash = String(!!clashAt(pick.dataset.date, a, a + len));
+    g.classList.toggle('short', len * PLM_PX < 34);
+  }
+  function bindPickLine(pick, changed) {
+    const line = $('.plm', pick); if (!line) return;
+    const g = $('.plm-new', line), inner = $('.plm-in', line), from = +line.dataset.from, to = +line.dataset.to;
+    const lenOf = () => +$('[name=len]', pick).value || 30;
+    const setStart = m => { m = Math.max(from, Math.min(Math.min(to, 1440) - Math.min(lenOf(), to - from), Math.round(m / 5) * 5)); $('[name=start]', pick).value = D.fromMin(m); syncPickLine(pick); changed(); };
+    let drag = null;
+    g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drag = { y: e.clientY, a: D.toMin($('[name=start]', pick).value || '00:00') }; g.setPointerCapture(e.pointerId); g.classList.add('on'); });
+    g.addEventListener('pointermove', e => { if (drag) setStart(drag.a + (e.clientY - drag.y) / PLM_PX); });
+    const end = () => { if (drag) { drag = null; g.classList.remove('on'); } };
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    g.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setStart(D.toMin($('[name=start]', pick).value || '00:00') + (e.key === 'ArrowUp' ? -5 : 5)); } });
+    inner.addEventListener('click', e => { if (e.target.closest('.plm-new')) return; const r = inner.getBoundingClientRect(); setStart(from + (e.clientY - r.top) / PLM_PX); });
+    syncPickLine(pick);
+    requestAnimationFrame(() => { line.scrollTop = Math.max(0, g.offsetTop - 64); });
+  }
   const goalTodo = (date, day) => day.goals.filter(g => (g.text || '').trim() && !g.done && !goalEv(date, g));
   function goalsCard(T, day, ofDay) {
+    // 일정에 넣은 목표는 그 일정의 완료를 따라가요 (다른 기기 · 예전 기록에서 어긋났으면 여기서 맞춤)
+    let fix = false; day.goals.forEach(g => { const ev = goalEv(T, g); if (ev && !!g.done !== !!ev.done) { g.done = !!ev.done; fix = true; } }); if (fix) S.save();
     const done = day.goals.filter(g => g.text && g.done).length, canPut = T >= D.today() && goalTodo(T, day).length;
     return `<section class="sec" aria-labelledby="h-goals"><header><h2 id="h-goals">${ofDay}핵심 목표 3가지</h2><span class="meta num">${done}/3</span></header>
       <div class="goals">${day.goals.map((g, i) => { const ev = goalEv(T, g); return `<div class="goal" data-done="${!!g.done}">
-        <button class="chk" role="checkbox" aria-checked="${!!g.done}" aria-label="목표 ${i + 1} 완료" data-act="goal-toggle" data-i="${i}"></button>
+        <button type="button" class="goal-no num" aria-pressed="${!!g.done}" aria-label="목표 ${i + 1}${g.done ? ' · 완료 · 눌러서 되돌리기' : ev ? ' · 일정을 마치면 완료돼요 · 눌러서 바로 완료' : ' · 눌러서 완료'}" data-act="goal-toggle" data-i="${i}">${g.done ? GOAL_CHECK : i + 1}</button>
         <input data-bind="goal" data-i="${i}" value="${esc(g.text)}" placeholder="${GOAL_PH[i] || '할 일'}" aria-label="목표 ${i + 1}" enterkeyhint="next">
         ${ev ? `<button type="button" class="goal-at num" data-act="ev-edit" data-date="${T}" data-id="${ev.id}" aria-label="일정 ${esc(ev.start)}–${esc(ev.end)} 보기">${CLOCK}${esc(ev.start)}</button>`
           : `<label class="goal-min"><input class="num" data-bind="goalmin" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${g.min || ''}" placeholder="30" aria-label="목표 ${i + 1} 걸릴 시간(분)" enterkeyhint="${i < day.goals.length - 1 ? 'next' : 'done'}"><span>분</span></label>`}</div>`; }).join('')}</div>
@@ -300,7 +349,7 @@ window.A = (function () {
     if (!q.length) { toast('넣을 목표가 없어요. 먼저 목표를 적어 주세요'); return; }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const f = { T, q, i: 0, put: 0, before: snapshot() };
-    openSheet(`${sheetHead('스케줄에 넣기', '목표를 하나씩 차례대로 일정에 넣어요')}<div class="gs"></div>`, sh => { sh.classList.add('gs-sheet'); sh._gs = f; gsStep(sh); });
+    openSheet(`<div class="gs"></div>`, sh => { sh.classList.add('gs-sheet'); sh.setAttribute('aria-labelledby', 'sheet-title'); sh._gs = f; gsStep(sh); });
   }
   function gsSlots(date, len, a) {
     const sl = freeSlots(date, len);
@@ -317,26 +366,30 @@ window.A = (function () {
     if (!g || goalEv(f.T, g)) { f.i++; return gsStep(sh); }
     const len = Math.max(5, Math.min(600, +g.min || 30)), sl = freeSlots(f.T, len), a = sl.length ? sl[0] : Math.min(Math.ceil(D.nowMin() / 5) * 5, 1440 - len);
     const last = f.i === f.q.length - 1;
-    box.innerHTML = `<ol class="gs-steps" aria-label="${f.i + 1}번째 / 모두 ${f.q.length}개">${f.q.map((id, k) => { const x = D.getDay(f.T).goals.find(y => y.id === id); return `<li data-s="${k < f.i ? 'done' : k === f.i ? 'on' : ''}"><span class="num">${k + 1}</span><span class="t">${esc((x && x.text) || '')}</span></li>`; }).join('')}</ol>
+    box.innerHTML = `<div class="sh-head gs-head"><div><h4 id="sheet-title">${esc(g.text)}</h4>${f.q.length > 1 ? `<p class="gs-n num"><b>${f.i + 1}</b> / ${f.q.length}</p>` : ''}</div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
       <div class="dtd-pick gs-pick" data-date="${f.T}">
         <label class="dtd-f"><span class="lbl">할 일</span><input class="inp" name="title" value="${esc(g.text)}" maxlength="40" enterkeyhint="done"></label>
+        <label class="dtd-f"><span class="lbl">메모</span><textarea class="inp gs-memo" name="memo" rows="2" maxlength="500" placeholder="준비할 것 · 참고할 점">${esc(g.memo || '')}</textarea></label>
         <div class="dtd-two">
           <label class="dtd-f"><span class="lbl">시작</span><input class="inp num" type="time" name="start" step="300" value="${D.fromMin(a)}"></label>
           <label class="dtd-f"><span class="lbl">걸릴 시간</span><select class="inp num" name="len">${[...new Set([...GOAL_LENS, len])].sort((x, y) => x - y).map(n => `<option value="${n}"${n === len ? ' selected' : ''}>${n}분</option>`).join('')}</select></label>
         </div>
         <div class="dtd-slots">${gsSlots(f.T, len, a)}</div>
+        ${pickLine(f.T, a, len, g.text)}
         <p class="dtd-warn" hidden></p>
       </div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="goal-sched-skip">건너뛰기</button><button type="button" class="btn btn--primary" data-act="goal-sched-put">${last ? '넣고 마치기' : '넣고 다음'}</button></div>`;
     const pick = $('.gs-pick', box);
-    pick.addEventListener('input', () => gsCheck(pick));
+    pick.addEventListener('input', e => { if (e.target.name === 'title') $('#sheet-title', box).textContent = e.target.value.trim() || g.text; gsCheck(pick); });
     pick.addEventListener('change', e => { if (e.target.name === 'len') $('.dtd-slots', pick).innerHTML = gsSlots(f.T, +e.target.value, D.toMin($('[name=start]', pick).value || '00:00')); gsCheck(pick); });
+    bindPickLine(pick, () => gsCheck(pick));
     gsCheck(pick);
   }
   function gsCheck(pick) {
     const date = pick.dataset.date, a = D.toMin($('[name=start]', pick).value || '00:00'), len = +$('[name=len]', pick).value, c = clashAt(date, a, a + len), w = $('.dtd-warn', pick);
     w.hidden = !c; if (c) w.textContent = `'${c.title}'(${c.start}–${c.end})과 겹쳐요. 그래도 넣을 수 있어요`;
     pick.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === a)));
+    syncPickLine(pick);
   }
   function gsPut(sh) {
     const f = sh._gs, pick = $('.gs-pick', sh); if (!pick) return;
@@ -346,8 +399,9 @@ window.A = (function () {
     quiet(() => {
       const d = D.getDay(f.T), g = d.goals.find(x => x.id === id); if (!g) return;
       const title = String($('[name=title]', pick).value || '').trim() || g.text;
-      g.text = title; g.min = len;
-      d.events.push(D.eventFrom({ title, start: D.fromMin(m), end: D.fromMin(m + len), cat: 'work', pri: 1 }, { t: 'goal', ref: g.id })); D.sortEv(d.events);
+      const memo = String($('[name=memo]', pick).value || '').trim();
+      g.text = title; g.min = len; if (memo) g.memo = memo; else delete g.memo;
+      d.events.push(D.eventFrom({ title, start: D.fromMin(m), end: D.fromMin(m + len), cat: 'work', pri: 1, memo }, { t: 'goal', ref: g.id })); D.sortEv(d.events);
     });
     f.put++; f.i++; gsStep(sh);
   }
@@ -1121,6 +1175,7 @@ window.A = (function () {
     e.doneAt = e.done ? Date.now() : null;
     if (e.done && e.act == null) e.act = D.dur(e);
     if (!e.done) e.act = null;
+    if (e.src && e.src.t === 'goal') { const g = d.goals.find(x => x.id === e.src.ref); if (g) g.done = e.done; }   // 핵심 목표 일정 → 목표도 같이 완료 (v101)
     if (e.src && e.src.t === 'project') { const p = st().projects.find(p => p.id === e.src.ref); const t = p && p.tasks.find(t => t.id === e.src.task); if (t) { t.done = e.done; t.doneAt = e.done ? date : null; } }
     S.save();
     if (e.done) { pop(btn); setTimeout(render, 380); const all = d.events.every(x => x.done || x.cx); toast(all ? '오늘 계획한 일을 모두 마쳤어요' : cheer()); }
@@ -1549,7 +1604,7 @@ window.A = (function () {
     'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsCheck(pick); },
     'goal-sched-skip': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) { sh._gs.i++; gsStep(sh); } },
     'goal-sched-put': el => { const sh = el.closest('.app-sheet'); if (sh && sh._gs) gsPut(sh); },
-    'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
+    'goal-toggle': el => { const d = D.getDay(homeDate()); const g = d.goals[+el.dataset.i]; if (!g.text) { toast('먼저 목표를 적어 주세요'); return; } g.done = !g.done; const gev = goalEv(homeDate(), g); if (gev) { gev.done = g.done; gev.doneAt = g.done ? Date.now() : null; gev.act = g.done ? (gev.act == null ? D.dur(gev) : gev.act) : null; } S.save(); if (g.done) { pop(el); const all = d.goals.filter(x => x.text).every(x => x.done); toast(all ? '오늘의 핵심 목표를 모두 이뤘어요' : cheer()); setTimeout(render, 380); } else render(); },
     mood: el => commit(() => { const d = D.getDay(homeDate()); d.mood = d.mood === el.dataset.m ? null : el.dataset.m; }),
     cond: el => commit(() => { const d = D.getDay(homeDate()); const n = +el.dataset.n; d.condition = d.condition === n ? null : n; }),
     'mood-edit': () => { ui.moodEdit = homeDate(); render(); },
@@ -1643,6 +1698,6 @@ window.A = (function () {
   };
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt,
+    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt, pickLine, syncPickLine, bindPickLine,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();
