@@ -92,7 +92,7 @@ window.DBD = (function () {
       settings: {
         name: '', theme: 'system', dayStart: '06:00', dayEnd: '23:30', snap: 30,
         weekdayPreset: { 0: 'sunday', 1: 'workday', 2: 'focus', 3: 'meeting', 4: 'workday', 5: 'project', 6: 'weekend' },
-        bibleVersion: '개역개정', autoApplyPreset: true
+        bibleVersion: '개역개정', autoApplyPreset: false
       },
       presets: clone(BUILTIN_PRESETS),
       recurring: [],      // {id,title,start,end,cat,pri,fixed,rule:{freq:'daily'|'weekdays'|'weekly',days:[0-6]},from,until}
@@ -147,7 +147,27 @@ window.DBD = (function () {
     out.integrations = Object.assign(emptyState().integrations, s.integrations || {});
     out.meta = Object.assign(base.meta, s.meta || {}, { schema: SCHEMA });
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }
+    if (!out.settings.presetAutoOff) unAutoPreset(out);
     return out;
+  }
+  /* 요일 프리셋 자동 채우기 끄기 (v124, 한 번만)
+     예전엔 기본으로 켜져 있어서 오늘 · 앞날을 열기만 해도 요일 프리셋이 깔렸어요. 설정을 끄고,
+     오늘부터 앞날에 자동으로 깔린 뒤 손대지 않은 프리셋 일정만 걷어 내요. 직접 넣은 일정 · 완료 · 메모 · 반복 일정은 그대로. */
+  function unAutoPreset(s) {
+    s.settings.presetAutoOff = true;
+    s.settings.autoApplyPreset = false;
+    const T = today();
+    for (const k of Object.keys(s.days)) {
+      if (k < T) continue;
+      const d = s.days[k];
+      const pid = s.settings.weekdayPreset[parseD(k).getDay()];
+      const p = pid && d.presetId === pid && s.presets.find(x => x.id === pid);
+      if (!p) continue;
+      const blocks = new Set(p.blocks.map(sig));
+      d.events = (d.events || []).filter(e => userEvent(e) || !(e.src && e.src.t === 'preset' && e.src.ref === pid && blocks.has(sig(e))));
+      if (!d.events.some(e => e.src && e.src.t === 'preset')) d.presetId = null;
+      if (k !== T && blankDay(d) && !d.events.length) delete s.days[k];
+    }
   }
   // 오늘의 기록 (v59): 예전 한 칸(journal['free-<탭>'] 글)을 그때그때 쌓는 목록(journal['log-<탭>'] = [{ id, t, at, via }])의 첫 기록으로 옮겨요
   function freeToLog(day) {
