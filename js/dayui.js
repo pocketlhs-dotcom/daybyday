@@ -349,7 +349,7 @@
   };
 
   Object.assign(acts, {
-    // 오늘 붙들고 갈 말씀 → 이미지 저장 (v94)
+    // 오늘 붙들고 갈 말씀 → 이미지 저장 (v95)
     'day-word-save': el => { const card = el.closest('.day-word'); if (!card) return; const date = el.dataset.date; A.saveVerse({ label: $('.lbl', card).textContent, ref: $('.ref', card).textContent, text: ($('blockquote', card) || {}).textContent || '', src: $('.src', card).textContent, date }); },
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
