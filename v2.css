@@ -1544,13 +1544,28 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 /* DAY OPEN · 오늘의 실천 → 할일로 만들기 (v92): 항목 아래 한 줄에 권장 시간 · 버튼 */
 .day-todo li{display:grid;gap:6px}
 .day-todo li+li{margin-top:var(--space-3)}
-.dtd-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:30px}
+.dtd-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-height:30px}
 .dtd-min{font-size:var(--fs-caption);color:var(--color-text-4)}
 .dtd-min b{margin-left:2px;font-weight:600;color:var(--color-text-2)}
 .dtd-add{display:inline-flex;align-items:center;gap:5px;color:var(--dc-t)}
 .dtd-add .dc-ico,.dtd-done .dc-ico{width:12px;height:12px}
 .dtd-done{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3)}
 .dtd-done .num{color:var(--color-text-2)}
+.dtd-acts{display:inline-flex;align-items:center;gap:var(--space-2);margin-left:auto}
+/* 답변하기 (v120): 할일로 만들기 옆 · 한 단계 낮춘 선 단추 */
+.dtd-ans-btn{position:relative;display:inline-flex;align-items:center;gap:5px;flex:none;height:30px;padding:0 var(--space-3);border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:transparent;color:var(--color-text-2);font:600 var(--fs-caption) var(--font-kr);white-space:nowrap;cursor:pointer}
+.dtd-ans-btn::after{content:'';position:absolute;inset:-7px}
+.dtd-ans-btn:active{transform:scale(var(--press-scale))}
+.dtd-ans-btn .dc-ico{width:12px;height:12px;stroke:currentColor}
+.day-todo li.is-ans .dtd-ans-btn{background:var(--color-surface);color:var(--color-text-3)}
+.dtd-ans{display:grid;gap:4px;margin:2px 0 0;padding:2px 0 2px var(--space-3);border-left:2px solid var(--dc-c)}
+.dtd-ans-t{margin:0;font-size:15px;line-height:1.6;color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.dtd-ans-meta{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-caption);color:var(--color-text-4)}
+.dtd-ans-edit{position:relative;padding:0;border:0;background:none;font:600 var(--fs-caption) var(--font-kr);color:var(--dc-t);cursor:pointer}
+.dtd-ans-edit::after{content:'';position:absolute;inset:-10px -8px}
+.day-todo li.is-ans .dtd-ans{display:none}
+.dtd-ansbox{display:grid;gap:var(--space-2);margin-top:2px;padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface)}
+.dtd-ansbox textarea.inp{min-height:76px;resize:vertical;font-size:15px;line-height:1.55;background:var(--color-bg)}
 
 /* DAY OPEN · CLOSE 평가하기 (v92): 근거 바로 위 · 고르면 의견 칸이 열려요 */
 .day-rate{display:grid;gap:var(--space-3);padding:var(--space-4) 0 0;border-top:1px solid var(--color-line-3)}

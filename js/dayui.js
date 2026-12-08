@@ -199,8 +199,41 @@
     return `<ol class="ai-ul ai-ol day-ol day-todo">${P.map((p, i) => {
       const x = todo[i], ev = canAdd && todoEv(date, i);
       const act = !canAdd ? '' : ev ? `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>` : `<button type="button" class="ai-go dtd-add" data-act="day-todo" data-date="${date}" data-i="${i}">${PLUS}할일로 만들기</button>`;
-      return `<li><span class="dtd-text">${esc(C.plain(p))}</span><span class="dtd-row"><span class="dtd-min">권장 시간 <b class="num">${x.min}분</b></span>${act}</span></li>`;
+      const a = date ? ansOf(date, i) : null;
+      return `<li data-date="${date || ''}" data-i="${i}"><span class="dtd-text">${esc(C.plain(p))}</span>${ansView(a, !!date)}<span class="dtd-row"><span class="dtd-min">권장 시간 <b class="num">${x.min}분</b></span><span class="dtd-acts">${a || !date ? '' : ANS_BTN}${act}</span></span></li>`;
     }).join('')}</ol>`;
+  }
+  // [답변하기] (v120): 실천 항목마다 짧은 답 → ai-ans 에 저장(동기화) · 항목 아래에 보이고 [고치기]로 다시 써요. 그날 CLOSE · 다음 날 OPEN 이 읽어요
+  const PEN = '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z"/></svg>';
+  const ANS_BTN = `<button type="button" class="dtd-ans-btn" data-act="day-ans">${PEN}답변하기</button>`;
+  const ansOf = (date, i) => { const a = (S.ai[X.ANS] || {})[X.ansKey(date, i)]; return a && a.t ? a : null; };
+  const ansView = (a, edit = true) => a ? `<div class="dtd-ans"><p class="dtd-ans-t">${esc(a.t)}</p>${edit ? `<span class="dtd-ans-meta"><span class="num">${esc(C.hm(a.at))}</span><button type="button" class="dtd-ans-edit" data-act="day-ans">고치기</button></span>` : ''}</div>` : '';
+  function ansOpen(el) {
+    const li = el.closest('li'); if (!li) return;
+    if ($('.dtd-ansbox', li)) { ansClose(li); return; }
+    const a = ansOf(li.dataset.date, li.dataset.i);
+    li.classList.add('is-ans');
+    const at = $('.dtd-ans', li) || $('.dtd-row', li);
+    at.insertAdjacentHTML('beforebegin', `<div class="dtd-ansbox"><textarea class="inp" rows="3" maxlength="1000" placeholder="짧게라도 괜찮아요" aria-label="답">${esc(a ? a.t : '')}</textarea><div class="dtd-btns"><button type="button" class="btn btn--line" data-act="day-ans-cancel">취소</button><button type="button" class="btn btn--primary" data-act="day-ans-save">${a ? '고치기' : '남기기'}</button></div></div>`);
+    const ta = $('.dtd-ansbox textarea', li); setTimeout(() => { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); ta.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30);
+  }
+  function ansClose(li) { li.classList.remove('is-ans'); const b = $('.dtd-ansbox', li); if (b) b.remove(); }
+  function ansPaint(li) {
+    const a = ansOf(li.dataset.date, li.dataset.i), old = $('.dtd-ans', li); if (old) old.remove();
+    $('.dtd-row', li).insertAdjacentHTML('beforebegin', ansView(a));
+    const acts = $('.dtd-acts', li), btn = $('.dtd-ans-btn', acts);
+    if (a && btn) btn.remove(); else if (!a && !btn) acts.insertAdjacentHTML('afterbegin', ANS_BTN);
+  }
+  function ansSave(el) {
+    const li = el.closest('li'); if (!li) return;
+    const date = li.dataset.date, i = +li.dataset.i, r = res(date, 'open'), k = X.ansKey(date, i);
+    const t = String($('.dtd-ansbox textarea', li).value || '').trim().slice(0, 1000);
+    const prev = Object.assign({}, S.ai[X.ANS] || {}), all = Object.assign({}, prev), had = !!(prev[k] && prev[k].t);
+    if (t) all[k] = { t, p: C.plain(r && r.practice ? r.practice[i] || '' : ''), at: Date.now() }; else delete all[k];
+    if (!t && !had) { ansClose(li); return; }
+    S.aiSet(X.ANS, all); ansClose(li); ansPaint(li);
+    const undo = () => { S.aiSet(X.ANS, prev); const L = document.querySelector(`.day-todo li[data-date="${date}"][data-i="${i}"]`); if (L) ansPaint(L); };
+    toast(t ? (had ? '답을 고쳤어요' : '답을 남겼어요 · 저녁 DAY CLOSE 가 읽어요') : '답을 지웠어요', had ? undo : null, had ? 6000 : undefined);
   }
   // [할일로 만들기] → 바로 넣지 않고 그 자리에서 이름 · 시작 · 길이를 확인해요. 빈 시간 추천(최대 4개)을 누르면 시작 시각이 바뀌어요
   const LENS = [5, 10, 15, 20, 30, 45, 60];
@@ -306,7 +339,7 @@
     const T = (h, b) => b ? `[${h}]\n${C.plain(b)}` : '', L = a => (a || []).map(x => '- ' + C.plain(x)).join('\n');
     const head = `${X.LABEL[type]} · ${stamp(r.at)}\n${r.title}`;
     if (type === 'open') { const w = r.word || {}, t = r.training || {};
-      return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L((r.practice || []).map((p, i) => `${p} (권장 ${X.todoOf(r)[i].min}분)`))), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
+      return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L((r.practice || []).map((p, i) => { const a = ansOf(date, i); return `${p} (권장 ${X.todoOf(r)[i].min}분)${a ? `\n  → 내 답: ${a.t}` : ''}`; }))), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
     const h = r.heart || {}, w = r.word || {};
     return [head, C.plain(r.opening), T('오늘 하루의 이야기', r.story), T('오늘 내 마음은 어떠했는가', [h.facts, h.reading ? '(AI의 해석) ' + h.reading : ''].filter(Boolean).join('\n')), T('오늘 발견한 성장과 변화', r.growth),
       T('말씀과 삶의 연결', [w.ref, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
@@ -360,6 +393,9 @@
     'day-todo-slot': el => { const box = el.closest('.dtd-pick'); $('[name=start]', box).value = D.fromMin(+el.dataset.m); pickCheck(box); },
     'day-todo-cancel': el => closePick(el),
     'day-todo-put': el => addTodo(el.closest('.dtd-pick')),
+    'day-ans': el => ansOpen(el),
+    'day-ans-cancel': el => { const li = el.closest('li'); if (li) ansClose(li); },
+    'day-ans-save': el => ansSave(el),
     'day-rate': el => rateAct(el, false),
     'day-rate-save': el => rateAct(el, true),
     'day-rerun': el => { closeSheet(); make(el.dataset.t, el.dataset.date, true, true); },

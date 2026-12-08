@@ -169,6 +169,14 @@
   // 사용자 평가: ai-fb = { 'YYYY-MM-DD:open|close': { r:'good'|'ok'|'bad', note, at, title } }
   const FB = 'ai-fb', FB_L = { good: '좋음', ok: '보통', bad: '별로' };
   const fbKey = (date, type) => `${date}:${type}`;
+  // 실천에 남긴 답 (v120): ai-ans = { 'YYYY-MM-DD#i': { t: 답, p: 실천 문장, at } } · DAY OPEN 의 오늘의 실천 항목마다
+  const ANS = 'ai-ans', ansKey = (date, i) => `${date}#${i}`;
+  function ansText(ai, date, head) {
+    const a = ai && ai[ANS]; if (!a) return '';
+    const L = Object.keys(a).filter(k => k.slice(0, 10) === date && a[k] && a[k].t).sort().map(k => `- 실천: ${cut(C0(a[k].p), 120)}\n  답: ${cut(a[k].t, 400)}`);
+    return L.length ? head + '\n' + L.join('\n') : '';
+  }
+  const C0 = x => String(x || '').replace(/\*\*/g, '').trim();
   function fbText(ai, T) {
     const f = ai && ai[FB]; if (!f) return '';
     const from = D.addDays(T, -45);
@@ -204,6 +212,7 @@
       if (pj.length) P.push('# 진행 중인 일 (맥락용)\n' + pj.map(p => { const ms = (p.milestones || []).filter(m => !m.done && m.due && m.due <= D.addDays(T, 7)).map(m => `${m.title}(${m.due})`); return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${ms.length ? ' · 이번 주 마일스톤: ' + ms.join(', ') : ''}`; }).join('\n'));
       const pr = s.faith.prayers.filter(p => p.status === 'praying' && !junk(p.title)).slice(0, 10);
       if (pr.length) P.push('# 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}`).join('\n'));
+      P.push(ansText(ai, Y, `# 어제 DAY OPEN 실천에 이 사람이 남긴 답 · ${Y} (이 사람의 목소리 · 이어서 반영)`));
       P.push(fbText(ai, T));
       P.push(ctxText(s));
       P.push([criteriaText(s), pickText(s, T, 7)].filter(Boolean).join('\n\n'));
@@ -218,6 +227,7 @@
       P.push('# 지난 14일 정리 (과거 비슷한 상황과 지금 반응을 비교하는 재료)\n' + (prev.join('\n') || '(없음)'));
       const rec = []; for (let i = 1; i <= 6; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
       if (rec.length) P.push('# 최근 6일 기록 (짧게)\n' + rec.join('\n\n'));
+      P.push(ansText(ai, T, `# 오늘 아침 실천에 이 사람이 남긴 답 · ${T} (이 사람의 목소리 · 하루 정리에 꼭 반영)`));
       P.push(fbText(ai, T));
       P.push(ctxText(s));
     }
@@ -450,5 +460,5 @@ ${KO_STYLE}`;
   const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
+  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey, ANS, ansKey };
 })(typeof window !== 'undefined' ? window : globalThis);
