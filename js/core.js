@@ -242,6 +242,7 @@ window.A = (function () {
           ${isT && st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
           ${moodCard(day, ofDay)}
+          ${memoCard(day)}
           ${goalsCard(T, day, ofDay)}
           ${todaySched(evs, T, nm, cur, next)}
           <section class="sec" aria-labelledby="h-rate"><header><h2 id="h-rate">하루 계획 실행률</h2><span class="meta">완료한 일정 시간 기준</span></header>
@@ -259,7 +260,6 @@ window.A = (function () {
         </div>
         <div class="aside flow">
           ${isT && !st().timer ? timerCard(day) : ''}
-          ${memoCard(day)}
         </div>
       </div></div>`;
   };
