@@ -95,6 +95,34 @@
     try { const was = D.Store.state, c = D.clone(s); D.Store.state = c; const d = D.getDay(k); D.Store.state = was; return d; } catch (e) { return null; }
   }
 
+  /* ---------- 말씀 본문 맞추기 (DAY CLOSE, v123) ----------
+     본문은 AI 가 지어내지 않도록, 이 사람이 직접 옮겨 적은 말씀(그날 · 지난 30일 · 저장한 말씀)에서 같은 장절을 찾아 그 글로 채워요.
+     못 찾으면 AI 가 옮긴 글은 'AI 인용 · 원문 확인 필요'로 표시해요 (개역개정 전문은 앱에 담을 수 없어요) */
+  const vsNorm = v => String(v || '').replace(/\s+/g, '').replace(/[–—~]/g, '-');
+  function parseRef(ref) {
+    const t = String(ref || '').replace(/\s+/g, ' ').trim(); if (!t) return null;
+    const bs = (B && B.books || []).slice().sort((a, b) => b.name.length - a.name.length);
+    for (const b of bs) for (const nm of [b.name, b.abbr].filter(Boolean)) {
+      if (!t.startsWith(nm)) continue;
+      const m = /^\s*(\d+)\s*(?:[:장]\s*([\d,\-–~\s]+?)\s*절?)?\s*$/.exec(t.slice(nm.length));
+      if (m) return { book: b.id, ch: +m[1], vs: vsNorm(m[2]) };
+    }
+    return null;
+  }
+  function fixWord(s, date, r) {
+    const w = r && r.word; if (!w || !w.ref) return r;
+    const p = parseRef(w.ref), ver = (s.settings && s.settings.bibleVersion) || '개역개정';
+    let hit = null;
+    if (p && p.vs) {
+      const same = v => v && v.book === p.book && +v.ch === p.ch && vsNorm(v.vs) === p.vs && String(v.text || '').trim();
+      for (let i = 0; i <= 30 && !hit; i++) { const d = (s.days || {})[D.addDays(date, -i)]; if (d && same(d.verse)) hit = d.verse; }
+      if (!hit) hit = ((s.faith || {}).verses || []).find(same) || null;
+    }
+    if (hit) { w.text = String(hit.text).trim(); w.source = String(hit.source || '').trim() || ver; w.from = 'record'; }
+    else if (w.text) { w.source = ver + ' · AI 인용 · 원문 확인 필요'; w.from = 'ai'; }
+    return r;
+  }
+
   /* ---------- 저장된 결과 읽기 ---------- */
   // ai = { 'ai-YYYY-MM': { 'YYYY-MM-DD': { open, close } } } (Store.ai 또는 서버가 읽은 문서)
   const get = (ai, date, type) => { const m = ai && ai[monthDoc(date)], x = m && m[date]; return x && x[type] || null; };
@@ -310,13 +338,30 @@ ${KO_STYLE}`;
 - 업무 · 사업 용어(퍼널 · 가설 · MVP 등)를 풀어 설명하지 않아요. 이 원칙이 '한국어 문장'의 '용어 풀어 쓰기'보다 앞서요.
 - 섹션마다 몫이 달라요. 같은 통찰을 다른 문장으로 되풀이하지 않아요. 분량을 채우는 문장은 쓰지 않고, 기록이 적은 날은 짧게.
 
+## 해석의 신뢰성 (DAY CLOSE 는 오래 되풀이해 읽는 글이라, 쌓인 해석이 이 사람의 자기 인식에 영향을 줘요)
+깊이 있는 통찰은 적극적으로 주되, AI 의 해석이 사실이나 영적 권위처럼 읽히지 않게 해요. 해석을 소극적으로 만들라는 뜻이 아니에요.
+- 이 사람이 직접 기록한 사실과 AI 가 발견한 통찰 · 추론을 문장에서 구분해요. 해석은 '~로 볼 수도 있습니다', '한 가지 관점은 ~입니다'처럼 관점으로 내놓고, 정답처럼 말하지 않아요. 필요하면 다른 관점도 함께.
+- 충분한 근거 없이 이 사람의 심리적 동기나 내면을 규정하지 않아요. 타인의 의도 · 동기 · 잘못도 한쪽 기록만으로 판단하지 않아요.
+- 이 사람의 관점에 무조건 동조하지도, 반대로 이 사람의 내면에서 문제를 찾아내려 하지도 않아요.
+- 조직의 문제 · 사업 판단 · 관계 고민 · 신앙 고민을 모두 심리 문제로 바꿔 읽지 않아요. 조직 문제는 조직 문제로, 사업 판단은 사업 판단으로 다뤄요.
+- 서로 다른 사건 사이의 연결은 관련성이 충분할 때만 제시해요.
+- 결론을 대신 내리기보다, 이 사람이 스스로 분별할 수 있게 새로운 관점과 판단 기준을 건네요.
+- 장기 기억 · 지난 DAY CLOSE · 지난 분석은 과거 AI 의 해석이에요. 이 사람에 대한 확정된 사실로 다루지 말고, 이 사람 본인의 기록을 먼저 근거로 삼아요.
+- 신앙 해석: 개혁주의 관점을 지키되 하나님의 구체적인 뜻이나 섭리의 목적을 AI 가 대신 해석하지 않아요. 어떤 일을 하나님이 특정한 목적으로 허락하셨다고 단정하지 않고, 이 사람의 상황을 영적 성장 · 죄 · 우상 · 교만 · 믿음 부족으로 성급하게 규정하지 않아요. 말씀을 이 사람의 기존 판단을 정당화하거나 타인을 판단하는 근거로 쓰지 않아요. 성경이 분명히 가르치는 것과 이 사람의 상황에 대한 적용 · 해석을 구분해 말해요. 하나님의 주권 · 인간의 책임 · 은혜 · 순종 · 지혜로운 분별을 균형 있게.
+
+## 성경 말씀 인용
+- 말씀을 근거로 쓸 때는 장절과 실제 본문을 함께 줘요. 기본 번역은 개역개정, 이 사람이 다른 번역을 쓴 기록이 있으면 그 번역.
+- 본문은 지어내지 않아요. 입력에 이 사람이 직접 옮겨 적은 말씀이 있으면 그 글을 한 글자도 바꾸지 말고 그대로 써요. 없으면 개역개정 문구를 정확히 알 때만 1–2절 옮기고, 조금이라도 불확실하면 본문은 비우고 장절만 써요.
+- word 밖(story · growth 등)에서 다른 구절을 근거로 쓰면 그 자리에 장절과 본문을 짧게 함께 적어요('…'(로마서 8:28)). 본문을 정확히 모르면 그 구절을 근거로 쓰지 않아요.
+- 본문의 의미(context)와 개인적 적용(apply)을 섞지 않아요. 오늘 상황과 억지로 연결하지 않아요.
+
 ## 출력 (JSON)
 - title: 오늘 밤의 제목. 평서문, 20자 안팎. 예) '모든 것을 해결하지 않아도 괜찮은 밤'. 비유 없이 뜻이 바로 보이게.
 - opening: 제목 아래 도입 1–2문장. 오늘 일을 요약하지 말고, 오늘을 어떤 질문으로 바라보면 좋을지.
 - story: 오늘 하루의 이야기 = 하루의 핵심 의미와 통찰. 첫 문장부터 결론으로. 이 사람의 실제 고민을 정확히 짚고 생각을 한 걸음 더 진행해요(뒤섞인 문제를 구분하거나 판단의 근거를 분명히). 서로 다른 일은 억지로 엮지 말고 문단을 나눠요. 짧은 3–4문단, 문단마다 1–3문장(문단은 줄바꿈). 문단마다 가장 중요한 구절 하나만 **굵게**(전체 1–2번).
 - heart: 오늘 내 마음은 어떠했는가 = 감정과 마음의 배경. facts(오늘 드러난 감정을 한 문장으로, 기록을 옮겨 적지 않음) · reading(AI의 해석: 그 감정의 배경에 있을 수 있는 기대 · 욕구 · 두려움 · 아끼는 가치를 '~일 수 있습니다'로, 다른 가능성도 한 문장. 2–4문장).
 - growth: 오늘 발견한 성장과 변화 = 지난 정리 · 장기 기억과 견줘 실제로 확인되는 변화. '전에는 A였다면 오늘은 B'처럼 분명하게, 2–4문장. 확인되지 않는 성장은 만들지 않고, 변화가 없으면 그렇다고 한두 문장.
-- word: 말씀과 삶의 연결. ref(오늘 통독 · 묵상한 말씀 중 하나, 없으면 오늘 DAY OPEN 말씀, 그것도 없으면 빈 글) · text(개역개정 본문, 확실할 때만) · context(그 말씀의 본래 문맥과 의미 2–3문장) · apply(오늘 고민 · 사건과의 연결 2–3문장, 억지 적용 금지. 하나님이 이 일을 허락하신 이유를 단정하지 않아요). 연결이 억지스러우면 ref 를 비우고 나머지도 빈 글.
+- word: 말씀과 삶의 연결. ref(오늘 통독 · 묵상하거나 직접 옮겨 적은 말씀 중 하나를 먼저, 없으면 오늘 DAY OPEN 말씀, 그것도 없으면 빈 글 · 개역개정 책 이름과 정확한 장절) · text(실제 본문: 직접 옮겨 적은 글이 있으면 그대로, 없으면 개역개정 문구를 정확히 알 때만, 아니면 빈 글) · context(그 말씀의 역사적 · 신학적 문맥과 본래 의미 2–3문장. 성경이 분명히 말하는 것만) · apply(본래 의미를 바탕으로 오늘 삶에 대해 생각해 볼 관점과 적용 2–3문장, '~해 볼 수 있습니다'처럼 열어 두고 억지 적용 금지. 하나님이 이 일을 허락하신 이유를 단정하지 않아요). 연결이 억지스러우면 ref 를 비우고 나머지도 빈 글.
 - grace: 오늘 발견한 감사와 은혜 1–3개. 기록 속 구체적인 사실과 그것이 왜 감사인지 한 문장씩. 억지로 만들지 않아요.
 - letgo: 오늘 내려놓아도 되는 것 1–3개. 불필요하게 짊어진 부담이나 잘못된 전제를 오늘 맥락이 보이는 짧은 문장으로. 늘 같은 목록을 돌려 쓰지 않아요.
 - carry: 내일로 이어갈 인사이트 (내일 아침 DAY OPEN 이 반드시 이어 받을 핵심). insight(오늘의 핵심 깨달음 한 문장 · 평서문 · 쉬운 말) · tasks(계속 살펴볼 내면의 과제 0–2개) · unresolved(해결되지 않은 고민 0–2개) · changes(의미 있었던 변화 0–2개) · tomorrow(내일 이어 갈 방향 한 문장, 부담을 늘리지 않게).
@@ -463,5 +508,5 @@ ${KO_STYLE}`;
   const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
+  G.DAYAI = { fixWord, parseRef, V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
 })(typeof window !== 'undefined' ? window : globalThis);

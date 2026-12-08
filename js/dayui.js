@@ -115,6 +115,7 @@
       const usd = C.usdOf(r.model, r.usage);
       let out; try { out = X.normalize(type, obj, { at: Date.now(), provider: c.provider, model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6, by: 'app', trigger: manual ? 'manual' : 'auto', ctx: String(c.about || '').trim().length }); }
       catch (e) { throw new C.AiErr('답이 비어 있어요. 다시 해 주세요.'); }
+      if (type === 'close') X.fixWord(st(), date, out);   // 말씀 본문: 직접 옮겨 적은 글로 (v123)
       const mk = X.monthDoc(date);
       DY.busy = null;
       S.aiSet(mk, X.put(S.ai[mk], date, type, out));
@@ -258,7 +259,7 @@
   // 말씀 카드 + 본래 문맥 · 적용 (OPEN · CLOSE 같은 모양, v122). save: 저장하기 단추(OPEN 만)
   function wordBlock(w, date, save, applyLbl) {
     if (!w.ref) return '';
-    return `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${save && w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}`;
+    return `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${save && w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(w.source || st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}`;
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
