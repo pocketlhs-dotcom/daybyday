@@ -285,7 +285,7 @@ window.A = (function () {
     if (out.length < n) gap(endM);
     return out.slice(0, n);
   }
-  // 오늘 이미 지난 빈 시간 시작 시각(분) 최대 n개 (v112): 하루 시작 ~ 지금 사이, 지금에 가까운 것부터 고른 뒤 시간순으로.
+  // 오늘 이미 지난 빈 시간 시작 시각(분) 최대 n개 (v113): 하루 시작 ~ 지금 사이, 지금에 가까운 것부터 고른 뒤 시간순으로.
   // 아침에 이미 한 목표(예: 묵상과 통독)를 지난 자리에 넣을 수 있게
   function pastSlots(date, len, n = 3) {
     if (date !== D.today()) return [];
@@ -305,7 +305,7 @@ window.A = (function () {
   const PLM_PX = 1.2;
   function plmRange(date, a, len) {
     const s0 = st().settings, T = D.today();
-    // 오늘도 하루 시작부터 보여 줘요 (v112 · 위로 올리면 지난 시간). 처음 열 때는 넣을 자리 근처로 스크롤돼요
+    // 오늘도 하루 시작부터 보여 줘요 (v113 · 위로 올리면 지난 시간). 처음 열 때는 넣을 자리 근처로 스크롤돼요
     const ds = Math.floor(D.toMin(s0.dayStart || '06:00') / 60) * 60;
     let from = date === T ? Math.max(0, Math.min(ds, Math.floor((D.nowMin() - 30) / 60) * 60)) : ds;
     let to = Math.ceil(D.toMin(s0.dayEnd || '23:30') / 60) * 60;
@@ -345,7 +345,7 @@ window.A = (function () {
     g.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setStart(D.toMin($('[name=start]', pick).value || '00:00') + (e.key === 'ArrowUp' ? -5 : 5)); } });
     inner.addEventListener('click', e => { if (e.target.closest('.plm-new')) return; const r = inner.getBoundingClientRect(); setStart(from + (e.clientY - r.top) / PLM_PX); });
     syncPickLine(pick);
-    // 처음엔 넣을 자리 근처로 (위로 올리면 하루 시작부터 지난 시간까지 · v112)
+    // 처음엔 넣을 자리 근처로 (위로 올리면 하루 시작부터 지난 시간까지 · v113)
     requestAnimationFrame(() => { line.scrollTop = Math.max(0, g.offsetTop - 64); });
   }
   const goalTodo = (date, day) => day.goals.filter(g => (g.text || '').trim() && !g.done && !goalEv(date, g));
@@ -377,7 +377,7 @@ window.A = (function () {
       sh._onClose = () => { if (f.end) return; render(); if (f.put) toast(`핵심 목표 ${f.put}개를 일정에 넣었어요`, () => restore(f.before), 7000); };
       gsStep(sh); });
   }
-  // 빈 시간 추천: 지난 빈 시간(흐리게 · v112) 다음에 앞으로의 빈 시간
+  // 빈 시간 추천: 지난 빈 시간(흐리게 · v113) 다음에 앞으로의 빈 시간
   function gsSlots(date, len, a) {
     const sl = freeSlots(date, len), ps = pastSlots(date, len);
     const chip = (m, past) => `<button type="button" class="dtd-slot num${past ? ' past' : ''}" data-act="goal-sched-slot" data-m="${m}" aria-pressed="${m === a}"${past ? ` aria-label="${D.fromMin(m)} · 지난 시간"` : ''}>${D.fromMin(m)}</button>`;
