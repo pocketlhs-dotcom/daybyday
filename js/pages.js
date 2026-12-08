@@ -1793,8 +1793,11 @@
   document.addEventListener('change', e => { const el = e.target.closest('[data-act-change]'); if (el && changes[el.dataset.actChange]) changes[el.dataset.actChange](el, e); });
   document.addEventListener('input', e => { const el = e.target.closest('[data-bind]'); if (el && binds[el.dataset.bind]) binds[el.dataset.bind](el, e); });
   document.addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f && forms[f.dataset.form]) { e.preventDefault(); forms[f.dataset.form](f, e); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.app-sheet')) closeSheet(); if (e.key === 'Enter' && e.target.matches('[data-bind=goal]')) e.target.blur(); });
-  document.addEventListener('focusout', e => { if (e.target.matches('[data-bind=goal]') && ui.view === 'today') setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input,textarea')) render(); }, 120); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.app-sheet')) closeSheet(); if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-bind=goal],[data-bind=goalmin]')) {   // 빠르게 적기: 목표 → 걸릴 시간 → 다음 목표
+    e.preventDefault(); const i = +e.target.dataset.i, nx = e.target.dataset.bind === 'goal' ? $(`[data-bind=goalmin][data-i="${i}"]`) : $(`[data-bind=goal][data-i="${i + 1}"]`);
+    if (nx) nx.focus(); else e.target.blur();
+  } });
+  document.addEventListener('focusout', e => { if (e.target.matches('[data-bind=goal],[data-bind=goalmin]') && ui.view === 'today') setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input,textarea')) render(); }, 120); });
   const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h === 'more') return; if (A.views[h]) { if (h !== 'projects') ui.projectId = null; A.go(h); } else A.go('today'); };
   window.addEventListener('hashchange', () => { A.closeSheet(true); fromHash(); });
   new MutationObserver(() => A.applyMode()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

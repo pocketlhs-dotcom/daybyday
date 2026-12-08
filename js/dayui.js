@@ -194,17 +194,7 @@
   }
   // [할일로 만들기] → 바로 넣지 않고 그 자리에서 이름 · 시작 · 길이를 확인해요. 빈 시간 추천(최대 4개)을 누르면 시작 시각이 바뀌어요
   const LENS = [5, 10, 15, 20, 30, 45, 60];
-  function slotsFor(date, len) {
-    const s0 = st().settings, T = D.today();
-    const from = Math.max(D.toMin(s0.dayStart || '06:00'), date === T ? Math.ceil(D.nowMin() / 5) * 5 : 0), endM = D.toMin(s0.dayEnd || '23:30');
-    const evs = D.getDay(date).events.filter(e => !e.cx).map(e => [D.toMin(e.start), D.toMin(e.end)]).sort((a, b) => a[0] - b[0]);
-    const out = []; let m = from;
-    const gap = to => { if (to - m >= len && m + len <= endM) out.push(m); };
-    for (const [a, b] of evs) { if (b <= m) continue; if (a > m) gap(Math.min(a, endM)); m = Math.max(m, b); if (out.length >= 4) break; }
-    if (out.length < 4) gap(endM);
-    return out.slice(0, 4);
-  }
-  const clashAt = (date, a, b) => D.getDay(date).events.find(e => !e.cx && D.toMin(e.start) < b && a < D.toMin(e.end));
+  const slotsFor = (date, len) => A.freeSlots(date, len), clashAt = A.clashAt;   // 빈 시간 · 겹침 계산은 core.js (핵심 목표 스케줄에 넣기와 같이 써요)
   function pickBox(date, i) {
     const r = res(date, 'open'), x = X.todoOf(r)[+i], sl = slotsFor(date, x.min);
     const st0 = sl.length ? sl[0] : Math.ceil(D.nowMin() / 5) * 5;
