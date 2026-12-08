@@ -1491,7 +1491,7 @@ window.A = (function () {
     toast(auto ? `${usedMin}분 집중을 마쳤어요. 잠깐 쉬어 가요.` : `${usedMin}분 집중을 기록했어요`);
     try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { }
   }
-  // 집중 띠 (v97 · v105 위로): 타이머가 켜져 있으면 어느 화면에서든 머리줄 아래에 [무엇 · 집중 중] 남은 시간(초 단위) + 진행 막대
+  // 집중 띠 (v97 · v104 위로): 타이머가 켜져 있으면 어느 화면에서든 머리줄 아래에 [무엇 · 집중 중] 남은 시간(초 단위) + 진행 막대
   function tickTimer() {
     const t = st().timer;
     let band = $('#focus-band');
@@ -1506,7 +1506,7 @@ window.A = (function () {
     const name = t.label || (ev && ev.title) || '집중';
     const run = !t.pausedAt;
     if (!band) {
-      // v105: 띠를 위(머리줄 바로 아래)에 붙이고, 일시정지 · 끝내고 기록 · 취소를 띠에서 바로 눌러요. 나머지 부분을 누르면 타이머 카드로
+      // v104: 띠를 위(머리줄 바로 아래)에 붙이고, 일시정지 · 끝내고 기록 · 취소를 띠에서 바로 눌러요. 나머지 부분을 누르면 타이머 카드로
       band = document.createElement('div'); band.id = 'focus-band'; band.className = 'focus-band'; band.setAttribute('role', 'group');
       band.innerHTML = `<button type="button" class="fb-main" data-act="timer-show"><i class="fb-dot" aria-hidden="true"></i><span class="fb-nm"><b></b><small></small></span><span class="fb-t num"><b></b><small>남음</small></span></button>`
         + `<span class="fb-acts"><button type="button" class="fb-btn" data-act="timer-pause"></button><button type="button" class="fb-btn fb-btn--go" data-act="timer-stop" aria-label="끝내고 기록" title="끝내고 기록">${ICON_STOP}</button><button type="button" class="fb-btn" data-act="timer-cancel" aria-label="취소" title="취소">${ICON_X}</button></span>`

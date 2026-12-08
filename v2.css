@@ -673,7 +673,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .timer .hint{margin:0;line-height:1.45;word-break:keep-all}
 .timer .btn .ico24{stroke-width:2}
 .mini-timer[data-run=false]{opacity:.72}
-/* 집중 띠 (v97 · v105): 타이머가 켜져 있으면 모든 화면 위(머리줄 바로 아래, 따라 붙음)에 [무엇 · 집중 중] 남은 시간 + 진행 막대
+/* 집중 띠 (v97 · v104): 타이머가 켜져 있으면 모든 화면 위(머리줄 바로 아래, 따라 붙음)에 [무엇 · 집중 중] 남은 시간 + 진행 막대
    + 오른쪽 32px 단추 셋(일시정지/다시 시작 · 끝내고 기록 · 취소). 모서리 5 · 높이 44. 단추 밖을 누르면 타이머 카드로 */
 .focus-band{position:sticky;top:var(--header-h);z-index:calc(var(--z-topbar) + 1);display:flex;align-items:center;gap:var(--space-1);height:44px;margin:0 0 var(--space-3);padding:0 var(--space-1) 0 var(--space-4);border-radius:var(--dd-r-m);background:var(--color-inverse);color:var(--color-on-inverse);box-shadow:var(--sh-float);overflow:hidden}
 .focus-band[hidden]{display:none}
@@ -699,7 +699,7 @@ body.vo-talk .tk-dock[data-st=listen] .vo-eq i{animation:vo-talk .7s var(--ease)
 .focus-band button:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
 body.voicing .focus-band,body.jq-voicing .focus-band{display:none}                  /* 말로 쓰기 · 대화 띠와 겹치지 않게 */
 body.focusing #focus-live{scroll-margin-top:calc(var(--header-h) + 44px + var(--space-3) * 2)}
-body.focusing .subtabs{top:calc(var(--header-h) + 44px + var(--space-3))}                       /* v105: 띠가 위로 가서, 아래 붙는 탭 줄은 띠 밑에 */
+body.focusing .subtabs{top:calc(var(--header-h) + 44px + var(--space-3))}                       /* v104: 띠가 위로 가서, 아래 붙는 탭 줄은 띠 밑에 */
 @media (prefers-reduced-motion:reduce){.focus-band .fb-dot{animation:none}.focus-band .fb-bar::after{transition:none}}
 @keyframes tm-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.timer .pulse{animation:none}}
