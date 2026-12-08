@@ -1663,14 +1663,36 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .mai-go small{font:500 11px var(--font-kr);color:var(--color-text-5);padding-left:6px;border-left:1px solid var(--color-line-2)}
 .mai-go span{font-variant-numeric:tabular-nums}
 @media (hover:hover){.mai-go:not(.is-busy):hover{color:var(--color-accent-text);border-color:var(--color-accent)}}
-.mai{display:grid;gap:5px;width:100%;padding:9px 10px 10px 12px;border:0;border-radius:var(--dd-r-m);background:var(--color-surface);box-shadow:inset 2px 0 0 var(--color-accent);color:inherit;text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.mai:active{transform:scale(var(--press-scale))}
-.mai-h{display:flex;align-items:center;gap:5px;min-height:16px}
-.mai-l{font:700 11px/1 var(--font-kr);letter-spacing:.02em;color:var(--color-accent-text)}
-.mai-m{font:500 11px/1 var(--font-num);color:var(--color-text-5)}
-.mai-more{margin-left:auto;display:inline-flex;align-items:center;gap:1px;font:600 11px/1 var(--font-kr);color:var(--color-text-4)}
-.mai-chev{width:11px;height:11px}
-.mai-core{font:600 14px/1.55 var(--font-kr);color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-@media (hover:hover){.mai:hover .mai-more{color:var(--color-accent-text)}}
+/* v112 · 시안(iPhone 17 - 11): 메모 아래 'ㄴ' 선으로 이어지고, 메모 글 시작선 ~ 오른쪽 끝까지 넓게 · 라벤더 → 하늘 → 민트 옅은 그라데이션 · 흰 테두리 · 푸른 그림자 */
+:root{
+  --dd-mai-bg:radial-gradient(120% 90% at 100% 0,rgba(250,240,254,.95),transparent 55%),linear-gradient(180deg,#F1F1FE 0%,#E0EFFE 52%,#F3FDFE 100%);
+  --dd-mai-line:#FFFFFF;                            /* 테두리 · 가는 나눔 선 · 단추 테두리 */
+  --dd-mai-shadow:0 7px 12px rgba(223,234,253,.76);
+  --dd-mai-blue:#007CFD;                            /* 별 · 'AI insight' */
+  --dd-mai-btn:#FFFFFF;
+}
+[data-theme][data-mode=dark]{
+  --dd-mai-bg:radial-gradient(120% 90% at 100% 0,rgba(120,80,170,.20),transparent 55%),linear-gradient(180deg,#22243A 0%,#1A2A3E 52%,#1A3036 100%);
+  --dd-mai-line:rgba(255,255,255,.12);
+  --dd-mai-shadow:none;
+  --dd-mai-blue:#4DA3FF;
+  --dd-mai-btn:rgba(255,255,255,.12);
+}
+.memo>.mai-w{grid-column:2/-1;position:relative;margin-top:2px}
+.memo:has(>.mai-w .mai-go) .x{grid-column:3;grid-row:1/3}           /* 단추 · 만드는 중일 땐 메모 글 바로 아래(가운데 칸)에 붙게 */
+.memo>.mai-w:has(.mai-go){grid-column:2;margin-top:-4px}
+.memo>.mai-w:has(.mai)::before{content:'';position:absolute;left:-14px;top:0;width:6px;height:27px;border:solid var(--color-text-5);border-width:0 0 1px 1px;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);pointer-events:none}
+.mai{display:block;padding:15px 15px 18px;border:1px solid var(--dd-mai-line);border-radius:var(--dd-r-l);background:var(--dd-mai-bg);box-shadow:var(--dd-mai-shadow);color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mai-h{display:flex;align-items:center;gap:6px;min-height:24px;padding-bottom:8px;border-bottom:1px solid var(--dd-mai-line)}
+.mai-h .ai-ico{width:12px;height:12px;fill:var(--dd-mai-blue)}
+.mai-l{font:600 15px/1 var(--font-kr);letter-spacing:-.02em;color:var(--dd-mai-blue)}
+.mai-m{margin-left:4px;font:500 12px/1 var(--font-num);color:var(--color-text-4)}
+.mai-bs{margin-left:auto;display:flex;gap:5px}
+.mai-b{position:relative;height:24px;padding:0 10px;border:1px solid var(--dd-mai-line);border-radius:var(--dd-r-s);background:none;color:var(--color-text-4);font:500 11px/1 var(--font-kr);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mai-b::after{content:'';position:absolute;inset:-10px -2px}   /* 모양은 24, 누르는 범위는 44 */
+.mai-b--on{background:var(--dd-mai-btn);color:var(--color-text-1)}
+.mai-b:active{transform:scale(var(--press-scale))}
+@media (hover:hover){.mai-b:hover{color:var(--dd-mai-blue)}}
+.mai-core{margin:13px 0 0;font:500 15px/1.45 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mai-quote{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);border:1px solid var(--color-line-2);font:500 14px/1.6 var(--font-kr);color:var(--color-text-3);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .mai-quote::before{content:'메모';display:block;margin-bottom:4px;font:700 11px/1 var(--font-kr);letter-spacing:.02em;color:var(--color-text-5)}

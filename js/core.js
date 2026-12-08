@@ -647,7 +647,7 @@ window.A = (function () {
   function memoRow(n, date) {
     if (ui.memoEdit === n.id) return `<div class="memo" data-edit="true"><time>${esc(n.at)}</time><form class="memo-ed" data-form="memo-edit" data-id="${n.id}"><div class="memo-box"><textarea class="inp memo-ta2" name="t" rows="1" data-bind="memogrow" aria-label="메모 고치기">${esc(n.text)}</textarea>${MEMO_GRIP}</div>
       <div class="memo-ed-b"><button class="btn btn--ghost btn--sm" type="button" data-act="memo-edit-x">취소</button><button class="btn btn--tint btn--sm" type="submit">저장</button></div></form></div>`;
-    return `<div class="memo"><time>${esc(n.at)}</time><div class="memo-c"><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${esc(n.text)}</button>${window.A && A.aiMemo ? A.aiMemo(date, n) : ''}</div><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>`;
+    return `<div class="memo"><time>${esc(n.at)}</time><div class="memo-c"><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${esc(n.text)}</button></div><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button>${window.A && A.aiMemo ? A.aiMemo(date, n) : ''}</div>`;
   }
   // 손잡이 끌기 (마우스 · 손가락 모두). 적는 칸에서 정한 높이는 기억해 두고 다음에도 그 높이로 열어요
   document.addEventListener('pointerdown', e => {

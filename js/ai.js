@@ -1071,9 +1071,10 @@ ${KO_STYLE}`;
     const on = memoBusy[n.id], x = n.ai, at = `data-date="${date}" data-id="${n.id}"`;
     if (on) return `<div class="mai-w" data-id="${n.id}"><span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 30초–1분</small></span></div>`;
     if (!x) return `<div class="mai-w" data-id="${n.id}"><button type="button" class="mai-go" data-act="ai-memo-run" ${at}>${SPARK}<span>AI 인사이트</span></button></div>`;
-    return `<div class="mai-w" data-id="${n.id}"><button type="button" class="mai" data-act="ai-memo-open" ${at}>
-      <span class="mai-h">${SPARK}<span class="mai-l">AI 인사이트</span><span class="mai-m num">${hm(x.at)}</span><span class="mai-more">자세히${ICON.right ? ICON.right.replace('ico24', 'ico24 mai-chev') : ''}</span></span>
-      <span class="mai-core">${esc(memoCore(x))}</span></button></div>`;
+    // v112: 시안대로 · 메모에서 이어지는 선 + 옅은 그라데이션 카드 · 머리줄 오른쪽에 '재생성' · '자세히' · 가는 흰 선 아래 미리보기
+    return `<div class="mai-w" data-id="${n.id}"><div class="mai" data-act="ai-memo-open" ${at}>
+      <div class="mai-h">${SPARK}<span class="mai-l">AI insight</span><span class="mai-m num">${hm(x.at)}</span><span class="mai-bs"><button type="button" class="mai-b" data-act="ai-memo-re" ${at}>재생성</button><button type="button" class="mai-b mai-b--on" data-act="ai-memo-open" ${at}>자세히</button></span></div>
+      <p class="mai-core">${esc(memoCore(x))}</p></div></div>`;
   };
   const paintMemo = (date, id) => { const w = document.querySelector(`.mai-w[data-id="${id}"]`), n = memoOf(date, id); if (w && n) w.outerHTML = A.aiMemo(date, n); };
   setInterval(() => { document.querySelectorAll('[data-mai-since]').forEach(el => { el.textContent = '생각 정리 중 · ' + since(+el.dataset.maiSince); }); }, 1000);
@@ -1618,6 +1619,7 @@ ${KO_STYLE}`;
     'tp-open': () => tpOpen(),
     'ai-tab-run': el => runTab(el.dataset.date, el.dataset.tab),
     'ai-memo-run': el => runMemo(el.dataset.date, el.dataset.id, !!el.dataset.again),
+    'ai-memo-re': el => confirmBox('다시 만들까요?', '이 메모로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runMemo(el.dataset.date, el.dataset.id, false)),
     'ai-memo-open': el => openMemo(el.dataset.date, el.dataset.id),
     'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
