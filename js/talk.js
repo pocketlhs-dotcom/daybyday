@@ -1,5 +1,5 @@
 /* DAY BY DAY · 중요한 대화 녹음 · 정리 (무료 · 기기 받아쓰기)
-   오늘 화면 '중요한 대화' 마이크 → 말을 글로 받아 적어 대화 기록(state.talks)에 계속 저장 → 끝내면 규칙으로 정리해 보여 줍니다.
+   상단 '중요한 대화' 아이콘 → 시트의 녹음 → 말을 글로 받아 적어 대화 기록(state.talks)에 계속 저장 → 끝내면 규칙으로 정리해 보여 줍니다.
    · 소리 파일은 만들지도 저장하지도 않습니다 (Firebase 무료 요금제는 파일 저장소를 새로 쓸 수 없고, 문서 한 개는 1MiB 한도)
    · 글자로 바꾸는 일은 기기 받아쓰기(아이폰 Apple · 크롬 Google)가 합니다. 화면이 꺼지거나 다른 앱으로 가면 멈추므로
      녹음 중엔 화면 꺼짐을 막고(Wake Lock), 멈추면 '이어 받아쓰기'로 같은 기록에 이어 붙입니다
@@ -67,24 +67,24 @@
   const autoTitle = (t, a) => a.keys.length ? a.keys.slice(0, 2).join(' · ') + ' 대화' : t.at + ' 대화';
 
   /* =====================================================================
-     오늘 화면 카드 (core.js 의 오늘 화면이 A.talkCard() 로 부릅니다)
+     상단 아이콘 (v101: 오늘 화면 카드를 없애고 '12월 2026' 줄 아이콘 맨 앞으로 · core.js 가 A.talkBtn() 으로 부릅니다)
+     누르면 중요한 대화 시트(녹음 · 목록 · 정리)가 열려요. 녹음 중엔 아이콘이 초록으로 움직여요
      ===================================================================== */
-  A.talkCard = function (date) {
-    // 다른 날을 보고 있으면 그날 남긴 대화만 (녹음은 오늘에서만). 없으면 카드를 감춰요
-    if (date) {
-      const day = talks().filter(t => t.date === date);
-      return day.length ? tkCard(day.slice(0, 3), false, day.length) : '';
-    }
-    const list = talks().filter(t => t.id !== TK.id || !TK.on);
-    return tkCard(list.slice(0, 1), true, talks().length);
-  };
-  // 시안(370×100): 머리(제목 · 전체보기 · 오른쪽 초록 녹음 버튼) / 가는 선 / 줄(초록 소리 막대 · 제목 | 날짜 · 길이)
   const WAVE = '<svg class="tk-wave" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 5.5v3M4 3.5v7M7 1v12M10 3.5v7M13 5.5v3"/></svg>';
-  function tkCard(rows, rec, total) {
-    const btn = !rec ? '' : `<button type="button" class="tk-rec" data-act="tk-rec" aria-pressed="${TK.on}" aria-label="${TK.on ? '대화 녹음 끝내기' : SR && !srOff() ? '중요한 대화 녹음하기' : '대화 기록하기 (키보드 받아쓰기)'}">${WAVE}</button>`;
-    const live = rec && TK.on ? `<button type="button" class="tk-line tk-on" data-act="tk-focus">${WAVE}<span class="tk-t">녹음 중</span><i class="tk-bar" aria-hidden="true"></i><span class="tk-m num" data-tk-clock>${clock(tkDur())}</span></button>` : '';
-    const body = rows.map(tkRow).join('') || (live ? '' : `<p class="tk-line tk-none">${WAVE}<span class="tk-m">녹음한 대화가 아직 없어요</span></p>`);
-    return `<section class="sec tk-card" aria-labelledby="h-talk"><header><h2 id="h-talk">중요한 대화</h2>${total ? `<button type="button" class="tk-all" data-act="tk-all" aria-label="중요한 대화 전체보기 (${total}개)">전체보기</button>` : ''}${btn}</header>${live}${body}</section>`;
+  const WAVE24 = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3"/></svg>';
+  A.talkBtn = function () {
+    const n = talks().length;
+    return `<button type="button" class="ibtn db-talk" data-act="tk-sheet" aria-pressed="${TK.on}" aria-label="중요한 대화${TK.on ? ' · 녹음 중' : n ? ` · 기록 ${n}개` : ''}" title="중요한 대화">${WAVE24}</button>`;
+  };
+  A.talkCard = () => '';   // 예전 호출 자리 (오늘 화면에선 더 이상 카드를 그리지 않아요)
+  function openTalks() {
+    const list = talks().filter(t => t.id !== TK.id || !TK.on);
+    const canSR = SR && !srOff();
+    const top = TK.on
+      ? `<button type="button" class="tk-go tk-on" data-act="tk-rec" aria-label="대화 녹음 끝내기">${WAVE}<span class="tk-t">녹음 중</span><span class="tk-m num" data-tk-clock>${clock(tkDur())}</span><span class="tk-end">끝내기</span></button>`
+      : `<button type="button" class="tk-go" data-act="tk-rec" aria-label="${canSR ? '중요한 대화 녹음하기' : '대화 기록하기 (키보드 받아쓰기)'}"><i class="tk-dotb" aria-hidden="true">${WAVE}</i><span class="tk-t">${canSR ? '새 대화 녹음' : '새 대화 기록'}</span><span class="tk-m">${canSR ? '말을 글로 받아 적어요' : '키보드 🎤로 받아 적어요'}</span></button>`;
+    const body = list.length ? `<div class="tk-list">${list.map(tkRow).join('')}</div>` : `<p class="tk-line tk-none">${WAVE}<span class="tk-m">녹음한 대화가 아직 없어요</span></p>`;
+    openSheet(`${sheetHead('중요한 대화', list.length ? `기록 ${list.length}개` : '')}<div class="tk-hub">${top}${body}</div>`);
   }
   function tkRow(t) {
     const a = analyze(t.text), left = a.todos.filter(x => !(t.sent || []).includes(x)).length;
@@ -304,11 +304,6 @@
       $('#tk-del', el).addEventListener('click', () => { closeSheet(); confirmBox('대화 기록 지우기', `'${t.title || autoTitle(t, a)}' 기록과 받아 적은 글을 지워요.`, '지우기', () => { const b = snapshot(); commit(s => { s.talks = s.talks.filter(x => x.id !== t.id); }); toast('대화 기록을 지웠어요', () => restore(b)); }, true); });
     });
   }
-  // 대화 기록 전체 목록
-  function openAll() {
-    const list = talks();
-    openSheet(`${sheetHead('중요한 대화', `기록 ${list.length}개`)}<div class="tk-list">${list.map(tkRow).join('')}</div>`);
-  }
   A.analyzeTalk = analyze;   // 다른 화면(리포트 · AI 요약)에서 쓸 수 있게
 
   Object.assign(acts, {
@@ -318,7 +313,8 @@
     'tk-resume': () => { if (TK.on && TK.st === 'paused') tkResume(); },
     'tk-focus': () => { const d = $('.tk-dock:not(.out)'); if (d && TK.st === 'paused') tkResume(); },
     'tk-open': el => { closeSheet(true); openTalk(el.dataset.id); },
-    'tk-all': () => openAll()
+    'tk-all': () => openTalks(),
+    'tk-sheet': () => openTalks()
   });
   // 화면이 꺼지거나 다른 앱으로 가면 기기가 받아쓰기를 끊습니다 → 지금까지 저장하고 멈춤으로. 돌아오면 눌러서 이어 받아쓰기
   document.addEventListener('visibilitychange', () => {

@@ -250,7 +250,6 @@ window.A = (function () {
               <dl><div><dt>완료</dt><dd class="num">${stt.doneCount}<small>/${stt.count}</small></dd></div><div><dt>실행 시간</dt><dd class="num">${fmtH(stt.done)}<small>시간</small></dd></div><div><dt>집중</dt><dd class="num">${stt.focus}<small>분</small></dd></div></dl></div>
           </section>
           ${habitCard(day, ofDay)}
-          ${window.A && A.talkCard ? A.talkCard(isT ? null : T) : ''}
           ${isT ? `<section class="actions" aria-label="하루 다시 짜기와 마무리">
             <button class="btn btn--line btn--lg" data-act="reset-open">남은 일정 다시 짜기</button>
             <button class="btn btn--secondary btn--lg" data-act="close-open">${day.closedAt ? '마무리 다시 보기' : '하루 마무리'}</button>
@@ -1204,7 +1203,7 @@ window.A = (function () {
     return `<section class="datebar" aria-label="날짜 고르기">
       <div class="db-top">
         <button class="db-month" data-act="cal-open" data-cal="${kind}" aria-label="달력 열기 · ${d.getFullYear()}년 ${d.getMonth() + 1}월"><span><b class="num">${d.getMonth() + 1}월</b><small class="num">${d.getFullYear()}</small></span></button>
-        <div class="db-tools">${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-1" aria-label="전날">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="1" ${mx && D.addDays(date, 1) > mx ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div>
+        <div class="db-tools">${kind === 'home' && window.A && A.talkBtn ? A.talkBtn() : ''}${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-1" aria-label="전날">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="1" ${mx && D.addDays(date, 1) > mx ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div>
       </div>
       <div class="week">${week.map(k => dayBtn(kind, k, 'wk-d')).join('')}</div>
     </section>`;
