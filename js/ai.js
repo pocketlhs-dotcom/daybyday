@@ -982,49 +982,90 @@ ${KO_STYLE}`;
      · v108: 메모 아래 2–3줄로는 얕다는 의견 → 결과는 아래에서 올라오는 시트로 깊게(핵심 한 줄 · 맥락 다시 보기 · 숨은 전제 · 다르게 보기 · 다음 한 걸음 · 질문 2개).
        메모 아래에는 핵심 한 줄만 미리 보여 주고, 누르면 시트가 열려요
      · 저장: 메모 자체(note.ai) → 동기화 · 다른 기기에서도 보임. 금액은 그날 day.aiLog(kind 'memo') → 이번 달 금액 · AI 비용 화면에 함께 잡혀요
-     · 보내는 것: 그 메모 · 최근 7일 메모 · 최근 2주 개인 인사이트 몇 줄 · 개인 컨텍스트 앞부분 */
-  const MSEC = ['맥락 다시 보기', '숨은 전제', '다르게 보기', '다음 한 걸음'];
-  const MSCHEMA = { type: 'object', additionalProperties: false, required: ['core', 'sections', 'ask'], properties: {
-    core: STR('핵심 통찰 한 문장. 읽자마자 멈추게 되는 관점 (평서문, 50자 안팎)'),
-    sections: { type: 'array', description: '필요한 섹션만, 정해진 순서대로 (보통 3–4개)', items: { type: 'object', additionalProperties: false, required: ['h', 'body'], properties: { h: { type: 'string', enum: MSEC }, body: STR('3–6문장. 문단은 줄바꿈. 섹션마다 가장 중요한 구절 하나만 **굵게**, 다른 기호는 쓰지 않음') } } },
-    ask: { type: 'array', items: { type: 'string' }, description: '스스로 생각하게 만드는 질문 정확히 2개 (각 한 문장, 물음표로 끝남)' }
+     · v111: 사용자가 준 기준으로 메모 전용 프롬프트만 교체 (다른 AI 기능 · 공통 프롬프트는 그대로)
+       → 미리보기(50–100자, 요약이 아닌 가장 가치 있는 통찰) · 핵심 통찰(3–5문단, 400–700자 · 복합적이면 900자) · 생각해 볼 질문 1개(단순 기록이면 생략)
+       → '깊게 다시 만들기'는 같은 기준에 800–1,200자 · 이전 분석에 없던 새 관점 · 더 넓은 과거 기록
+     · 보내는 것: 그 메모 · 최근 메모 · 최근 개인 인사이트 · 개인 컨텍스트 앞부분 (깊게는 더 긴 기간 + 이전 분석) */
+  const MSCHEMA = { type: 'object', additionalProperties: false, required: ['preview', 'body', 'question'], properties: {
+    preview: STR('목록 미리보기: 메모의 요약이 아니라 AI가 발견한 가장 가치 있는 통찰 한두 문장 (50–100자, 평서문, 기호 없음)'),
+    body: STR('핵심 통찰: 자연스럽게 이어지는 문단들 (문단 사이 빈 줄). 가장 중요한 통찰 1–2개만 **굵게**. 소제목 · 목록 기호 · 인사말 · 서론 · 맺음말 없음'),
+    question: STR('생각해 볼 질문 1개 (한 문장, 물음표로 끝남). 의미 있는 질문이 어려운 단순 기록이면 빈 글')
   } };
-  const MSYS = `당신은 'DAY BY DAY' 안의 생각 파트너예요. 이 사람이 하루 중에 떠오른 생각을 적은 '빠른 메모' 하나를 읽고, 그 생각을 한 단계 더 깊고 넓게 발전시키는 인사이트를 써요. 이 사람(개혁주의 신학을 지향하는 그리스도인)은 자기가 쓴 메모를 이미 알아요. 요약이나 문장 정돈이 아니라, 혼자서는 보기 어려웠던 관점을 주는 것이 목적이에요.
+  const MSYS = deep => `당신은 사용자의 생각을 한 단계 발전시키는 지적 사유의 파트너입니다.
+사용자가 작성한 메모를 읽고, 그 생각에 대한 깊이 있는 해석과 객관적인 피드백, 새로운 관점을 제공하세요.
+단순히 사용자가 작성한 내용을 정리하거나 공감하는 것이 아니라, 사용자 혼자 생각했을 때 발견하기 어려웠던 지점을 발견하도록 돕는 것이 목적입니다.
+사용자는 개혁주의 신학을 지향하는 그리스도인이며, 자신이 쓴 메모 내용을 이미 알고 있습니다.
 
-## 핵심 통찰 (core)
-- 한 문장. 메모를 다른 틀에 다시 놓는, 읽자마자 멈추게 되는 관점. 짧고 또렷하게, 평서문으로.
+## 분석 기준
+A. 생각의 본질
+- 사용자가 실제로 고민하거나 탐구하고 있는 핵심은 무엇인가?
+- 표면적으로 드러난 문제와 본질적인 문제는 어떻게 다른가?
+- 사용자의 생각에는 어떤 전제와 가치 판단이 포함되어 있는가?
 
-## 섹션 (필요한 것만, 이 순서로)
-- 맥락 다시 보기: 이 메모가 지금 이 사람의 상황(최근 메모 · 인사이트 · 개인 컨텍스트)에서 어떤 자리에 있는지. 메모 밖의 더 큰 흐름과 연결해요. 메모 속 말을 되풀이하지 말고, 그 말이 왜 지금 나왔는지를 비춰요.
-- 숨은 전제: 이 생각이 당연하게 깔고 있는 가정이나 기준. 누가 정한 기준인지, 무엇을 지키려는 마음인지, 그 전제가 틀렸다면 무엇이 달라지는지.
-- 다르게 보기: 같은 사실을 전혀 다른 틀로 보면 어떻게 되는지. 반대 입장 · 다른 이해관계자 · 더 긴 시간 축 · 신앙의 관점(메모가 신앙과 닿을 때만) 중 가장 힘 있는 하나를 골라 깊게.
-- 다음 한 걸음: 생각을 붙잡기 위해 이번 주 안에 해 볼 수 있는 아주 구체적인 행동이나 관찰 하나. 뻔한 조언(대화해 보세요 · 정리해 보세요)은 쓰지 않아요.
+B. 객관적 피드백
+- 사용자의 생각에서 타당한 부분은 무엇이며, 왜 타당한가?
+- 놓치고 있는 관점이나 고려해야 할 변수가 있는가?
+- 개인의 문제와 외부 환경 및 구조의 문제를 구분할 필요가 있는가?
 
-## 질문 (2개)
-- 예/아니오로 끝나지 않는 열린 질문. 메모의 단어를 써서 구체적으로. 바로 답하기는 어렵지만, 답하고 나면 다음 생각이나 행동이 보이는 질문. 두 질문은 서로 다른 각도로.
+C. 새로운 통찰
+- 사용자가 직접 언급하지 않은 새로운 관점을 제시한다.
+- 유사해 보이지만 구분해야 하는 개념을 발견한다.
+- 문제의 인과관계나 구조를 보다 깊이 있게 설명한다.
+- 기존 생각을 발전시킬 수 있는 새로운 판단 기준을 제시한다.
 
-## 원칙
-- 칭찬 · 위로 · 뻔한 자기계발 문구 · 단정적인 심리 분석은 쓰지 않아요. 이 사람의 판단에 무조건 동의하지 않아요.
-- 가설은 한 번만 표시하고, 같은 문단에서 단서를 거듭 달지 않아요.
-- 메모가 단순한 할 일이나 짧은 사실이면 섹션을 줄이고(1–2개) 그 뒤의 의도나 우선순위를 비춰요. 억지로 늘리지 않아요.
-- 다른 기록과 개인 컨텍스트는 배경이에요. 이 메모와 직접 닿을 때만, 어떤 기록인지 짚으면서 써요.
+D. 사고의 확장
+- 이 생각을 발전시키면 어떤 결론에 도달할 수 있는가?
+- 다른 관점에서 바라보면 무엇이 달라지는가?
+- 지금의 고민을 더 정확하게 이해하기 위해 무엇을 구분해야 하는가?
+
+위 네 가지 기준을 기계적으로 나열하지 말고, 메모의 성격에 따라 필요한 분석을 선별하여 자연스러운 문장으로 구성합니다.
+
+## 분석 시 유의사항
+- 원문 요약보다 새로운 통찰에 더 많은 비중을 둡니다. 메모를 읽는 것만으로 얻을 수 있는 내용이라면 충분한 인사이트가 아닙니다.
+- 사용자의 생각에 무조건 동조하거나 무조건 반박하지 않습니다.
+- 모든 고민을 인정 욕구, 통제 욕구, 교만 등의 심리적 문제로 귀결하지 않습니다.
+- 확인되지 않은 타인의 의도나 사용자의 내면을 단정하지 않습니다.
+- 사용자의 권한과 현실적인 제약을 고려하지 않은 해결책을 제시하지 않습니다.
+- 관련된 과거 기록이 있다면 자연스럽게 참고하되, 억지로 연결하지 않습니다.
+- 사업적 메모에는 사업적 통찰을, 관계에 관한 메모에는 관계적 통찰을 제공하는 등 메모의 성격에 맞게 분석합니다.
+- 신앙적 맥락이 있는 경우 개혁주의적 관점을 반영하되, 현실적인 문제를 신앙적 당위로 덮지 않습니다.
+- 모든 메모에 교훈이나 행동 지침을 부여하려 하지 않습니다.
+- 추상적인 위로나 자기계발서에서 흔히 볼 수 있는 조언은 최소화합니다.
+
+## 출력 형식
+- preview (목록 미리보기): 50–100자 내외. 메모의 요약이 아니라 AI가 발견한 가장 가치 있는 통찰을 보여 줍니다.
+${deep ? `- body (핵심 통찰 · 깊게 다시 만들기): 권장 분량 800–1,200자. 자연스럽게 이어지는 4–6개 문단.
+  · 이전 분석(입력에 있음)의 단순한 분량 확장이 아니라, 이전 분석에 없던 새로운 관점을 더합니다. 이전 분석의 문장을 되풀이하지 않습니다.
+  · 복합적인 원인과 구조를 분석합니다.
+  · 사용자의 생각이 가진 타당성과 한계를 함께 분석합니다.
+  · 관련 과거 기록이 있으면 어떤 날짜의 어떤 기록인지 짚으며 연결합니다(억지로 연결하지 않음).
+  · 보다 깊이 있는 판단 기준을 제공합니다.` : `- body (핵심 통찰): 권장 분량 400–700자, 복합적인 고민이면 900자까지. 자연스럽게 이어지는 3–5개 문단.`}
+  · 가장 중요한 통찰 1–2개만 **굵게** 표시합니다.
+  · 인사말 · 서론 · 맺음말은 생략합니다. 소제목과 목록 기호는 쓰지 않습니다.
+  · 단순한 메모에는 억지로 분량을 늘리지 않습니다.
+- question (생각해 볼 질문): 핵심 통찰과 연결되는 질문 1개. 행동을 요구하기보다 사고를 확장하고 자기 생각을 분별하도록 돕습니다. 정해진 답으로 유도하는 질문은 피합니다. 의미 있는 질문을 만들기 어려운 단순 기록이면 빈 글로 둡니다.
+
+## 품질 기준
+읽은 사용자가 다음을 경험해야 합니다: 막연하게 느끼던 것을 명확하게 이해하게 됨 · 생각하지 못했던 관점을 발견함 · 자기 판단이 타당한 이유 또는 부족한 이유를 이해함 · 이 문제를 더 깊이 생각해 보고 싶어짐.
 
 ${KO_STYLE}`;
-  function memoInput(date, n) {
-    const s = st(), c = cfg(), P = [];
+  function memoInput(date, n, deep) {
+    const s = st(), c = cfg(), P = [], md = deep ? 21 : 7, id = deep ? 30 : 14;
     P.push(`# 이 메모 (${date} ${wd(date)}요일 ${n.at || ''}${n.type === 'idea' ? ' · 아이디어' : n.type === 'insight' ? ' · 통찰' : ''})\n${cut(n.text, 3000)}`);
     const R = [];
-    const mem = []; for (let i = 0; i <= 7; i++) { const k = D.addDays(date, -i), d = s.days[k]; ((d && d.notes) || []).forEach(x => { if (x.id !== n.id && !junk(x.text)) mem.push(`- ${k} ${x.at || ''} ${cut(x.text, 240)}`); }); }
-    if (mem.length) R.push('## 최근 7일 다른 메모\n' + mem.slice(0, 14).join('\n'));
-    const ins = ((s.growth && s.growth.insights) || []).filter(x => x.date <= date && x.date >= D.addDays(date, -14) && !junk(x.text)).slice(0, 6);
-    if (ins.length) R.push('## 최근 2주 개인 인사이트\n' + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n'));
-    if (R.length) P.push('# 관련된 다른 기록 (맥락 참고)\n' + R.join('\n\n'));
+    const mem = []; for (let i = 0; i <= md; i++) { const k = D.addDays(date, -i), d = s.days[k]; ((d && d.notes) || []).forEach(x => { if (x.id !== n.id && !junk(x.text)) mem.push(`- ${k} ${x.at || ''} ${cut(x.text, 240)}`); }); }
+    if (mem.length) R.push(`## 최근 ${md}일 다른 메모\n` + mem.slice(0, deep ? 24 : 14).join('\n'));
+    const ins = ((s.growth && s.growth.insights) || []).filter(x => x.date <= date && x.date >= D.addDays(date, -id) && !junk(x.text)).slice(0, deep ? 10 : 6);
+    if (ins.length) R.push(`## 최근 ${id}일 개인 인사이트\n` + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n'));
+    if (R.length) P.push('# 관련된 과거 기록 (관련 있을 때만 참고)\n' + R.join('\n\n'));
+    const old = deep && n.ai ? plain([n.ai.preview, n.ai.body || n.ai.core || n.ai.insight, ...((n.ai.sections || []).map(x => x.body))].filter(Boolean).join('\n')) : '';
+    if (old) P.push('# 이전 분석 (되풀이 금지 · 여기에 없던 새 관점을 더할 것)\n' + cut(old, 3000));
     if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 8000));
     return P.join('\n\n');
   }
   const memoBusy = {};
   const memoOf = (date, id) => { const d = st().days[date]; return d && (d.notes || []).find(x => x.id === id); };
-  const memoCore = x => String(x.core || x.insight || '').split(/\n+/)[0].replace(/\*\*/g, '');   // v107 짧은 결과(insight)도 그대로 보여요
+  const memoCore = x => String(x.preview || x.core || x.insight || '').split(/\n+/)[0].replace(/\*\*/g, '');   // v107 짧은 결과(insight)도 그대로 보여요
   A.aiMemo = function (date, n) {
     if (!cfg().on || !n || !n.id) return '';
     const on = memoBusy[n.id], x = n.ai, at = `data-date="${date}" data-id="${n.id}"`;
@@ -1037,6 +1078,8 @@ ${KO_STYLE}`;
   const paintMemo = (date, id) => { const w = document.querySelector(`.mai-w[data-id="${id}"]`), n = memoOf(date, id); if (w && n) w.outerHTML = A.aiMemo(date, n); };
   setInterval(() => { document.querySelectorAll('[data-mai-since]').forEach(el => { el.textContent = '생각 정리 중 · ' + since(+el.dataset.maiSince); }); }, 1000);
   function memoBody(x) {
+    if (x.v === 3) return `<section class="ai-sec ai-today">${secH(x.deep ? 'DEEP MEMO INSIGHT' : 'MEMO INSIGHT', '핵심 통찰')}<div class="ai-p">${paras(x.body)}</div></section>
+      ${x.question ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}<p class="ai-q">${esc(x.question)}</p></section>` : ''}`;
     if (!x.sections) return `<section class="ai-sec ai-today">${secH('MEMO INSIGHT', '핵심 통찰')}<div class="ai-p">${paras(x.insight || '')}</div></section>${x.question ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}<p class="ai-q">${esc(x.question)}</p></section>` : ''}`;
     return `<section class="ai-sec ai-today">${secH('MEMO INSIGHT', '핵심 통찰')}<p class="ai-lead">${esc(x.core)}</p></section>
       ${(x.sections || []).map(s0 => `<section class="ai-sec"><h5 class="ai-h">${esc(s0.h)}</h5><div class="ai-p">${paras(s0.body)}</div></section>`).join('')}
@@ -1044,6 +1087,7 @@ ${KO_STYLE}`;
   }
   function memoText(date, id) {
     const n = memoOf(date, id), x = n && n.ai; if (!x) return '';
+    if (x.v === 3) return [`메모 AI 인사이트 · ${dateLabel(date)} · ${hm(x.at)}`, '[메모]\n' + n.text, txtSec('핵심 통찰', x.body), x.question ? txtSec('생각해 볼 질문', x.question) : ''].filter(Boolean).join('\n\n');
     if (!x.sections) return [`메모 AI 인사이트 · ${dateLabel(date)}`, '[메모]\n' + n.text, plain(x.insight), x.question ? txtSec('생각해 볼 질문', x.question) : ''].filter(Boolean).join('\n\n');
     return [`메모 AI 인사이트 · ${dateLabel(date)} · ${hm(x.at)}`, '[메모]\n' + n.text, txtSec('핵심 통찰', x.core), ...x.sections.map(s0 => txtSec(s0.h, s0.body)), txtSec('생각해 볼 질문', (x.ask || []).map(q => '- ' + q).join('\n'))].filter(Boolean).join('\n\n');
   }
@@ -1055,7 +1099,7 @@ ${KO_STYLE}`;
         ${memoBody(x)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-memo-copy" data-date="${date}" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-memo-run" data-date="${date}" data-id="${id}" data-again="1">${x.sections ? '다시 만들기' : '깊게 다시 만들기'}</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-memo-copy" data-date="${date}" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-memo-run" data-date="${date}" data-id="${id}" data-again="1">깊게 다시 만들기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
   async function runMemo(date, id, again, force) {
     const c = cfg(), key = getKey(c.provider), n = memoOf(date, id);
@@ -1065,19 +1109,19 @@ ${KO_STYLE}`;
     if (memoBusy[id]) return;
     if (junk(n.text)) return toast('메모가 너무 짧아서 인사이트를 만들기 어려워요', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
-    if (!force && again) return confirmBox('다시 만들까요?', '지금 인사이트는 새 것으로 바뀌어요. 만들 때마다 충전한 크레딧이 조금씩(백 원 안팎) 쓰여요.', '다시 만들기', () => runMemo(date, id, true, true));
+    if (!force && again) return confirmBox('깊게 다시 만들까요?', '지금 인사이트에 없던 관점으로 더 길게(800–1,200자) 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금 더(백~이백 원) 쓰여요.', '깊게 다시 만들기', () => runMemo(date, id, true, true));
     if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runMemo(date, id, again, true));
     closeSheet();
     memoBusy[id] = Date.now(); paintMemo(date, id);
     try {
-      const opt = { schema: MSCHEMA, effort: 'high', max: 12000, ms: 240000, name: 'memo_insight' };
-      const input = memoInput(date, n);
-      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), MSYS, input, opt) : await callClaude(key, modelOf(c), MSYS, input, false, opt);
+      const deep = !!again, opt = { schema: MSCHEMA, effort: 'high', max: 16000, ms: 300000, name: 'memo_insight' };
+      const input = memoInput(date, n, deep), sys = MSYS(deep);
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), sys, input, opt) : await callClaude(key, modelOf(c), sys, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim();
-      const res = { v: 2, at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, core: tx(o.core),
-        sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 4), ask: strs(o.ask).slice(0, 2), of: cut(n.text, 80) };
-      if (!res.core) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      const res = { v: 3, deep, at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), question: tx(o.question), of: cut(n.text, 80) };
+      if (!res.preview) res.preview = plain(res.body).split(/\n+/)[0].slice(0, 100);
+      if (!res.body) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
       delete memoBusy[id];
       commit(() => { const u = logCost(D.getDay(D.today()), r, 'memo'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const m = (D.getDay(date).notes || []).find(x => x.id === id); if (m) m.ai = res; });
       openMemo(date, id);
