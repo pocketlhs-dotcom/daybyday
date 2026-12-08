@@ -316,7 +316,7 @@ ${KO_STYLE}`;
 - story: 오늘 하루의 이야기 = 하루의 핵심 의미와 통찰. 첫 문장부터 결론으로. 이 사람의 실제 고민을 정확히 짚고 생각을 한 걸음 더 진행해요(뒤섞인 문제를 구분하거나 판단의 근거를 분명히). 서로 다른 일은 억지로 엮지 말고 문단을 나눠요. 짧은 3–4문단, 문단마다 1–3문장(문단은 줄바꿈). 문단마다 가장 중요한 구절 하나만 **굵게**(전체 1–2번).
 - heart: 오늘 내 마음은 어떠했는가 = 감정과 마음의 배경. facts(오늘 드러난 감정을 한 문장으로, 기록을 옮겨 적지 않음) · reading(AI의 해석: 그 감정의 배경에 있을 수 있는 기대 · 욕구 · 두려움 · 아끼는 가치를 '~일 수 있습니다'로, 다른 가능성도 한 문장. 2–4문장).
 - growth: 오늘 발견한 성장과 변화 = 지난 정리 · 장기 기억과 견줘 실제로 확인되는 변화. '전에는 A였다면 오늘은 B'처럼 분명하게, 2–4문장. 확인되지 않는 성장은 만들지 않고, 변화가 없으면 그렇다고 한두 문장.
-- word: 말씀과 삶의 연결. ref(오늘 통독 · 묵상한 말씀 중 하나, 없으면 오늘 DAY OPEN 말씀, 그것도 없으면 빈 글) · body(그 말씀의 본래 뜻 1–2문장 + 오늘 고민에 대한 적용 2–3문장, 억지 적용 금지. 하나님이 이 일을 허락하신 이유를 단정하지 않아요). 연결이 억지스러우면 ref 를 비우고 body 도 짧게.
+- word: 말씀과 삶의 연결. ref(오늘 통독 · 묵상한 말씀 중 하나, 없으면 오늘 DAY OPEN 말씀, 그것도 없으면 빈 글) · text(개역개정 본문, 확실할 때만) · context(그 말씀의 본래 문맥과 의미 2–3문장) · apply(오늘 고민 · 사건과의 연결 2–3문장, 억지 적용 금지. 하나님이 이 일을 허락하신 이유를 단정하지 않아요). 연결이 억지스러우면 ref 를 비우고 나머지도 빈 글.
 - grace: 오늘 발견한 감사와 은혜 1–3개. 기록 속 구체적인 사실과 그것이 왜 감사인지 한 문장씩. 억지로 만들지 않아요.
 - letgo: 오늘 내려놓아도 되는 것 1–3개. 불필요하게 짊어진 부담이나 잘못된 전제를 오늘 맥락이 보이는 짧은 문장으로. 늘 같은 목록을 돌려 쓰지 않아요.
 - carry: 내일로 이어갈 인사이트 (내일 아침 DAY OPEN 이 반드시 이어 받을 핵심). insight(오늘의 핵심 깨달음 한 문장 · 평서문 · 쉬운 말) · tasks(계속 살펴볼 내면의 과제 0–2개) · unresolved(해결되지 않은 고민 0–2개) · changes(의미 있었던 변화 0–2개) · tomorrow(내일 이어 갈 방향 한 문장, 부담을 늘리지 않게).
@@ -362,7 +362,7 @@ ${KO_STYLE}`;
       story: S_('오늘 하루의 이야기: 핵심 의미와 통찰, 결론 먼저 · 쉬운 말. 짧은 3–4문단(줄바꿈으로 문단, 문단마다 1–3문장), **굵게** 1–2번'),
       heart: O_({ facts: S_('오늘 드러난 감정 한 문장 (기록 옮겨 적기 금지)'), reading: S_('AI의 해석: 감정의 배경에 있을 수 있는 기대 · 욕구 · 두려움 (가설형, 다른 가능성 포함) 2–4문장') }),
       growth: S_('지난 기록과 견줘 실제로 확인되는 변화 2–4문장 (없으면 없다고)'),
-      word: O_({ ref: S_('장절 또는 빈 글'), body: S_('본래 뜻 1–2문장 + 오늘 삶에 대한 적용 2–3문장') }),
+      word: O_({ ref: S_('장절 (개역개정 책 이름) 또는 빈 글'), text: S_('개역개정 본문 1–2절, 확실할 때만 · 아니면 빈 글'), context: S_('본래 문맥과 의미 2–3문장'), apply: S_('오늘 삶과의 연결 2–3문장') }),
       grace: A_('오늘 발견한 감사와 은혜 1–3개 (사건 이름이 아니라 그 안의 은혜)'),
       letgo: A_('오늘 내려놓아도 되는 것 1–3개 (오늘 기록 근거 · 늘 같은 목록 금지)'),
       carry: O_({ insight: S_('오늘의 핵심 깨달음 한 문장'), tasks: A_('계속 살펴볼 내면의 과제 0–2개'), unresolved: A_('해결되지 않은 고민 0–2개'), changes: A_('의미 있었던 변화 0–2개'), tomorrow: S_('내일 실천할 수 있는 방향 한 문장') }),
@@ -399,7 +399,7 @@ ${KO_STYLE}`;
       return r;
     }
     const h = o.heart || {}, w = o.word || {}, c = o.carry || {};
-    const r = Object.assign(base, { opening: tx(o.opening), story: tx(o.story), heart: { facts: tx(h.facts), reading: tx(h.reading) }, growth: tx(o.growth), word: { ref: tx(w.ref), body: tx(w.body) },
+    const r = Object.assign(base, { opening: tx(o.opening), story: tx(o.story), heart: { facts: tx(h.facts), reading: tx(h.reading) }, growth: tx(o.growth), word: { ref: tx(w.ref), text: tx(w.text), context: tx(w.context), apply: tx(w.apply), body: tx(w.body) },
       grace: arr(o.grace, 3), letgo: arr(o.letgo, 3), carry: { insight: tx(c.insight), tasks: arr(c.tasks, 2), unresolved: arr(c.unresolved, 2), changes: arr(c.changes, 2), tomorrow: tx(c.tomorrow) } });
     const m = o.memory || {};
     r.memo = { themes: (Array.isArray(m.themes) ? m.themes : []).map(x => ({ id: tx(x && x.id), name: tx(x && x.name), status: ['active', 'easing', 'resolved'].includes(x && x.status) ? x.status : 'active', note: tx(x && x.note) })).filter(x => x.name).slice(0, 4), values: arr(m.values, 2), growth: tx(m.growth) };

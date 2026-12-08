@@ -255,9 +255,14 @@
     if (li && ev) { li.classList.remove('is-pick'); box.remove(); const btn = $('[data-act=day-todo]', li); if (btn) btn.outerHTML = `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>`; }
     toast(`${D.fromMin(m)}–${D.fromMin(m + len)} '${title}' 넣었어요${c ? ` · '${c.title}'과 겹쳐요` : ''}`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
   }
+  // 말씀 카드 + 본래 문맥 · 적용 (OPEN · CLOSE 같은 모양, v122). save: 저장하기 단추(OPEN 만)
+  function wordBlock(w, date, save, applyLbl) {
+    if (!w.ref) return '';
+    return `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${save && w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}`;
+  }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
-    const word = w.ref ? `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">오늘 삶에 적용할 방향</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}` : '';
+    const word = wordBlock(w, date, true, '오늘 삶에 적용할 방향');
     return [
       r.message ? `<div class="ai-p day-msg">${paras(r.message)}</div>` : '',
       sec("TODAY'S WORD", '오늘 붙들고 갈 말씀', word),
@@ -267,16 +272,16 @@
       sec('PRAYER', '하루를 시작하는 기도', r.prayer ? `<p class="day-prayer">${esc(C.plain(r.prayer))}</p>` : '')
     ].join('');
   }
-  function closeBody(r) {
+  function closeBody(r, date) {
     const h = r.heart || {}, w = r.word || {}, c = r.carry || {};
-    const heart = (h.facts ? `<div class="day-pair"><span class="lbl">기록에 남은 것</span><div class="ai-p">${paras(h.facts)}</div></div>` : '') + (h.reading ? `<div class="day-pair day-read"><span class="lbl">AI의 해석 · 단정이 아닌 가설</span><div class="ai-p">${paras(h.reading)}</div></div>` : '');
+    const heart = (h.facts ? `<div class="day-pair"><span class="lbl">오늘 드러난 마음</span><div class="ai-p">${paras(h.facts)}</div></div>` : '') + (h.reading ? `<div class="day-pair day-read"><span class="lbl">AI의 해석 · 단정이 아닌 가설</span><div class="ai-p">${paras(h.reading)}</div></div>` : '');
     const carry = c.insight || c.tomorrow ? `${c.insight ? `<p class="ai-key">${esc(C.plain(c.insight))}</p>` : ''}${[['계속 살펴볼 내면의 과제', c.tasks], ['해결되지 않은 고민', c.unresolved], ['의미 있었던 변화', c.changes]].filter(x => (x[1] || []).length).map(([l, a]) => `<div class="day-pair"><span class="lbl">${l}</span>${li(a)}</div>`).join('')}${c.tomorrow ? `<div class="day-pair"><span class="lbl">내일 실천할 방향</span><p>${esc(C.plain(c.tomorrow))}</p></div>` : ''}<p class="day-carry-note">내일 아침 DAY OPEN 이 이 내용을 이어 받아요.</p>` : '';
     return [
       r.opening ? `<div class="ai-p day-msg">${paras(r.opening)}</div>` : '',
       sec('STORY', '오늘 하루의 이야기', r.story ? `<div class="ai-p">${paras(r.story)}</div>` : ''),
       sec('HEART', '오늘 내 마음은 어떠했는가', heart),
       sec('GROWTH', '오늘 발견한 성장과 변화', r.growth ? `<div class="ai-p">${paras(r.growth)}</div>` : ''),
-      sec('WORD & LIFE', '말씀과 삶의 연결', w.body ? `${w.ref ? `<b class="day-ref day-ref-top">${esc(w.ref)}</b>` : ''}<div class="ai-p">${paras(w.body)}</div>` : ''),
+      sec('WORD & LIFE', '말씀과 삶의 연결', w.ref && (w.context || w.apply) ? wordBlock(w, date, false, '오늘 삶과의 연결') : w.body ? `${w.ref ? `<b class="day-ref day-ref-top">${esc(w.ref)}</b>` : ''}<div class="ai-p">${paras(w.body)}</div>` : ''),   // 예전 결과(body 하나)는 그대로
       sec('GRACE', '오늘 발견한 감사와 은혜', li(r.grace)),
       sec('LET GO', '오늘 내려놓아도 되는 것', li(r.letgo, ' day-letgo')),
       sec('CARRY ON', '내일로 이어갈 인사이트', carry, ' day-carry'),
@@ -291,7 +296,7 @@
     openSheet(`${sheetHead(X.LABEL[type], `${dateLabel(date)} · ${C.hm(r.at)} · ${by}`)}
       <div class="ai-full day-full" data-type="${type}">
         <header class="day-hero">${ICO[type]}<p class="day-kick num">${stamp(r.at)}</p><h3 class="day-title">${esc(r.title)}</h3></header>
-        ${type === 'open' ? openBody(r, date) : closeBody(r)}
+        ${type === 'open' ? openBody(r, date) : closeBody(r, date)}
         ${r.gaps ? `<p class="day-gaps">${esc(r.gaps)}</p>` : ''}
         ${rateBox(date, type)}
         ${r.basis ? `<p class="ai-basis">${esc(r.basis)}</p>` : ''}
@@ -309,7 +314,7 @@
       return [head, C.plain(r.message), T('오늘 붙들고 갈 말씀', [w.text, w.ref, w.context, w.apply].filter(Boolean).join('\n')), T('오늘의 내면적 훈련', [t.title, t.body].filter(Boolean).join('\n')), T('오늘의 실천', L((r.practice || []).map((p, i) => `${p} (권장 ${X.todoOf(r)[i].min}분)`))), T('오늘 마음에 품을 질문', r.question), T('하루를 시작하는 기도', r.prayer)].filter(Boolean).join('\n\n'); }
     const h = r.heart || {}, w = r.word || {};
     return [head, C.plain(r.opening), T('오늘 하루의 이야기', r.story), T('오늘 내 마음은 어떠했는가', [h.facts, h.reading ? '(AI의 해석) ' + h.reading : ''].filter(Boolean).join('\n')), T('오늘 발견한 성장과 변화', r.growth),
-      T('말씀과 삶의 연결', [w.ref, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
+      T('말씀과 삶의 연결', [w.text, w.ref, w.context, w.apply, w.body].filter(Boolean).join('\n')), T('오늘 발견한 감사와 은혜', L(r.grace)), T('오늘 내려놓아도 되는 것', L(r.letgo)), T('내일로 이어갈 인사이트', X.carryText(r.carry)), T('하루를 마무리하는 기도', r.prayer)].filter(Boolean).join('\n\n');
   }
   // 리포트 모음 'AI가 분석한 것' 카드 (v90): 본문까지 그 자리에서
   A.dayAiItems = function (date) {
