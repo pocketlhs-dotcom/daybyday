@@ -191,19 +191,66 @@
       return `<li><span class="dtd-text">${esc(C.plain(p))}</span><span class="dtd-row"><span class="dtd-min">권장 시간 <b class="num">${x.min}분</b></span>${act}</span></li>`;
     }).join('')}</ol>`;
   }
-  function addTodo(date, i) {
-    const r = res(date, 'open'); if (!r) return;
-    const x = X.todoOf(r)[+i]; if (!x || todoEv(date, i)) return;
+  // [할일로 만들기] → 바로 넣지 않고 그 자리에서 이름 · 시작 · 길이를 확인해요. 빈 시간 추천(최대 4개)을 누르면 시작 시각이 바뀌어요
+  const LENS = [5, 10, 15, 20, 30, 45, 60];
+  function slotsFor(date, len) {
     const s0 = st().settings, T = D.today();
-    const from = Math.max(D.toMin(s0.dayStart || '06:00'), date === T ? Math.ceil(D.nowMin() / 15) * 15 : 0), endM = D.toMin(s0.dayEnd || '23:30');
-    const d0 = D.getDay(date), evs = d0.events.filter(e => !e.cx).sort((a, b) => D.toMin(a.start) - D.toMin(b.start));
-    let m = from; for (const e of evs) { if (D.toMin(e.start) - m >= x.min) break; m = Math.max(m, D.toMin(e.end)); }
-    if (m + x.min > endM) { toast(`${date === T ? '오늘' : '그날'} 일정에 ${x.min}분 빈 시간이 없어요. 시간표에서 자리를 비워 주세요`, null, 6000); return; }
+    const from = Math.max(D.toMin(s0.dayStart || '06:00'), date === T ? Math.ceil(D.nowMin() / 5) * 5 : 0), endM = D.toMin(s0.dayEnd || '23:30');
+    const evs = D.getDay(date).events.filter(e => !e.cx).map(e => [D.toMin(e.start), D.toMin(e.end)]).sort((a, b) => a[0] - b[0]);
+    const out = []; let m = from;
+    const gap = to => { if (to - m >= len && m + len <= endM) out.push(m); };
+    for (const [a, b] of evs) { if (b <= m) continue; if (a > m) gap(Math.min(a, endM)); m = Math.max(m, b); if (out.length >= 4) break; }
+    if (out.length < 4) gap(endM);
+    return out.slice(0, 4);
+  }
+  const clashAt = (date, a, b) => D.getDay(date).events.find(e => !e.cx && D.toMin(e.start) < b && a < D.toMin(e.end));
+  function pickBox(date, i) {
+    const r = res(date, 'open'), x = X.todoOf(r)[+i], sl = slotsFor(date, x.min);
+    const st0 = sl.length ? sl[0] : Math.ceil(D.nowMin() / 5) * 5;
+    return `<div class="dtd-pick" data-date="${date}" data-i="${i}">
+      <label class="dtd-f"><span class="lbl">이름</span><input class="inp" name="title" value="${esc(x.title)}" maxlength="40" enterkeyhint="done"></label>
+      <div class="dtd-two">
+        <label class="dtd-f"><span class="lbl">시작</span><input class="inp num" type="time" name="start" step="300" value="${D.fromMin(Math.min(st0, 1435))}"></label>
+        <label class="dtd-f"><span class="lbl">길이</span><select class="inp num" name="len">${[...new Set([...LENS, x.min])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === x.min ? ' selected' : ''}>${n}분${n === x.min ? ' · 권장' : ''}</option>`).join('')}</select></label>
+      </div>
+      <div class="dtd-slots"><span class="lbl">빈 시간</span>${sl.length ? sl.map((m, k) => `<button type="button" class="dtd-slot num" data-act="day-todo-slot" data-m="${m}" aria-pressed="${k === 0}">${D.fromMin(m)}</button>`).join('') : '<span class="dtd-none">하루 끝까지 빈 시간이 없어요 · 시작을 직접 골라 주세요</span>'}</div>
+      <p class="dtd-warn" hidden></p>
+      <div class="dtd-btns"><button type="button" class="btn btn--line" data-act="day-todo-cancel">취소</button><button type="button" class="btn btn--primary" data-act="day-todo-put">일정에 넣기</button></div>
+    </div>`;
+  }
+  function pickCheck(box) {
+    const date = box.dataset.date, a = D.toMin($('[name=start]', box).value || '00:00'), len = +$('[name=len]', box).value, c = clashAt(date, a, a + len), w = $('.dtd-warn', box);
+    w.hidden = !c; if (c) w.textContent = `'${c.title}'(${c.start}–${c.end})과 겹쳐요. 그래도 넣을 수 있어요`;
+    box.querySelectorAll('.dtd-slot').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === a)));
+  }
+  function openPick(el) {
+    const li = el.closest('li'), date = el.dataset.date, i = el.dataset.i; if (!li || !res(date, 'open')) return;
+    document.querySelectorAll('.dtd-pick').forEach(b => b.remove());
+    document.querySelectorAll('.day-todo li.is-pick').forEach(x => x.classList.remove('is-pick'));
+    li.classList.add('is-pick'); li.insertAdjacentHTML('beforeend', pickBox(date, i));
+    const box = $('.dtd-pick', li); pickCheck(box);
+    box.addEventListener('input', () => pickCheck(box));
+    box.addEventListener('change', e => {
+      if (e.target.name === 'len') {   // 길이가 바뀌면 그 길이가 들어갈 빈 시간으로 다시 추천
+        const sl = slotsFor(date, +e.target.value), wrap = $('.dtd-slots', box);
+        wrap.innerHTML = '<span class="lbl">빈 시간</span>' + (sl.length ? sl.map(m => `<button type="button" class="dtd-slot num" data-act="day-todo-slot" data-m="${m}">${D.fromMin(m)}</button>`).join('') : '<span class="dtd-none">하루 끝까지 빈 시간이 없어요 · 시작을 직접 골라 주세요</span>');
+      }
+      pickCheck(box);
+    });
+    setTimeout(() => box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+  }
+  function closePick(el) { const li = el.closest('li'); if (li) { li.classList.remove('is-pick'); const b = $('.dtd-pick', li); if (b) b.remove(); } }
+  function addTodo(box) {
+    const date = box.dataset.date, i = box.dataset.i, r = res(date, 'open'); if (!r) return;
+    const x = X.todoOf(r)[+i]; if (!x || todoEv(date, i)) return;
+    const title = String($('[name=title]', box).value || '').trim() || x.title, v = $('[name=start]', box).value, len = +$('[name=len]', box).value || x.min;
+    if (!/^\d{2}:\d{2}$/.test(v)) { toast('시작 시각을 골라 주세요'); return; }
+    const m = Math.min(D.toMin(v), 1440 - len), c = clashAt(date, m, m + len);
     const b = A.snapshot();
-    commit(() => { const d = D.getDay(date); d.events.push(D.eventFrom({ title: x.title, start: D.fromMin(m), end: D.fromMin(m + x.min), cat: x.cat, pri: 2, memo: C.plain(r.practice[+i] || '') }, { t: 'day-open', ref: todoRef(date, i) })); D.sortEv(d.events); });
-    const li = document.querySelector(`[data-act=day-todo][data-date="${date}"][data-i="${i}"]`), ev = todoEv(date, i);
-    if (li && ev) li.outerHTML = `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>`;
-    toast(`${D.fromMin(m)}에 '${x.title}' 넣었어요`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
+    commit(() => { const d = D.getDay(date); d.events.push(D.eventFrom({ title, start: D.fromMin(m), end: D.fromMin(m + len), cat: x.cat, pri: 2, memo: C.plain(r.practice[+i] || '') }, { t: 'day-open', ref: todoRef(date, i) })); D.sortEv(d.events); });
+    const li = box.closest('li'), ev = todoEv(date, i);
+    if (li && ev) { li.classList.remove('is-pick'); box.remove(); const btn = $('[data-act=day-todo]', li); if (btn) btn.outerHTML = `<span class="dtd-done">${CHECK}<span class="num">${esc(ev.start)}</span> 일정에 넣음</span>`; }
+    toast(`${D.fromMin(m)}–${D.fromMin(m + len)} '${title}' 넣었어요${c ? ` · '${c.title}'과 겹쳐요` : ''}`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
@@ -304,7 +351,10 @@
   Object.assign(acts, {
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
-    'day-todo': el => addTodo(el.dataset.date, el.dataset.i),
+    'day-todo': el => { const li = el.closest('li'); if (li && li.classList.contains('is-pick')) closePick(el); else openPick(el); },
+    'day-todo-slot': el => { const box = el.closest('.dtd-pick'); $('[name=start]', box).value = D.fromMin(+el.dataset.m); pickCheck(box); },
+    'day-todo-cancel': el => closePick(el),
+    'day-todo-put': el => addTodo(el.closest('.dtd-pick')),
     'day-rate': el => rateAct(el, false),
     'day-rate-save': el => rateAct(el, true),
     'day-rerun': el => { closeSheet(); make(el.dataset.t, el.dataset.date, true, true); },
