@@ -85,16 +85,19 @@ window.DBD = (function () {
       B('18:00', '19:30', '저녁', 'family'), B('19:30', '20:00', '감사 기록', 'faith'), B('20:00', '22:30', '쉼', 'rest')] }
   ];
 
+  const BASE_PRESET = 'workday';
+  const OLD_WEEKDAY = { 0: 'sunday', 1: 'workday', 2: 'focus', 3: 'meeting', 4: 'workday', 5: 'project', 6: 'weekend' };
+
   /* ---------- 빈 상태 ---------- */
   function emptyState() {
     return {
       meta: { schema: SCHEMA, createdAt: Date.now(), updatedAt: Date.now(), device: uid('d') },
       settings: {
         name: '', theme: 'system', dayStart: '06:00', dayEnd: '23:30', snap: 30,
-        weekdayPreset: { 0: 'sunday', 1: 'workday', 2: 'focus', 3: 'meeting', 4: 'workday', 5: 'project', 6: 'weekend' },
+        weekdayPreset: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null },   // 처음엔 비워 둠 (v124) · 설정에서 요일마다 고름
         bibleVersion: '개역개정', autoApplyPreset: false
       },
-      presets: clone(BUILTIN_PRESETS),
+      presets: clone(BUILTIN_PRESETS.filter(p => p.id === BASE_PRESET)),   // 기본 프리셋은 하나만 (v124)
       recurring: [],      // {id,title,start,end,cat,pri,fixed,rule:{freq:'daily'|'weekdays'|'weekly',days:[0-6]},from,until}
       habits: [],         // {id,name,cat,active,createdAt}
       days: {},           // 'YYYY-MM-DD' → Day
@@ -168,6 +171,11 @@ window.DBD = (function () {
       if (!d.events.some(e => e.src && e.src.t === 'preset')) d.presetId = null;
       if (k !== T && blankDay(d) && !d.events.length) delete s.days[k];
     }
+    // 요일 프리셋은 비우고, 기본 프리셋은 '일반 업무일' 하나만. 직접 만들거나 고친 프리셋은 남김
+    for (const w in s.settings.weekdayPreset) s.settings.weekdayPreset[w] = null;
+    const same = (p, b) => p.name === b.name && p.blocks.length === b.blocks.length && p.blocks.map(sig).join('\n') === b.blocks.map(sig).join('\n');
+    s.presets = (s.presets || []).filter(p => { const b = BUILTIN_PRESETS.find(x => x.id === p.id); return !b || p.id === BASE_PRESET || !same(p, b); });
+    if (!s.presets.some(p => p.id === BASE_PRESET)) s.presets.unshift(clone(BUILTIN_PRESETS.find(p => p.id === BASE_PRESET)));
   }
   // 오늘의 기록 (v59): 예전 한 칸(journal['free-<탭>'] 글)을 그때그때 쌓는 목록(journal['log-<탭>'] = [{ id, t, at, via }])의 첫 기록으로 옮겨요
   function freeToLog(day) {
@@ -185,6 +193,7 @@ window.DBD = (function () {
   /* ---------- 예시 데이터 (실제 쓰는 느낌. 이름 · 회사는 모두 가상) ---------- */
   function sampleState() {
     const s = emptyState();
+    s.presets = clone(BUILTIN_PRESETS); s.settings.weekdayPreset = Object.assign({}, OLD_WEEKDAY); s.settings.presetAutoOff = true;   // 예시는 예전 프리셋 그대로
     s.settings.name = '현성';
     let seed = 7;
     const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
