@@ -32,6 +32,16 @@
     close: '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z"/></svg>'
   };
   const WHEN = { open: '오전 6시', close: '오후 11시' };
+  // 만들어지기까지 남은 시간: '09시간 57분 12초 남음' (1초마다 바뀌고, 0이 되면 카드를 다시 그려요)
+  const p2 = n => String(n).padStart(2, '0');
+  function left(at) { const s = Math.max(0, Math.ceil((at - Date.now()) / 1000)); return `${p2(Math.floor(s / 3600))}시간 ${p2(Math.floor(s / 60) % 60)}분 ${p2(s % 60)}초 남음`; }
+  setInterval(() => {
+    if (document.hidden) return;
+    let done = false;
+    document.querySelectorAll('[data-dc-due]').forEach(el => { const at = +el.dataset.dcDue; el.textContent = left(at); if (Date.now() >= at) done = true; });
+    if (done) { render(); setTimeout(tick, 0); }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.querySelectorAll('[data-dc-due]').forEach(el => { el.textContent = left(+el.dataset.dcDue); }); });
 
   /* ---------- 서버 결과를 앱 기록에 맞추기 ----------
      · 금액: 결과마다 한 번만 그날 aiLog 에 { kind:'open'|'close', ref } 로 → 비용 화면 · 이번 달 합계 · 남은 잔액이 그대로 셈
@@ -139,7 +149,7 @@
     if (!live) return '';
     if (err) return `<div class="dc-row is-wait is-err" data-type="${type}">${top('만들지 못했어요')}<span class="dc-note">${esc(err)}</span><button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">다시</button></div>`;
     const due = Date.now() >= dueAt(T, type);
-    if (!due) return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note">${WHEN[type]}에 만들어져요</span></div>`;
+    if (!due) { const at = dueAt(T, type); return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note"><span class="dc-when">${WHEN[type]}<i class="dc-dot" aria-hidden="true">·</i></span><span class="dc-left num" data-dc-due="${at}">${left(at)}</span></span></div>`; }
     const waitSrv = serverLive() && Date.now() < dueAt(T, type) + GRACE * 60e3;
     const key = !!C.getKey(cfg().provider);
     return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note">${waitSrv ? '서버에서 곧 만들어져요' : overCap() ? '이번 달 상한에 닿아 자동으로 만들지 않았어요' : '아직 만들지 않았어요'}</span>${key ? `<button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">지금 만들기</button>` : ''}</div>`;
