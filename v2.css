@@ -162,6 +162,17 @@ textarea.inp:not(.code){min-height:var(--dd-ta-min);line-height:var(--dd-ta-lh)}
 .book .prog{margin-top:var(--space-1)}
 .chs{gap:var(--space-2)}
 .qa{gap:var(--space-2)}
+/* 통독 진도 카드 · 오늘 읽은 장 (v114): 가는 선 아래 '오늘 읽은 장 N' · 책별 범위 칩 · 이어서 읽기 단추 */
+.rd-today{display:grid;gap:var(--space-2);padding-top:var(--space-4);border-top:1px solid var(--color-line-3)}
+.rd-hd{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
+.rd-hd span{font-size:13px;font-weight:600;color:var(--color-text-4)}
+.rd-hd b{font-size:15px;font-weight:700;color:var(--color-text-1)}
+.rd-list{display:flex;flex-wrap:wrap;gap:var(--space-1);margin:0}
+.rd-list span{display:inline-flex;align-items:center;height:var(--h-28);padding:0 var(--space-3);border-radius:6px;background:var(--cat-faith-soft);color:var(--cat-faith);font-size:13px;font-weight:600;font-feature-settings:'tnum'}
+.rd-none{margin:0;font-size:13px;color:var(--color-text-5)}
+.rd-next{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:var(--h-32);margin-top:var(--space-1);padding:0 var(--space-3) 0 10px;border:1px solid var(--color-line-2);border-radius:6px;background:transparent;color:var(--color-text-2);font:600 13px var(--font-sans,inherit);cursor:pointer}
+.rd-next .ico24{width:14px;height:14px;stroke-width:2}
+.rd-next:active{background:var(--color-surface)}
 .qa dd{margin-bottom:var(--space-3)}
 /* 탭: 헤더 아래 고정 · 넘치면 끝을 흐리게 (9-4) */
 .subtabs{box-shadow:inset 0 -1px 0 var(--color-line-2)}

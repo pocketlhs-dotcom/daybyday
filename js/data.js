@@ -514,6 +514,18 @@ window.DBD = (function () {
     for (const b in r) for (const c in r[b]) if (r[b][c] === date) n++;
     return n;
   }
+  /* 그날 통독한 장 (v114): 성경 순서로 책마다 묶고, 이어진 장은 범위로. 예) [{ id:'HOS', name:'호세아', chs:[11,12], label:'호세아 11–12장' }]
+     장마다 체크한 날짜가 저장돼 있어(faith.read[책][장] = 'YYYY-MM-DD') 따로 옮길 것 없이 그대로 읽어요 */
+  function chRanges(a) {
+    const out = []; a.forEach(c => { const l = out[out.length - 1]; if (l && c === l[1] + 1) l[1] = c; else out.push([c, c]); });
+    return out.map(([x, y]) => x === y ? '' + x : x + '–' + y).join(', ');
+  }
+  function readOn(date) {
+    const r = Store.state.faith.read || {}, out = [];
+    for (const b in r) { const chs = Object.keys(r[b]).filter(c => r[b][c] === date).map(Number).sort((x, y) => x - y); if (!chs.length) continue;
+      const bk = BIBLE.byId[b]; out.push({ id: b, name: bk ? bk.name : b, order: bk ? bk.order : 999, chs, label: `${bk ? bk.name : b} ${chRanges(chs)}${b === 'PSA' ? '편' : '장'}` }); }
+    return out.sort((x, y) => x.order - y.order);
+  }
   function readCount(bookId) { const r = Store.state.faith.read[bookId]; return r ? Object.keys(r).length : 0; }
   function rangeStats(from, to) {
     const s = Store.state;
@@ -648,6 +660,6 @@ window.DBD = (function () {
     SCHEMA, LS_KEY, CATS, CAT, MOODS, PRI, WEEKDAYS, BUILTIN_PRESETS,
     pad, dkey, parseD, addDays, today, toMin, fromMin, nowMin, weekStart, uid, clone, dayOfYear,
     emptyState, emptyDay, eventFrom, sortEv, ruleHits, migrate, sampleState, cleanDummy, autoDay,
-    Store, updateSync, getDay, dur, dayStats, chaptersOn, readCount, rangeStats, projectProgress
+    Store, updateSync, getDay, dur, dayStats, chaptersOn, readOn, readCount, rangeStats, projectProgress
   };
 })();

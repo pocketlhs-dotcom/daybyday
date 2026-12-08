@@ -57,7 +57,7 @@
     const hs = s.habits.filter(h => h.active), hd = hs.filter(h => d.habits[h.id]);
     const rd = D.chaptersOn(k), h = s.life.health[k];
     const cats = Object.entries(t.cat).sort((a, b) => b[1].planned - a[1].planned);
-    const etc = [rd ? `통독 ${rd}장` : '', h && h.sleep ? `수면 ${h.sleep}시간` : '', h && h.exMin ? `운동 ${fmtDur(h.exMin)}` : '', d.closedAt ? '하루 마무리' + (typeof d.closedAt === 'number' ? ' ' + hm(d.closedAt) : '') : '', (d.resets || []).length ? `다시 짜기 ${d.resets.length}번` : ''].filter(Boolean);
+    const etc = [rd ? `통독 ${D.readOn(k).map(x => x.label).join(', ')}` : '', h && h.sleep ? `수면 ${h.sleep}시간` : '', h && h.exMin ? `운동 ${fmtDur(h.exMin)}` : '', d.closedAt ? '하루 마무리' + (typeof d.closedAt === 'number' ? ' ' + hm(d.closedAt) : '') : '', (d.resets || []).length ? `다시 짜기 ${d.resets.length}번` : ''].filter(Boolean);
     if (!evs.length && !g.length && !t.focus && !hd.length && !etc.length) return '';
     return `<div class="rp-card rp-kcard"><div class="kpis rp-kpis"><div class="kpi"><span>실행률</span><b class="num">${t.rate == null ? '–' : t.rate}<small>%</small></b></div><div class="kpi"><span>완료</span><b class="num">${t.doneCount}<small>/${t.count}</small></b></div><div class="kpi"><span>집중</span><b class="num">${t.focus}<small>분</small></b></div><div class="kpi"><span>핵심 목표</span><b class="num">${g.filter(x => x.done).length}<small>/${g.length}</small></b></div></div></div>
       ${g.length ? `<div class="rp-card"><div class="rp-ch"><span class="rp-lbl">핵심 목표</span></div><ul class="rp-goals">${g.map(x => `<li data-done="${!!x.done}"><i aria-hidden="true">${x.done ? ICON.check.replace('ico24', 'ico24 s16') : ''}</i><span>${esc(x.text)}</span><span class="sr-only">${x.done ? '완료' : '미완'}</span></li>`).join('')}</ul></div>` : ''}
