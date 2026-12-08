@@ -32,9 +32,9 @@
     close: '<svg class="dc-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z"/></svg>'
   };
   const WHEN = { open: '오전 6시', close: '오후 11시' };
-  // 만들어지기까지 남은 시간: '09시간 57분 12초 남음' (1초마다 바뀌고, 0이 되면 카드를 다시 그려요)
+  // 만들어지기까지 남은 시간: '9시간 57분 12초 남음' · 1시간 안이면 '57분 12초 남음' (1초마다 바뀌고, 0이 되면 카드를 다시 그려요)
   const p2 = n => String(n).padStart(2, '0');
-  function left(at) { const s = Math.max(0, Math.ceil((at - Date.now()) / 1000)); return `${p2(Math.floor(s / 3600))}시간 ${p2(Math.floor(s / 60) % 60)}분 ${p2(s % 60)}초 남음`; }
+  function left(at) { const s = Math.max(0, Math.ceil((at - Date.now()) / 1000)); const h = Math.floor(s / 3600); return `${h ? h + '시간 ' : ''}${p2(Math.floor(s / 60) % 60)}분 ${p2(s % 60)}초 남음`; }
   setInterval(() => {
     if (document.hidden) return;
     let done = false;
