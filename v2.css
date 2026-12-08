@@ -1537,3 +1537,29 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtd-warn{margin:0;font-size:var(--fs-caption);line-height:1.5;color:var(--color-warn-text, #b35c00)}
 .dtd-warn[hidden]{display:none}
 .dtd-btns{display:grid;grid-template-columns:1fr 2fr;gap:var(--space-2)}
+
+/* 핵심 목표 → 스케줄에 넣기 (v99): 목표 칸 오른쪽에 걸릴 시간(분) · 넣은 뒤엔 시작 시각 */
+.goal-go{--bh:var(--h-44, 44px);width:100%;gap:6px;font-size:15px}
+.goal-go .ico24{width:14px;height:14px}
+.goal-go .num{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:var(--color-accent);color:#fff;font-size:11px;font-weight:700}
+.goal{grid-template-columns:44px minmax(0,1fr) auto;column-gap:var(--space-2)}
+.goal-min,.goal-at{box-sizing:border-box;min-width:76px;justify-content:flex-end}
+.goal-min{display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 10px 0 8px;border-radius:var(--dd-r-s, 8px);background:var(--color-bg);cursor:text}
+.goal .goal-min input{width:3ch;height:32px;font:600 15px var(--font-num);text-align:right;color:var(--color-text-2)}
+.goal-min span{font-size:13px;font-weight:600;color:var(--color-text-4)}
+.goal-min:focus-within{box-shadow:inset 0 0 0 1px var(--color-accent)}
+.goal-at{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px;border:0;border-radius:var(--dd-r-s, 8px);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 14px var(--font-num);cursor:pointer}
+.goal-at .ico24{width:13px;height:13px}
+.goal[data-done=true] .goal-min,.goal[data-done=true] .goal-at{opacity:.55}
+.gs-sheet{--dc-c:var(--color-accent);--dc-t:var(--color-accent-text)}
+.gs{display:grid;gap:var(--space-4)}
+.gs-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.gs-steps li{display:flex;align-items:center;gap:10px;min-height:32px;font-size:15px;color:var(--color-text-4);min-width:0}
+.gs-steps li .num{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--color-surface);font-size:12px;font-weight:700;color:var(--color-text-4)}
+.gs-steps li .t{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gs-steps li[data-s=on]{color:var(--color-text-1);font-weight:600}
+.gs-steps li[data-s=on] .num{background:var(--color-accent);color:#fff}
+.gs-steps li[data-s=done]{color:var(--color-text-5)}
+.gs-steps li[data-s=done] .t{text-decoration:line-through;text-decoration-color:var(--color-text-off)}
+.gs-steps li[data-s=done] .num{background:var(--color-accent-soft);color:var(--color-accent-text)}
+.gs-pick{margin-top:0}
