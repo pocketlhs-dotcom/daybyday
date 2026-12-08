@@ -308,11 +308,82 @@ window.A = (function () {
   function verseCard(day) {
     const v = day.verse;
     return `<section class="verse" aria-label="오늘의 말씀">
-      <div class="row between"><span class="lbl">${homeDate() === D.today() ? '오늘의 말씀' : '그날의 말씀'}</span><button class="v-btn" data-act="verse-edit" aria-label="말씀 바꾸기 · 본문 적기">본문 적기</button></div>
+      <div class="row between"><span class="lbl">${homeDate() === D.today() ? '오늘의 말씀' : '그날의 말씀'}</span><span class="v-btns">${v && v.text ? '<button class="v-btn" data-act="verse-save" aria-label="말씀 카드를 이미지로 저장">저장</button>' : ''}<button class="v-btn" data-act="verse-edit" aria-label="말씀 바꾸기 · 본문 적기">본문 적기</button></span></div>
       <p class="ref">${esc(verseRef(v)) || '말씀을 정해 주세요'}</p>
       ${v && v.text ? `<blockquote>${esc(v.text)}</blockquote><p class="src">${esc(v.source || st().settings.bibleVersion)}</p>`
         : `<p class="muted">본문은 성경에서 직접 옮겨 적어 두세요. 앱이 성경 문구를 만들어 넣지 않아요.</p>`}
     </section>`;
+  }
+  /* 말씀 카드 → 이미지 (v94): 오늘 화면 말씀 카드 · DAY OPEN '오늘 붙들고 갈 말씀'이 같이 써요.
+     카드와 같은 모양(별빛 사진 · 흰 글자)을 캔버스에 다시 그려 PNG 로 만들고,
+     아이폰 홈 화면 앱은 공유 시트(→ '이미지 저장')로, 공유가 안 되는 곳은 이미지를 크게 띄워 길게 눌러 저장하게 해요 */
+  let verseBg = null;
+  const loadVerseBg = () => verseBg || (verseBg = new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = 'icons/verse-bg.webp'; }));
+  function wrapLines(ctx, text, max) {
+    const out = [];
+    String(text).split('\n').forEach(par => {
+      let line = '';
+      par.split(/(\s+)/).filter(Boolean).forEach(w => {
+        const t = line + w;
+        if (ctx.measureText(t.trimEnd()).width <= max || !line.trim()) {
+          if (ctx.measureText(t.trimEnd()).width <= max) { line = t; return; }
+          for (const ch of w) { if (ctx.measureText(line + ch).width > max && line) { out.push(line.trimEnd()); line = ''; } line += ch; }
+          return;
+        }
+        out.push(line.trimEnd()); line = /^\s+$/.test(w) ? '' : w;
+      });
+      out.push(line.trimEnd());
+    });
+    return out;
+  }
+  async function verseImage(o) {
+    const F = "Pretendard, 'Apple SD Gothic Neo', sans-serif";
+    try { await Promise.all(['500 13px', '500 17px', '700 17px'].map(f => document.fonts.load(`${f} Pretendard`, '말씀'))); } catch (e) { }
+    const bg = await loadVerseBg();
+    const W = 360, PAD = 24, K = 3, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    ctx.font = `500 17px ${F}`;
+    const lines = wrapLines(ctx, o.text, W - PAD * 2), LH = 28;
+    const H = Math.max(240, PAD + 18 + 30 + 26 + 10 + lines.length * LH + 14 + 18 + 26 + PAD);
+    cv.width = W * K; cv.height = H * K; ctx.scale(K, K);
+    ctx.fillStyle = '#050403'; ctx.fillRect(0, 0, W, H);
+    if (bg) { const r = Math.max(W / bg.width, H / bg.height), w = bg.width * r, h = bg.height * r; ctx.drawImage(bg, W - w, 0, w, h); }
+    ctx.textBaseline = 'alphabetic';
+    let y = PAD + 13;
+    ctx.fillStyle = '#9E9E9E'; ctx.font = `500 13px ${F}`; ctx.fillText(o.label, PAD, y);
+    y += 30 + 24;
+    ctx.fillStyle = '#FFFFFF'; ctx.font = `700 17px ${F}`; ctx.fillText(o.ref, PAD, y);
+    y += 12;
+    ctx.font = `500 17px ${F}`; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1;
+    lines.forEach(l => { y += LH; ctx.fillText(l, PAD, y - 6); });
+    ctx.shadowColor = 'transparent';
+    y += 14 + 13;
+    ctx.fillStyle = '#9E9E9E'; ctx.font = `500 13px ${F}`;
+    if (o.src) ctx.fillText(o.src, PAD, y);
+    ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.font = `600 11px ${F}`; ctx.textAlign = 'right'; ctx.fillText('DAY by DAY', W - PAD, H - PAD + 2);
+    return new Promise(ok => cv.toBlob(ok, 'image/png'));
+  }
+  function showVerseImage(url) {
+    const ov = document.createElement('div'); ov.className = 'vimg-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '말씀 이미지');
+    ov.innerHTML = `<img src="${url}" alt="말씀 카드 이미지"><p>이미지를 길게 눌러 '사진에 저장'을 고르세요</p><button type="button" class="btn btn--line">닫기</button>`;
+    const close = () => { ov.remove(); URL.revokeObjectURL(url); };
+    ov.addEventListener('click', e => { if (e.target === ov || e.target.tagName === 'BUTTON') close(); });
+    document.body.append(ov);
+  }
+  async function saveVerse(o) {
+    let blob;
+    try { blob = await verseImage(o); } catch (e) { blob = null; }
+    if (!blob) { toast('이미지를 만들지 못했어요'); return; }
+    const name = `말씀-${o.date || D.today()}.png`, file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    if (!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); toast('이미지를 저장했어요'); return;
+    }
+    showVerseImage(url);
   }
   // 마음과 컨디션: 둘 다 고르면 한 줄 요약으로 접혀요(요약 줄이나 '수정'을 누르면 다시 펼침, 펼친 동안은 '완료'로 접기).
   // 하나라도 비어 있으면 칩이 그대로 보여요. (전엔 제목 오른쪽에 컨디션 이름만 떠서, 3의 이름 '보통'이 마음 칩 '보통'으로 읽혔어요)
@@ -1378,6 +1449,7 @@ window.A = (function () {
     'reset-open': () => openReset(),
     'close-open': () => openClose(),
     'verse-edit': () => openVerse(),
+    'verse-save': () => { const T = homeDate(), v = D.getDay(T).verse; if (v && v.text) saveVerse({ label: T === D.today() ? '오늘의 말씀' : dateLabel(T), ref: verseRef(v), text: v.text, src: v.source || st().settings.bibleVersion, date: T }); },
     'fill-go': el => fillGo(el),
     'timer-min': el => { ui.timerMin = +el.dataset.m; render(); },
     'timer-start': el => { const sel = $('#timer-ev'); startTimer(el.dataset.id || (sel && sel.value) || null, el.dataset.id ? (+el.dataset.m || 50) : null); },
@@ -1444,7 +1516,7 @@ window.A = (function () {
     }
   };
 
-  return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, shortDate, catTag, verseRef, ICON, NAV,
+  return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
     commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal };
 })();

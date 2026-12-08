@@ -1442,8 +1442,9 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .day-kick{margin:0;font:700 11px/1 var(--font-num);letter-spacing:.08em;color:var(--dc-t)}
 .day-title{margin:0;font-size:22px;font-weight:700;line-height:1.4;letter-spacing:-.03em;color:var(--color-text-1);word-break:keep-all;text-wrap:balance}
 .day-msg p{font-size:16.5px;color:var(--color-text-1)}
-.day-word{display:grid;gap:var(--space-2);padding:var(--space-4) 18px;border-left:3px solid var(--dc-c);border-radius:0 var(--dd-r-m) var(--dd-r-m) 0;background:var(--color-surface)}
-.ai-sec .day-verse{font-size:17px;font-weight:600;line-height:1.7;color:var(--color-text-1)}
+/* 오늘 붙들고 갈 말씀 (v94): 오늘 화면 말씀 카드(project.css .verse)와 같은 별빛 카드. .ai-sec p 글자색을 카드 쪽으로 되돌려요 */
+.ai-sec .day-word.verse p.ref{font-size:17px;line-height:1.4;color:#FFFFFF}
+.ai-sec .day-word.verse p.src{font-size:13px;line-height:1.4;color:#9E9E9E}
 .day-ref{font:700 13px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-3)}
 .day-ref-top{color:var(--dc-t)}
 .day-pair{display:grid;gap:6px}
