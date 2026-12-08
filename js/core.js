@@ -283,7 +283,7 @@ window.A = (function () {
     return out.slice(0, n);
   }
   const clashAt = (date, a, b) => D.getDay(date).events.find(e => !e.cx && D.toMin(e.start) < b && a < D.toMin(e.end));
-  /* 시간 고르기 미니 시간표 (v101): 그날 일정 블록 위에 넣을 일정(점선 블록)을 보여 줘요.
+  /* 시간 고르기 미니 시간표 (v102): 그날 일정 블록 위에 넣을 일정(점선 블록)을 보여 줘요.
      빈 곳을 누르면 그 시각에서 시작, 점선 블록을 위아래로 끌면 5분 단위로 옮겨요. 겹치면 블록이 주황으로 바뀌어요.
      pick 안의 [name=start] · [name=len] 과 서로 맞춰요 (핵심 목표 스케줄에 넣기 · DAY OPEN 할일로 만들기 공용) */
   const PLM_PX = 1.2;
@@ -1174,7 +1174,7 @@ window.A = (function () {
     e.doneAt = e.done ? Date.now() : null;
     if (e.done && e.act == null) e.act = D.dur(e);
     if (!e.done) e.act = null;
-    if (e.src && e.src.t === 'goal') { const g = d.goals.find(x => x.id === e.src.ref); if (g) g.done = e.done; }   // 핵심 목표 일정 → 목표도 같이 완료 (v101)
+    if (e.src && e.src.t === 'goal') { const g = d.goals.find(x => x.id === e.src.ref); if (g) g.done = e.done; }   // 핵심 목표 일정 → 목표도 같이 완료 (v102)
     if (e.src && e.src.t === 'project') { const p = st().projects.find(p => p.id === e.src.ref); const t = p && p.tasks.find(t => t.id === e.src.task); if (t) { t.done = e.done; t.doneAt = e.done ? date : null; } }
     S.save();
     if (e.done) { pop(btn); setTimeout(render, 380); const all = d.events.every(x => x.done || x.cx); toast(all ? '오늘 계획한 일을 모두 마쳤어요' : cheer()); }

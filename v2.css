@@ -1575,7 +1575,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .gs-n b{color:var(--color-accent-text)}
 .gs-pick textarea.inp.gs-memo{height:76px;min-height:0;padding-top:12px;padding-bottom:12px;line-height:1.5;resize:none;font:inherit}
 
-/* 시간 고르기 미니 시간표 (v101) */
+/* 시간 고르기 미니 시간표 (v102) */
 .plm{position:relative;isolation:isolate;max-height:300px;overflow-y:auto;overscroll-behavior:contain;border-radius:var(--dd-r-s, 8px);background:var(--color-bg);-webkit-overflow-scrolling:touch}
 .plm-in{position:relative;margin:14px 10px 14px 0;cursor:pointer}
 .plm-hr{font-style:normal;position:absolute;left:52px;right:0;height:0;border-top:1px solid var(--color-line-1, var(--color-line-2))}
@@ -1593,7 +1593,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .plm-new.on{cursor:grabbing;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .plm-new:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 .plm-new[data-clash=true]{border-color:var(--color-warn-text, #b35c00);background:color-mix(in srgb,var(--color-warn-text, #b35c00) 14%,var(--color-bg) 86%);color:var(--color-warn-text, #b35c00)}
-/* 핵심 목표 번호 (v101): 체크 동그라미 대신 1 · 2 · 3. 완료하면 체크. 일정에 넣은 목표는 그 일정을 마치면 같이 완료 */
+/* 핵심 목표 번호 (v102): 체크 동그라미 대신 1 · 2 · 3. 완료하면 체크. 일정에 넣은 목표는 그 일정을 마치면 같이 완료 */
 .goal .goal-no{justify-self:center;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:var(--color-bg);font-size:13px;font-weight:700;color:var(--color-text-4);cursor:pointer;transition:background var(--dur-f, .15s),color var(--dur-f, .15s)}
 .goal .goal-no[aria-pressed=true]{background:var(--color-accent);color:#fff}
 .goal .goal-no .ico24{width:14px;height:14px;stroke-width:2.4}
