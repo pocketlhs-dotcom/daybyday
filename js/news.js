@@ -339,7 +339,7 @@
   const XSYS = (profile, about) => [
     '너는 이 사람 곁의 노련한 전략 참모다. 기사 하나를 1분 안에 이해하고 일에 바로 써먹게 정리한다.',
     `# 이 사람\n${profile}`,
-    '먼저 web_fetch 로 기사 원문을 읽는다. 읽지 못하면 제목 · 요약만으로 쓰고 read 를 false 로 한다. 기사에 없는 숫자 · 사실은 지어내지 않는다.',
+    '먼저 web_fetch 로 기사 원문을 읽는다. 원문을 읽지 못했거나(오류 · 차단 · 로그인 · 구독 벽 · 빈 페이지) 받은 내용이 이 기사 본문이 아니면 더 시도하지 말고 바로 read=false, 나머지는 빈 글 · 빈 목록으로 답한다(제목만으로 쓰지 않는다). 기사에 없는 숫자 · 사실은 지어내지 않는다.',
     '쉬운 말로, 전문 용어는 괄호로 풀어 준다. 문장은 짧게, 존댓말(~해요).',
     '- gist: 무슨 일인지 한 문장 (50자 안팎)',
     '- points: 꼭 알아야 할 사실 3개 (각 60자 안팎, 숫자가 있으면 숫자로)',
@@ -362,13 +362,26 @@
       <p class="nw-xnote">기사 제목 · 요약만 보고 정리했어요. 본문 내용은 아래 'AI 인사이트'나 원문에서 확인해 주세요.</p></div>`;
   const noBrief = x => `<div class="nw-x nw-brief">${x.x ? `<section class="nw-xs"><h5>요약 <small>언론사 제공</small></h5><p>${esc(x.x)}</p></section>` : ''}
       <p class="nw-xnote">이 기사는 고를 때 만든 브리핑이 없어요. 원문을 읽고 정리하려면 아래 'AI 인사이트'를 눌러 주세요.</p></div>`;
+  // 원문을 읽을 수 없는 이유 (있으면 AI 인사이트를 만들지 않음 · 과금 없음)
+  const failed = () => { try { return JSON.parse(localStorage.getItem('daybyday.newsNoRead') || '{}'); } catch (e) { return {}; } };
+  function noReadWhy(x, k) {
+    const C = G.A.aiCore, c = C && C.cfg();
+    if (/news\.google\.com/.test(x.u)) return 'Google 뉴스를 거쳐 온 기사라 AI가 원문을 열 수 없어요. 그래서 유료 AI 인사이트는 만들지 않아요.';
+    if (walled(x)) return '로그인 · 구독이 필요한 매체라 AI가 원문을 읽을 수 없어요.';
+    if (failed()[k]) return '앞서 원문을 열어 봤지만 읽을 수 없던 기사예요. 다시 시도하지 않아요.';
+    if (c && c.provider === 'gpt') return '원문 읽기는 Claude 로 설정했을 때만 돼요(설정 › AI).';
+    return '';
+  }
   function xSheet(k) {
     const r = xs()[k], C = G.A.aiCore, x = art(k);   // 지난 브리핑 기사도 저장 탭에서 열려요
     if (!x) return;
     const L = a => `<ul class="nw-xl">${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    // v141: 원문을 못 읽을 기사는 유료 버튼을 아예 안 보여 줘요
+    const why = !r && !busy[k] ? noReadWhy(x, k) : '';
     if (!r && !busy[k]) {   // v140: 어느 기사든 먼저 무료 화면 → 원할 때만 과금
       openSheet(`${sheetHead('AI 브리핑', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}${x.o ? `<small class="nw-orig">${esc(x.o)}</small>` : ''}</b></div>${brief(x) || noBrief(x)}
-        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button><button type="button" class="btn btn--tint nw-deep" data-act="nw-ai-deep" data-k="${k}" style="flex:1">${SPARK}원문 읽고 AI 인사이트 · 약 50원</button></div>`, el => { el.dataset.nwk = k; });
+        ${why ? `<p class="nw-xnote nw-noread">${why}</p>` : ''}
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button>${why ? '' : `<button type="button" class="btn btn--tint nw-deep" data-act="nw-ai-deep" data-k="${k}" style="flex:1">${SPARK}원문 읽고 AI 인사이트 · 약 50원</button>`}</div>`, el => { el.dataset.nwk = k; });
       return;
     }
     const body = r ? `<div class="nw-x">
@@ -390,6 +403,7 @@
     if (!c.on) return C.askOn();
     if (!key) { toast('설정 › AI 에서 키를 먼저 넣어 주세요'); return C.openPrefs(); }
     if (busy[k]) return xSheet(k);
+    if (!force && noReadWhy(x, k)) return xSheet(k);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
     if (!force && Math.round(C.spentMonth() * C.fxOf()) + RESERVE_WON > C.CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${C.CAP_WON.toLocaleString('ko-KR')}에 닿았어요. 그래도 이 기사 하나만 정리할까요? (약 50원)`, '그래도 만들기', () => runX(k, true));
     busy[k] = Date.now(); xSheet(k); render();
@@ -403,6 +417,13 @@
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new C.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim(), arr = v => (Array.isArray(v) ? v : []).map(tx).filter(Boolean);
       const res = { at: Date.now(), model: r.model, usage: r.usage, gist: tx(o.gist), points: arr(o.points).slice(0, 4), meaning: tx(o.meaning), actions: arr(o.actions).slice(0, 3), question: tx(o.question), read: !!o.read && claude, t: x.t, u: x.u, s: x.s || '', i: x.i || '', c: x.c || '' };
+      if (claude && !o.read) {   // 원문을 못 읽음 → 결과는 버리고, 시도에 든 비용만 기록(상한 계산용) · 이 기사는 다시 시도 안 함
+        let won = 0; commit(() => { const u = C.logCost(D.getDay(D.today()), r, 'news'); won = u ? Math.max(1, Math.round(u * C.fxOf())) : 0; }, { render: false });
+        try { const f = failed(); f[k] = Date.now(); localStorage.setItem('daybyday.newsNoRead', JSON.stringify(f)); } catch (e) { }
+        delete busy[k]; render();
+        const sh = document.querySelector('.app-sheet'); if (sh && sh.dataset.nwk === k) xSheet(k);
+        return toast(`원문을 읽을 수 없어 인사이트를 만들지 않았어요${won ? ` · 확인에 약 ${won}원` : ''}`, null, 6000);
+      }
       if (!res.gist) throw new C.AiErr('답이 비어 있었어요. 다시 해 주세요.');
       commit(() => { const u = C.logCost(D.getDay(D.today()), r, 'news'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; }, { render: false });
       const all = Object.assign({}, xs(), { [k]: res }), keep = Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(0, 300);   // 돈 내고 만든 결과라 넉넉히 300개까지 보관
