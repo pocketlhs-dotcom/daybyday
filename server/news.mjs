@@ -37,12 +37,62 @@ async function fetchFeed(f) {
   } finally { clearTimeout(to); }
 }
 
+/* ---------- 썸네일: 보여 줄 기사만 대표 이미지(og:image)를 찾아요 ----------
+   · Google 뉴스 링크는 원래 기사 주소로 풀어서(열 때도 언론사로 바로) 그 페이지의 og:image 를 읽어요
+   · 이미지 파일은 받지 않고 주소만 저장 (화면은 언론사 서버의 이미지를 그대로 보여 줌). 못 찾으면 앱이 매체 이름 칸으로 대신해요 */
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+async function getText(u, opt = {}, ms = 7000, max = 400000) {
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(u, Object.assign({ signal: ac.signal, redirect: 'follow', headers: Object.assign({ 'user-agent': UA, 'accept-language': 'ko-KR,ko;q=0.9' }, opt.headers || {}) }, opt));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    // 머리(head)만 있으면 돼서 앞부분만 읽어요
+    const rd = r.body.getReader(), dec = new TextDecoder(); let s = '';
+    while (s.length < max) { const { done, value } = await rd.read(); if (done) break; s += dec.decode(value, { stream: true }); if (/<\/head>/i.test(s) && !opt.full) break; }
+    try { await rd.cancel(); } catch (e) { }
+    return { text: s, url: r.url };
+  } finally { clearTimeout(to); }
+}
+async function gnDecode(u) {
+  const id = (/news\.google\.com\/(?:rss\/)?articles\/([^?/#]+)/.exec(u) || [])[1];
+  if (!id) return '';
+  try {   // 예전 형식: id 안에 주소가 그대로 들어 있음
+    const raw = Buffer.from(id.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('latin1'), m = /https?:\/\/[\x21-\x7e]+/.exec(raw);
+    if (m && !/^https?:\/\/news\.google/.test(m[0]) && !m[0].includes('\uFFFD')) return m[0].replace(/[\x00-\x20\xd2].*$/, '');
+  } catch (e) { }
+  const pg = await getText(`https://news.google.com/rss/articles/${id}`, { full: true }, 7000, 300000);
+  const sg = (/data-n-a-sg="([^"]+)"/.exec(pg.text) || [])[1], ts = (/data-n-a-ts="([^"]+)"/.exec(pg.text) || [])[1];
+  if (!sg || !ts) return '';
+  const req = [[['Fbv4je', JSON.stringify(['garturlreq', [['X', 'X', ['X', 'X'], null, null, 1, 1, 'US:en', null, 1, null, null, null, null, null, 0, 1], 'X', 'X', 1, [1, 1, 1], 1, 1, null, 0, 0, null, 0], id, +ts, sg]), null, 'generic']]];
+  const r = await getText('https://news.google.com/_/DotsSplashUi/data/batchexecute', { method: 'POST', full: true, headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'f.req=' + encodeURIComponent(JSON.stringify(req)) }, 7000, 200000);
+  const part = r.text.split('\n\n')[1]; if (!part) return '';
+  const url = JSON.parse(JSON.parse(part)[0][2])[1];
+  return /^https?:\/\//.test(url) ? url : '';
+}
+async function enrich(x) {
+  try {
+    if (/news\.google\.com/.test(x.u)) { const real = await gnDecode(x.u); if (!real) return false; x.u = real; }
+    if (x.i) return true;
+    const pg = await getText(x.u);
+    const i = N.ogImage(pg.text, pg.url);
+    if (i) x.i = i;
+    return !!i;
+  } catch (e) { return false; }
+}
+async function thumbs(out) {
+  const list = out.must.concat(...N.CATS.map(([c]) => out.g[c]), ...N.CATS.map(([c]) => (out.more[c] || []).slice(0, 8)));
+  let k = 0, got = 0;
+  const work = async () => { while (k < list.length) { const x = list[k++]; if (await enrich(x)) got++; } };
+  await Promise.all(Array.from({ length: 8 }, work));
+  return { got, n: list.length, has: list.filter(x => x.i).length };
+}
+
 /* ---------- Claude 로 고르기 (dayai.mjs 와 같은 방식) ---------- */
 const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
-async function ask(key, model, input) {
+async function ask(key, model, input, system) {
   const ws = env('ANTHROPIC_WORKSPACE_ID');
   const mk = bearer => new Anthropic(Object.assign(bearer ? { authToken: key, apiKey: null } : { apiKey: key }, { maxRetries: 3, timeout: 5 * 60 * 1000 }, ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {}));
-  const params = { model, max_tokens: 8000, system: N.SYS(), messages: [{ role: 'user', content: input }], output_config: { effort: 'low', format: { type: 'json_schema', schema: N.SCHEMA } } };
+  const params = { model, max_tokens: 8000, system, messages: [{ role: 'user', content: input }], output_config: { effort: 'low', format: { type: 'json_schema', schema: N.SCHEMA } } };
   const run = c => FALLBACK_OK.test(model) ? c.beta.messages.stream(Object.assign({}, params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })).finalMessage() : c.messages.stream(params).finalMessage();
   let msg;
   try { msg = await run(mk(false)); }
@@ -75,12 +125,12 @@ async function main() {
   if (prev && prev.slot === slot && !FORCE) { say(`${slot}: 이미 있음`); return 0; }
 
   // 1) 기사 모으기 — 스타트업 → 경제 → 핫이슈 순으로 넣어 겹치면 앞 분류로
-  const feeds = N.feedsOf(o), order = { startup: 0, economy: 1, hot: 2 };
+  const feeds = N.feedsOf(o), order = Object.fromEntries(N.CATS.map((c, i) => [c[0], i]));
   feeds.sort((a, b) => order[a.c] - order[b.c] || (!!b.kw - !!a.kw));
   const res = await Promise.allSettled(feeds.map(fetchFeed));
   let raw = [], ok = 0; const fail = [];
   res.forEach((r, i) => { if (r.status === 'fulfilled') { ok++; raw = raw.concat(r.value); } else fail.push(feeds[i].kw ? 'Google 뉴스 검색' : feeds[i].n); });
-  const items = N.pool(N.dedupe(raw), now);
+  const items = N.pool(N.dedupe(raw), now, prev);
   say(`${slot}: 피드 ${ok}/${feeds.length} · 기사 ${items.length}개${fail.length ? ' · 안 된 곳 ' + [...new Set(fail)].join(', ') : ''}`);
   if (!items.length) { say('모은 기사가 없어 저장하지 않음'); return 1; }
 
@@ -89,10 +139,10 @@ async function main() {
   const month = slot.slice(0, 7), co = X.opts(state);
   const spentWon = X.spentMonth(state, ai, month) * co.fx;
   if (o.ai && !KEY) note = 'API 키가 없어 키워드로';
-  else if (o.ai && spentWon + 60 > co.cap) note = '이번 달 상한이라 키워드로';
+  else if (o.ai && spentWon + 90 > co.cap) note = '이번 달 상한이라 키워드로';
   else if (o.ai) {
     try {
-      const t0 = Date.now(), r = await ask(KEY, o.model, N.buildInput(items, o));
+      const t0 = Date.now(), r = await ask(KEY, o.model, N.buildInput(items, o, prev), N.SYS(o, slot.slice(-2)));
       const usd = X.usdOf(r.model, r.usage);
       pick = r.obj; meta = { by: 'ai', model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 };
       say(`AI 고름 · ${r.model} · 읽은 양 ${r.usage.in} · 쓴 양 ${r.usage.out} 토큰 · ${Math.round((Date.now() - t0) / 1000)}초`);
@@ -102,11 +152,14 @@ async function main() {
     }
   }
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
+  out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
+  const th = await thumbs(out);
+  say(`썸네일 ${th.has}/${th.n}`);
   // 비용 기록: 최근 120번(약 두 달)만
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
-  if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · 투자 ${out.g.startup.length} · 경제 ${out.g.economy.length} · 핫이슈 ${out.g.hot.length}`); return 0; }
+  if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · ')); return 0; }
   await col.doc(N.DOC).set({ v: 1, updatedAt: now, json: JSON.stringify(out) });
-  say(`저장 · 꼭 읽을 ${out.must.length} · 투자 ${out.g.startup.length} · 경제 ${out.g.economy.length} · 핫이슈 ${out.g.hot.length}`);
+  say(`저장 · 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · '));
   return 0;
 }
 main().then(c => process.exit(c), e => { say('실패 · ' + String(e && (e.message || e) || '').slice(0, 200)); process.exit(1); });

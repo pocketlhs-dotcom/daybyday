@@ -400,15 +400,23 @@ ${KO_STYLE}`;
     const schema = o.schema || SCHEMA, effort = o.effort || 'medium', maxT = o.max || 16000;
     const headers = way => Object.assign({ 'content-type': 'application/json' }, claudeHeaders(key, cfg(), way), !noFb && FALLBACK_OK.test(model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {});
     const body = { model, max_tokens: maxT, system: sys, messages: [{ role: 'user', content: input }], output_config: { effort, format: { type: 'json_schema', schema } } };
+    if (o.tools) body.tools = o.tools;   // v135: 인사이트 탭 기사 분석이 web_fetch(기사 읽기)를 씀
     // 안전 분류기가 거절하면 서버가 다른 모델로 이어 답하게 (지원 모델만). 이 옵션이 거절되면 빼고 한 번 더
     if (!noFb && FALLBACK_OK.test(model)) body.fallbacks = 'default';
     let j;
     try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body, o.ms)); }
     catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true, o); throw e; }
+    // 서버 도구(web_fetch)가 길어지면 pause_turn 으로 멈춰요 → 받은 내용을 붙여 이어서 (최대 3번) · 쓴 양은 합산
+    const use = { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 }, base = body.messages;
+    for (let k = 0; j.stop_reason === 'pause_turn' && k < 3; k++) {
+      body.messages = base.concat([{ role: 'assistant', content: j.content }]);
+      j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body, o.ms));
+      use.in += j.usage && j.usage.input_tokens || 0; use.out += j.usage && j.usage.output_tokens || 0;
+    }
     if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
     if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-    return { text, model: j.model || model, usage: { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 } };
+    return { text, model: j.model || model, usage: use };
   }
   async function callGPT(key, model, sys, input, o = {}) {
     const j = await post('https://api.openai.com/v1/responses', { 'content-type': 'application/json', authorization: 'Bearer ' + key }, {
