@@ -396,7 +396,7 @@ ${C().KO_STYLE}`;
   let VW = null;
   function closeView() {
     if (!VW) return; const v = VW; VW = null;
-    try { v.io.disconnect(); } catch (e) { } try { v.doc.destroy(); } catch (e) { }
+    try { v.io.disconnect(); } catch (e) { } if (v.rz) window.removeEventListener('resize', v.rz); try { v.doc.destroy(); } catch (e) { }
     document.removeEventListener('keydown', v.key); v.el.classList.remove('on'); setTimeout(() => v.el.remove(), 220);
   }
   async function view(id) {
@@ -415,33 +415,57 @@ ${C().KO_STYLE}`;
       const lib = await pdfLib(), doc = await lib.getDocument(docOpt(new Uint8Array(await rec.file.arrayBuffer()))).promise;
       if (!VW || VW.el !== el) { doc.destroy(); return; }
       VW.doc = doc;
-      const body = $('#pf-vb', el), n = doc.numPages, p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 }), ratio = v1.height / v1.width;
+      const body = $('#pf-vb', el), n = doc.numPages, p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 });
       const vn = $('#pf-vn', el); if (vn) vn.textContent = `${n}쪽 · 두 번 누르면 확대`;
-      body.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pf-page" data-n="${i + 1}" style="aspect-ratio:1/${ratio.toFixed(4)}"><span class="pf-pn num">${i + 1}</span></div>`).join('');
-      const done = new Set();
+      // 쪽 크기를 px 로 직접 정해요 (v130). aspect-ratio · height:100% 에 맡기면 아이폰 Safari 에서 쪽 높이가 틀려 아래가 잘렸음
+      const sz = Array.from({ length: n }, () => [v1.width, v1.height]);
+      let zoom = 1, fitW = 0;
+      body.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pf-page" data-n="${i + 1}"><span class="pf-pn num">${i + 1}</span></div>`).join('');
+      const boxes = [...body.querySelectorAll('.pf-page')];
+      const widthOf = () => { const cs = getComputedStyle(body), inner = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return Math.max(200, Math.min(820, inner)); };
+      const place = (k) => {
+        const box = boxes[k - 1], [pw, ph] = sz[k - 1], w = Math.round(fitW * zoom), h = Math.round(w * ph / pw);
+        box.style.width = w + 'px'; box.style.height = h + 'px';
+        const cv = box.querySelector('canvas'); if (cv) { cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+      };
+      const layout = () => { fitW = widthOf(); body.classList.toggle('is-zoom', zoom > 1); for (let k = 1; k <= n; k++) place(k); };
+      layout();
+      const done = new Set(), drop = box => { const c = box.querySelector('canvas'); if (c) { c.width = 0; c.height = 0; c.remove(); } box.classList.remove('is-on'); done.delete(+box.dataset.n); };
       const draw = async box => {
         const k = +box.dataset.n; if (done.has(k) || !VW || VW.doc !== doc) return; done.add(k);
         try {
-          const pg = await doc.getPage(k), v = pg.getViewport({ scale: 1 }), w = box.clientWidth || body.clientWidth, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          const pg = await doc.getPage(k), v = pg.getViewport({ scale: 1 });
+          if (Math.abs(sz[k - 1][0] - v.width) > .5 || Math.abs(sz[k - 1][1] - v.height) > .5) { sz[k - 1] = [v.width, v.height]; place(k); }
+          const w = Math.round(fitW * zoom), h = Math.round(w * v.height / v.width);
+          // 캔버스 한 장 픽셀 수 상한(아이폰 캔버스 메모리 한도) — 넘으면 해상도를 낮춰요
+          let dpr = Math.min(window.devicePixelRatio || 1, 2.5); const cap = 6e6; if (w * h * dpr * dpr > cap) dpr = Math.max(1, Math.sqrt(cap / (w * h)));
           const vp = pg.getViewport({ scale: w / v.width * dpr }), cv = document.createElement('canvas');
-          cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
-          box.style.aspectRatio = `${v.width}/${v.height}`;
+          cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = w + 'px'; cv.style.height = h + 'px';
           await pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-          box.prepend(cv); box.classList.add('is-on'); pg.cleanup();
+          pg.cleanup();
+          if (!done.has(k) || !VW || VW.doc !== doc) { cv.width = 0; cv.height = 0; return; }
+          const old = box.querySelector('canvas'); if (old) { old.width = 0; old.remove(); }
+          box.prepend(cv); box.classList.add('is-on');
         } catch (e) { done.delete(k); if (VW && VW.doc === doc) console.warn('PDF 쪽 그리기', k, e); }
       };
-      const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) draw(x.target); }), { root: body, rootMargin: '800px 0px' });
-      VW.io = io; body.querySelectorAll('.pf-page').forEach(b0 => io.observe(b0));
+      // 화면 근처 쪽만 그리고, 멀어진 쪽의 캔버스는 지워 메모리를 아껴요
+      const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) draw(x.target); else drop(x.target); }), { root: body, rootMargin: '1200px 600px' });
+      VW.io = io; boxes.forEach(b0 => io.observe(b0));
+      const redraw = () => { boxes.forEach(drop); boxes.forEach(b0 => { io.unobserve(b0); io.observe(b0); }); };
+      // 나머지 쪽 크기를 미리 읽어 자리를 맞춰요 (가로 · 세로가 섞인 PDF)
+      (async () => { for (let k = 2; k <= n; k++) { if (!VW || VW.doc !== doc) return; try { const pg = await doc.getPage(k), v = pg.getViewport({ scale: 1 }); if (Math.abs(sz[k - 1][0] - v.width) > .5 || Math.abs(sz[k - 1][1] - v.height) > .5) { sz[k - 1] = [v.width, v.height]; place(k); } } catch (e) { } } })();
+      let rzT = 0; const onRz = () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!VW || VW.doc !== doc) return; const w0 = fitW; layout(); if (Math.abs(w0 - fitW) > 1) redraw(); }, 200); };
+      window.addEventListener('resize', onRz); VW.rz = onRz;
       // 확대: 쪽을 두 번 누르면 두 배로 (가로로 밀어 봄) · 다시 두 번 누르면 원래대로. 확대한 크기로 다시 그려 글자가 또렷하게
       let lastTap = 0;
       body.addEventListener('click', e => {
         const pgEl = e.target.closest('.pf-page'); if (!pgEl) return;
         const now = Date.now(); if (now - lastTap > 350) { lastTap = now; return; } lastTap = 0;
-        const r = body.getBoundingClientRect(), fy = (body.scrollTop + e.clientY - r.top) / body.scrollHeight, fx = (e.clientX - r.left) / r.width;
-        const z = body.classList.toggle('is-zoom');
-        body.querySelectorAll('.pf-page canvas').forEach(c => c.remove()); body.querySelectorAll('.pf-page').forEach(b0 => b0.classList.remove('is-on')); done.clear();
-        requestAnimationFrame(() => { body.scrollTop = fy * body.scrollHeight - (e.clientY - r.top); body.scrollLeft = z ? Math.max(0, fx * body.scrollWidth - r.width / 2) : 0; body.querySelectorAll('.pf-page').forEach(b0 => { io.unobserve(b0); io.observe(b0); }); });
-        const vn2 = $('#pf-vn', el); if (vn2) vn2.textContent = z ? `${n}쪽 · 2배 · 두 번 누르면 원래대로` : `${n}쪽 · 두 번 누르면 확대`;
+        const r = body.getBoundingClientRect(), fy = (body.scrollTop + e.clientY - r.top) / body.scrollHeight, fx = (body.scrollLeft + e.clientX - r.left) / body.scrollWidth;
+        zoom = zoom > 1 ? 1 : 2; layout();
+        body.scrollTop = fy * body.scrollHeight - (e.clientY - r.top); body.scrollLeft = zoom > 1 ? Math.max(0, fx * body.scrollWidth - (e.clientX - r.left)) : 0;
+        redraw();
+        const vn2 = $('#pf-vn', el); if (vn2) vn2.textContent = zoom > 1 ? `${n}쪽 · 2배 · 두 번 누르면 원래대로` : `${n}쪽 · 두 번 누르면 확대`;
       });
     } catch (e) {
       console.warn('원본 PDF 열기', e);

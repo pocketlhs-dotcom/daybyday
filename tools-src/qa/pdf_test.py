@@ -97,10 +97,13 @@ with sync_playwright() as p:
     # 원본 보기: 제목을 누르면 앱 안 전체 화면에 쪽마다 그림
     pg.click('.pf-tb >> nth=0'); pg.wait_for_selector('.pf-viewer .pf-page.is-on canvas', timeout=20000); pg.wait_for_timeout(400)
     ok('제목 → 원본 PDF 보기 · 6쪽 · 첫 쪽 그림', pg.locator('.pf-viewer .pf-page').count() == 6 and '6쪽' in pg.inner_text('.pf-vh'))
-    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-원본보기-라이트.png'))
+    fit = pg.evaluate('''() => { const b = document.querySelector('.pf-vb'), x = document.querySelector('.pf-page.is-on'), c = x.querySelector('canvas'), r = x.getBoundingClientRect(), br = b.getBoundingClientRect();
+      return { inW: r.left >= br.left && r.right <= br.right + .5, ratio: r.height / r.width, cw: Math.abs(c.getBoundingClientRect().width - r.width) < 1, ch: Math.abs(c.getBoundingClientRect().height - r.height) < 1 }; }''')
+    ok('쪽이 화면 너비 안 · A4 비율 그대로 · 그림이 쪽 크기와 같음 (v130)', fit['inW'] and abs(fit['ratio'] - 1.414) < 0.02 and fit['cw'] and fit['ch'])
+    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v130-묵상자료-원본보기-라이트.png'))
     pg.mouse.dblclick(200, 400); pg.wait_for_selector('.pf-vb.is-zoom .pf-page.is-on canvas', timeout=10000); pg.wait_for_timeout(300)
     ok('두 번 누르면 2배 확대 · 다시 그림', pg.evaluate("document.querySelector('.pf-vb').scrollWidth > document.querySelector('.pf-vb').clientWidth * 1.5") and '2배' in pg.inner_text('.pf-vh'))
-    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-원본확대.png'))
+    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v130-묵상자료-원본확대.png'))
     pg.click('.pf-vana'); pg.wait_for_selector('.pf-sheet', timeout=5000); pg.wait_for_timeout(300)
     ok('원본 보기의 분석보기 → 분석 시트 · 맨 위 원본 줄', pg.locator('.pf-viewer').count() == 0 and pg.locator('.pf-orig').count() == 1)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(450)
