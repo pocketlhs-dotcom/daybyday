@@ -480,14 +480,15 @@ window.A = (function () {
     f.put++; f.i++; gsStep(sh);
   }
   /* AI 인사이트 채우기 (v60): 인사이트가 읽는 정성 기록이 그날 얼마나 쌓였는지 한눈에.
-     기준 = 말씀 본문 적기 1 · 묵상 1 · 회고 2칸(어느 탭이든 · 오늘의 기록 포함). 비중 20 · 30 · 50.
+     기준 = 말씀 본문 적기 1 · 묵상 1(묵상 자료 PDF 를 올린 것도 1건, v129) · 회고 2칸(어느 탭이든 · 오늘의 기록 포함). 비중 20 · 30 · 50.
      칸을 누르면 그 기록을 채우는 곳으로 바로 가요. */
   const FILL_GOAL = { verse: 1, devo: 1, journal: 2 };
   const filled = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().length >= 5;
   function fillStat(T, day) {
     const s = st(), v = day.verse && filled(day.verse.text) ? 1 : 0;
     const skip = { id: 1, date: 1, via: 1, passage: 1, items: 1, savedAt: 1 };
-    const devo = s.faith.devotions.filter(d => d.date === T && Object.keys(d).some(k => !skip[k] && typeof d[k] === 'string' && filled(d[k]))).length;
+    const devo = s.faith.devotions.filter(d => d.date === T && Object.keys(d).some(k => !skip[k] && typeof d[k] === 'string' && filled(d[k]))).length
+      + (s.faith.pdfs || []).filter(m => m && m.at && D.dkey(new Date(m.at)) === T).length;   // 묵상 자료(PDF)를 올린 날도 묵상 1건 (v129)
     const j = day.journal || {};
     // 회고 탭 숫자와 같은 기준(v78): 질문에 적은 칸 1개씩 + 오늘의 기록은 건마다 1개 (전엔 오늘의 기록이 몇 건이든 1로 셌어요)
     const jn = Object.keys(j).filter(k => k !== 'savedAt' && k !== 'via').reduce((n, k) => n + (Array.isArray(j[k]) ? j[k].filter(x => x && String(x.t || '').trim()).length : String(j[k] || '').trim() ? 1 : 0), 0);
