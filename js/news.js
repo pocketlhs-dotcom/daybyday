@@ -203,7 +203,7 @@
      v135: 썸네일 (꼭 읽을 기사는 옆으로 넘기는 카드, 목록은 오른쪽 작은 이미지 · 없으면 매체 이름 칸) + 기사마다 'AI 인사이트' */
   if (!G.A || !G.document) return;
   const { D, st, ui, views, acts, esc, render, toast, commit, openSheet, closeSheet, sheetHead, confirmBox, $, S } = G.A;
-  const READ_KEY = 'daybyday.newsRead', XDOC = 'ai-newsx';
+  const READ_KEY = 'daybyday.newsRead', XDOC = 'ai-newsx', BDOC = 'ai-newsb';   // BDOC: 저장한 기사(북마크) · 기기 사이 동기화
   let readSet; try { readSet = new Set(JSON.parse(localStorage.getItem(READ_KEY) || '[]')); } catch (e) { readSet = new Set(); }
   const markRead = u => { readSet.add(u); try { localStorage.setItem(READ_KEY, JSON.stringify([...readSet].slice(-400))); } catch (e) { } };
   ui.nwMore = ui.nwMore || {};
@@ -217,25 +217,53 @@
   };
   const when = at => { const d = new Date(at), h = d.getHours(); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+  const MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h10v15l-5-3.6-5 3.6z"/></svg>';
+  const SAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
   const SPARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z"/></svg>';
   // 기사 열쇠: 주소로 만든 짧은 해시 (AI 인사이트 보관용)
   const keyOf = u => { let h = 5381; for (let i = 0; i < u.length; i++) h = ((h << 5) + h + u.charCodeAt(i)) >>> 0; return 'k' + h.toString(36); };
   const xs = () => (S.ai && S.ai[XDOC]) || {};
+  const bm = () => (S.ai && S.ai[BDOC]) || {};
+  // 기사 찾기: 이번 브리핑 → 저장한 기사 → AI 인사이트 기록 (지난 기사도 저장 탭에서 열림)
+  const art = k => byKey[k] || bm()[k] || (xs()[k] && (r => ({ t: r.t, u: r.u, s: r.s || '', i: r.i || '', c: r.c || '' }))(xs()[k])) || null;
   const busy = {};
   // 이미지: 언론사 서버에서 바로 · 못 불러오면 매체 이름 칸으로
   const pic = (x, cls) => `<span class="${cls}${x.i ? '' : ' is-none'}" data-s="${esc(x.s || '')}">${x.i ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-none');this.remove()">` : ''}</span>`;
   const aiBtn = x => { const k = keyOf(x.u), has = !!xs()[k]; return `<button type="button" class="nw-ai${has ? ' is-done' : ''}${busy[k] ? ' is-busy' : ''}" data-act="nw-ai-x" data-k="${k}" aria-label="${esc(x.t)} AI 인사이트${has ? ' 보기' : ''}">${SPARK}<span>${busy[k] ? '읽는 중' : has ? '인사이트 보기' : 'AI 인사이트'}</span></button>`; };
+  const markBtn = x => { const k = keyOf(x.u), on = !!bm()[k]; return `<button type="button" class="nw-mark${on ? ' is-on' : ''}" data-act="nw-mark" data-k="${k}" aria-pressed="${on}" aria-label="${on ? '저장 취소' : '저장'}">${MARK}</button>`; };
   const meta = x => `<span class="nw-meta"><span>${esc(x.s || '')}</span>${x.d ? `<span class="num">${ago(x.d)}</span>` : ''}</span>`;
   const open = x => `data-act="nw-open" data-u="${esc(x.u)}" role="link" tabindex="0"${readSet.has(x.u) ? ' data-read="1"' : ''}`;
-  const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}${aiBtn(x)}</span></span>${pic(x, 'nw-thumb')}</div></li>`;
+  const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}<span class="nw-acts">${aiBtn(x)}${markBtn(x)}</span></span></span>${pic(x, 'nw-thumb')}</div></li>`;
   const briefBtn = x => `<button type="button" class="nw-ai is-brief" data-act="nw-ai-x" data-k="${keyOf(x.u)}" aria-label="${esc(x.t)} AI 브리핑">${SPARK}<span>AI 브리핑</span></button>`;
-  const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span>${x.follow ? '<em class="nw-fol">후속</em>' : ''}</span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}${x.fact ? briefBtn(x) : aiBtn(x)}</span></div></article>`;
+  const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span>${x.follow ? '<em class="nw-fol">후속</em>' : ''}</span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}<span class="nw-acts">${x.fact ? briefBtn(x) : aiBtn(x)}${markBtn(x)}</span></span></div></article>`;
   let byKey = {};
   const index = r => { byKey = {}; if (!r) return; [].concat(r.must || [], ...CATS.map(([c]) => (r.g && r.g[c]) || []), ...CATS.map(([c]) => (r.more && r.more[c]) || [])).forEach(x => { byKey[keyOf(x.u)] = x; }); };
 
+  // 저장 탭: 돈 내고 만든 AI 인사이트는 자동으로 모이고, 기사는 저장 버튼으로
+  const savedKeys = () => { const x = xs(), b = bm(); return { ai: Object.keys(x).sort((p, q) => x[q].at - x[p].at), bm: Object.keys(b).filter(k => !x[k]).sort((p, q) => b[q].at - b[p].at) }; };
+  const savedN = () => { const s = savedKeys(); return s.ai.length + s.bm.length; };
+  const day = at => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  function savedView() {
+    const s = savedKeys(), x = xs();
+    if (!s.ai.length && !s.bm.length) return `<div class="kcard soft nw-empty"><b>저장한 기사가 없어요</b><p class="muted">기사 옆 저장 버튼을 누르면 여기 모여요. 만든 AI 인사이트도 자동으로 여기 보관돼요.</p></div>`;
+    const aiRow = k => { const a = art(k), r = x[k]; return `<li><div class="nw-row" ${open(a)}><span class="nw-b"><b class="nw-t">${esc(a.t)}</b>${r.gist ? `<span class="nw-sum">${esc(r.gist)}</span>` : ''}<span class="nw-line2"><span class="nw-meta"><span>${esc(a.s || '')}</span><span class="num">${day(r.at)}</span></span><span class="nw-acts">${aiBtn(a)}</span></span></span>${pic(a, 'nw-thumb')}</div></li>`; };
+    return `${s.ai.length ? `<section class="nw-sec" aria-label="AI 인사이트"><h2 class="nw-h"><span>AI 인사이트</span><small class="num">${s.ai.length}</small></h2><ul class="nw-list">${s.ai.map(aiRow).join('')}</ul></section>` : ''}
+      ${s.bm.length ? `<section class="nw-sec" aria-label="저장한 기사"><h2 class="nw-h"><span>저장한 기사</span><small class="num">${s.bm.length}</small></h2><ul class="nw-list">${s.bm.map(k => row(art(k))).join('')}</ul></section>` : ''}
+      <p class="nw-foot">AI 인사이트는 다시 열어도 비용이 들지 않아요. 열어서 이미지로 저장할 수 있어요.</p>`;
+  }
+  function toggleMark(k) {
+    const b = Object.assign({}, bm());
+    if (b[k]) { delete b[k]; toast('저장을 취소했어요'); }
+    else { const a = art(k); if (!a) return; b[k] = { t: a.t, u: a.u, s: a.s || '', i: a.i || '', c: a.c || '', d: a.d || 0, at: Date.now() }; toast('저장했어요 · 저장 탭에서 모아 봐요'); }
+    const keep = Object.keys(b).sort((p, q) => b[q].at - b[p].at).slice(0, 300);
+    S.aiSet(BDOC, Object.fromEntries(keep.map(q => [q, b[q]])));
+  }
+
   views.insight = function () {
-    const r = doc(), o = opts(st()); index(r);
-    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></div>`;
+    const r = doc(), o = opts(st()), tab = ui.nwTab === 'saved' ? 'saved' : 'all'; index(r);
+    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></div>
+      <div class="nw-tabs" role="tablist" aria-label="보기">${[['all', '전체', ''], ['saved', '저장', savedN()]].map(([t, l, n]) => `<button type="button" role="tab" data-act="nw-tab" data-t="${t}" aria-selected="${tab === t}">${l}${n ? `<span class="num">${n}</span>` : ''}</button>`).join('')}</div>`;
+    if (tab === 'saved') return `<div class="page nw-page">${head()}${savedView()}</div>`;
     if (!r || !r.g) return `<div class="page nw-page">${head()}<div class="kcard soft nw-empty"><b>아직 모은 기사가 없어요</b><p class="muted">오전 7시 · 오후 6시에 기사를 모아 와요. 첫 기사는 다음 차례에 들어와요.</p></div></div>`;
     const by = r.by === 'ai' ? 'AI가 고름' : '키워드로 고름', ed = /-am$/.test(r.slot || '') ? '오전 브리핑 · ' : /-pm$/.test(r.slot || '') ? '저녁 브리핑 · ' : '';
     const src = r.src ? ` · <span class="num">${r.src.n}</span>개 중` : '';
@@ -280,7 +308,7 @@
       <section class="nw-xs"><h5>관찰 포인트</h5><p>${esc(x.watch)}</p></section>
       <p class="nw-xnote">기사 제목 · 요약만 보고 정리했어요. 본문 내용은 아래 'AI 인사이트'나 원문에서 확인해 주세요.</p></div>`;
   function xSheet(k) {
-    const x = byKey[k], r = xs()[k], C = G.A.aiCore;
+    const r = xs()[k], C = G.A.aiCore, x = art(k);   // 지난 브리핑 기사도 저장 탭에서 열려요
     if (!x) return;
     const L = a => `<ul class="nw-xl">${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     if (x.fact && !r && !busy[k]) {
@@ -298,10 +326,11 @@
         ${C && C.costLine ? C.costLine(r) : ''}</div>`
       : `<div class="nw-x nw-xwait"><span class="nw-spin" aria-hidden="true"></span><p>기사를 읽고 경영자 입장에서 정리하고 있어요<br><small>20초쯤 걸려요 · 닫아도 이어서 만들어요</small></p></div>`;
     openSheet(`${sheetHead('AI 인사이트', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}</b></div>${body}${r && x.fact ? `<details class="nw-bd"><summary>고를 때 만든 브리핑</summary>${brief(x)}</details>` : ''}
-      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}" style="flex:1">원문 보기</button>${r ? `<button type="button" class="btn btn--ghost" data-act="nw-ai-again" data-k="${k}">다시 만들기</button>` : ''}</div>`, el => { el.dataset.nwk = k; });
+      <div class="sh-foot nw-xfoot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button>${r ? `<button type="button" class="btn btn--primary nw-save" data-act="nw-save" data-k="${k}">${SAVE}이미지로 저장</button>` : ''}</div>
+      ${r ? `<button type="button" class="link nw-again" data-act="nw-ai-again" data-k="${k}">다시 만들기 · 약 50원</button>` : ''}`, el => { el.dataset.nwk = k; if (r) logoImg(); });
   }
   async function runX(k, force) {
-    const x = byKey[k], C = G.A.aiCore;
+    const x = art(k), C = G.A.aiCore;
     if (!x || !C) return;
     const c = C.cfg(), key = C.getKey(c.provider);
     if (!c.on) return C.askOn();
@@ -319,10 +348,10 @@
       const r = claude ? await C.callClaude(key, model, sys, input, false, opt) : await C.callGPT(key, model, sys, input + '\n(원문은 읽을 수 없어요. 제목 · 요약만으로 쓰고 read 는 false)', opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new C.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim(), arr = v => (Array.isArray(v) ? v : []).map(tx).filter(Boolean);
-      const res = { at: Date.now(), model: r.model, usage: r.usage, gist: tx(o.gist), points: arr(o.points).slice(0, 4), meaning: tx(o.meaning), actions: arr(o.actions).slice(0, 3), question: tx(o.question), read: !!o.read && claude, t: x.t, u: x.u };
+      const res = { at: Date.now(), model: r.model, usage: r.usage, gist: tx(o.gist), points: arr(o.points).slice(0, 4), meaning: tx(o.meaning), actions: arr(o.actions).slice(0, 3), question: tx(o.question), read: !!o.read && claude, t: x.t, u: x.u, s: x.s || '', i: x.i || '', c: x.c || '' };
       if (!res.gist) throw new C.AiErr('답이 비어 있었어요. 다시 해 주세요.');
       commit(() => { const u = C.logCost(D.getDay(D.today()), r, 'news'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; }, { render: false });
-      const all = Object.assign({}, xs(), { [k]: res }), keep = Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(0, 80);
+      const all = Object.assign({}, xs(), { [k]: res }), keep = Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(0, 300);   // 돈 내고 만든 결과라 넉넉히 300개까지 보관
       await S.aiSet(XDOC, Object.fromEntries(keep.map(q => [q, all[q]])));
       delete busy[k];
       const sh = document.querySelector('.app-sheet'); if (sh && sh.dataset.nwk === k) xSheet(k); else toast('기사 인사이트가 준비됐어요');
@@ -334,6 +363,89 @@
       if (!(C.AiErr && e instanceof C.AiErr)) console.warn('기사 AI 인사이트', e);
     }
   }
+
+  /* ---------- 이미지로 저장 (v136) ----------
+     캔버스에 직접 그려 PNG 로. 아이폰 · 안드로이드는 공유 시트(사진에 저장), 컴퓨터는 파일로 내려받기.
+     공유는 누른 순간에만 열리므로 그리기 · 변환을 모두 바로(동기) 해요. 로고는 시트를 열 때 미리 불러 둠 */
+  let LOGO = null;
+  function logoImg() {
+    if (LOGO) return;
+    const svg = G.document.querySelector('.topbar .logo'); if (!svg) return;
+    const c = svg.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('fill', '#111111'); c.setAttribute('width', '552'); c.setAttribute('height', '138');
+    const im = new Image(); im.onload = () => { LOGO = im; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c.outerHTML);
+  }
+  function drawCard(x, r) {
+    const W = 1080, P = 88, IN = W - P * 2, F = "'Pretendard', -apple-system, 'Apple SD Gothic Neo', sans-serif";
+    const C = { ink: '#111418', t2: '#33383F', t4: '#6B7280', t5: '#9AA0A8', line: '#E9EBEF', surf: '#F5F6F8', acc: '#0064D2' };
+    const cv = G.document.createElement('canvas'), g = cv.getContext('2d');
+    // 줄 나누기: 낱말 단위, 너무 긴 낱말은 글자 단위
+    const wrap = (t, font, w) => {
+      g.font = font; const out = []; let line = '';
+      String(t || '').split(/\s+/).filter(Boolean).forEach(word => {
+        const tryL = line ? line + ' ' + word : word;
+        if (g.measureText(tryL).width <= w) { line = tryL; return; }
+        if (line) out.push(line);
+        if (g.measureText(word).width <= w) { line = word; return; }
+        line = ''; for (const ch of word) { if (g.measureText(line + ch).width > w) { out.push(line); line = ch; } else line += ch; }
+      });
+      if (line) out.push(line); return out;
+    };
+    const ops = []; let y = P;
+    const text = (t, font, color, lh, opt = {}) => { const ls = wrap(t, font, opt.w || IN); ls.forEach(l => { const yy = y; ops.push(() => { g.font = font; g.fillStyle = color; g.fillText(l, opt.x || P, yy + lh * .74); }); y += lh; }); return ls.length; };
+    const gap = n => { y += n; };
+    // 머리: 로고 · 날짜
+    const d = new Date(r.at), ds = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`;
+    ops.push(() => { if (LOGO) g.drawImage(LOGO, P, P, 176, 44); else { g.font = `700 34px ${F}`; g.fillStyle = C.ink; g.fillText('DAY by DAY', P, P + 34); } g.font = `600 26px ${F}`; g.fillStyle = C.t5; g.textAlign = 'right'; g.fillText('AI 인사이트 · ' + ds, W - P, P + 32); g.textAlign = 'left'; });
+    gap(44 + 64);
+    if (x.c && CAT_L[x.c]) { text(CAT_L[x.c], `600 26px ${F}`, C.acc, 38); gap(12); }
+    text(x.t, `700 46px ${F}`, C.ink, 66);
+    gap(14); text([x.s, r.read ? '원문을 읽고 정리' : '제목 · 요약으로 정리'].filter(Boolean).join(' · '), `500 26px ${F}`, C.t5, 38);
+    gap(44); const ly = y; ops.push(() => { g.fillStyle = C.line; g.fillRect(P, ly, IN, 2); }); gap(52);
+    // 한 줄 요약: 왼쪽 강조선
+    const gy = y, gn = text(r.gist, `650 38px ${F}`, C.ink, 58, { x: P + 32, w: IN - 32 });
+    ops.push(() => { g.fillStyle = C.acc; g.fillRect(P, gy + 4, 6, gn * 58 - 8); });
+    const sec = h => { gap(64); text(h, `700 26px ${F}`, C.t4, 38); gap(18); };
+    const list = (a, num) => (a || []).forEach((t, i) => {
+      const iy = y; ops.push(() => { if (num) { g.font = `700 32px ${F}`; g.fillStyle = C.acc; g.fillText(String(i + 1), P, iy + 52 * .74); } else { g.fillStyle = C.t5; g.fillRect(P + 4, iy + 22, 8, 8); } });
+      text(t, `500 32px ${F}`, C.t2, 52, { x: P + (num ? 44 : 32), w: IN - (num ? 44 : 32) }); gap(14);
+    });
+    sec('핵심'); list(r.points);
+    sec('시장 변화와 내 일에 주는 의미'); text(r.meaning, `500 32px ${F}`, C.t2, 54);
+    sec('써먹을 것'); list(r.actions, true);
+    if (r.question) {
+      sec('생각해 볼 질문');
+      const qy = y, ql = wrap(r.question, `650 32px ${F}`, IN - 72), qh = ql.length * 52 + 64;
+      ops.push(() => { g.fillStyle = C.surf; if (g.roundRect) { g.beginPath(); g.roundRect(P, qy, IN, qh, 14); g.fill(); } else g.fillRect(P, qy, IN, qh); });
+      gap(32); text(r.question, `650 32px ${F}`, C.ink, 52, { x: P + 36, w: IN - 72 }); gap(32);
+    }
+    // 바닥: 원문 주소
+    gap(72); const fy = y; ops.push(() => { g.fillStyle = C.line; g.fillRect(P, fy, IN, 2); }); gap(36);
+    let host = ''; try { host = new URL(x.u).hostname.replace(/^www\./, ''); } catch (e) { }
+    text(`원문 ${host}`, `500 24px ${F}`, C.t5, 34);
+    text('투자 판단은 원문과 함께 확인해 주세요.', `500 24px ${F}`, C.t5, 34);
+    y += P - 20;
+    cv.width = W; cv.height = Math.ceil(y);
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, cv.height); g.textBaseline = 'alphabetic';
+    ops.forEach(f => f());
+    return cv;
+  }
+  function saveImage(k) {
+    const r = xs()[k]; if (!r) return;
+    const x = art(k);
+    let cv; try { cv = drawCard(x, r); } catch (e) { console.warn('이미지 만들기', e); return toast('이미지를 만들지 못했어요'); }
+    const url = cv.toDataURL('image/png'), bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);   // toBlob 은 비동기라 공유가 막혀서 동기로 변환
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const d = new Date(r.at), name = `daybyday-insight-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${k.slice(1, 7)}.png`;
+    const file = new File([u8], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: x.t }).catch(e => { if (e && e.name !== 'AbortError') download(file); });
+    } else download(file);
+  }
+  function download(file) {
+    const url = URL.createObjectURL(file), a = G.document.createElement('a'); a.href = url; a.download = file.name; G.document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4e4);
+    toast('이미지를 저장했어요');
+  }
+  G.NEWS.drawCard = drawCard;   // 점검용
 
   function prefsSheet() {
     const o = opts(st());
@@ -361,6 +473,9 @@
     'nw-open': el => { const u = el.dataset.u; markRead(u); el.setAttribute('data-read', '1'); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); },
     'nw-ai-x': el => { const k = el.dataset.k, x = byKey[k]; if (xs()[k] || busy[k] || (x && x.fact)) xSheet(k); else runX(k); },
     'nw-ai-deep': el => runX(el.dataset.k),
+    'nw-save': el => saveImage(el.dataset.k),
+    'nw-mark': el => toggleMark(el.dataset.k),
+    'nw-tab': el => { ui.nwTab = el.dataset.t; render(); G.scrollTo && G.scrollTo(0, 0); },
     'nw-ai-again': el => confirmBox('다시 만들까요?', '기사를 다시 읽고 새로 정리해요. 약 50원이 더 쓰여요.', '다시 만들기', () => { const k = el.dataset.k; runX(k); }),
     'nw-more': el => { const c = el.dataset.c; ui.nwMore[c] = !ui.nwMore[c]; render(); },
     'nw-prefs': () => prefsSheet(),
