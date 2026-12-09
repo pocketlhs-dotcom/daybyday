@@ -124,6 +124,7 @@
         <div class="row"><button class="ibtn dv-ib" data-act="dv-paste" aria-label="카톡 글 붙여 넣기">${DV_ICO.paste}</button><button class="btn btn--primary btn--sm" data-act="devo-new">${mine.length ? '하나 더 쓰기' : '묵상 쓰기'}</button></div></header>
         ${mine.length ? `<div>${mine.map(dvRead).join('')}</div>`
           : `<div class="kcard soft empty"><b>이 날 묵상이 없어요</b><p>여기서 바로 쓰거나, 카톡에 써 둔 글을 붙여 넣어 기록으로 남겨요.</p><div class="row"><button class="btn btn--line btn--sm" data-act="devo-new">이 날 묵상 쓰기</button><button class="btn btn--line btn--sm" data-act="dv-paste">카톡 글 붙여 넣기</button></div></div>`}</section>
+      ${A.pdfBlock ? A.pdfBlock() : ''}
       ${recent.length ? `<section class="sec"><header><h2>지난 묵상</h2></header><div class="dv-recent">${recent.map(d => `<button class="dv-rc" data-act="dv-go" data-d="${d.date}"><time class="num">${shortDate(d.date)}</time><b>${esc(d.passage || '본문 미기록')}</b><span>${esc(dvFirstLine(d).slice(0, 60))}</span></button>`).join('')}</div></section>` : ''}`;
   }
 

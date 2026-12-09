@@ -1722,3 +1722,44 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .mai-core{margin:13px 0 0;font:500 15px/1.45 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mai-quote{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);border:1px solid var(--color-line-2);font:500 14px/1.6 var(--font-kr);color:var(--color-text-3);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .mai-quote::before{content:'메모';display:block;margin-bottom:4px;font:700 11px/1 var(--font-kr);letter-spacing:.02em;color:var(--color-text-5)}
+
+/* ---------- 묵상 자료 (PDF, v127): 묵상 탭 목록 · 자세히 시트 · 물어보기 ---------- */
+.pf-list{display:grid}
+.pf-card{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:var(--space-3);align-items:start;width:100%;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-list .pf-card:last-child{border-bottom:0}
+.pf-card.is-reading{cursor:default}
+.pf-badge{display:flex;align-items:center;justify-content:center;width:30px;height:36px;margin-top:1px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-xs);font:700 9px/1 var(--font-num);letter-spacing:.06em;color:var(--color-accent-text)}
+.pf-tx{display:grid;gap:2px;min-width:0}
+.pf-tx b{font:700 15px/1.4 var(--font-kr);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-meta{font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-5)}
+.pf-head{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:14px;line-height:1.55;color:var(--color-text-3);word-break:keep-all}
+.pf-st{margin-top:2px;font-size:13px;line-height:1.5;color:var(--color-text-4)}
+.pf-st.is-busy{color:var(--color-accent-text)}
+.pf-st.is-busy::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;vertical-align:1px;animation:jq-dot 1.2s ease-in-out infinite}
+.pf-st.is-err{color:var(--color-danger-text)}
+.pf-empty{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-min);padding:0;border:0;background:none;color:var(--color-text-4);font:500 14px var(--font-kr);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-empty .ico24{flex:none;width:18px;height:18px}
+@media (hover:hover){.pf-card:not(.is-reading):hover b,.pf-empty:hover{color:var(--color-accent-text)}}
+@media (prefers-reduced-motion:reduce){.pf-st.is-busy::before{animation:none}}
+/* 시트 */
+.pf-sheet{display:grid;gap:var(--space-6)}
+.pf-sheet .rp-ai-go{margin-top:var(--space-1)}
+.pf-note{display:grid;gap:var(--space-3);justify-items:start}
+.pf-note p{margin:0;font-size:14px;line-height:1.6;color:var(--color-text-3)}
+.pf-rebusy{margin:0 0 var(--space-3)}
+.pf-sheet .ai-deep h6{grid-template-columns:auto minmax(0,1fr) auto}
+.pf-pg{margin-left:var(--space-2);font:600 11px/1 var(--font-num);color:var(--color-text-5);white-space:nowrap}
+.pf-q{display:block}
+.pf-q .pf-pg{display:block;margin:var(--space-1) 0 0}
+.pf-ask{display:grid;gap:var(--space-3);padding-top:var(--space-6);border-top:1px solid var(--color-line-3)}
+#pf-qa{display:grid;gap:var(--space-4)}
+#pf-qa:empty{display:none}
+.pf-qa{display:grid;gap:var(--space-2)}
+.pf-qq{margin:0;padding-left:var(--space-3);border-left:3px solid var(--color-accent);font-size:15px;font-weight:600;line-height:1.6;color:var(--color-text-1);word-break:keep-all}
+.pf-qa .ai-p p{font-size:15px;line-height:1.7}
+.pf-ask .pf-qp{margin:0;line-height:1.5;font-size:var(--fs-caption);color:var(--color-text-5)}
+.pf-qin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);align-items:end}
+.pf-qin textarea.inp{min-height:76px;resize:vertical;font-size:15px;line-height:var(--dd-ta-lh)}
+.pf-qin .btn{height:48px}
+.pf-ask .pf-qnote{line-height:1.5;margin:calc(var(--space-1) * -1) 0 0;font-size:var(--fs-caption);color:var(--color-text-5)}
+.pf-qnote em{font-style:normal;color:var(--color-text-off)}
