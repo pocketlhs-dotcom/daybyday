@@ -17,7 +17,7 @@
   // 서버가 최근 3일 안에 돌았으면 '서버 있음' → 정해진 시각 뒤 45분은 서버를 기다렸다가 앱이 대신 만들어요
   const serverLive = () => { const r = runInfo(); return !!r && ['open', 'close'].some(t => r[t] && r[t].at > Date.now() - 3 * 864e5); };
   const GRACE = 45;
-  // v144: 서버가 일괄 처리로 만드는 중이면(최대 약 20분) 앱이 같은 글을 또 만들지 않아요 (비용 두 번 방지)
+  // v145: 서버가 일괄 처리로 만드는 중이면(최대 약 20분) 앱이 같은 글을 또 만들지 않아요 (비용 두 번 방지)
   const srvBusy = (t, dt) => { const r = runInfo(), x = r && r[t]; return !!x && x.code === 'busy' && x.date === dt && x.at > Date.now() - 40 * 60e3; };
   // 서울 시각 → 실제 시각(ms)
   const seoulAt = (date, min) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d, 0, min) - 9 * 3600e3; };
