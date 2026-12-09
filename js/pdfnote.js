@@ -40,10 +40,12 @@
     if (!libP) libP = import(url('js/pdfjs/pdf.min.mjs')).then(m => { m.GlobalWorkerOptions.workerSrc = url('js/pdfjs/pdf.worker.min.mjs'); return m; }).catch(e => { libP = null; throw e; });
     return libP;
   }
+  // pdf.js 열기 옵션: 한글 CID 글꼴(cmaps) · 내장 안 된 기본 글꼴(standard_fonts) · JPEG2000/JBIG2 그림(wasm) · 색 프로필(iccs)
+  const docOpt = data => ({ data, cMapUrl: url('js/pdfjs/cmaps/'), cMapPacked: true, standardFontDataUrl: url('js/pdfjs/standard_fonts/'), wasmUrl: url('js/pdfjs/wasm/'), iccUrl: url('js/pdfjs/iccs/'), isEvalSupported: false });
   const clean = t => t.replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   async function extract(file, onPage) {
     const lib = await pdfLib();
-    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: url('js/pdfjs/cmaps/'), cMapPacked: true, isEvalSupported: false, useSystemFonts: false }).promise;
+    const doc = await lib.getDocument(docOpt(new Uint8Array(await file.arrayBuffer()))).promise;
     const n = doc.numPages, pages = [];
     let title = '';
     try { const md = await doc.getMetadata(); title = String(md && md.info && md.info.Title || '').trim(); } catch (e) { }
@@ -85,7 +87,7 @@
     const chars = r.pages.reduce((t, p) => t + p.length, 0), scan = chars < r.n * 40;
     if (scan && (file.size > SCAN_MB * 1048576 || r.n > SCAN_PAGES)) { PF.busy = null; paint(); return toast(`글자를 읽을 수 없는 스캔본은 ${SCAN_PAGES}쪽 · ${SCAN_MB}MB까지 AI가 직접 읽을 수 있어요`, null, 6000); }
     const old = same && await idbGet(id);
-    try { await idbPut({ id, pages: r.pages, file: scan ? file : null, parts: old && old.chars === chars ? old.parts || [] : [], chars }); }
+    try { await idbPut({ id, pages: r.pages, file, parts: old && old.chars === chars ? old.parts || [] : [], chars }); }
     catch (e) { PF.busy = null; paint(); return toast('이 기기에 저장할 공간이 부족해요', null, 5000); }
     here[id] = true;
     commit(s => {
@@ -283,14 +285,15 @@ ${C().KO_STYLE}`;
      비어 있으면 점선 카드 하나(아이콘 타일 · 제목 · 한 줄 설명). 대화 · 캡처 넣기의 점선 줄과 같은 결 */
   const SPK = '<svg class="pf-spk" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
   const tile = () => '<span class="pf-file" aria-hidden="true"><i>PDF</i></span>';
+  // 줄: 파일 타일 · 제목(누르면 원본 PDF) · 쪽/날짜 · ✦ AI 핵심 한 줄 · [분석보기]  (v129: 원본과 분석을 나눠 엶)
   function card(m) {
-    const b = PF.busy && PF.busy.id === m.id ? PF.busy : null;
+    const b = PF.busy && PF.busy.id === m.id ? PF.busy : null, id = esc(m.id);
     const sub = b ? `<span class="pf-st is-busy">${b.step === 'ana' ? `<span data-ai-since="${b.at}">분석하는 중</span>${b.n > 1 ? ' · ' + esc(busyTxt(b)) : ''}` : esc(busyTxt(b))}</span>`
-      : PF.err[m.id] ? `<span class="pf-st is-err">분석하지 못했어요 · 눌러서 다시</span>`
-      : m.head ? `<span class="pf-head">${SPK}<span>${esc(m.head)}</span></span>`
-      : `<span class="pf-st">${here[m.id] === false ? '올린 기기에서 분석할 수 있어요' : '눌러서 AI 분석하기'}</span>`;
-    const tag = !m.head && !b ? '<span class="badge pf-tag">분석 전</span>' : m.kind === 'scan' ? '<span class="badge pf-tag">스캔본</span>' : '';
-    return `<button type="button" class="pf-card" data-act="pdf-open" data-id="${esc(m.id)}">${tile()}<span class="pf-tx"><span class="pf-t"><b>${esc(m.title || m.name)}</b>${tag}</span><span class="pf-meta num">${esc(metaLine(m, true))}</span>${sub}</span><span class="pf-chev" aria-hidden="true">${ICON.right}</span></button>`;
+      : PF.err[m.id] ? `<span class="pf-st is-err">분석하지 못했어요</span>`
+      : m.head ? `<span class="pf-head">${SPK}<span>${esc(m.head)}</span></span>` : '';
+    const tag = m.kind === 'scan' ? '<span class="badge pf-tag">스캔본</span>' : '';
+    const go = m.head ? `${SPK}분석보기` : here[m.id] === false ? '분석 전' : `${SPK}분석하기`;
+    return `<div class="pf-card"><button type="button" class="pf-file-b" data-act="pdf-view" data-id="${id}" aria-label="원본 PDF 보기">${tile()}</button><div class="pf-tx"><span class="pf-t"><button type="button" class="pf-tb" data-act="pdf-view" data-id="${id}">${esc(m.title || m.name)}</button>${tag}</span><span class="pf-meta num">${esc(metaLine(m, true))}</span>${sub}<span class="pf-acts"><button type="button" class="pf-ana${m.head ? '' : ' is-new'}" data-act="pdf-open" data-id="${id}">${go}</button></span></div></div>`;
   }
   A.pdfBlock = function () {
     const L = list(), rb = PF.busy && PF.busy.step === 'read' && !meta(PF.busy.id) ? PF.busy : null;
@@ -360,7 +363,7 @@ ${C().KO_STYLE}`;
     if (!(id in here)) { idbGet(id).then(r => { here[id] = !!r; pdfOpen(id); }); return; }
     const doc = aiDoc(id) || {};
     openSheet(`${sheetHead(m.title || m.name, metaLine(m))}
-      <div class="pf-sheet" data-pdf="${esc(id)}"><div id="pf-main">${mainHtml(id)}</div><div id="pf-askw">${askHtml(id)}</div></div>
+      <div class="pf-sheet" data-pdf="${esc(id)}"><button type="button" class="pf-orig" data-act="pdf-view-s" data-id="${esc(id)}">${tile()}<span><b>원본 PDF 보기</b><span>${has(id) ? (m.pages ? m.pages + '쪽 · ' : '') + '이 기기에 저장됨' : '올린 기기에서 볼 수 있어요'}</span></span>${ICON.right}</button><div id="pf-main">${mainHtml(id)}</div><div id="pf-askw">${askHtml(id)}</div></div>
       <div class="sh-foot">${doc.ana ? `<button type="button" class="btn btn--line ai-copy" data-act="pdf-copy" data-id="${esc(id)}" aria-label="정리 전체 복사" title="전체 복사">${C().COPY_ICO}</button>` : ''}<button type="button" class="btn btn--line" data-act="pdf-del" data-id="${esc(id)}">지우기</button>${doc.ana && has(id) ? `<button type="button" class="btn btn--line" data-act="pdf-rerun" data-id="${esc(id)}"${PF.busy ? ' disabled' : ''}>다시 분석</button>` : ''}<button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
   }
   // 열려 있는 시트만 다시 그리기 (입력 중인 질문은 그대로)
@@ -388,7 +391,67 @@ ${C().KO_STYLE}`;
     analyze(id);
   }
 
+  /* ---------- 원본 보기 (v129): 앱 안 전체 화면에 쪽마다 그림으로 (pdf.js). 보이는 쪽 근처만 그려서 큰 PDF도 가볍게 ----------
+     원본은 올린 기기에만 있어요. 없으면(다른 기기 · v129 전에 올린 글자 PDF) 같은 파일을 다시 올리면 볼 수 있다고 알려요 */
+  let VW = null;
+  function closeView() {
+    if (!VW) return; const v = VW; VW = null;
+    try { v.io.disconnect(); } catch (e) { } try { v.doc.destroy(); } catch (e) { }
+    document.removeEventListener('keydown', v.key); v.el.classList.remove('on'); setTimeout(() => v.el.remove(), 220);
+  }
+  async function view(id) {
+    const m = meta(id); if (!m || VW) return;
+    const rec = await idbGet(id);
+    if (!rec || !rec.file) return toast(rec ? '원본 보기가 생기기 전에 올린 PDF라 원본이 없어요. 같은 파일을 한 번 더 올리면 볼 수 있어요' : '원본 PDF는 올린 기기에만 있어요. 이 기기에서 보려면 같은 파일을 한 번 더 올려 주세요', null, 5000);
+    const el = document.createElement('div'); el.className = 'pf-viewer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', m.title || m.name);
+    el.innerHTML = `<header class="pf-vh"><button type="button" class="ibtn pf-vx" aria-label="닫기">${ICON.close}</button><div class="pf-vt"><b>${esc(m.title || m.name)}</b><span class="num" id="pf-vn">${m.pages ? m.pages + '쪽' : ''}</span></div>${aiDoc(id) && aiDoc(id).ana ? `<button type="button" class="pf-ana pf-vana" data-id="${esc(id)}">${SPK}분석보기</button>` : '<span class="pf-vsp"></span>'}</header><div class="pf-vb" id="pf-vb"><p class="pf-vload">PDF 여는 중…</p></div>`;
+    document.body.append(el); requestAnimationFrame(() => el.classList.add('on'));
+    const key = e => { if (e.key === 'Escape') closeView(); };
+    VW = { el, doc: null, io: { disconnect() { } }, key };
+    document.addEventListener('keydown', key);
+    $('.pf-vx', el).addEventListener('click', closeView);
+    const va = $('.pf-vana', el); if (va) va.addEventListener('click', () => { closeView(); setTimeout(() => pdfOpen(id), 230); });
+    try {
+      const lib = await pdfLib(), doc = await lib.getDocument(docOpt(new Uint8Array(await rec.file.arrayBuffer()))).promise;
+      if (!VW || VW.el !== el) { doc.destroy(); return; }
+      VW.doc = doc;
+      const body = $('#pf-vb', el), n = doc.numPages, p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 }), ratio = v1.height / v1.width;
+      const vn = $('#pf-vn', el); if (vn) vn.textContent = `${n}쪽 · 두 번 누르면 확대`;
+      body.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pf-page" data-n="${i + 1}" style="aspect-ratio:1/${ratio.toFixed(4)}"><span class="pf-pn num">${i + 1}</span></div>`).join('');
+      const done = new Set();
+      const draw = async box => {
+        const k = +box.dataset.n; if (done.has(k) || !VW || VW.doc !== doc) return; done.add(k);
+        try {
+          const pg = await doc.getPage(k), v = pg.getViewport({ scale: 1 }), w = box.clientWidth || body.clientWidth, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          const vp = pg.getViewport({ scale: w / v.width * dpr }), cv = document.createElement('canvas');
+          cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+          box.style.aspectRatio = `${v.width}/${v.height}`;
+          await pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+          box.prepend(cv); box.classList.add('is-on'); pg.cleanup();
+        } catch (e) { done.delete(k); if (VW && VW.doc === doc) console.warn('PDF 쪽 그리기', k, e); }
+      };
+      const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) draw(x.target); }), { root: body, rootMargin: '800px 0px' });
+      VW.io = io; body.querySelectorAll('.pf-page').forEach(b0 => io.observe(b0));
+      // 확대: 쪽을 두 번 누르면 두 배로 (가로로 밀어 봄) · 다시 두 번 누르면 원래대로. 확대한 크기로 다시 그려 글자가 또렷하게
+      let lastTap = 0;
+      body.addEventListener('click', e => {
+        const pgEl = e.target.closest('.pf-page'); if (!pgEl) return;
+        const now = Date.now(); if (now - lastTap > 350) { lastTap = now; return; } lastTap = 0;
+        const r = body.getBoundingClientRect(), fy = (body.scrollTop + e.clientY - r.top) / body.scrollHeight, fx = (e.clientX - r.left) / r.width;
+        const z = body.classList.toggle('is-zoom');
+        body.querySelectorAll('.pf-page canvas').forEach(c => c.remove()); body.querySelectorAll('.pf-page').forEach(b0 => b0.classList.remove('is-on')); done.clear();
+        requestAnimationFrame(() => { body.scrollTop = fy * body.scrollHeight - (e.clientY - r.top); body.scrollLeft = z ? Math.max(0, fx * body.scrollWidth - r.width / 2) : 0; body.querySelectorAll('.pf-page').forEach(b0 => { io.unobserve(b0); io.observe(b0); }); });
+        const vn2 = $('#pf-vn', el); if (vn2) vn2.textContent = z ? `${n}쪽 · 2배 · 두 번 누르면 원래대로` : `${n}쪽 · 두 번 누르면 확대`;
+      });
+    } catch (e) {
+      console.warn('원본 PDF 열기', e);
+      const body = $('#pf-vb', el); if (body) body.innerHTML = '<p class="pf-vload">이 기기에서 PDF를 열지 못했어요.</p>';
+    }
+  }
+
   Object.assign(acts, {
+    'pdf-view': el => view(el.dataset.id),
+    'pdf-view-s': el => { const id = el.dataset.id; closeSheet(); setTimeout(() => view(id), 230); },
     'pdf-add': () => pick(),
     'pdf-open': el => pdfOpen(el.dataset.id),
     'pdf-run': el => confirmRun(el.dataset.id),
