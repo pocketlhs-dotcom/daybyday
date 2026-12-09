@@ -36,22 +36,16 @@
      그날 기록(day.aiLog)에 쌓고(동기화돼서 폰 · PC 합계가 같음), 설정에 적은 콘솔 잔액에서 그 뒤로 쓴 만큼 빼서 보여 줘요.
      단가: platform.claude.com/docs/en/about-claude/pricing (2026-12 확인). 생각(thinking) 토큰도 쓴 양(output)에 들어가 같은 값으로 계산.
      ChatGPT 는 단가표를 넣지 않아서 금액 없이 토큰만 보여요. */
-  const PRICE = [['claude-opus-5-5', 4, 20], ['claude-opus-5', 5, 25], ['claude-fable-5-2', 8, 40], ['claude-fable-5-1', 10, 50], ['claude-sonnet-5-5', 2, 10], ['claude-sonnet-5', 2, 10], ['claude-haiku-4-5', 1, 5]];
+  // 단가표 · 계산은 서버와 같은 파일(js/dayai.js)의 것 하나만 써요 (v143: 두 벌이던 것을 합침 · 캐시 입력까지 셈)
+  const usdOf = (model, u) => window.DAYAI.usdOf(model, u);
   const FX_DEF = 1320;   // 원/달러 기본값 (2026-12 초 시세 근처). 설정에서 바꿀 수 있어요
-  function usdOf(model, u) {
-    if (!u) return null;
-    const m = String(model || ''), i = u.in || 0, o = u.out || 0;
-    if (/^claude-haiku-5-5/.test(m)) { const big = i > 100000; return (i * (big ? 0.5 : 0.1) + o * (big ? 2.5 : 0.5)) / 1e6; }
-    const p = PRICE.find(x => m === x[0] || m.startsWith(x[0] + '-2')) || PRICE.find(x => m.startsWith(x[0]));
-    return p ? (i * p[1] + o * p[2]) / 1e6 : null;
-  }
   const fxOf = () => +cfg().fx || FX_DEF;
   const won = usd => '₩' + Math.round(usd * fxOf()).toLocaleString('ko-KR');
   const dol = usd => usd > 0 && usd < 0.01 ? '<$0.01' : '$' + (Math.round(usd * 100) / 100).toFixed(2);
   const money = usd => `${won(usd)} <span class="ai-usd">(${dol(usd)})</span>`;
   // 한 번 부른 값을 그날 기록에 남김 (commit 안에서). v82 전에는 하루 40번까지만 남겼어요 → 100번
   const LOG_MAX = 100;
-  function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-LOG_MAX); return usd; }
+  function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, ...(r.usage.cw ? { cw: r.usage.cw } : {}), ...(r.usage.cr ? { cr: r.usage.cr } : {}), usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-LOG_MAX); return usd; }
   function spentSince(at) { let t = 0; Object.values(st().days).forEach(d => (d && d.aiLog || []).forEach(x => { if (x.at > at && x.usd) t += x.usd; })); return t; }
   const monthKey = () => D.today().slice(0, 7);
   function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); if (window.NEWS && A.S.ai) t += NEWS.spent(A.S.ai[NEWS.DOC], monthKey()); return t; }   // v134: 인사이트 기사 고르기 포함
@@ -407,12 +401,15 @@ ${KO_STYLE}`;
     try { j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body, o.ms)); }
     catch (e) { if (!noFb && body.fallbacks && e.status === 400 && /fallback|beta/i.test(e.raw || '')) return callClaude(key, model, sys, input, true, o); throw e; }
     // 서버 도구(web_fetch)가 길어지면 pause_turn 으로 멈춰요 → 받은 내용을 붙여 이어서 (최대 3번) · 쓴 양은 합산
-    const use = { in: j.usage && j.usage.input_tokens || 0, out: j.usage && j.usage.output_tokens || 0 }, base = body.messages;
+    const use = { in: 0, out: 0, cw: 0, cr: 0 }, base = body.messages;
+    const addUse = u => { if (!u) return; use.in += u.input_tokens || 0; use.out += u.output_tokens || 0; use.cw += u.cache_creation_input_tokens || 0; use.cr += u.cache_read_input_tokens || 0; };
+    addUse(j.usage);
     for (let k = 0; j.stop_reason === 'pause_turn' && k < 3; k++) {
       body.messages = base.concat([{ role: 'assistant', content: j.content }]);
       j = await claudeTry(way => post('https://api.anthropic.com/v1/messages', headers(way), body, o.ms));
-      use.in += j.usage && j.usage.input_tokens || 0; use.out += j.usage && j.usage.output_tokens || 0;
+      addUse(j.usage);
     }
+    if (!use.cw) delete use.cw; if (!use.cr) delete use.cr;   // 캐시를 안 쓴 부름은 예전과 같은 모양으로 저장
     if (j.stop_reason === 'refusal') throw new AiErr('AI가 이번 요청에 답하지 않았어요. 잠시 뒤 다시 해 주세요.');
     if (j.stop_reason === 'max_tokens') throw new AiErr('답이 길어 중간에 끊겼어요. 다시 해 주세요.');
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');

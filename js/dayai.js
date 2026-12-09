@@ -496,12 +496,15 @@ ${KO_STYLE}`;
 
   /* ---------- 비용 ---------- */
   const PRICE = [['claude-opus-5-5', 4, 20], ['claude-opus-5', 5, 25], ['claude-fable-5-2', 8, 40], ['claude-fable-5-1', 10, 50], ['claude-sonnet-5-5', 2, 10], ['claude-sonnet-5', 2, 10], ['claude-haiku-4-5', 1, 5]];
+  // u = { in, out, cw?, cr? }: in = 캐시 밖 입력, cw = 캐시에 새로 쓴 입력(입력 단가 × 1.25), cr = 캐시에서 읽은 입력(× 0.1)
+  // v143: 전엔 cw · cr 을 세지 않아 묵상 자료 물어보기(문서 캐시)의 비용이 거의 0으로 잡혔어요
   function usdOf(model, u) {
     if (!u) return null;
-    const m = String(model || ''), i = u.in || 0, o = u.out || 0;
-    if (/^claude-haiku-5-5/.test(m)) { const big = i > 100000; return (i * (big ? 0.5 : 0.1) + o * (big ? 2.5 : 0.5)) / 1e6; }
+    const m = String(model || ''), i = u.in || 0, o = u.out || 0, cw = u.cw || 0, cr = u.cr || 0;
+    const cost = (pi, po) => (i * pi + cw * pi * 1.25 + cr * pi * 0.1 + o * po) / 1e6;
+    if (/^claude-haiku-5-5/.test(m)) { const big = i + cw + cr > 100000; return cost(big ? 0.5 : 0.1, big ? 2.5 : 0.5); }
     const p = PRICE.find(x => m === x[0] || m.startsWith(x[0] + '-2')) || PRICE.find(x => m.startsWith(x[0]));
-    return p ? (i * p[1] + o * p[2]) / 1e6 : null;
+    return p ? cost(p[1], p[2]) : null;
   }
   // 이번 달 쓴 금액(달러): 날짜 기록의 aiLog + 아직 aiLog 에 옮겨지지 않은 OPEN/CLOSE
   function spentMonth(s, ai, month) {

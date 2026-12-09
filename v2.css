@@ -1970,3 +1970,8 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-orig{display:block;margin-top:4px;font:500 12px/1.45 var(--font-kr);color:var(--color-text-5);word-break:break-word}   /* 영문 원제 (v137) */
 .nw-abroad{flex:none;margin-right:6px;padding:0 4px;border-radius:3px;background:var(--color-surface);font:600 10.5px/17px var(--font-kr);font-style:normal;letter-spacing:0;color:var(--color-text-4)}   /* 해외 기사 표시 (v139): 작고 은은하게 */
 .nw-meta>em+span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* v143: DAY OPEN · CLOSE 설정 · 최근 실제 평균 금액과 한 달 예상. 상한을 넘을 것 같으면 예상 줄만 경고색 */
+.day-est.is-low>div:first-child dt,.day-est.is-low>div:first-child dd{color:inherit}
+.day-est.is-low>div:first-child dd{color:var(--color-text-2)}
+.day-est{font-size:var(--fs-caption)}
+.day-est dt{white-space:nowrap}
