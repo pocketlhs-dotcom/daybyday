@@ -28,6 +28,7 @@ window.A = (function () {
     report: '<svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V5M15 20v-7M20 20v-4"/></svg>',
     prefs: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
     cost: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12.5" rx="2.5"/><path d="M3.5 10h17M7 14.5h3.5"/></svg>',
+    insight: '<svg viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M5 15.5l4.5-4.5 3 3 6.5-6.5"/><path d="M15 7.5h4v4"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>',
     plus: '<svg class="ico24" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     close: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -50,7 +51,7 @@ window.A = (function () {
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
-    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음'], ['cost', 'Cost', '비용']
+    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음'], ['cost', 'Cost', '비용'], ['insight', 'Insight', '인사이트']
   ];
 
   /* ---------- 저장 · 다시 그리기 ---------- */
@@ -167,9 +168,10 @@ window.A = (function () {
       <div class="grp">계획 · 실행</div>${NAV.slice(1, 2).map(navLink).join('')}${NAV.slice(3, 4).map(navLink).join('')}
       <div class="grp">삶</div>${[NAV[2], NAV[4], NAV[5]].map(navLink).join('')}
       <div class="grp">돌아보기</div>${[NAV[6], NAV[9], NAV[7], NAV[10]].map(navLink).join('')}
+      <div class="grp">살펴보기</div>${navLink(NAV[11])}
       <div style="height:12px"></div>${navLink(NAV[8])}
       <p class="foot">${s.meta.sample ? '예시 데이터로 보고 있어요. 설정에서 비우고 시작할 수 있어요.' : '하루를 주도적으로 설계하고, 다시 시작할 수 있게.'}</p>`;
-    const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '회고'], ['more', '더보기']];
+    const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '회고'], ['insight', '인사이트'], ['more', '더보기']];
     const moreViews = ['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'];
     $('#tabbar').innerHTML = tabs.map(([id, l]) => {
       const cur = id === 'more' ? moreViews.includes(ui.view) : ui.view === id;

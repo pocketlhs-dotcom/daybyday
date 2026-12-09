@@ -509,6 +509,7 @@ ${KO_STYLE}`;
     Object.keys(s.days).forEach(k => { (s.days[k].aiLog || []).forEach(x => { if (x.ref) refs.add(x.ref); if (k.startsWith(month) && x.usd) t += x.usd; }); });
     const mj = ai && ai['ai-' + month] || {};
     Object.keys(mj).forEach(k => ['open', 'close'].forEach(ty => { const r = mj[k][ty]; if (r && r.usd && !refs.has(refId(k, ty, r))) t += r.usd; }));
+    if (G.NEWS && ai) t += G.NEWS.spent(ai[G.NEWS.DOC], month);   // 인사이트 탭 기사 고르기 (v134)
     return t;
   }
   const refId = (date, type, r) => `${type}-${date}-${r.at}`;

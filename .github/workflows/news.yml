@@ -1,0 +1,59 @@
+# DAY BY DAY · 인사이트 탭 기사 모으기 (매일 07:00 · 18:00, Asia/Seoul)
+# 언론사 RSS · Google 뉴스 검색 RSS 에서 제목 · 요약 한두 줄 · 링크만 받아 Firestore(ai-news)에 저장해요. 원문은 가져오지 않아요.
+# · cron 은 UTC: 22:xx UTC = 07:xx KST, 09:xx UTC = 18:xx KST
+# · GitHub 예약 실행이 빠질 때가 있어 정각을 피해 세 번 돌려요. 같은 차례에 이미 만들었으면 건너뛰어요(비용 한 번만)
+# · 공개 저장소라 로그도 공개 → 스크립트는 개수 · 상태만 출력해요
+name: 인사이트 기사
+on:
+  schedule:
+    - cron: '3 22 * * *'
+    - cron: '18 22 * * *'
+    - cron: '38 22 * * *'
+    - cron: '3 9 * * *'
+    - cron: '18 9 * * *'
+    - cron: '38 9 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '이번 차례에 이미 있어도 다시 모으기 (AI 고르기 비용이 한 번 더 들어요)'
+        type: boolean
+        default: false
+concurrency:
+  group: news
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Seoul
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      DBD_UID: ${{ secrets.DBD_UID }}
+    steps:
+      - name: 설정 확인
+        id: ready
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && [ -n "$DBD_UID" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "비밀값이 아직 없어서 건너뛰어요"; fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok == '1'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok == '1'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: 준비
+        if: steps.ready.outputs.ok == '1'
+        working-directory: server
+        run: npm ci --no-audit --no-fund
+      - name: 모으기
+        if: steps.ready.outputs.ok == '1'
+        working-directory: server
+        env:
+          IN_FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$IN_FORCE" = "true" ]; then node news.mjs --force; else node news.mjs; fi

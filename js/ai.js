@@ -54,7 +54,7 @@
   function logCost(d, r, kind) { const usd = usdOf(r.model, r.usage); d.aiLog = (d.aiLog || []).concat([{ at: Date.now(), kind, model: r.model, in: r.usage.in, out: r.usage.out, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 }]).slice(-LOG_MAX); return usd; }
   function spentSince(at) { let t = 0; Object.values(st().days).forEach(d => (d && d.aiLog || []).forEach(x => { if (x.at > at && x.usd) t += x.usd; })); return t; }
   const monthKey = () => D.today().slice(0, 7);
-  function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); return t; }
+  function spentMonth() { let t = 0; Object.keys(st().days).forEach(k => { if (k.startsWith(monthKey())) (st().days[k].aiLog || []).forEach(x => { if (x.usd) t += x.usd; }); }); if (window.NEWS && A.S.ai) t += NEWS.spent(A.S.ai[NEWS.DOC], monthKey()); return t; }   // v134: 인사이트 기사 고르기 포함
   // 누적: 사용 시작일(설정 · 기본 첫 결제일 12월 6일)부터 쓴 금액. v47 전 브리핑은 aiLog 가 없어 브리핑의 토큰으로 계산
   function spentTotal(from) {
     let t = 0; Object.keys(st().days).forEach(k => { if (k < from) return; const d = st().days[k], log = d.aiLog || []; log.forEach(x => { if (x.usd) t += x.usd; }); if (d.brief && !log.some(x => x.kind === 'brief')) t += usdOf(d.brief.model, d.brief.usage) || 0; });
