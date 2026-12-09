@@ -789,10 +789,24 @@
         </div>
         <ol class="jl-list">${jlSorted(list).map(x => jlItem(x, t.id, date)).join('')}</ol></section>`;
   }
+  // 지난 회고 (v132): 실제로 적은 날만 · 한 줄 미리보기(질문 답 → AI 질문 답 → 오늘의 기록 순) · 적은 개수 · 꺾쇠. 회색 상자 대신 선 하나로 나눈 목록
+  function jPast(k) {
+    const j = (st().days[k] && st().days[k].journal) || {};
+    const qs = jDayQs(j).concat(A.aiQs ? A.aiQs(k) : []).filter((x, i, a) => a.findIndex(y => y.k === x.k) === i);
+    const ans = qs.filter(x => jHas(j[x.k])).map(x => j[x.k]), logs = JTABS.flatMap(t => jlOf(j, t.id)).map(x => x.t);
+    const all = ans.concat(logs);
+    return { t: String(all[0] || '').replace(/\s+/g, ' ').trim(), n: all.length };
+  }
+  const J_CHEV = '<svg class="jpast-c" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5l-3 3"/></svg>';
+  function jPastBlock(date) {
+    const rows = Object.keys(st().days).filter(k => k !== date && st().days[k].journal).sort().reverse()
+      .map(k => [k, jPast(k)]).filter(([, p]) => p.n).slice(0, 6);
+    if (!rows.length) return '';
+    return `<section class="kcard jpast"><span class="lbl">지난 회고</span><ol class="jpast-list">${rows.map(([k, p]) => `<li><button type="button" class="jpast-it" data-act="j-go" data-d="${k}" aria-label="${dateLabel(k)} 회고 보기 · ${p.n}개 적음"><span class="jpast-d num">${shortDate(k)}<small>${D.WEEKDAYS[D.parseD(k).getDay()]}</small></span><span class="jpast-t">${esc(p.t)}</span>${p.n > 1 ? `<span class="jpast-n num">+${p.n - 1}</span>` : ''}${J_CHEV}</button></li>`).join('')}</ol></section>`;
+  }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
     const stt = D.dayStats(day);
-    const recent = Object.keys(st().days).filter(k => st().days[k].journal && k !== date).sort().reverse().slice(0, 8);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
     const jt = jTabOk(ui.journalTab), qs = jDayQs(j), aq = A.aiQs ? A.aiQs(date) : [];
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
@@ -813,7 +827,7 @@
             ${day.goals.some(g => g.text) ? `<div class="stack-sm">${day.goals.filter(g => g.text).map(g => `<span style="font-size:14px;color:${g.done ? 'var(--color-text-2)' : 'var(--color-text-5)'}">${g.done ? '✓' : '○'} ${esc(g.text)}</span>`).join('')}</div>` : ''}
             ${day.notes.length ? `<details class="more"><summary>메모 ${day.notes.length}개</summary>${day.notes.map(n => `<p class="muted">${esc(n.at)} ${esc(n.text)}</p>`).join('')}</details>` : ''}
           </div>
-          ${recent.length ? `<div class="kcard soft stack-sm"><span class="lbl">지난 회고</span>${recent.map(k => `<button class="link past" data-act="j-go" data-d="${k}"><span class="num">${shortDate(k)}</span>${esc((jDayQs(st().days[k].journal).map(x => st().days[k].journal[x.k]).find(jHas) || '').trim().slice(0, 34))}</button>`).join('')}</div>` : ''}
+          ${jPastBlock(date)}
         </aside></div></div>`;
   };
   let jTimer = null, jDirty = false, jSavedAt = '', jKbVoice = null;   // jKbVoice: 막대로 열어 키보드 🎤로 받아쓰는 칸 ('묶음:칸')

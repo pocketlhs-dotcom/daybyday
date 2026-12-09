@@ -234,6 +234,19 @@ body.kit{overscroll-behavior-x:none}
 .link.past{display:grid;grid-template-columns:var(--space-12) minmax(0,1fr);gap:var(--space-2);align-items:baseline;min-height:var(--tap-min);padding:var(--space-1) 0;text-align:left;font-weight:500;font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text-2)}
 .link.past .num{color:var(--color-text-5)}
 .link.past::after{content:none}
+/* 지난 회고 (v132): 흰 카드 · 줄마다 얇은 선 · 날짜(숫자+요일) | 한 줄 미리보기 | +개수 · 꺾쇠(10) */
+.jpast{padding:var(--space-4) var(--space-4) var(--space-1)}
+.jpast .lbl{display:block;padding:0 var(--space-1) var(--space-2)}
+.jpast-list{list-style:none;margin:0;padding:0}
+.jpast-list li+li{border-top:1px solid var(--color-line-3)}
+.jpast-it{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:48px;margin:0;padding:var(--space-2) var(--space-1);border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:6px}
+.jpast-d{flex:none;display:inline-flex;align-items:baseline;gap:3px;width:56px;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3);letter-spacing:-.01em}
+.jpast-d small{font-size:11px;font-weight:500;color:var(--color-text-5)}
+.jpast-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:500;line-height:1.4;letter-spacing:-.01em;color:var(--color-text-2)}
+.jpast-n{flex:none;font-size:11px;font-weight:600;color:var(--color-text-5)}
+.jpast-c{flex:none;width:10px;height:10px;fill:none;stroke:var(--color-text-5);stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+@media (hover:hover){.jpast-it:hover{background:var(--color-surface)}.jpast-it:hover .jpast-c{stroke:var(--color-text-3)}}
+.jpast-it:active{background:var(--color-surface)}
 /* 로그인 전 계정 줄: 설명이 좁게 꺾이지 않도록 버튼을 아래 줄로 */
 .acct:has(.gbtn){flex-direction:column;align-items:flex-start}
 /* 칩 안쪽 여백 12 (9-4 범위 12 – 14): 시트의 시간 칩 한 줄이 390 폭에 들어가게 */
