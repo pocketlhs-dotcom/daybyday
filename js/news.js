@@ -326,8 +326,7 @@
         ${C && C.costLine ? C.costLine(r) : ''}</div>`
       : `<div class="nw-x nw-xwait"><span class="nw-spin" aria-hidden="true"></span><p>기사를 읽고 경영자 입장에서 정리하고 있어요<br><small>20초쯤 걸려요 · 닫아도 이어서 만들어요</small></p></div>`;
     openSheet(`${sheetHead('AI 인사이트', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}</b></div>${body}${r && x.fact ? `<details class="nw-bd"><summary>고를 때 만든 브리핑</summary>${brief(x)}</details>` : ''}
-      <div class="sh-foot nw-xfoot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button>${r ? `<button type="button" class="btn btn--primary nw-save" data-act="nw-save" data-k="${k}">${SAVE}이미지로 저장</button>` : ''}</div>
-      ${r ? `<button type="button" class="link nw-again" data-act="nw-ai-again" data-k="${k}">다시 만들기 · 약 50원</button>` : ''}`, el => { el.dataset.nwk = k; if (r) logoImg(); });
+      <div class="sh-foot nw-xfoot">${r ? `<button type="button" class="btn btn--line nw-save" data-act="nw-save" data-k="${k}" aria-label="이미지로 저장" title="이미지로 저장">${SAVE}</button><button type="button" class="btn btn--line" data-act="nw-ai-again" data-k="${k}">다시 만들기</button>` : ''}<button type="button" class="btn btn--primary" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button></div>`, el => { el.dataset.nwk = k; if (r) logoImg(); });
   }
   async function runX(k, force) {
     const x = art(k), C = G.A.aiCore;
