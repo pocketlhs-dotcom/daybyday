@@ -39,7 +39,7 @@ window.DBD = (function () {
       B('11:00', '12:00', '주간 팀 미팅', 'work', 2, true), B('12:00', '13:00', '점심', 'rest', 2, true),
       B('13:00', '15:00', '고객사 미팅 · 영업', 'work', 1, true), B('15:00', '16:30', '전략 · 기획 문서', 'work'),
       B('16:30', '17:30', '메일 · 후속 처리', 'work', 3), B('17:30', '18:30', '퇴근 이동', 'life', 2, true),
-      B('18:30', '19:30', '저녁 · 배우자와 대화', 'family', 1), B('19:30', '20:30', '개인 프로젝트', 'biz'),
+      B('18:30', '19:30', '저녁 · 배우자와 대화', 'family', 1),
       B('20:30', '21:30', '독서', 'growth'), B('21:30', '22:00', '하루 회고 · 감사', 'faith'), B('22:00', '23:00', '쉼', 'rest', 3)] },
     { id: 'focus', name: '집중 업무일', builtin: true, blocks: [
       ...MORNING, B('07:00', '07:40', '러닝', 'health', 1), B('07:40', '08:40', '출근 준비 · 이동', 'life', 2, true),
@@ -56,13 +56,6 @@ window.DBD = (function () {
       B('16:00', '17:30', '미팅 후속 · 제안서 보완', 'work'), B('17:30', '18:30', '퇴근 이동', 'life', 2, true),
       B('18:30', '19:30', '저녁 · 배우자와 대화', 'family', 1), B('19:30', '20:00', '산책', 'health'),
       B('20:00', '21:00', '독서', 'growth'), B('21:00', '21:30', '하루 회고 · 감사', 'faith'), B('21:30', '23:00', '쉼', 'rest', 3)] },
-    { id: 'project', name: '개인 프로젝트 중심일', builtin: true, blocks: [
-      ...MORNING, B('07:00', '08:00', '근력 운동', 'health', 1), B('08:00', '09:00', '아침 · 준비', 'life'),
-      B('09:00', '12:00', '개인 프로젝트 딥워크', 'biz', 1), B('12:00', '13:00', '점심', 'rest', 2, true),
-      B('13:00', '15:00', '사업 아이디어 검증 · 인터뷰', 'biz', 1), B('15:00', '16:00', '콘텐츠 작성', 'biz'),
-      B('16:00', '17:00', '학습 · 강의', 'growth'), B('17:00', '18:00', '업무 확인', 'work', 3),
-      B('18:30', '20:00', '배우자와 저녁', 'family', 1), B('20:00', '21:00', '독서', 'growth'),
-      B('21:00', '21:30', '하루 회고 · 감사', 'faith'), B('21:30', '23:00', '쉼', 'rest', 3)] },
     { id: 'weekend', name: '주말 · 가정 중심일', builtin: true, blocks: [
       B('07:30', '08:00', '말씀 읽기', 'faith', 1), B('08:00', '08:30', '기도 · 묵상', 'faith'),
       B('08:30', '09:30', '함께 아침 · 산책', 'family', 1), B('09:30', '11:00', '집안 정리 · 장보기', 'life'),
@@ -86,7 +79,7 @@ window.DBD = (function () {
   ];
 
   const BASE_PRESET = 'workday';
-  const OLD_WEEKDAY = { 0: 'sunday', 1: 'workday', 2: 'focus', 3: 'meeting', 4: 'workday', 5: 'project', 6: 'weekend' };
+  const OLD_WEEKDAY = { 0: 'sunday', 1: 'workday', 2: 'focus', 3: 'meeting', 4: 'workday', 5: 'workday', 6: 'weekend' };
 
   /* ---------- 빈 상태 ---------- */
   function emptyState() {
@@ -151,7 +144,23 @@ window.DBD = (function () {
     out.meta = Object.assign(base.meta, s.meta || {}, { schema: SCHEMA });
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }
     if (!out.settings.presetAutoOff) unAutoPreset(out);
+    if (!out.settings.noPersonalProj) noPersonalProj(out);
     return out;
+  }
+  /* 플래너에서 '개인 프로젝트' 빼기 (v125, 한 번만)
+     프리셋의 '개인 프로젝트' 블록 · '개인 프로젝트 중심일' 프리셋, 오늘부터 앞날에 프리셋으로 깔린 뒤 손대지 않은 '개인 프로젝트' 일정을 지워요. 지난 기록은 그대로. */
+  const PP = t => /개인\s*프로젝트/.test(t || '');
+  function noPersonalProj(s) {
+    s.settings.noPersonalProj = true;
+    s.presets = (s.presets || []).filter(p => !(p.id === 'project' && PP(p.name)));
+    s.presets.forEach(p => { p.blocks = (p.blocks || []).filter(b => !PP(b.title)); });
+    for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] && !s.presets.some(p => p.id === s.settings.weekdayPreset[w])) s.settings.weekdayPreset[w] = null;
+    const T = today();
+    for (const k of Object.keys(s.days)) {
+      if (k < T) continue;
+      const d = s.days[k];
+      d.events = (d.events || []).filter(e => !(PP(e.title) && e.src && e.src.t === 'preset' && !userEvent(e)));
+    }
   }
   /* 요일 프리셋 자동 채우기 끄기 (v124, 한 번만)
      예전엔 기본으로 켜져 있어서 오늘 · 앞날을 열기만 해도 요일 프리셋이 깔렸어요. 설정을 끄고,
@@ -193,7 +202,7 @@ window.DBD = (function () {
   /* ---------- 예시 데이터 (실제 쓰는 느낌. 이름 · 회사는 모두 가상) ---------- */
   function sampleState() {
     const s = emptyState();
-    s.presets = clone(BUILTIN_PRESETS); s.settings.weekdayPreset = Object.assign({}, OLD_WEEKDAY); s.settings.presetAutoOff = true;   // 예시는 예전 프리셋 그대로
+    s.presets = clone(BUILTIN_PRESETS); s.settings.weekdayPreset = Object.assign({}, OLD_WEEKDAY); s.settings.presetAutoOff = true; s.settings.noPersonalProj = true;   // 예시는 예전 프리셋 그대로
     s.settings.name = '현성';
     let seed = 7;
     const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
