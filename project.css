@@ -21,6 +21,7 @@
 [data-theme]{
   --cat-faith:var(--pt-6);  --cat-faith-soft:var(--pt-6-soft);
   --cat-work:var(--pt-1);   --cat-work-soft:var(--pt-1-soft);
+  --cat-meet:#0B5F73;       --cat-meet-soft:#E3EFF3;      /* v128 추가: 업무(청록)보다 짙은 청록 · 흰 바탕 7:1 */
   --cat-biz:var(--pt-4);    --cat-biz-soft:var(--pt-4-soft);
   --cat-growth:var(--pt-3); --cat-growth-soft:var(--pt-3-soft);
   --cat-family:var(--pt-5); --cat-family-soft:var(--pt-5-soft);
@@ -55,6 +56,7 @@
   --pt-5:#EE8FA4; --pt-5-soft:rgba(238,143,164,.16);
   --pt-6:#B9A2E8; --pt-6-soft:rgba(185,162,232,.18);
   --cat-rest:#8FA6EE; --cat-rest-soft:rgba(143,166,238,.16);
+  --cat-meet:#8CD3E0; --cat-meet-soft:rgba(140,211,224,.12);
   --sh-card:0 4px 20px rgba(0,0,0,.4); --sh-float:0 8px 28px rgba(0,0,0,.5); --sh-up:0 -8px 28px rgba(0,0,0,.5);
   --sh-seg:0 1px 2px rgba(0,0,0,.5);
   --glass:rgba(18,18,20,.9);
@@ -120,6 +122,7 @@ button.sync{background:none;border:0;padding:8px 0;margin:0;cursor:pointer;font-
 .cat{--c:var(--cat-life);--cs:var(--cat-life-soft)}
 .cat[data-cat=faith]{--c:var(--cat-faith);--cs:var(--cat-faith-soft)}
 .cat[data-cat=work]{--c:var(--cat-work);--cs:var(--cat-work-soft)}
+.cat[data-cat=meet]{--c:var(--cat-meet);--cs:var(--cat-meet-soft)}
 .cat[data-cat=biz]{--c:var(--cat-biz);--cs:var(--cat-biz-soft)}
 .cat[data-cat=growth]{--c:var(--cat-growth);--cs:var(--cat-growth-soft)}
 .cat[data-cat=family]{--c:var(--cat-family);--cs:var(--cat-family-soft)}

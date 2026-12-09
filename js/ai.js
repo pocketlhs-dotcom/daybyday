@@ -576,7 +576,7 @@ ${KO_STYLE}`;
      → 할 일 · 예상 시간 · 언제까지 목록. 고른 것만 오늘 · 내일 일정의 빈 시간에 넣어요 (자동으로 넣지 않음, 되돌리기 있음)
      · 붙여 넣은 글은 보내기만 하고 저장하지 않아요. 결과(목록)만 그날 기록(day.aiPaste)에 남아 다시 볼 수 있어요
      · 금액은 브리핑과 같은 곳(day.aiLog, kind 'todo')에 쌓여요 */
-  const CATS = ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'];
+  const CATS = ['faith', 'work', 'meet', 'biz', 'growth', 'family', 'health', 'rest', 'life'];
   const WHEN = { today: '오늘', soon: '이번 주', later: '나중에' };
   const TSCHEMA = {
     type: 'object', additionalProperties: false, required: ['summary', 'tasks'],
