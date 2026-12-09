@@ -101,7 +101,7 @@
     if (!key) { if (manual) { toast('이 기기에 키를 먼저 넣어 주세요'); C.openPrefs(); } return; }
     if (DY.busy) { if (manual) toast('다른 글을 만드는 중이에요. 끝난 뒤 다시 눌러 주세요'); return; }
     if (st().meta.sample) { if (manual) toast('지금은 예시 데이터라 만들지 않아요. 설정에서 비우고 시작해 주세요.', null, 4000); return; }
-    if (res(date, type) && !force) return manual ? confirmBox(`${X.LABEL[type]} 다시 만들기`, '지금까지의 기록으로 새로 만들어요. 한 번 더 비용이 들어요(보통 ₩150–400).', '다시 만들기', () => make(type, date, true, true)) : undefined;
+    if (res(date, type) && !force) return manual ? confirmBox(`${X.LABEL[type]} 다시 만들기`, '지금까지의 기록으로 새로 만들어요. 한 번 더 비용이 들어요(보통 ₩350–600).', '다시 만들기', () => make(type, date, true, true)) : undefined;
     if (navigator.onLine === false) { DY.err[type + date] = '인터넷에 연결되면 만들 수 있어요.'; render(); return; }
     const o = opts(), model = c.provider === 'claude' ? o.model : C.modelOf(c);
     DY.busy = { type, date, at: Date.now() }; DY.err[type + date] = ''; render();
@@ -330,6 +330,15 @@
   };
 
   /* ---------- 설정 ---------- */
+  // v143: '한 번에 보통 ₩…' 을 고정 글 대신 최근 14일 실제 금액으로 (서버 로그 기준 OPEN 약 ₩370–450 · CLOSE 약 ₩520–600 이었어요)
+  function avgLine(o) {
+    const T = D.today(), got = { open: [], close: [] };
+    for (let i = 0; i < 14; i++) { const k = D.addDays(T, -i); ['open', 'close'].forEach(t => { const r = res(k, t); if (r && r.usd > 0) got[t].push(r.usd); }); }
+    const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, ao = avg(got.open), ac = avg(got.close);
+    if (!ao && !ac) return `<p class="muted ai-help">한 번에 보통 ${o.model.includes('opus') ? '₩350–600' : '₩150–300'} · 하루 두 번.</p>`;
+    const mon = Math.round(((ao || ac) + (ac || ao)) * C.fxOf() * 30 / 100) * 100;
+    return `<dl class="ai-cost day-est${mon > o.cap ? ' is-low' : ''}"><div><dt>최근 한 번 평균 <em>추정</em></dt><dd class="num">${[ao ? 'OPEN ' + C.won(ao) : '', ac ? 'CLOSE ' + C.won(ac) : ''].filter(Boolean).join(' · ')}</dd></div><div><dt>두 글로 한 달 예상</dt><dd class="num">약 ₩${mon.toLocaleString('ko-KR')}</dd></div></dl>`;
+  }
   A.dayPrefs = function () {
     const c = cfg(), o = opts(), on = !!c.dayai, r = runInfo(), uid = S.adapter && S.adapter.kind === 'firebase' ? S.adapter.uid : '';
     const mon = X.spentMonth(st(), S.ai, D.today().slice(0, 7));
@@ -342,7 +351,8 @@
           <label class="ai-num"><span>모델</span><input class="inp num" name="model" value="${esc(c.dayaiModel || '')}" placeholder="${X.DEF_MODEL}" spellcheck="false" autocapitalize="off"></label>
           <label class="ai-num"><span>월 상한</span><b>₩</b><input class="inp num" name="cap" inputmode="numeric" value="${esc(String(c.dayaiCap || ''))}" placeholder="10000"></label>
         </div>
-        <p class="muted ai-help">한 번에 보통 ${o.model.includes('opus') ? '₩300–400' : '₩150–250'} · 하루 두 번. 이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 한 번 더 만들면 상한을 넘을 때부터 자동 생성을 멈춰요.</p>
+        ${avgLine(o)}
+        <p class="muted ai-help">이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 한 번 더 만들면 상한을 넘을 때부터 자동 생성을 멈춰요.</p>
         <button class="btn btn--line btn--sm">저장</button>
       </form>
       <div class="fld day-srv"><span class="lbl">자동 생성 서버</span>

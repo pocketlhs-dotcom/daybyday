@@ -59,7 +59,8 @@ async function ask(model, effort, type, input) {
   if (msg.stop_reason === 'refusal') throw new Error('AI가 이번 요청에 답하지 않았어요(refusal)');
   if (msg.stop_reason === 'max_tokens') throw new Error('답이 길어 끊겼어요(max_tokens)');
   const text = (msg.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  const usage = { in: (msg.usage && msg.usage.input_tokens) || 0, out: (msg.usage && msg.usage.output_tokens) || 0 };
+  const u = msg.usage || {}, usage = { in: u.input_tokens || 0, out: u.output_tokens || 0 };
+  if (u.cache_creation_input_tokens) usage.cw = u.cache_creation_input_tokens; if (u.cache_read_input_tokens) usage.cr = u.cache_read_input_tokens;   // v143: 캐시 입력도 금액에
   return { obj: JSON.parse(text), model: msg.model || model, usage };
 }
 
