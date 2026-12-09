@@ -1967,3 +1967,4 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .sheet .nw-xfoot>.nw-save{flex:0 0 52px;width:52px;min-width:0;padding:0;display:inline-grid;place-items:center;color:var(--color-text-2)}   /* 저장은 아이콘 하나 · 다시 만들기 · 원문 보기 (v137) */
 .nw-xfoot .nw-save svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
 .nw-row .nw-b:has(.nw-sum){grid-template-rows:auto 1fr auto;gap:0}.nw-b:has(.nw-sum) .nw-line2{margin-top:var(--space-2)}
+.nw-orig{display:block;margin-top:4px;font:500 12px/1.45 var(--font-kr);color:var(--color-text-5);word-break:break-word}   /* 영문 원제 (v137) */
