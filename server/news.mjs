@@ -89,10 +89,10 @@ async function thumbs(out) {
 
 /* ---------- Claude 로 고르기 (dayai.mjs 와 같은 방식) ---------- */
 const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
-async function ask(key, model, input) {
+async function ask(key, model, input, system) {
   const ws = env('ANTHROPIC_WORKSPACE_ID');
   const mk = bearer => new Anthropic(Object.assign(bearer ? { authToken: key, apiKey: null } : { apiKey: key }, { maxRetries: 3, timeout: 5 * 60 * 1000 }, ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {}));
-  const params = { model, max_tokens: 8000, system: N.SYS(), messages: [{ role: 'user', content: input }], output_config: { effort: 'low', format: { type: 'json_schema', schema: N.SCHEMA } } };
+  const params = { model, max_tokens: 8000, system, messages: [{ role: 'user', content: input }], output_config: { effort: 'low', format: { type: 'json_schema', schema: N.SCHEMA } } };
   const run = c => FALLBACK_OK.test(model) ? c.beta.messages.stream(Object.assign({}, params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })).finalMessage() : c.messages.stream(params).finalMessage();
   let msg;
   try { msg = await run(mk(false)); }
@@ -125,12 +125,12 @@ async function main() {
   if (prev && prev.slot === slot && !FORCE) { say(`${slot}: 이미 있음`); return 0; }
 
   // 1) 기사 모으기 — 스타트업 → 경제 → 핫이슈 순으로 넣어 겹치면 앞 분류로
-  const feeds = N.feedsOf(o), order = { startup: 0, economy: 1, hot: 2 };
+  const feeds = N.feedsOf(o), order = Object.fromEntries(N.CATS.map((c, i) => [c[0], i]));
   feeds.sort((a, b) => order[a.c] - order[b.c] || (!!b.kw - !!a.kw));
   const res = await Promise.allSettled(feeds.map(fetchFeed));
   let raw = [], ok = 0; const fail = [];
   res.forEach((r, i) => { if (r.status === 'fulfilled') { ok++; raw = raw.concat(r.value); } else fail.push(feeds[i].kw ? 'Google 뉴스 검색' : feeds[i].n); });
-  const items = N.pool(N.dedupe(raw), now);
+  const items = N.pool(N.dedupe(raw), now, prev);
   say(`${slot}: 피드 ${ok}/${feeds.length} · 기사 ${items.length}개${fail.length ? ' · 안 된 곳 ' + [...new Set(fail)].join(', ') : ''}`);
   if (!items.length) { say('모은 기사가 없어 저장하지 않음'); return 1; }
 
@@ -139,10 +139,10 @@ async function main() {
   const month = slot.slice(0, 7), co = X.opts(state);
   const spentWon = X.spentMonth(state, ai, month) * co.fx;
   if (o.ai && !KEY) note = 'API 키가 없어 키워드로';
-  else if (o.ai && spentWon + 60 > co.cap) note = '이번 달 상한이라 키워드로';
+  else if (o.ai && spentWon + 90 > co.cap) note = '이번 달 상한이라 키워드로';
   else if (o.ai) {
     try {
-      const t0 = Date.now(), r = await ask(KEY, o.model, N.buildInput(items, o));
+      const t0 = Date.now(), r = await ask(KEY, o.model, N.buildInput(items, o, prev), N.SYS(o, slot.slice(-2)));
       const usd = X.usdOf(r.model, r.usage);
       pick = r.obj; meta = { by: 'ai', model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6 };
       say(`AI 고름 · ${r.model} · 읽은 양 ${r.usage.in} · 쓴 양 ${r.usage.out} 토큰 · ${Math.round((Date.now() - t0) / 1000)}초`);
@@ -152,13 +152,14 @@ async function main() {
     }
   }
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
+  out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
   const th = await thumbs(out);
   say(`썸네일 ${th.has}/${th.n}`);
   // 비용 기록: 최근 120번(약 두 달)만
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
-  if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · 투자 ${out.g.startup.length} · 경제 ${out.g.economy.length} · 핫이슈 ${out.g.hot.length}`); return 0; }
+  if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · ')); return 0; }
   await col.doc(N.DOC).set({ v: 1, updatedAt: now, json: JSON.stringify(out) });
-  say(`저장 · 꼭 읽을 ${out.must.length} · 투자 ${out.g.startup.length} · 경제 ${out.g.economy.length} · 핫이슈 ${out.g.hot.length}`);
+  say(`저장 · 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · '));
   return 0;
 }
 main().then(c => process.exit(c), e => { say('실패 · ' + String(e && (e.message || e) || '').slice(0, 200)); process.exit(1); });
