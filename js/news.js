@@ -180,7 +180,6 @@
     '  · follow: 직전 브리핑 이슈의 후속이면 무엇이 새로운지, 아니면 빈 글',
     '  · 본문을 읽은 것처럼 쓰지 않는다. 기사에 없는 숫자 · 사실을 지어내지 않는다. 존댓말(~해요)로 짧게.',
     `- lists: must 와 겹치지 않게 분야별로 더 볼 만한 기사. 합쳐서 ${TOTAL}개 안팎, 분야별 최대 ${CATS.map(c => c[0] + ' ' + c[3]).join(' · ')}. 분야 후보가 틀렸으면 맞는 분야에 넣는다.`,
-    '  · lists 의 각 기사: fact(확인된 사실, 제목 · 요약에 있는 것만 한 문장 45자 안팎) · why(이 사람에게 왜 볼 만한지 한 문장 45자 안팎). 짧게, 존댓말.',
     '- 같은 사건을 다룬 기사는 하나만(더 정량적이고 원출처에 가까운 쪽).',
     '- line: 이번 브리핑의 흐름 한 문장(70자 안팎).',
     '- ko: must · lists 에 넣은 기사 중 제목이 영어(한국어가 아닌)인 것만, 짧은 한국어 제목으로 옮긴다(40자 안팎, 회사 · 제품 이름은 원어 그대로 둬도 됨). 한국어 제목 기사는 넣지 않는다.',
@@ -192,7 +191,7 @@
     properties: {
       line: STR,
       must: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'fact', 'why', 'insight', 'watch', 'follow'], properties: { id: ID, fact: STR, why: STR, insight: STR, watch: STR, follow: STR } } },
-      lists: { type: 'object', additionalProperties: false, required: CATS.map(c => c[0]), properties: Object.fromEntries(CATS.map(c => [c[0], { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'fact', 'why'], properties: { id: ID, fact: STR, why: STR } } }])) },   // v140: 분야별 기사도 짧은 브리핑
+      lists: { type: 'object', additionalProperties: false, required: CATS.map(c => c[0]), properties: Object.fromEntries(CATS.map(c => [c[0], { type: 'array', items: ID }])) },   // v142: 분야별 브리핑은 비용 때문에 뺌(꼭 읽을 기사만)
       ko: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 't'], properties: { id: ID, t: STR } } }   // 영문 제목 → 짧은 한국어 제목 (v137)
     }
   };
@@ -285,7 +284,7 @@
   const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}<span class="nw-acts">${actBtn(x)}${markBtn(x)}</span></span></span>${pic(x, 'nw-thumb')}</div></li>`;
   const briefBtn = x => `<button type="button" class="nw-ai is-brief" data-act="nw-ai-x" data-k="${keyOf(x.u)}" aria-label="${esc(x.t)} AI 브리핑">${SPARK}<span>AI 브리핑</span></button>`;
   const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span>${x.follow ? '<em class="nw-fol">후속</em>' : ''}</span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}<span class="nw-acts">${actBtn(x)}${markBtn(x)}</span></span></div></article>`;
-  const actBtn = x => !xs()[keyOf(x.u)] && !busy[keyOf(x.u)] ? briefBtn(x) : aiBtn(x);   // 위 · 아래 같은 순서: 무료 브리핑 → 원할 때만 AI 인사이트
+  const actBtn = x => x.fact && !xs()[keyOf(x.u)] && !busy[keyOf(x.u)] ? briefBtn(x) : aiBtn(x);   // 브리핑은 꼭 읽을 기사만 · 어느 버튼이든 먼저 무료 화면(과금은 그 안에서)   // 위 · 아래 같은 순서: 무료 브리핑 → 원할 때만 AI 인사이트
   let byKey = {};
   const index = r => { byKey = {}; if (!r) return; [].concat(r.must || [], ...CATS.map(([c]) => (r.g && r.g[c]) || []), ...CATS.map(([c]) => (r.more && r.more[c]) || [])).forEach(x => { byKey[keyOf(x.u)] = x; }); };
 
