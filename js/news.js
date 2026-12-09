@@ -81,7 +81,9 @@
       else if (gn) { const k = t.lastIndexOf(' - '); if (k > 8) { src = src || t.slice(k + 3); t = t.slice(0, k).trim(); } }
       const d = Date.parse(strip(tag(m, 'pubDate') || tag(m, 'published') || tag(m, 'updated') || tag(m, 'dc:date'))) || 0;
       const x = gn ? '' : cut(strip(tag(m, 'description') || tag(m, 'summary')).replace(t, '').replace(/The post .* appeared first on .*$/, '').trim(), 110);   // 요약은 피드가 준 한두 줄만
-      out.push({ t: cut(t, 140), s: src || feed.n.replace(/ (경제|산업|최신|주요)$/, ''), u: link, d, x, c: feed.c, kw: feed.kw || '', i: gn ? '' : imgOf(m) });
+      // Google 뉴스: <source url="…"> 로 실제 언론사 도메인을 알아 둬요 (막히는 매체 거르기용, v138)
+      const h = gn ? hostOf(unent((/<source[^>]*url="([^"]+)"/i.exec(m) || [])[1] || '')) : '';
+      out.push(Object.assign({ t: cut(t, 140), s: src || feed.n.replace(/ (경제|산업|최신|주요)$/, ''), u: link, d, x, c: feed.c, kw: feed.kw || '', i: gn ? '' : imgOf(m) }, h ? { h } : {}));
     }
     return out;
   }
@@ -110,7 +112,7 @@
   // 최근 30일 안에 2번 이상 막힌 곳
   const learned = (blk, now) => { const f = o => Object.keys(o || {}).filter(k => o[k].n >= 2 && now - o[k].at < 30 * 864e5); return { h: f(blk && blk.h), s: new Set(f(blk && blk.s)) }; };
   function walled(x, L) {
-    const h = /news\.google\.com/.test(x.u) ? '' : hostOf(x.u), s = String(x.s || '').trim();
+    const h = /news\.google\.com/.test(x.u) ? (x.h || '') : hostOf(x.u), s = String(x.s || '').trim();
     return hostIn(h, WALL_H) || WALL_S.test(s) || !!(L && (hostIn(h, L.h) || L.s.has(s)));
   }
   // 받은 페이지가 막힌 페이지인지: 상태 코드 또는 <title>
@@ -122,7 +124,7 @@
   // 막힌 기사 빼기 · 꼭 읽을 기사는 같은 분야 다음 기사로 채움 · 막힌 곳 기억
   function prune(out, now, prevBlk) {
     const bad = x => x.blk, blk = JSON.parse(JSON.stringify(prevBlk || { h: {}, s: {} }));
-    const mark = x => { const h = hostOf(x.u); [['h', h], ['s', String(x.s || '').trim()]].forEach(([k, v]) => { if (!v || v === 'news.google.com') return; const o = blk[k] = blk[k] || {}, c = o[v] || { n: 0 }; o[v] = { n: (now - (c.at || 0) < 30 * 864e5 ? c.n : 0) + 1, at: now }; }); };
+    const mark = x => { const h = /news\.google\.com/.test(x.u) ? (x.h || '') : hostOf(x.u); [['h', h], ['s', String(x.s || '').trim()]].forEach(([k, v]) => { if (!v || v === 'news.google.com') return; const o = blk[k] = blk[k] || {}, c = o[v] || { n: 0 }; o[v] = { n: (now - (c.at || 0) < 30 * 864e5 ? c.n : 0) + 1, at: now }; }); };
     let n = 0;
     const drop = a => a.filter(x => { if (!bad(x)) return true; mark(x); n++; return false; });
     const want = out.must.length; out.must = drop(out.must);
@@ -199,7 +201,7 @@
     return `# 관심 키워드\n${kw || '없음'}\n\n# 직전 브리핑에 나온 기사 (같은 사건 반복 금지)\n${shown.join('\n') || '없음'}\n\n# 기사 목록 (id | 분야 후보 | 매체 | 제목 | 요약)\n` +
       items.map(x => [x.id, x.c, x.s, x.t, cut(x.x, 70)].filter(Boolean).join(' | ')).join('\n');
   }
-  const slim0 = x => Object.assign({ t: x.t, s: x.s, u: x.u, d: x.d, x: x.x, c: x.c }, x.i ? { i: x.i } : {});
+  const slim0 = x => Object.assign({ t: x.t, s: x.s, u: x.u, d: x.d, x: x.x, c: x.c }, x.i ? { i: x.i } : {}, x.h ? { h: x.h } : {});
   // AI 답(또는 null) + 후보 → 저장할 결과
   function assemble(items, ai) {
     const byId = Object.fromEntries(items.map(x => [x.id, x])), used = new Set();
