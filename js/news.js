@@ -180,6 +180,7 @@
     '  · follow: 직전 브리핑 이슈의 후속이면 무엇이 새로운지, 아니면 빈 글',
     '  · 본문을 읽은 것처럼 쓰지 않는다. 기사에 없는 숫자 · 사실을 지어내지 않는다. 존댓말(~해요)로 짧게.',
     `- lists: must 와 겹치지 않게 분야별로 더 볼 만한 기사. 합쳐서 ${TOTAL}개 안팎, 분야별 최대 ${CATS.map(c => c[0] + ' ' + c[3]).join(' · ')}. 분야 후보가 틀렸으면 맞는 분야에 넣는다.`,
+    '  · lists 의 각 기사: fact(확인된 사실, 제목 · 요약에 있는 것만 한 문장 45자 안팎) · why(이 사람에게 왜 볼 만한지 한 문장 45자 안팎). 짧게, 존댓말.',
     '- 같은 사건을 다룬 기사는 하나만(더 정량적이고 원출처에 가까운 쪽).',
     '- line: 이번 브리핑의 흐름 한 문장(70자 안팎).',
     '- ko: must · lists 에 넣은 기사 중 제목이 영어(한국어가 아닌)인 것만, 짧은 한국어 제목으로 옮긴다(40자 안팎, 회사 · 제품 이름은 원어 그대로 둬도 됨). 한국어 제목 기사는 넣지 않는다.',
@@ -191,7 +192,7 @@
     properties: {
       line: STR,
       must: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'fact', 'why', 'insight', 'watch', 'follow'], properties: { id: ID, fact: STR, why: STR, insight: STR, watch: STR, follow: STR } } },
-      lists: { type: 'object', additionalProperties: false, required: CATS.map(c => c[0]), properties: Object.fromEntries(CATS.map(c => [c[0], { type: 'array', items: ID }])) },
+      lists: { type: 'object', additionalProperties: false, required: CATS.map(c => c[0]), properties: Object.fromEntries(CATS.map(c => [c[0], { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'fact', 'why'], properties: { id: ID, fact: STR, why: STR } } }])) },   // v140: 분야별 기사도 짧은 브리핑
       ko: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 't'], properties: { id: ID, t: STR } } }   // 영문 제목 → 짧은 한국어 제목 (v137)
     }
   };
@@ -213,7 +214,7 @@
     if (ai) {
       (ai.must || []).forEach(m => { const x = take(m && m.id); if (x && must.length < MUST) must.push(Object.assign(slim(x), { fact: T(m.fact, 120), why: T(m.why, 120), insight: T(m.insight, 200), watch: T(m.watch, 120), follow: T(m.follow, 100) })); });
       const L = ai.lists || {};
-      CATS.forEach(([c, , , max]) => (L[c] || []).forEach(id => { if (g[c].length >= max) return; const x = take(id); if (x) g[c].push(Object.assign(slim(x), { c })); }));
+      CATS.forEach(([c, , , max]) => (L[c] || []).forEach(e => { if (g[c].length >= max) return; const o = typeof e === 'string' ? { id: e } : (e || {}), x = take(o.id); if (x) g[c].push(Object.assign(slim(x), { c }, o.fact ? { fact: T(o.fact, 90), why: T(o.why, 90) } : {})); }));
     }
     // 규칙으로 고를 때(또는 AI가 비워 둔 분야): 관심 키워드 검색에서 온 것 → 매체 피드, 최신순
     const rank = c => items.filter(x => x.c === c && !used.has(x.id)).sort((a, b) => (!!b.kw - !!a.kw) || (b.d || 0) - (a.d || 0));
@@ -281,9 +282,10 @@
   const abroad = x => (x.o || !/[가-힣]/.test(x.t || '')) ? '<em class="nw-abroad">해외</em>' : '';
   const meta = x => `<span class="nw-meta">${abroad(x)}<span>${esc(x.s || '')}</span>${x.d ? `<span class="num">${ago(x.d)}</span>` : ''}</span>`;
   const open = x => `data-act="nw-open" data-u="${esc(x.u)}" role="link" tabindex="0"${readSet.has(x.u) ? ' data-read="1"' : ''}`;
-  const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}<span class="nw-acts">${aiBtn(x)}${markBtn(x)}</span></span></span>${pic(x, 'nw-thumb')}</div></li>`;
+  const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}<span class="nw-acts">${actBtn(x)}${markBtn(x)}</span></span></span>${pic(x, 'nw-thumb')}</div></li>`;
   const briefBtn = x => `<button type="button" class="nw-ai is-brief" data-act="nw-ai-x" data-k="${keyOf(x.u)}" aria-label="${esc(x.t)} AI 브리핑">${SPARK}<span>AI 브리핑</span></button>`;
-  const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span>${x.follow ? '<em class="nw-fol">후속</em>' : ''}</span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}<span class="nw-acts">${x.fact ? briefBtn(x) : aiBtn(x)}${markBtn(x)}</span></span></div></article>`;
+  const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span>${x.follow ? '<em class="nw-fol">후속</em>' : ''}</span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}<span class="nw-acts">${actBtn(x)}${markBtn(x)}</span></span></div></article>`;
+  const actBtn = x => !xs()[keyOf(x.u)] && !busy[keyOf(x.u)] ? briefBtn(x) : aiBtn(x);   // 위 · 아래 같은 순서: 무료 브리핑 → 원할 때만 AI 인사이트
   let byKey = {};
   const index = r => { byKey = {}; if (!r) return; [].concat(r.must || [], ...CATS.map(([c]) => (r.g && r.g[c]) || []), ...CATS.map(([c]) => (r.more && r.more[c]) || [])).forEach(x => { byKey[keyOf(x.u)] = x; }); };
 
@@ -354,16 +356,18 @@
   const brief = x => !x.fact ? '' : `<div class="nw-x nw-brief">
       ${x.follow ? `<p class="nw-folp"><em class="nw-fol">후속</em>${esc(x.follow)}</p>` : ''}
       <section class="nw-xs"><h5>핵심 내용 <small>확인된 사실</small></h5><p>${esc(x.fact)}</p></section>
-      <section class="nw-xs"><h5>중요성</h5><p>${esc(x.why)}</p></section>
-      <section class="nw-xs"><h5>인사이트 <small>해석</small></h5><p>${esc(x.insight)}</p></section>
-      <section class="nw-xs"><h5>관찰 포인트</h5><p>${esc(x.watch)}</p></section>
+      ${x.why ? `<section class="nw-xs"><h5>${x.insight ? '중요성' : '왜 볼 만한가'}</h5><p>${esc(x.why)}</p></section>` : ''}
+      ${x.insight ? `<section class="nw-xs"><h5>인사이트 <small>해석</small></h5><p>${esc(x.insight)}</p></section>` : ''}
+      ${x.watch ? `<section class="nw-xs"><h5>관찰 포인트</h5><p>${esc(x.watch)}</p></section>` : ''}
       <p class="nw-xnote">기사 제목 · 요약만 보고 정리했어요. 본문 내용은 아래 'AI 인사이트'나 원문에서 확인해 주세요.</p></div>`;
+  const noBrief = x => `<div class="nw-x nw-brief">${x.x ? `<section class="nw-xs"><h5>요약 <small>언론사 제공</small></h5><p>${esc(x.x)}</p></section>` : ''}
+      <p class="nw-xnote">이 기사는 고를 때 만든 브리핑이 없어요. 원문을 읽고 정리하려면 아래 'AI 인사이트'를 눌러 주세요.</p></div>`;
   function xSheet(k) {
     const r = xs()[k], C = G.A.aiCore, x = art(k);   // 지난 브리핑 기사도 저장 탭에서 열려요
     if (!x) return;
     const L = a => `<ul class="nw-xl">${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    if (x.fact && !r && !busy[k]) {
-      openSheet(`${sheetHead('AI 브리핑', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}${x.o ? `<small class="nw-orig">${esc(x.o)}</small>` : ''}</b></div>${brief(x)}
+    if (!r && !busy[k]) {   // v140: 어느 기사든 먼저 무료 화면 → 원할 때만 과금
+      openSheet(`${sheetHead('AI 브리핑', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}${x.o ? `<small class="nw-orig">${esc(x.o)}</small>` : ''}</b></div>${brief(x) || noBrief(x)}
         <div class="sh-foot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}">원문 보기</button><button type="button" class="btn btn--tint nw-deep" data-act="nw-ai-deep" data-k="${k}" style="flex:1">${SPARK}원문 읽고 AI 인사이트 · 약 50원</button></div>`, el => { el.dataset.nwk = k; });
       return;
     }
@@ -521,7 +525,7 @@
   Object.assign(acts, {
     // 기사 열기: 새 창(홈 화면 앱에서는 Safari 보기)
     'nw-open': el => { const u = el.dataset.u; markRead(u); el.setAttribute('data-read', '1'); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); },
-    'nw-ai-x': el => { const k = el.dataset.k, x = byKey[k]; if (xs()[k] || busy[k] || (x && x.fact)) xSheet(k); else runX(k); },
+    'nw-ai-x': el => xSheet(el.dataset.k),
     'nw-ai-deep': el => runX(el.dataset.k),
     'nw-save': el => saveImage(el.dataset.k),
     'nw-mark': el => toggleMark(el.dataset.k),
