@@ -1968,3 +1968,5 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-xfoot .nw-save svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
 .nw-row .nw-b:has(.nw-sum){grid-template-rows:auto 1fr auto;gap:0}.nw-b:has(.nw-sum) .nw-line2{margin-top:var(--space-2)}
 .nw-orig{display:block;margin-top:4px;font:500 12px/1.45 var(--font-kr);color:var(--color-text-5);word-break:break-word}   /* 영문 원제 (v137) */
+.nw-abroad{flex:none;margin-right:6px;padding:0 4px;border-radius:3px;background:var(--color-surface);font:600 10.5px/17px var(--font-kr);font-style:normal;letter-spacing:0;color:var(--color-text-4)}   /* 해외 기사 표시 (v139): 작고 은은하게 */
+.nw-meta>em+span{overflow:hidden;text-overflow:ellipsis;min-width:0}

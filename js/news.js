@@ -277,7 +277,9 @@
   const pic = (x, cls) => `<span class="${cls}${x.i ? '' : ' is-none'}" data-s="${esc(x.s || '')}">${x.i ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-none');this.remove()">` : ''}</span>`;
   const aiBtn = x => { const k = keyOf(x.u), has = !!xs()[k]; return `<button type="button" class="nw-ai${has ? ' is-done' : ''}${busy[k] ? ' is-busy' : ''}" data-act="nw-ai-x" data-k="${k}" aria-label="${esc(x.t)} AI 인사이트${has ? ' 보기' : ''}">${SPARK}<span>${busy[k] ? '읽는 중' : has ? '인사이트 보기' : 'AI 인사이트'}</span></button>`; };
   const markBtn = x => { const k = keyOf(x.u), on = !!bm()[k]; return `<button type="button" class="nw-mark${on ? ' is-on' : ''}" data-act="nw-mark" data-k="${k}" aria-pressed="${on}" aria-label="${on ? '저장 취소' : '저장'}">${MARK}</button>`; };
-  const meta = x => `<span class="nw-meta"><span>${esc(x.s || '')}</span>${x.d ? `<span class="num">${ago(x.d)}</span>` : ''}</span>`;
+  // 해외 기사: 영문 원제가 있거나 제목에 한글이 없으면 작은 '해외' 표시 (v139)
+  const abroad = x => (x.o || !/[가-힣]/.test(x.t || '')) ? '<em class="nw-abroad">해외</em>' : '';
+  const meta = x => `<span class="nw-meta">${abroad(x)}<span>${esc(x.s || '')}</span>${x.d ? `<span class="num">${ago(x.d)}</span>` : ''}</span>`;
   const open = x => `data-act="nw-open" data-u="${esc(x.u)}" role="link" tabindex="0"${readSet.has(x.u) ? ' data-read="1"' : ''}`;
   const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}<span class="nw-acts">${aiBtn(x)}${markBtn(x)}</span></span></span>${pic(x, 'nw-thumb')}</div></li>`;
   const briefBtn = x => `<button type="button" class="nw-ai is-brief" data-act="nw-ai-x" data-k="${keyOf(x.u)}" aria-label="${esc(x.t)} AI 브리핑">${SPARK}<span>AI 브리핑</span></button>`;
@@ -292,7 +294,7 @@
   function savedView() {
     const s = savedKeys(), x = xs();
     if (!s.ai.length && !s.bm.length) return `<div class="kcard soft nw-empty"><b>저장한 기사가 없어요</b><p class="muted">기사 옆 저장 버튼을 누르면 여기 모여요. 만든 AI 인사이트도 자동으로 여기 보관돼요.</p></div>`;
-    const aiRow = k => { const a = art(k), r = x[k]; return `<li><div class="nw-row" ${open(a)}><span class="nw-b"><b class="nw-t">${esc(a.t)}</b>${r.gist ? `<span class="nw-sum">${esc(r.gist)}</span>` : ''}<span class="nw-line2"><span class="nw-meta"><span>${esc(a.s || '')}</span><span class="num">${day(r.at)}</span></span><span class="nw-acts">${aiBtn(a)}</span></span></span>${pic(a, 'nw-thumb')}</div></li>`; };
+    const aiRow = k => { const a = art(k), r = x[k]; return `<li><div class="nw-row" ${open(a)}><span class="nw-b"><b class="nw-t">${esc(a.t)}</b>${r.gist ? `<span class="nw-sum">${esc(r.gist)}</span>` : ''}<span class="nw-line2"><span class="nw-meta">${abroad(a)}<span>${esc(a.s || '')}</span><span class="num">${day(r.at)}</span></span><span class="nw-acts">${aiBtn(a)}</span></span></span>${pic(a, 'nw-thumb')}</div></li>`; };
     return `${s.ai.length ? `<section class="nw-sec" aria-label="AI 인사이트"><h2 class="nw-h"><span>AI 인사이트</span><small class="num">${s.ai.length}</small></h2><ul class="nw-list">${s.ai.map(aiRow).join('')}</ul></section>` : ''}
       ${s.bm.length ? `<section class="nw-sec" aria-label="저장한 기사"><h2 class="nw-h"><span>저장한 기사</span><small class="num">${s.bm.length}</small></h2><ul class="nw-list">${s.bm.map(k => row(art(k))).join('')}</ul></section>` : ''}
       <p class="nw-foot">AI 인사이트는 다시 열어도 비용이 들지 않아요. 열어서 이미지로 저장할 수 있어요.</p>`;
