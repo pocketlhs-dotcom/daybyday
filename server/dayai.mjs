@@ -48,7 +48,7 @@ async function load() {
 }
 
 const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
-// v144: 먼저 일괄 처리(Message Batches · 같은 모델 · 같은 지시문 · 금액 절반)로 보내고, BATCH_WAIT 분 안에 끝나지 않으면
+// v145: 먼저 일괄 처리(Message Batches · 같은 모델 · 같은 지시문 · 금액 절반)로 보내고, BATCH_WAIT 분 안에 끝나지 않으면
 // 취소한 뒤 그사이 끝난 결과가 있으면 그걸 쓰고(두 번 내지 않게), 없으면 예전처럼 바로 부르기로 만들어요. 품질은 같아요.
 const BATCH_WAIT = 18;   // 분. 작업 제한 시간(dayai.yml timeout-minutes)보다 넉넉히 짧게
 const sleep = ms => new Promise(r => setTimeout(r, ms));
