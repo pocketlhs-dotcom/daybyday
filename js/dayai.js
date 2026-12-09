@@ -206,6 +206,13 @@
     });
     return L.length ? '# 이 사람이 남긴 평가 (지난 글에 대한 반응 · 좋았던 점은 이어 가고 아쉬운 점은 고치기)\n' + L.join('\n') : '';
   }
+  // 묵상 자료 (v125): 최근 14일 안에 AI가 정리한 PDF 의 짧은 요약. 이 사람이 요즘 무엇을 붙들고 묵상하는지 아는 맥락
+  function pdfText(s, T) {
+    const from = D.parseD(D.addDays(T, -14)).getTime();
+    const L = (s.faith.pdfs || []).filter(p => p && p.anaAt && p.anaAt >= from && (p.sum || p.head)).sort((a, b) => b.anaAt - a.anaAt).slice(0, 4);
+    if (!L.length) return '';
+    return '# 최근 읽은 묵상 자료 (직접 올린 PDF 를 AI가 정리한 요약 · 오늘 기록과 이어질 때만 참고)\n' + L.map(p => `- ${D.dkey(new Date(p.anaAt))} 「${cut(p.title || p.name, 60)}」 ${cut(p.sum || p.head, 600)}`).join('\n');
+  }
   function buildInput(s, T, type, ctx = {}) {
     if (s.meta && s.meta.sample) return null;
     const ai = ctx.ai || {}, mem = ctx.mem || null, Y = D.addDays(T, -1);
@@ -217,6 +224,7 @@
       else { const oi = oldIns(s, Y); P.push(`# 어젯밤 DAY CLOSE · ${Y}\n(없음${oi ? ' · 대신 어제의 AI 분석: ' + oi : ''})`); }
       const yo = get(ai, Y, 'open'); if (yo) P.push(`# 어제 DAY OPEN (같은 말씀 · 같은 훈련 되풀이 금지)\n` + openText(yo, false));
       P.push(memText(mem, T));
+      P.push(pdfText(s, T));
       P.push(`# 어제 기록 전체 · ${Y} (${wd(Y)})\n` + (qualText(s, Y, true) || '(정성 기록 없음)') + '\n[보낸 하루]\n' + planText(s, Y, s.days[Y], true));
       const rec = []; for (let i = 2; i <= 7; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
       P.push('# 최근 7일 말씀 · 묵상 · 감정 · 회고 (기록이 없는 날은 앱을 쓰지 않은 날일 수 있음)\n' + (rec.join('\n\n') || '(없음)'));
@@ -242,6 +250,7 @@
       P.push(`# 오늘 기록 전체 · ${T} (${wd(T)})\n` + (qualText(s, T, true) || '(정성 기록 없음)'));
       P.push(`# 오늘 보낸 하루 (일정 · 목표 달성)\n` + planText(s, T, s.days[T], true));
       P.push(memText(mem, T));
+      P.push(pdfText(s, T));
       const prev = []; for (let i = 1; i <= 14; i++) { const k = D.addDays(T, -i), c = get(ai, k, 'close'); if (c) prev.push(`- ${k}(${wd(k)}) ${closeText(c, false)}${c.heart && c.heart.reading ? ' · 그날 마음 읽기: ' + cut(c.heart.reading, 160) : ''}`); else { const oi = oldIns(s, k); if (oi) prev.push(`- ${k}(${wd(k)}) ${oi}`); } }
       P.push('# 지난 14일 정리 (과거 비슷한 상황과 지금 반응을 비교하는 재료)\n' + (prev.join('\n') || '(없음)'));
       const rec = []; for (let i = 1; i <= 6; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }

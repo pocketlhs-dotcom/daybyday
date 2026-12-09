@@ -103,7 +103,7 @@ window.DBD = (function () {
       days: {},           // 'YYYY-MM-DD' → Day
       weeks: {},          // 월요일 키 → {nextGoals:[], note}
       months: {},         // 'YYYY-MM' → {note, highlight}
-      faith: { round: 1, read: {}, rounds: [], devotions: [], verses: [], prayers: [], thanks: [], sermons: [] },
+      faith: { round: 1, read: {}, rounds: [], devotions: [], verses: [], prayers: [], thanks: [], sermons: [], pdfs: [] },
       projects: [],
       growth: { books: [], insights: [] },
       life: { health: {}, family: [] }, // health: 날짜 → {sleep, exMin, exType, weight}
