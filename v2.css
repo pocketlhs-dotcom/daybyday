@@ -719,6 +719,11 @@ body.focusing .subtabs{top:calc(var(--header-h) + 44px + var(--space-3))}       
 .toolbar .btn{--bh:var(--h-44)}   /* 툴바 버튼 = 입력 · 세그먼트와 같은 높이 */
 .toolbar .pl-pe{flex:none;border:1px solid var(--color-line-1);border-radius:var(--r-ctl);color:var(--color-text-2)}   /* 프리셋 편집 아이콘: 입력칸과 같은 44px · 모서리 */
 .toolbar .pl-pe .ico24{width:20px;height:20px}
+.toolbar .pl-ic{display:flex;flex:none}   /* 프리셋 편집 · 비우기: 한 덩어리로 붙여 폭을 아낌 (v126) */
+.toolbar .pl-ic:has(.pl-pe+.pl-pe) .pl-pe{width:40px}
+.toolbar .pl-ic .pl-pe+.pl-pe{margin-left:-1px;border-top-left-radius:0;border-bottom-left-radius:0}
+.toolbar .pl-ic .pl-pe:has(+.pl-pe){border-top-right-radius:0;border-bottom-right-radius:0}
+@media (max-width:430px){.toolbar:has(.pl-pe+.pl-pe) .pl-apply .lbl{display:none}}   /* 좁은 화면에서 아이콘이 둘이면 '프리셋' 글자는 숨김 */
 
 /* 플래너: 프리셋 적용 버튼 (드롭다운 대신 미리보기 시트) */
 .toolbar .pl-apply{display:flex;align-items:center;gap:var(--space-2);max-width:320px;min-width:0;text-align:left;cursor:pointer;font:inherit;color:var(--color-text-1)}
@@ -1718,7 +1723,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .mai-quote{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);border:1px solid var(--color-line-2);font:500 14px/1.6 var(--font-kr);color:var(--color-text-3);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .mai-quote::before{content:'메모';display:block;margin-bottom:4px;font:700 11px/1 var(--font-kr);letter-spacing:.02em;color:var(--color-text-5)}
 
-/* ---------- 묵상 자료 (PDF, v125): 묵상 탭 목록 · 자세히 시트 · 물어보기 ---------- */
+/* ---------- 묵상 자료 (PDF, v127): 묵상 탭 목록 · 자세히 시트 · 물어보기 ---------- */
 .pf-list{display:grid}
 .pf-card{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:var(--space-3);align-items:start;width:100%;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pf-list .pf-card:last-child{border-bottom:0}

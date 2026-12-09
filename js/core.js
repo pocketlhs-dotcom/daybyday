@@ -899,6 +899,16 @@ window.A = (function () {
     ui.presetEdit = id; render.keepScroll = false;
     if (ui.view === 'planner') { render(); scrollTo(0, 0); } else go('planner');
   }
+  /* ---------- 프리셋 일정 비우기 (v126) ----------
+     프리셋으로 들어온 뒤 손대지 않은 일정(완료 · 캔슬 · 실적 · 메모 없음)만 지워요. 직접 넣은 일정 · 반복 · 프로젝트 · 내일로 보낸 일정은 그대로. 토스트로 되돌리기. */
+  const presetOnly = e => e.src && e.src.t === 'preset' && !e.done && !e.cx && e.act == null && !e.memo && !e.ext;
+  function resetPreset(date) {
+    const n = D.getDay(date).events.filter(presetOnly).length; if (!n) return;
+    const before = snapshot();
+    commit(s => { const d = s.days[date]; if (!d) return; d.events = d.events.filter(e => !presetOnly(e)); if (!d.events.some(e => e.src && e.src.t === 'preset')) d.presetId = null; });
+    toast(`프리셋 일정 ${n}개를 비웠어요`, () => restore(before));
+  }
+
   /* ---------- 프리셋 적용 · 중복 · 겹침 ----------
      전에는 '바꾸기'가 완료한 일정을 남겨 둔 채 프리셋 블록을 전부 다시 넣어서, 같은 '말씀 읽기'가 두 개씩 생겼어요.
      '기존에 더하기'는 겹침을 따지지 않고 그대로 얹었고요. 이제는 적용 전에 무엇이 들어오고 빠지는지 먼저 보여 줘요. */
@@ -1390,7 +1400,8 @@ window.A = (function () {
       ${dateBar('planner')}
       <div class="toolbar">
         <button class="inp grow pl-apply" data-act="pl-apply" aria-label="프리셋 적용${preset ? ' · 지금 ' + esc(preset.name) : ''}"><span class="lbl">프리셋</span><b>${preset ? esc(preset.name) : '적용하기'}</b>${ICON.down}</button>
-        <button class="ibtn pl-pe" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}" aria-label="프리셋 편집" title="프리셋 편집">${ICON.tpl}</button>
+        <div class="pl-ic">        <button class="ibtn pl-pe" data-act="preset-edit" data-id="${(preset || s.presets[0] || {}).id || ''}" aria-label="프리셋 편집" title="프리셋 편집">${ICON.tpl}</button>
+        ${day.events.some(presetOnly) ? `<button class="ibtn pl-pe" data-act="pl-reset" data-date="${date}" aria-label="프리셋 일정 비우기" title="프리셋 일정 비우기">${ICON.reset}</button>` : ''}</div>
         <div class="seg" role="group" aria-label="보기"><button aria-pressed="${ui.plannerMode === 'timeline'}" data-act="pl-mode" data-m="timeline">타임라인</button><button aria-pressed="${ui.plannerMode === 'list'}" data-act="pl-mode" data-m="list">목록</button></div>
       </div>
       <div class="cols">
@@ -1775,6 +1786,7 @@ window.A = (function () {
     'pe-done': () => { ui.presetEdit = null; render.keepScroll = false; render(); scrollTo(0, 0); },
     'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); setTimeout(() => { const n = $('#pe-name'); if (n) { n.focus(); n.select(); } }, 60); },
     'pl-apply': () => askApply(null, ui.date),
+    'pl-reset': el => resetPreset(el.dataset.date || ui.date),
     'pl-tidy': el => openTidy(el.dataset.date),
     'pe-tidy': el => { const before = snapshot(); commit(s => { const q = s.presets.find(x => x.id === el.dataset.id); if (q) q.blocks = tidyBlocks(q.blocks).blocks; }); toast('겹친 블록을 맞췄어요', () => restore(before)); },
     'pe-apply': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (p) askApply(p, ui.date); },

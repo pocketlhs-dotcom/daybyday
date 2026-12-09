@@ -1707,5 +1707,5 @@ ${KO_STYLE}`;
   });
   // v89: DAY OPEN · CLOSE 화면(js/dayui.js)이 같은 부르기 · 비용 · 본문 도구를 씀
   A.aiCore = { cfg, getKey, PROV, modelOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, CAP_WON, spentMonth,
-    logCost, leftUsd, KO_STYLE, STR, strs, txtSec, esc };   // v125: 묵상 자료(PDF, js/pdfnote.js)도 같이 씀
+    logCost, leftUsd, KO_STYLE, STR, strs, txtSec, esc };   // v127: 묵상 자료(PDF, js/pdfnote.js)도 같이 씀
 })();

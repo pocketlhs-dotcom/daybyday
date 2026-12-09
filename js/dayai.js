@@ -206,7 +206,7 @@
     });
     return L.length ? '# 이 사람이 남긴 평가 (지난 글에 대한 반응 · 좋았던 점은 이어 가고 아쉬운 점은 고치기)\n' + L.join('\n') : '';
   }
-  // 묵상 자료 (v125): 최근 14일 안에 AI가 정리한 PDF 의 짧은 요약. 이 사람이 요즘 무엇을 붙들고 묵상하는지 아는 맥락
+  // 묵상 자료 (v127): 최근 14일 안에 AI가 정리한 PDF 의 짧은 요약. 이 사람이 요즘 무엇을 붙들고 묵상하는지 아는 맥락
   function pdfText(s, T) {
     const from = D.parseD(D.addDays(T, -14)).getTime();
     const L = (s.faith.pdfs || []).filter(p => p && p.anaAt && p.anaAt >= from && (p.sum || p.head)).sort((a, b) => b.anaAt - a.anaAt).slice(0, 4);
