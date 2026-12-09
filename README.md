@@ -790,3 +790,4 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
    - Advanced › Request method `POST`, Headers `Authorization: Bearer <토큰>` · `Accept: application/vnd.github+json` · `X-GitHub-Api-Version: 2022-11-28`, Body `{"ref":"main"}`
    - 같은 방식으로 `news.yml` 을 07:02 · 18:02 에 하나 더.
 3. 성공하면 응답이 204예요. Actions 탭에 `workflow_dispatch` 실행이 바로 생기는지 확인.
+- (v146) 제목-링크 검증: 수집 때 기사 페이지의 제목(og:title · <title>)을 목록 제목과 비교(글자쌍 겹침 0.45 미만이면 다른 기사). Google 뉴스에서 푼 주소가 다른 기사면 Google 뉴스 링크로 되돌리고(브라우저에서 바르게 열림), 매체 피드 기사가 다른 기사로 열리면 목록에서 뺌. Google 뉴스 주소 풀기도 길이 표시대로 정확히 읽게 고침.

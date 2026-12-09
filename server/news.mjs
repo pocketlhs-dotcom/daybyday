@@ -56,9 +56,16 @@ async function getText(u, opt = {}, ms = 7000, max = 400000) {
 async function gnDecode(u) {
   const id = (/news\.google\.com\/(?:rss\/)?articles\/([^?/#]+)/.exec(u) || [])[1];
   if (!id) return '';
-  try {   // 예전 형식: id 안에 주소가 그대로 들어 있음
-    const raw = Buffer.from(id.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('latin1'), m = /https?:\/\/[\x21-\x7e]+/.exec(raw);
-    if (m && !/^https?:\/\/news\.google/.test(m[0]) && !m[0].includes('\uFFFD')) return m[0].replace(/[\x00-\x20\xd2].*$/, '');
+  try {   // 예전 형식: id 안에 주소가 들어 있음 (v146: 길이 표시를 읽어 정확히 그 길이만 · 글자 패턴으로 잘라 내다 다른 기사 주소가 되던 문제)
+    const buf = Buffer.from(id.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    for (let i = 0; i < buf.length - 2; i++) {
+      if (buf[i] !== 0x22) continue;   // 문자열 칸(필드 4)
+      let len = 0, sh = 0, j = i + 1;
+      while (j < buf.length && sh < 21) { const b = buf[j++]; len |= (b & 0x7f) << sh; sh += 7; if (!(b & 0x80)) break; }
+      if (!len || j + len > buf.length) continue;
+      const u = buf.subarray(j, j + len).toString('utf8');
+      if (/^https?:\/\/[^\s]+$/.test(u) && !/^https?:\/\/news\.google/.test(u) && !u.includes('\uFFFD')) return u;
+    }
   } catch (e) { }
   const pg = await getText(`https://news.google.com/rss/articles/${id}`, { full: true }, 7000, 300000);
   const sg = (/data-n-a-sg="([^"]+)"/.exec(pg.text) || [])[1], ts = (/data-n-a-ts="([^"]+)"/.exec(pg.text) || [])[1];
@@ -70,13 +77,14 @@ async function gnDecode(u) {
   return /^https?:\/\//.test(url) ? url : '';
 }
 // 왜 못 찾았는지 세어 로그에 남겨요 (gn: Google 뉴스 주소 풀기 실패 · page: 기사 페이지 못 받음 · meta: og:image 없음)
-const why = { gn: 0, page: 0, meta: 0, http: {}, wall: 0 };
+const why = { gn: 0, page: 0, meta: 0, http: {}, wall: 0, mis: 0 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let gnGate = Promise.resolve();
 // Google 은 한꺼번에 부르면 막아요 → Google 뉴스 주소 풀기는 한 번에 하나씩, 0.4초 간격 · 한 번 더 시도
 const gnOne = u => { const p = gnGate.then(async () => { for (let t = 0; t < 2; t++) { try { const r = await gnDecode(u); if (r) return r; } catch (e) { } await sleep(800); } return ''; }); gnGate = p.then(() => sleep(400)); return p; };
 async function enrich(x) {
-  if (/news\.google\.com/.test(x.u)) { const real = await gnOne(x.u); if (!real) { why.gn++; return false; } x.u = real; }
+  const gnU = /news\.google\.com/.test(x.u) ? x.u : '';
+  if (gnU) { const real = await gnOne(x.u); if (!real) { why.gn++; return false; } x.u = real; }
   // 이미지가 있어도 페이지는 열어 봐요: 막힌 기사(차단 · 로봇 확인 · 구독 벽) 거르기
   if (N.walled(x)) { x.blk = true; why.wall++; return false; }
   let pg;
@@ -85,6 +93,13 @@ async function enrich(x) {
     why.page++; const k = String(e && e.message || e).slice(0, 12); why.http[k] = (why.http[k] || 0) + 1; return !!x.i;
   }
   if (N.isWall(200, pg.text)) { x.blk = true; why.wall++; return false; }
+  // 제목-링크 검증 (v146): 열린 페이지가 다른 기사면 Google 뉴스 링크로 되돌리고(브라우저에서 바르게 열림) 그 페이지 이미지는 쓰지 않아요
+  const pt = N.pageTitle(pg.text), sim = pt ? N.titleSim(x.o || x.t, pt) : 1;
+  if (sim < 0.45) {
+    why.mis++;
+    if (gnU) { x.u = gnU; return !!x.i; }
+    x.bad = true; return false;   // 매체 피드인데 다른 기사로 열림 → 목록에서 빼요
+  }
   if (x.i) return true;
   const i = N.ogImage(pg.text, pg.url);
   if (i) x.i = i; else why.meta++;
@@ -168,9 +183,12 @@ async function main() {
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
   out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
   const th = await thumbs(out);
+  // 다른 기사로 열리는 매체 피드 기사는 빼요(막힌 기사처럼 처리하되 막힌 곳으로 기억하진 않음)
+  const dropBad = a => (a || []).filter(x => !x.bad);
+  out.must = dropBad(out.must); N.CATS.forEach(([c]) => { out.g[c] = dropBad(out.g[c]); out.more[c] = dropBad(out.more[c]); });
   const cut = N.prune(out, now, prev && prev.blk);
   say(`막힌 기사 ${cut}개 뺌 · 기억한 막힌 곳 ${Object.keys((out.blk && out.blk.h) || {}).length}`);
-  say(`썸네일 ${th.has}/${th.n} · 못 찾은 이유 Google주소 ${why.gn} · 페이지 ${why.page} ${JSON.stringify(why.http)} · og없음 ${why.meta}`);
+  say(`썸네일 ${th.has}/${th.n} · 못 찾은 이유 Google주소 ${why.gn} · 페이지 ${why.page} ${JSON.stringify(why.http)} · og없음 ${why.meta} · 제목 안 맞는 링크 ${why.mis}`);
   // 비용 기록: 최근 120번(약 두 달)만
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
   if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · ')); return 0; }

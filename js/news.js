@@ -115,6 +115,20 @@
     const h = /news\.google\.com/.test(x.u) ? (x.h || '') : hostOf(x.u), s = String(x.s || '').trim();
     return hostIn(h, WALL_H) || WALL_S.test(s) || !!(L && (hostIn(h, L.h) || L.s.has(s)));
   }
+  /* 제목-링크 검증 (v146): 기사 페이지의 제목(og:title · <title>)이 목록의 제목과 같은 기사인지.
+     글자 두 개씩 묶어 겹치는 비율(0~1)로 비교 · 페이지 제목에 붙는 '- 매체명'은 겹침 비율에 거의 영향 없음 */
+  const big = t => { const s = String(t || '').toLowerCase().replace(/&[a-z#0-9]+;/g, '').replace(/[^0-9a-z가-힣]/g, ''); const o = new Map(); for (let i = 0; i < s.length - 1; i++) { const b = s.slice(i, i + 2); o.set(b, (o.get(b) || 0) + 1); } return o; };
+  function titleSim(a, b) {
+    const A = big(a), B = big(b); let n = 0, ta = 0, tb = 0;
+    A.forEach(v => { ta += v; }); B.forEach(v => { tb += v; });
+    if (ta < 8 || tb < 8) return 1;   // 너무 짧으면(매체 이름만 있는 제목 등) 비교할 수 없어 통과
+    A.forEach((v, k) => { n += Math.min(v, B.get(k) || 0); });
+    return n / Math.min(ta, tb);   // 짧은 쪽 기준: 목록 제목이 페이지 제목 안에 거의 다 있으면 1
+  }
+  function pageTitle(html) {
+    const m = /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']+)["']/i.exec(html) || /<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:title["']/i.exec(html) || /<title[^>]*>([^<]+)/i.exec(html);
+    return m ? unent(m[1]).trim() : '';
+  }
   // 받은 페이지가 막힌 페이지인지: 상태 코드 또는 <title>
   function isWall(status, html) {
     if ([401, 402, 403, 429, 451].includes(status)) return true;
@@ -242,7 +256,7 @@
     if (!m) return '';
     try { return okImg(new URL(unent(m[1]).trim(), base).href.replace(/^http:/, 'https:')); } catch (e) { return ''; }
   }
-  const NEWS = { DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, DEF_PROFILE, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut, ogImage, walled, isWall, prune, WALL_H };
+  const NEWS = { DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, DEF_PROFILE, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut, ogImage, walled, isWall, prune, WALL_H, titleSim, pageTitle };
   G.NEWS = NEWS;
 
   /* ================= 화면 (앱에서만) =================
