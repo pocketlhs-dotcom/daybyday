@@ -247,6 +247,14 @@ body.kit{overscroll-behavior-x:none}
 .jpast-c{flex:none;width:10px;height:10px;fill:none;stroke:var(--color-text-5);stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
 @media (hover:hover){.jpast-it:hover{background:var(--color-surface)}.jpast-it:hover .jpast-c{stroke:var(--color-text-3)}}
 .jpast-it:active{background:var(--color-surface)}
+/* 지난 회고에서 누른 글 표시 (v133): 파란 테두리 + 옅은 파랑 바탕 → 2.4초에 걸쳐 사라짐. 기록 줄은 바깥으로 살짝 넓혀 감쌈 */
+@keyframes jhl{0%,55%{background-color:var(--color-accent-soft);box-shadow:0 0 0 1.5px var(--color-accent)}100%{background-color:transparent;box-shadow:0 0 0 1.5px transparent}}
+@keyframes jhl-c{0%,55%{background-color:var(--color-accent-soft);border-color:var(--color-accent)}100%{background-color:var(--color-bg);border-color:var(--dd-jq-line)}}
+.jq.jhl{animation:jhl-c 2.4s ease-out both}
+.jl-it.jhl{z-index:0}
+.jl-it.jhl::before{content:'';z-index:-1;position:absolute;inset:calc(var(--space-2) * -1) calc(var(--space-2) * -1);border-radius:10px;pointer-events:none;animation:jhl 2.4s ease-out both}
+.jl-it+.jl-it.jhl::before{top:calc(var(--space-6,24px) - var(--space-2))}
+@media (prefers-reduced-motion:reduce){.jq.jhl,.jl-it.jhl::before{animation-duration:3s;animation-timing-function:steps(1,end)}}
 /* 로그인 전 계정 줄: 설명이 좁게 꺾이지 않도록 버튼을 아래 줄로 */
 .acct:has(.gbtn){flex-direction:column;align-items:flex-start}
 /* 칩 안쪽 여백 12 (9-4 범위 12 – 14): 시트의 시간 칩 한 줄이 390 폭에 들어가게 */
