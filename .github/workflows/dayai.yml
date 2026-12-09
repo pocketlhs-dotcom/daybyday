@@ -39,7 +39,7 @@ permissions:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60   # v144: 일괄 처리를 최대 18분 기다리고, 아침엔 어젯밤 CLOSE 와 OPEN 두 개를 이어서 만들 수 있어요
     env:
       TZ: Asia/Seoul
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

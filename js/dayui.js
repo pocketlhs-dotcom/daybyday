@@ -17,6 +17,8 @@
   // 서버가 최근 3일 안에 돌았으면 '서버 있음' → 정해진 시각 뒤 45분은 서버를 기다렸다가 앱이 대신 만들어요
   const serverLive = () => { const r = runInfo(); return !!r && ['open', 'close'].some(t => r[t] && r[t].at > Date.now() - 3 * 864e5); };
   const GRACE = 45;
+  // v144: 서버가 일괄 처리로 만드는 중이면(최대 약 20분) 앱이 같은 글을 또 만들지 않아요 (비용 두 번 방지)
+  const srvBusy = (t, dt) => { const r = runInfo(), x = r && r[t]; return !!x && x.code === 'busy' && x.date === dt && x.at > Date.now() - 40 * 60e3; };
   // 서울 시각 → 실제 시각(ms)
   const seoulAt = (date, min) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d, 0, min) - 9 * 3600e3; };
   const dueAt = (date, type) => seoulAt(date, X.AT[type]);
@@ -89,7 +91,7 @@
     const wait = serverLive() ? GRACE * 60e3 : 0;
     for (const [t, dt] of pending()) {
       if (Date.now() < dueAt(dt, t) + wait) return;
-      const k = t + dt; if (DY.tried[k] || triedKey(k)) return;
+      const k = t + dt; if (DY.tried[k] || triedKey(k) || srvBusy(t, dt)) return;
       if (overCap()) return;
       DY.tried[k] = 1; markTried(k);
       make(t, dt, false); return;
@@ -151,7 +153,7 @@
     if (err) return `<div class="dc-row is-wait is-err" data-type="${type}">${top('만들지 못했어요')}<span class="dc-note">${esc(err)}</span><button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">다시</button></div>`;
     const due = Date.now() >= dueAt(T, type);
     if (!due) { const at = dueAt(T, type); return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note"><span class="dc-when">${WHEN[type]}<i class="dc-dot" aria-hidden="true">·</i></span><span class="dc-left num" data-dc-due="${at}">${left(at)}</span></span></div>`; }
-    const waitSrv = serverLive() && Date.now() < dueAt(T, type) + GRACE * 60e3;
+    const waitSrv = srvBusy(type, T) || (serverLive() && Date.now() < dueAt(T, type) + GRACE * 60e3);
     const key = !!C.getKey(cfg().provider);
     return `<div class="dc-row is-wait" data-type="${type}">${top('')}<span class="dc-note">${waitSrv ? '서버에서 곧 만들어져요' : overCap() ? '이번 달 상한에 닿아 자동으로 만들지 않았어요' : '아직 만들지 않았어요'}</span>${key ? `<button type="button" class="ai-go dc-go" data-act="day-run" data-date="${T}" data-t="${type}">지금 만들기</button>` : ''}</div>`;
   }
@@ -342,7 +344,7 @@
   A.dayPrefs = function () {
     const c = cfg(), o = opts(), on = !!c.dayai, r = runInfo(), uid = S.adapter && S.adapter.kind === 'firebase' ? S.adapter.uid : '';
     const mon = X.spentMonth(st(), S.ai, D.today().slice(0, 7));
-    const runL = t => { const x = r && r[t]; if (!x) return ''; const msg = x.ok ? (x.code === 'made' ? '만듦' : '이미 있어 건너뜀') : (x.msg || '실패'); return `<li><span>${X.LABEL[t]}</span><span class="num">${x.at ? `${dateLabel(D.dkey(new Date(x.at)), { noWd: true })} ${C.hm(x.at)}` : ''}</span><span${x.ok ? '' : ' class="is-bad"'}>${esc(msg)}</span></li>`; };
+    const runL = t => { const x = r && r[t]; if (!x) return ''; const msg = x.ok ? (x.code === 'made' ? '만듦' : x.code === 'busy' ? '만드는 중' : '이미 있어 건너뜀') : (x.msg || '실패'); return `<li><span>${X.LABEL[t]}</span><span class="num">${x.at ? `${dateLabel(D.dkey(new Date(x.at)), { noWd: true })} ${C.hm(x.at)}` : ''}</span><span${x.ok ? '' : ' class="is-bad"'}>${esc(msg)}</span></li>`; };
     const runs = runL('open') + runL('close');
     return `<section class="sec kcard day-prefs" id="day-prefs"><header><h2>DAY OPEN · CLOSE</h2><button class="sw" role="switch" aria-checked="${on}" data-act="day-on" aria-label="DAY OPEN · CLOSE 켜기"${c.on ? '' : ' disabled'}></button></header>
       <p class="muted">매일 오전 6시에 하루를 여는 글, 오후 11시에 하루를 정리하는 글을 만들어요. 두 글은 서로 이어지고, 밤의 정리가 쌓여 장기 기억이 돼요. 켜면 아침 AI 인사이트와 '오늘의 분석' 대신 이 두 글이 만들어져요.${c.on ? '' : ' 먼저 위에서 AI 브리핑을 켜 주세요.'}</p>

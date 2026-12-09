@@ -773,3 +773,20 @@ AI 인사이트를 하루 단위 분석에서 '이어지는 동반자'로. 매�
 - 단가표 · 계산(`usdOf`)을 `js/dayai.js` 하나로 합쳤어요(앱 · 서버가 같은 것을 씀). 전엔 `js/ai.js` 에 같은 표가 한 벌 더 있었어요.
 - 설정 › DAY OPEN · CLOSE: '한 번에 보통 ₩300–400' 고정 문구 대신 **최근 14일 실제 평균(OPEN · CLOSE)과 두 글만으로 한 달 예상**을 보여 줘요. 예상이 월 상한을 넘으면 그 줄만 경고색. 다시 만들기 확인창의 금액도 실제 값(₩350–600)으로.
 - 확인한 실제 값(서버 로그, Opus 5.5 · effort high): OPEN 읽은 양 3.8–4.4만 · 쓴 양 0.6–0.8만 토큰(약 ₩370–450), CLOSE 읽은 양 3.8–4.2만 · 쓴 양 1.1–1.5만 토큰(약 ₩520–600). 인사이트 기사 고르기는 회당 약 ₩60–70.
+
+## DAY OPEN · CLOSE 일괄 처리로 반값 · 상한 여유분 (2026-12-09 · dbd-v144)
+- 서버(`server/dayai.mjs`)가 글을 만들 때 먼저 **Message Batches(일괄 처리)**로 보내요. 같은 모델 · 같은 지시문 · 같은 생각 깊이라 글의 품질은 같고, 금액은 절반이에요. 결과가 18분 안에 오지 않으면 일괄 처리를 취소하고(그사이 끝난 결과가 있으면 그걸 써서 두 번 내지 않음) 예전처럼 바로 불러요. 끄려면 비밀값/환경 변수 `DBD_NO_BATCH=1`.
+- 기다리는 동안 실행 상태 문서(`ai-run`)에 `code:'busy'` 를 적어, 앱이 같은 글을 기기에서 또 만들지 않아요(최대 40분). 설정의 서버 실행 기록에는 '만드는 중'.
+- 금액: 일괄 처리 결과는 `usage.batch = 1` 로 표시하고 `usdOf` 가 절반으로 계산해요.
+- 월 상한 여유분(`RESERVE`): Opus · Fable ₩450 → ₩650, 그 밖 ₩250 → ₩300. 실제 CLOSE 가 ₩600까지 나와서, 여유분이 작으면 상한을 조금 넘을 수 있었어요.
+- 작업 제한 시간 25분 → 60분(아침엔 어젯밤 CLOSE 와 OPEN 을 이어서 만들 수 있어서).
+- 일괄 처리의 절감은 **서버가 제시간에 돌 때만** 생겨요. GitHub 예약 실행이 몇 시간씩 늦으면 앱이 기기에서 바로 부르기로(정가) 대신 만들어요 → 외부 예약으로 제시간 실행을 맞추는 방법은 아래.
+
+### 제시간 실행: 외부 예약이 GitHub 실행을 걸게 하기
+GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20에 실행). 외부 예약 서비스가 정해진 시각에 `workflow_dispatch` 를 부르면 바로 시작해요. 기존 `schedule` 은 예비로 두어요(이미 만든 날은 건너뛰어 비용이 두 번 들지 않음).
+1. GitHub › Settings › Developer settings › Fine-grained tokens › Generate: Repository access = Only `daybyday`, Permissions › Actions = Read and write. 만료일은 1년.
+2. cron-job.org(무료) 가입 › Create cronjob
+   - URL `https://api.github.com/repos/pocketlhs-dotcom/daybyday/actions/workflows/dayai.yml/dispatches`, Schedule: 매일 06:02 · 23:02, 시간대 Asia/Seoul
+   - Advanced › Request method `POST`, Headers `Authorization: Bearer <토큰>` · `Accept: application/vnd.github+json` · `X-GitHub-Api-Version: 2022-11-28`, Body `{"ref":"main"}`
+   - 같은 방식으로 `news.yml` 을 07:02 · 18:02 에 하나 더.
+3. 성공하면 응답이 204예요. Actions 탭에 `workflow_dispatch` 실행이 바로 생기는지 확인.

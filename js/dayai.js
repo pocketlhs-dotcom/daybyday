@@ -501,7 +501,7 @@ ${KO_STYLE}`;
   function usdOf(model, u) {
     if (!u) return null;
     const m = String(model || ''), i = u.in || 0, o = u.out || 0, cw = u.cw || 0, cr = u.cr || 0;
-    const cost = (pi, po) => (i * pi + cw * pi * 1.25 + cr * pi * 0.1 + o * po) / 1e6;
+    const cost = (pi, po) => (i * pi + cw * pi * 1.25 + cr * pi * 0.1 + o * po) / 1e6 * (u.batch ? 0.5 : 1);   // v144: 일괄 처리(Batches)는 절반
     if (/^claude-haiku-5-5/.test(m)) { const big = i + cw + cr > 100000; return cost(big ? 0.5 : 0.1, big ? 2.5 : 0.5); }
     const p = PRICE.find(x => m === x[0] || m.startsWith(x[0] + '-2')) || PRICE.find(x => m.startsWith(x[0]));
     return p ? cost(p[1], p[2]) : null;
@@ -518,7 +518,7 @@ ${KO_STYLE}`;
   const refId = (date, type, r) => `${type}-${date}-${r.at}`;
   const DEF_MODEL = 'claude-opus-5-5';
   // 한 번 생성 예상 금액(원): 상한을 넘기지 않도록 이만큼 남아 있을 때만 자동 생성
-  const RESERVE = m => /opus|fable/.test(m) ? 450 : 250;
+  const RESERVE = m => /opus|fable/.test(m) ? 650 : 300;   // v144: 상한 여유분 = 바로 부를 때 한 번 금액 (서버 로그 · Opus CLOSE 최대 약 ₩600)
   const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
   G.DAYAI = { fixWord, parseRef, V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };

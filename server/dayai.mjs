@@ -48,20 +48,62 @@ async function load() {
 }
 
 const FALLBACK_OK = /^claude-(opus-5-5|opus-5|fable-5-2|fable-5-1|sonnet-5-5)$/;
-async function ask(model, effort, type, input) {
-  const ws = (process.env.ANTHROPIC_WORKSPACE_ID || '').trim();
-  const mk = bearer => new Anthropic(Object.assign(bearer ? { authToken: KEY, apiKey: null } : { apiKey: KEY }, { maxRetries: 3, timeout: 15 * 60 * 1000 }, ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {}));
-  const params = { model, max_tokens: 32000, system: X.SYS(type), messages: [{ role: 'user', content: input }], output_config: { effort, format: { type: 'json_schema', schema: X.SCHEMA[type] } } };
-  const run = c => FALLBACK_OK.test(model) ? c.beta.messages.stream(Object.assign({}, params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })).finalMessage() : c.messages.stream(params).finalMessage();
-  let msg;
-  try { msg = await run(mk(false)); }
-  catch (e) { if (e && e.status === 401) msg = await run(mk(true)); else throw e; }   // 콘솔 개인 키는 Bearer 로만 받는 경우가 있어요 (앱도 같은 순서)
-  if (msg.stop_reason === 'refusal') throw new Error('AI가 이번 요청에 답하지 않았어요(refusal)');
-  if (msg.stop_reason === 'max_tokens') throw new Error('답이 길어 끊겼어요(max_tokens)');
-  const text = (msg.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+// v144: 먼저 일괄 처리(Message Batches · 같은 모델 · 같은 지시문 · 금액 절반)로 보내고, BATCH_WAIT 분 안에 끝나지 않으면
+// 취소한 뒤 그사이 끝난 결과가 있으면 그걸 쓰고(두 번 내지 않게), 없으면 예전처럼 바로 부르기로 만들어요. 품질은 같아요.
+const BATCH_WAIT = 18;   // 분. 작업 제한 시간(dayai.yml timeout-minutes)보다 넉넉히 짧게
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const usageOf = msg => {
   const u = msg.usage || {}, usage = { in: u.input_tokens || 0, out: u.output_tokens || 0 };
   if (u.cache_creation_input_tokens) usage.cw = u.cache_creation_input_tokens; if (u.cache_read_input_tokens) usage.cr = u.cache_read_input_tokens;   // v143: 캐시 입력도 금액에
+  return usage;
+};
+function client(bearer) {
+  const ws = (process.env.ANTHROPIC_WORKSPACE_ID || '').trim();
+  return new Anthropic(Object.assign(bearer ? { authToken: KEY, apiKey: null } : { apiKey: KEY }, { maxRetries: 3, timeout: 15 * 60 * 1000 }, ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {}));
+}
+function finish(msg, model, batch) {
+  if (msg.stop_reason === 'refusal') throw Object.assign(new Error('AI가 이번 요청에 답하지 않았어요(refusal)'), { refusal: true });
+  if (msg.stop_reason === 'max_tokens') throw new Error('답이 길어 끊겼어요(max_tokens)');
+  const text = (msg.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  const usage = usageOf(msg); if (batch) usage.batch = 1;   // 일괄 처리 = 단가 절반 (X.usdOf 가 반영)
   return { obj: JSON.parse(text), model: msg.model || model, usage };
+}
+async function viaBatch(c, params, onWait) {
+  const t0 = Date.now();
+  const b = await c.messages.batches.create({ requests: [{ custom_id: 'day', params }] });
+  await onWait(b.id);
+  let st = b, cut = false;
+  while (st.processing_status !== 'ended') {
+    if (!cut && Date.now() - t0 > BATCH_WAIT * 60e3) { cut = true; try { await c.messages.batches.cancel(b.id); } catch (e) { } }   // 취소 중에도 끝난 건 결과로 와요
+    await sleep(15000);
+    st = await c.messages.batches.retrieve(b.id);
+  }
+  for await (const r of await c.messages.batches.results(b.id)) {
+    if (r.custom_id !== 'day') continue;
+    say(`일괄 처리 ${r.result.type} · ${Math.round((Date.now() - t0) / 1000)}초`);
+    if (r.result.type === 'succeeded') return r.result.message;
+  }
+  return null;
+}
+async function ask(model, effort, type, input, onWait) {
+  const params = { model, max_tokens: 32000, system: X.SYS(type), messages: [{ role: 'user', content: input }], output_config: { effort, format: { type: 'json_schema', schema: X.SCHEMA[type] } } };
+  let c = client(false);
+  if (process.env.DBD_NO_BATCH !== '1') {
+    try {
+      let msg;
+      try { msg = await viaBatch(c, params, onWait); }
+      catch (e) { if (e && e.status === 401) { c = client(true); msg = await viaBatch(c, params, onWait); } else throw e; }
+      if (msg) return finish(msg, model, true);
+    } catch (e) {
+      if (!e.refusal && !(e instanceof SyntaxError) && !/max_tokens/.test(e.message || '')) say(`일괄 처리 안 됨 · 바로 부르기로 · ${e && e.status ? e.status + ' · ' : ''}${String(e && e.message || '').replace(/sk-ant-[\w-]+/g, 'sk-ant-…').slice(0, 120)}`);
+      else say('일괄 처리 결과를 못 써서 바로 부르기로');
+    }
+  }
+  const run = cl => FALLBACK_OK.test(model) ? cl.beta.messages.stream(Object.assign({}, params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })).finalMessage() : cl.messages.stream(params).finalMessage();
+  let msg;
+  try { msg = await run(client(false)); }
+  catch (e) { if (e && e.status === 401) msg = await run(client(true)); else throw e; }   // 콘솔 개인 키는 Bearer 로만 받는 경우가 있어요 (앱도 같은 순서)
+  return finish(msg, model, false);
 }
 
 async function status(type, o) {
@@ -85,7 +127,8 @@ async function make(type, date, why) {
   const input = X.buildInput(s, date, type, { ai, mem, now: date === z.date ? z.hm : (type === 'open' ? '06:00' : '23:00') });
   if (!input) return 'skip';
   const t0 = Date.now();
-  const r = await ask(o.model, o.effort, type, input);
+  // 일괄 처리를 기다리는 동안 앱이 같은 글을 또 만들지 않게(비용 두 번) 'busy' 로 표시해 둬요
+  const r = await ask(o.model, o.effort, type, input, id => status(type, { date, ok: true, code: 'busy', msg: '일괄 처리로 만드는 중' }));
   const usd = X.usdOf(r.model, r.usage);
   const res = X.normalize(type, r.obj, { at: Date.now(), provider: 'claude', model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6, by: 'server', trigger: why, ctx: String(s.settings.ai && s.settings.ai.about || '').trim().length });
   if (type === 'close') X.fixWord(s, date, res);   // 말씀 본문: 직접 옮겨 적은 글로 (v123)
