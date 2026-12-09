@@ -45,7 +45,7 @@ async function getText(u, opt = {}, ms = 7000, max = 400000) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch(u, Object.assign({ signal: ac.signal, redirect: 'follow', headers: Object.assign({ 'user-agent': UA, 'accept-language': 'ko-KR,ko;q=0.9' }, opt.headers || {}) }, opt));
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.code = r.status; throw e; }
     // 머리(head)만 있으면 돼서 앞부분만 읽어요
     const rd = r.body.getReader(), dec = new TextDecoder(); let s = '';
     while (s.length < max) { const { done, value } = await rd.read(); if (done) break; s += dec.decode(value, { stream: true }); if (/<\/head>/i.test(s) && !opt.full) break; }
@@ -70,16 +70,22 @@ async function gnDecode(u) {
   return /^https?:\/\//.test(url) ? url : '';
 }
 // 왜 못 찾았는지 세어 로그에 남겨요 (gn: Google 뉴스 주소 풀기 실패 · page: 기사 페이지 못 받음 · meta: og:image 없음)
-const why = { gn: 0, page: 0, meta: 0, http: {} };
+const why = { gn: 0, page: 0, meta: 0, http: {}, wall: 0 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let gnGate = Promise.resolve();
 // Google 은 한꺼번에 부르면 막아요 → Google 뉴스 주소 풀기는 한 번에 하나씩, 0.4초 간격 · 한 번 더 시도
 const gnOne = u => { const p = gnGate.then(async () => { for (let t = 0; t < 2; t++) { try { const r = await gnDecode(u); if (r) return r; } catch (e) { } await sleep(800); } return ''; }); gnGate = p.then(() => sleep(400)); return p; };
 async function enrich(x) {
   if (/news\.google\.com/.test(x.u)) { const real = await gnOne(x.u); if (!real) { why.gn++; return false; } x.u = real; }
-  if (x.i) return true;
+  // 이미지가 있어도 페이지는 열어 봐요: 막힌 기사(차단 · 로봇 확인 · 구독 벽) 거르기
+  if (N.walled(x)) { x.blk = true; why.wall++; return false; }
   let pg;
-  try { pg = await getText(x.u); } catch (e) { why.page++; const k = String(e && e.message || e).slice(0, 12); why.http[k] = (why.http[k] || 0) + 1; return false; }
+  try { pg = await getText(x.u); } catch (e) {
+    if (N.isWall(e && e.code, '')) { x.blk = true; why.wall++; return false; }
+    why.page++; const k = String(e && e.message || e).slice(0, 12); why.http[k] = (why.http[k] || 0) + 1; return !!x.i;
+  }
+  if (N.isWall(200, pg.text)) { x.blk = true; why.wall++; return false; }
+  if (x.i) return true;
   const i = N.ogImage(pg.text, pg.url);
   if (i) x.i = i; else why.meta++;
   return !!i;
@@ -162,6 +168,8 @@ async function main() {
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
   out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
   const th = await thumbs(out);
+  const cut = N.prune(out, now, prev && prev.blk);
+  say(`막힌 기사 ${cut}개 뺌 · 기억한 막힌 곳 ${Object.keys((out.blk && out.blk.h) || {}).length}`);
   say(`썸네일 ${th.has}/${th.n} · 못 찾은 이유 Google주소 ${why.gn} · 페이지 ${why.page} ${JSON.stringify(why.http)} · og없음 ${why.meta}`);
   // 비용 기록: 최근 120번(약 두 달)만
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
