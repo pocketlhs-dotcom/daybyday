@@ -56,9 +56,17 @@
       else if (gn) { const k = t.lastIndexOf(' - '); if (k > 8) { src = src || t.slice(k + 3); t = t.slice(0, k).trim(); } }
       const d = Date.parse(strip(tag(m, 'pubDate') || tag(m, 'published') || tag(m, 'updated') || tag(m, 'dc:date'))) || 0;
       const x = gn ? '' : cut(strip(tag(m, 'description') || tag(m, 'summary')).replace(t, '').replace(/The post .* appeared first on .*$/, '').trim(), 110);   // 요약은 피드가 준 한두 줄만
-      out.push({ t: cut(t, 140), s: src || feed.n.replace(/ (경제|산업|최신|주요)$/, ''), u: link, d, x, c: feed.c, kw: feed.kw || '' });
+      out.push({ t: cut(t, 140), s: src || feed.n.replace(/ (경제|산업|최신|주요)$/, ''), u: link, d, x, c: feed.c, kw: feed.kw || '', i: gn ? '' : imgOf(m) });
     }
     return out;
+  }
+  // 피드에 실린 대표 이미지 (media:content · media:thumbnail · enclosure · 본문 첫 <img>). 주소만 저장하고 이미지는 언론사 서버에서 그대로 보여 줘요
+  const okImg = u => /^https:\/\/[^\s"'<>]+$/i.test(u) && !/\.(svg|gif)(\?|$)/i.test(u) && !/(^|[\/_.-])(logo|icon|favicon|pixel|blank|spacer|1x1)([\/_.-]|$)/i.test(u) ? u : '';
+  function imgOf(m) {
+    const at = re => { const a = re.exec(m); return a ? okImg(unent(a[1]).trim()) : ''; };
+    return at(/<media:content[^>]*url="([^"]+)"[^>]*(?:medium="image"|type="image)/i) || at(/<media:thumbnail[^>]*url="([^"]+)"/i) || at(/<media:content[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i)
+      || at(/<enclosure[^>]*url="([^"]+)"[^>]*type="image/i) || at(/<enclosure[^>]*type="image[^"]*"[^>]*url="([^"]+)"/i)
+      || okImg((/<img[^>]+src=["']([^"']+)["']/i.exec(unent(tag(m, 'content:encoded') + tag(m, 'description'))) || [])[1] || '');
   }
   const norm = t => String(t || '').replace(/\[[^\]]*\]|\([^)]*\)|[^\p{L}\p{N}]/gu, '').toLowerCase().slice(0, 40);
   // 같은 기사(제목이 거의 같음)는 하나만. 카테고리는 먼저 온 쪽(스타트업 > 경제 > 핫이슈 순으로 넣음)
@@ -104,7 +112,7 @@
     return `# 관심 키워드\n${kw || '없음'}\n\n# 기사 목록 (id | 분류 후보 | 매체 | 제목 | 요약)\n` +
       items.map(x => [x.id, CAT_L[x.c], x.s, x.t, x.x].filter(Boolean).join(' | ')).join('\n');
   }
-  const slim = x => ({ t: x.t, s: x.s, u: x.u, d: x.d, x: x.x, c: x.c });
+  const slim = x => Object.assign({ t: x.t, s: x.s, u: x.u, d: x.d, x: x.x, c: x.c }, x.i ? { i: x.i } : {});
   // AI 답(또는 null) + 후보 → 저장할 결과
   function assemble(items, ai) {
     const byId = Object.fromEntries(items.map(x => [x.id, x])), used = new Set();
@@ -133,13 +141,20 @@
     return new Date(now + 9 * 36e5 - 864e5).toISOString().slice(0, 10) + '-pm';
   }
 
-  const NEWS = { DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut };
+  // 기사 페이지 HTML → 대표 이미지(og:image · twitter:image). 상대 주소는 절대 주소로
+  function ogImage(html, base) {
+    const m = /<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["'][^>]*content=["']([^"']+)["']/i.exec(html) || /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i.exec(html);
+    if (!m) return '';
+    try { return okImg(new URL(unent(m[1]).trim(), base).href.replace(/^http:/, 'https:')); } catch (e) { return ''; }
+  }
+  const NEWS = { DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut, ogImage };
   G.NEWS = NEWS;
 
-  /* ================= 화면 (앱에서만) ================= */
+  /* ================= 화면 (앱에서만) =================
+     v135: 썸네일 (꼭 읽을 기사는 옆으로 넘기는 카드, 목록은 오른쪽 작은 이미지 · 없으면 매체 이름 칸) + 기사마다 'AI 인사이트' */
   if (!G.A || !G.document) return;
-  const { st, ui, views, acts, esc, render, toast, commit, openSheet, closeSheet, sheetHead, $, S, ICON } = G.A;
-  const READ_KEY = 'daybyday.newsRead';
+  const { D, st, ui, views, acts, esc, render, toast, commit, openSheet, closeSheet, sheetHead, confirmBox, $, S } = G.A;
+  const READ_KEY = 'daybyday.newsRead', XDOC = 'ai-newsx';
   let readSet; try { readSet = new Set(JSON.parse(localStorage.getItem(READ_KEY) || '[]')); } catch (e) { readSet = new Set(); }
   const markRead = u => { readSet.add(u); try { localStorage.setItem(READ_KEY, JSON.stringify([...readSet].slice(-400))); } catch (e) { } };
   ui.nwMore = ui.nwMore || {};
@@ -152,31 +167,109 @@
     return Math.round(m / 1440) + '일 전';
   };
   const when = at => { const d = new Date(at), h = d.getHours(); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const ARROW = '<svg class="nw-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg>';
   const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
-  const meta = x => `<span class="nw-meta num"><span>${esc(x.s || '')}</span>${x.d ? `<span>${ago(x.d)}</span>` : ''}</span>`;
-  const link = (x, inner, cls) => `<a class="${cls}" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" data-act="nw-open" data-u="${esc(x.u)}"${readSet.has(x.u) ? ' data-read="1"' : ''}>${inner}</a>`;
-  const row = x => `<li>${link(x, `<span class="nw-b"><b class="nw-t">${esc(x.t)}</b>${x.x ? `<span class="nw-x">${esc(x.x)}</span>` : ''}${meta(x)}</span>${ARROW}`, 'nw-row')}</li>`;
-  const mustRow = (x, i) => `<li>${link(x, `<span class="nw-no num">${i + 1}</span><span class="nw-b"><span class="nw-cat">${esc(CAT_L[x.c] || '')}</span><b class="nw-t">${esc(x.t)}</b>${x.why ? `<span class="nw-why">${esc(x.why)}</span>` : ''}${meta(x)}</span>`, 'nw-row nw-must-row')}</li>`;
+  const SPARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z"/></svg>';
+  // 기사 열쇠: 주소로 만든 짧은 해시 (AI 인사이트 보관용)
+  const keyOf = u => { let h = 5381; for (let i = 0; i < u.length; i++) h = ((h << 5) + h + u.charCodeAt(i)) >>> 0; return 'k' + h.toString(36); };
+  const xs = () => (S.ai && S.ai[XDOC]) || {};
+  const busy = {};
+  // 이미지: 언론사 서버에서 바로 · 못 불러오면 매체 이름 칸으로
+  const pic = (x, cls) => `<span class="${cls}${x.i ? '' : ' is-none'}" data-s="${esc(x.s || '')}">${x.i ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-none');this.remove()">` : ''}</span>`;
+  const aiBtn = x => { const k = keyOf(x.u), has = !!xs()[k]; return `<button type="button" class="nw-ai${has ? ' is-done' : ''}${busy[k] ? ' is-busy' : ''}" data-act="nw-ai-x" data-k="${k}" aria-label="${esc(x.t)} AI 인사이트${has ? ' 보기' : ''}">${SPARK}<span>${busy[k] ? '읽는 중' : has ? '인사이트 보기' : 'AI 인사이트'}</span></button>`; };
+  const meta = x => `<span class="nw-meta"><span>${esc(x.s || '')}</span>${x.d ? `<span class="num">${ago(x.d)}</span>` : ''}</span>`;
+  const open = x => `data-act="nw-open" data-u="${esc(x.u)}" role="link" tabindex="0"${readSet.has(x.u) ? ' data-read="1"' : ''}`;
+  const row = x => `<li><div class="nw-row" ${open(x)}><span class="nw-b"><b class="nw-t">${esc(x.t)}</b><span class="nw-line2">${meta(x)}${aiBtn(x)}</span></span>${pic(x, 'nw-thumb')}</div></li>`;
+  const card = (x, i) => `<article class="nw-card" ${open(x)}>${pic(x, 'nw-img')}<div class="nw-cb"><span class="nw-kick"><b class="num">${String(i + 1).padStart(2, '0')}</b><span>${esc(CAT_L[x.c] || '')}</span></span><h3 class="nw-t">${esc(x.t)}</h3>${x.why ? `<p class="nw-why">${esc(x.why)}</p>` : ''}<span class="nw-line2">${meta(x)}${aiBtn(x)}</span></div></article>`;
+  let byKey = {};
+  const index = r => { byKey = {}; if (!r) return; [].concat(r.must || [], ...CATS.map(([c]) => (r.g && r.g[c]) || []), ...CATS.map(([c]) => (r.more && r.more[c]) || [])).forEach(x => { byKey[keyOf(x.u)] = x; }); };
 
   views.insight = function () {
-    const r = doc(), o = opts(st());
+    const r = doc(), o = opts(st()); index(r);
     const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>투자 · 경제 · 핫이슈 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></div>`;
     if (!r || !r.g) return `<div class="page nw-page">${head()}<div class="kcard soft nw-empty"><b>아직 모은 기사가 없어요</b><p class="muted">오전 7시 · 오후 6시에 기사를 모아 와요. 첫 기사는 다음 차례에 들어와요.</p></div></div>`;
     const by = r.by === 'ai' ? 'AI가 고름' : '키워드로 고름';
-    const src = r.src ? ` · <span class="num">${r.src.ok}</span>곳 <span class="num">${r.src.n}</span>개 중` : '';
-    const sec = ([c, l, n]) => {
-      const list = (r.g[c] || []), more = (r.more && r.more[c]) || [], open = ui.nwMore[c];
+    const src = r.src ? ` · <span class="num">${r.src.n}</span>개 중` : '';
+    const sec = ([c, l]) => {
+      const list = (r.g[c] || []), more = (r.more && r.more[c]) || [], op = ui.nwMore[c];
       if (!list.length) return '';
-      return `<section class="nw-sec" aria-label="${esc(l)}"><h2 class="nw-h"><span>${esc(l)}</span><small class="num">${list.length}</small></h2><ul class="nw-list">${list.map(row).join('')}${open ? more.map(row).join('') : ''}</ul>
-        ${more.length ? `<button type="button" class="nw-morebtn" data-act="nw-more" data-c="${c}">${open ? '접기' : `더 보기 <span class="num">${more.length}</span>`}</button>` : ''}</section>`;
+      return `<section class="nw-sec" aria-label="${esc(l)}"><h2 class="nw-h"><span>${esc(l)}</span></h2><ul class="nw-list">${list.map(row).join('')}${op ? more.map(row).join('') : ''}</ul>
+        ${more.length ? `<button type="button" class="nw-morebtn" data-act="nw-more" data-c="${c}">${op ? '접기' : `더 보기 <span class="num">${more.length}</span>`}</button>` : ''}</section>`;
     };
-    return `<div class="page nw-page">${head(`<p class="nw-stamp num">${when(r.at)} · ${by}${src}${r.note ? ` · ${esc(r.note)}` : ''}</p>`)}
-      ${r.must && r.must.length ? `<section class="nw-must" aria-label="꼭 읽을 기사"><h2 class="nw-h"><span>꼭 읽을 기사</span><small class="num">${r.must.length}</small></h2>${r.line ? `<p class="nw-line">${esc(r.line)}</p>` : ''}<ol class="nw-list">${r.must.map(mustRow).join('')}</ol></section>` : ''}
+    return `<div class="page nw-page">${head(`<p class="nw-stamp">${when(r.at)} · ${by}${src}${r.note ? ` · ${esc(r.note)}` : ''}</p>`)}
+      ${r.must && r.must.length ? `<section class="nw-must" aria-label="꼭 읽을 기사"><h2 class="nw-h"><span>꼭 읽을 기사</span><small class="num">${r.must.length}</small></h2>${r.line ? `<p class="nw-lead">${esc(r.line)}</p>` : ''}<div class="nw-car">${r.must.map(card).join('')}</div></section>` : ''}
       ${CATS.map(sec).join('')}
-      <p class="nw-foot muted">기사 제목 · 요약 · 링크만 모아요. 누르면 언론사 페이지에서 열려요.${o.ai ? ' AI에는 기사 제목만 보내고, 내 기록은 보내지 않아요.' : ''}</p>
+      <p class="nw-foot">기사 제목 · 이미지 · 링크만 모아요. 누르면 언론사 페이지에서 열려요.${o.ai ? ' AI에는 기사만 보내고, 내 기록은 보내지 않아요.' : ''}</p>
     </div>`;
   };
+
+  /* ---------- 기사마다 AI 인사이트 (v135) ----------
+     누르면 Claude 가 기사 원문을 직접 읽고(web_fetch) 경영자 입장에서 쉽게 풀어 줘요. 원문을 못 읽으면 제목 · 요약만으로, 그렇다고 밝혀요.
+     결과는 ai-newsx 문서에 기사별로 보관(다른 기기에서도) · 비용은 그날 aiLog 에 남겨 이번 달 상한에 합산 */
+  const XSYS = about => [
+    '너는 스타트업 · 중소기업 경영자의 곁에 있는 노련한 전략 참모다. 기사 하나를 바쁜 경영자가 1분 안에 이해하고 바로 써먹게 정리한다.',
+    '먼저 web_fetch 로 기사 원문을 읽는다. 읽지 못하면 제목 · 요약만으로 쓰고 read 를 false 로 한다. 기사에 없는 숫자 · 사실은 지어내지 않는다.',
+    '쉬운 말로, 전문 용어는 괄호로 풀어 준다. 문장은 짧게, 존댓말(~해요).',
+    '- gist: 무슨 일인지 한 문장 (50자 안팎)',
+    '- points: 꼭 알아야 할 사실 3개 (각 60자 안팎, 숫자가 있으면 숫자로)',
+    '- meaning: 경영자에게 왜 중요한지 — 시장 · 자금 · 경쟁 · 규제 중 무엇이 어떻게 바뀌는지 (2–3문장)',
+    '- actions: 이번 주 바로 해볼 수 있는 구체적 행동 2–3개 (누구와 · 무엇을 · 어떻게, 각 60자 안팎)',
+    '- question: 내 사업에 비춰 스스로 던질 질문 1개',
+    '- read: 원문을 읽었으면 true',
+    about ? '\n# 이 사람에 대해 (본인이 적은 소개 · 행동 제안을 이 사람의 상황에 맞게)\n' + about : ''
+  ].join('\n');
+  const XSCHEMA = { type: 'object', additionalProperties: false, required: ['gist', 'points', 'meaning', 'actions', 'question', 'read'],
+    properties: { gist: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, meaning: { type: 'string' }, actions: { type: 'array', items: { type: 'string' } }, question: { type: 'string' }, read: { type: 'boolean' } } };
+  const RESERVE_WON = 80;
+  function xSheet(k) {
+    const x = byKey[k], r = xs()[k], C = G.A.aiCore;
+    if (!x) return;
+    const L = a => `<ul class="nw-xl">${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    const body = r ? `<div class="nw-x">
+        <p class="ai-key nw-gist">${esc(r.gist)}</p>
+        <section class="nw-xs"><h5>핵심</h5>${L(r.points)}</section>
+        <section class="nw-xs"><h5>경영자에게 의미</h5><p>${esc(r.meaning)}</p></section>
+        <section class="nw-xs"><h5>이번 주 해볼 것</h5><ol class="nw-xl nw-xo">${(r.actions || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol></section>
+        ${r.question ? `<section class="nw-xs"><h5>생각해 볼 질문</h5><p class="nw-q">${esc(r.question)}</p></section>` : ''}
+        <p class="nw-xnote">${r.read ? 'AI가 기사 원문을 읽고 정리했어요.' : '원문을 읽지 못해 제목 · 요약만으로 정리했어요.'} 투자 판단은 원문과 함께 확인해 주세요.</p>
+        ${C && C.costLine ? C.costLine(r) : ''}</div>`
+      : `<div class="nw-x nw-xwait"><span class="nw-spin" aria-hidden="true"></span><p>기사를 읽고 경영자 입장에서 정리하고 있어요<br><small>20초쯤 걸려요 · 닫아도 이어서 만들어요</small></p></div>`;
+    openSheet(`${sheetHead('AI 인사이트', x.s)}<div class="nw-xhead">${pic(x, 'nw-xthumb')}<b>${esc(x.t)}</b></div>${body}
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="nw-open" data-u="${esc(x.u)}" style="flex:1">원문 보기</button>${r ? `<button type="button" class="btn btn--ghost" data-act="nw-ai-again" data-k="${k}">다시 만들기</button>` : ''}</div>`, el => { el.dataset.nwk = k; });
+  }
+  async function runX(k, force) {
+    const x = byKey[k], C = G.A.aiCore;
+    if (!x || !C) return;
+    const c = C.cfg(), key = C.getKey(c.provider);
+    if (!c.on) return C.askOn();
+    if (!key) { toast('설정 › AI 에서 키를 먼저 넣어 주세요'); return C.openPrefs(); }
+    if (busy[k]) return xSheet(k);
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
+    if (!force && Math.round(C.spentMonth() * C.fxOf()) + RESERVE_WON > C.CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${C.CAP_WON.toLocaleString('ko-KR')}에 닿았어요. 그래도 이 기사 하나만 정리할까요? (약 50원)`, '그래도 만들기', () => runX(k, true));
+    busy[k] = Date.now(); xSheet(k); render();
+    try {
+      const claude = c.provider !== 'gpt', model = claude ? opts(st()).model : C.modelOf(c);
+      const input = `# 기사\n제목: ${x.t}\n매체: ${x.s}\n주소: ${x.u}${x.x ? '\n요약: ' + x.x : ''}${x.why ? '\n고른 이유: ' + x.why : ''}`;
+      const sys = XSYS(String(c.about || '').trim().slice(0, 1500));
+      const opt = { schema: XSCHEMA, effort: 'medium', max: 8000, ms: 180000, name: 'news_insight' };
+      if (claude) opt.tools = [{ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 2, max_content_tokens: 6000 }];
+      const r = claude ? await C.callClaude(key, model, sys, input, false, opt) : await C.callGPT(key, model, sys, input + '\n(원문은 읽을 수 없어요. 제목 · 요약만으로 쓰고 read 는 false)', opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new C.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tx = v => String(v || '').trim(), arr = v => (Array.isArray(v) ? v : []).map(tx).filter(Boolean);
+      const res = { at: Date.now(), model: r.model, usage: r.usage, gist: tx(o.gist), points: arr(o.points).slice(0, 4), meaning: tx(o.meaning), actions: arr(o.actions).slice(0, 3), question: tx(o.question), read: !!o.read && claude, t: x.t, u: x.u };
+      if (!res.gist) throw new C.AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      commit(() => { const u = C.logCost(D.getDay(D.today()), r, 'news'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; }, { render: false });
+      const all = Object.assign({}, xs(), { [k]: res }), keep = Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(0, 80);
+      await S.aiSet(XDOC, Object.fromEntries(keep.map(q => [q, all[q]])));
+      delete busy[k];
+      const sh = document.querySelector('.app-sheet'); if (sh && sh.dataset.nwk === k) xSheet(k); else toast('기사 인사이트가 준비됐어요');
+      render();
+    } catch (e) {
+      delete busy[k]; render();
+      const sh = document.querySelector('.app-sheet'); if (sh && sh.dataset.nwk === k) closeSheet();
+      toast(e && e.name === 'AiErr' || (C.AiErr && e instanceof C.AiErr) ? e.message : '정리하지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(C.AiErr && e instanceof C.AiErr)) console.warn('기사 AI 인사이트', e);
+    }
+  }
 
   function prefsSheet() {
     const o = opts(st());
@@ -184,7 +277,8 @@
       <form class="nw-add" data-c="${c}"><input class="inp" name="q" maxlength="30" placeholder="키워드 더하기" autocomplete="off" enterkeyhint="done"><button class="btn btn--tint btn--sm" type="submit">더하기</button></form></div>`;
     openSheet(`${sheetHead('기사 설정', '관심 키워드는 Google 뉴스 검색으로 모아요')}
       <div class="stack nw-prefs">${['startup', 'economy'].map(grp).join('')}
-        <div class="nw-tog"><span><b>AI가 꼭 읽을 기사 고르기</b><small class="muted">기사 제목만 Claude에 보내요 · 한 번에 약 20원 · 이번 달 상한 안에서</small></span><button type="button" class="sw" role="switch" aria-checked="${o.ai}" data-act="nw-ai" aria-label="AI가 꼭 읽을 기사 고르기"></button></div>
+        <div class="nw-tog"><span><b>AI가 꼭 읽을 기사 고르기</b><small class="muted">기사 제목만 Claude에 보내요 · 한 번에 약 40원 · 하루 2번 · 이번 달 상한 안에서</small></span><button type="button" class="sw" role="switch" aria-checked="${o.ai}" data-act="nw-ai" aria-label="AI가 꼭 읽을 기사 고르기"></button></div>
+        <p class="nw-hint"><span>기사마다 'AI 인사이트'는 누를 때만 · 한 번에 약 50원</span></p>
         <p class="nw-hint"><span>다음 차례(오전 7시 · 오후 6시)부터 반영돼요</span><button type="button" class="link" data-act="nw-kw-reset">키워드 기본값으로</button></p></div>`, el => {
       el.querySelectorAll('.nw-add').forEach(f => f.addEventListener('submit', e => {
         e.preventDefault();
@@ -199,12 +293,16 @@
   function save(kw, ai) { commit(s => { const n = s.settings.news || {}; s.settings.news = Object.assign({}, n, kw ? { kw } : {}, ai != null ? { ai } : {}); }, { render: false }); }
 
   Object.assign(acts, {
-    // 앱 공통 클릭 처리가 <a> 이동을 막으므로 여기서 새 창으로 열어요 (홈 화면 앱에서는 Safari 보기로 열림)
+    // 기사 열기: 새 창(홈 화면 앱에서는 Safari 보기)
     'nw-open': el => { const u = el.dataset.u; markRead(u); el.setAttribute('data-read', '1'); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); },
+    'nw-ai-x': el => { const k = el.dataset.k; if (xs()[k] || busy[k]) xSheet(k); else runX(k); },
+    'nw-ai-again': el => confirmBox('다시 만들까요?', '기사를 다시 읽고 새로 정리해요. 약 50원이 더 쓰여요.', '다시 만들기', () => { const k = el.dataset.k; runX(k); }),
     'nw-more': el => { const c = el.dataset.c; ui.nwMore[c] = !ui.nwMore[c]; render(); },
     'nw-prefs': () => prefsSheet(),
     'nw-kw-del': el => { const kw = opts(st()).kw.slice(); kw.splice(+el.dataset.i, 1); save(kw); prefsSheet(); },
     'nw-kw-reset': () => { save(DEF_KW.slice()); prefsSheet(); toast('기본 키워드로 돌렸어요'); },
     'nw-ai': el => { const on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', on); save(null, on); toast(on ? 'AI가 꼭 읽을 기사를 골라요' : '키워드 · 최신순으로만 골라요'); }
   });
+  // 키보드: 기사 줄에서 Enter
+  G.document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.nw-row,.nw-card')) acts['nw-open'](e.target); });
 })(typeof window !== 'undefined' ? window : globalThis);
