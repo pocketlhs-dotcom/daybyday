@@ -1723,23 +1723,44 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .mai-quote{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);border:1px solid var(--color-line-2);font:500 14px/1.6 var(--font-kr);color:var(--color-text-3);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .mai-quote::before{content:'메모';display:block;margin-bottom:4px;font:700 11px/1 var(--font-kr);letter-spacing:.02em;color:var(--color-text-5)}
 
-/* ---------- 묵상 자료 (PDF, v127): 묵상 탭 목록 · 자세히 시트 · 물어보기 ---------- */
-.pf-list{display:grid}
-.pf-card{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:var(--space-3);align-items:start;width:100%;min-height:var(--tap-min);padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pf-list .pf-card:last-child{border-bottom:0}
-.pf-card.is-reading{cursor:default}
-.pf-badge{display:flex;align-items:center;justify-content:center;width:30px;height:36px;margin-top:1px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-xs);font:700 9px/1 var(--font-num);letter-spacing:.06em;color:var(--color-accent-text)}
-.pf-tx{display:grid;gap:2px;min-width:0}
-.pf-tx b{font:700 15px/1.4 var(--font-kr);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pf-meta{font-size:var(--fs-caption);line-height:1.5;color:var(--color-text-5)}
-.pf-head{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:14px;line-height:1.55;color:var(--color-text-3);word-break:keep-all}
-.pf-st{margin-top:2px;font-size:13px;line-height:1.5;color:var(--color-text-4)}
+/* ---------- 묵상 자료 (PDF, v127 · 목록 v129): 묵상 탭 목록 · 자세히 시트 · 물어보기 ---------- */
+/* 목록 (v129 다시 그림): 카드 한 장 안 자료 줄 + 아래 점선 '올리기' 줄 · 비어 있으면 점선 카드 하나 */
+.pf-box{display:grid;padding:0 var(--space-4)}
+.pf-card{display:grid;grid-template-columns:30px minmax(0,1fr) 16px;column-gap:var(--space-3);align-items:start;width:100%;padding:var(--space-4) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-card:last-child{border-bottom:0}
+.pf-card.is-reading{grid-template-columns:30px minmax(0,1fr);cursor:default}
+.pf-card:not(.is-reading):active .pf-tx{opacity:.6}
+/* 파일 타일: 오른쪽 위 모서리를 접은 종이 · 아래 PDF 글자 */
+.pf-file{position:relative;display:block;width:30px;height:38px;margin-top:1px;border-radius:var(--dd-r-s);background:var(--color-accent-soft);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)}
+.pf-file::after{content:'';position:absolute;top:0;right:0;width:9px;height:9px;border-bottom-left-radius:2px;background:var(--color-accent);opacity:.35}
+.pf-file i{position:absolute;left:0;right:0;bottom:6px;font:700 8px/1 var(--font-num);font-style:normal;letter-spacing:.06em;text-align:center;color:var(--color-accent-text)}
+.pf-tx{display:grid;gap:3px;min-width:0}
+.pf-t{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.pf-t b{min-width:0;font:700 15px/1.4 var(--font-kr);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-tag{flex:none;height:20px;padding:0 6px;font-size:11px}
+.pf-meta{font-size:var(--fs-caption);line-height:1.4;color:var(--color-text-5)}
+.pf-head{display:flex;align-items:flex-start;gap:6px;margin-top:var(--space-1);font-size:14px;line-height:1.55;color:var(--color-text-2)}
+.pf-head>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.pf-spk{flex:none;width:10px;height:10px;margin-top:6px;fill:var(--color-accent)}
+.pf-st{margin-top:var(--space-1);font-size:13px;line-height:1.5;color:var(--color-text-4)}
 .pf-st.is-busy{color:var(--color-accent-text)}
 .pf-st.is-busy::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;vertical-align:1px;animation:jq-dot 1.2s ease-in-out infinite}
 .pf-st.is-err{color:var(--color-danger-text)}
-.pf-empty{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-min);padding:0;border:0;background:none;color:var(--color-text-4);font:500 14px var(--font-kr);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pf-empty .ico24{flex:none;width:18px;height:18px}
-@media (hover:hover){.pf-card:not(.is-reading):hover b,.pf-empty:hover{color:var(--color-accent-text)}}
+.pf-chev{align-self:center;display:flex;color:var(--color-text-off)}
+.pf-chev .ico24{width:16px;height:16px;stroke-width:1.8}
+/* 올리기: 대화 · 캡처 넣기와 같은 점선 줄 */
+.pf-add{display:flex;align-items:center;gap:var(--space-2);width:100%;height:44px;margin-top:var(--space-2);padding:0 var(--space-4);border:1px dashed var(--color-line-2);border-radius:var(--r-card);background:none;color:var(--color-text-3);font:500 14px var(--font-kr);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-add .ico24{flex:none;width:15px;height:15px;stroke:var(--color-accent);stroke-width:2}
+/* 비어 있을 때: 점선 카드 */
+.pf-drop{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:var(--space-3);align-items:center;width:100%;padding:var(--space-4);border:1px dashed var(--color-line-2);border-radius:var(--r-card);background:none;color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-drop-ic{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--dd-r-m);background:var(--color-accent-soft);color:var(--color-accent-text)}
+.pf-drop-ic .ico24{width:20px;height:20px;stroke-width:1.6}
+.pf-drop-tx{display:grid;gap:2px;min-width:0}
+.pf-drop-tx b{font:700 15px/1.4 var(--font-kr);letter-spacing:-.01em}
+.pf-drop-tx span{font-size:13px;line-height:1.5;color:var(--color-text-4);word-break:keep-all}
+.pf-add:active,.pf-drop:active{transform:scale(var(--press-scale))}
+.pf-add:disabled,.pf-drop:disabled{opacity:.5;cursor:default;transform:none}
+@media (hover:hover){.pf-card:not(.is-reading):hover b,.pf-add:hover{color:var(--color-accent-text)}.pf-add:hover,.pf-drop:hover{border-color:var(--color-accent)}}
 @media (prefers-reduced-motion:reduce){.pf-st.is-busy::before{animation:none}}
 /* 시트 */
 .pf-sheet{display:grid;gap:var(--space-6)}

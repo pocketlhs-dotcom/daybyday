@@ -63,15 +63,15 @@ with sync_playwright() as p:
         return ctx, pg, errs
 
     ctx, pg, errs = run('light')
-    ok('묵상 탭에 묵상 자료 칸 · 빈 상태 한 줄', pg.locator('.pf-sec .pf-empty').count() == 1)
-    if SHOT: pg.locator('.pf-sec').screenshot(path=os.path.join(SHOT, 'v127-묵상자료-빈상태.png'))
+    ok('묵상 탭에 묵상 자료 칸 · 빈 상태 한 줄', pg.locator('.pf-sec .pf-drop').count() == 1)
+    if SHOT: pg.evaluate("document.querySelector('.pf-sec').scrollIntoView({block:'center'})"); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-빈상태.png')); pg.evaluate('scrollTo(0,0)')
     with pg.expect_file_chooser() as fc: pg.click('.pf-sec [data-act=pdf-add]')
     fc.value.set_files(small)
     pg.wait_for_selector('.pf-sheet', timeout=30000); pg.wait_for_timeout(3600 if SHOT else 300)
     m = pg.evaluate('A.st().faith.pdfs[0]')
     ok('올리면 목록에 · 쪽 수 · 글자 수', m and m['pages'] == 6 and m['chars'] > 3000 and m['kind'] == 'text', json.dumps(m, ensure_ascii=False)[:160])
     ok('시트에 예상 금액 · 전송 안내 · 분석 단추', '예상 금액' in pg.inner_text('.pf-sheet') and 'Anthropic' in pg.inner_text('.pf-sheet') and pg.locator('#pf-go').count() == 1)
-    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v127-묵상자료-분석전-라이트.png'))
+    if SHOT: pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-분석전-라이트.png'))
     pg.click('#pf-go'); pg.wait_for_selector('.pf-sheet .ai-full', timeout=20000); pg.wait_for_timeout(300)
     q0 = seen[-1]; txt = q0['messages'][0]['content']
     ok('보낸 글에 PDF 한글 본문 · 쪽 표시', isinstance(txt, str) and '은혜는 우리의 행위에 앞서' in txt and '[3쪽]' in txt, txt[:80] if isinstance(txt, str) else str(type(txt)))
@@ -84,9 +84,9 @@ with sync_playwright() as p:
     ok('물어보기: 문서 글 + 캐시 표시 + 질문', isinstance(qb, list) and qb[0].get('cache_control') == {'type': 'ephemeral'} and '은혜의 수단이 뭐예요?' in qb[-1]['text'])
     ok('답이 시트에 · 근거 쪽', '말씀 · 성례 · 기도' in pg.inner_text('#pf-qa') and '4–6쪽' in pg.inner_text('#pf-qa'))
     if SHOT:
-        pg.screenshot(path=os.path.join(SHOT, 'v127-묵상자료-정리-라이트.png'))
+        pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-정리-라이트.png'))
         pg.locator('.pf-ask').scroll_into_view_if_needed(); pg.wait_for_timeout(200)
-        pg.screenshot(path=os.path.join(SHOT, 'v127-묵상자료-물어보기-라이트.png'))
+        pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-물어보기-라이트.png'))
     pg.click('.app-sheet [data-act=close-sheet] >> nth=-1'); pg.wait_for_timeout(450)
     ok('목록 카드: 제목 · 쪽 · 핵심 한 줄', '은혜의 수단 설교' in pg.inner_text('.pf-sec') and '6쪽' in pg.inner_text('.pf-sec') and '질문 1' in pg.inner_text('.pf-sec'))
     inp = pg.evaluate("DAYAI.buildInput(A.st(), DBD.today(), 'close', { ai: {}, mem: null })") if pg.evaluate("!!(window.DAYAI && DAYAI.buildInput)") else ''
@@ -137,18 +137,18 @@ with sync_playwright() as p:
     pg.locator('.app-sheet .btn--primary, .app-sheet .btn--danger').last.click(); pg.wait_for_timeout(500)
     ok('지우기 → 목록에서 빠짐', pg.locator('.pf-card').count() == 2)
     ok('콘솔 오류 없음', not errs, '; '.join(errs)[:200])
-    if SHOT: pg.wait_for_timeout(3600); pg.mouse.move(0, 0); pg.locator('.pf-sec').screenshot(path=os.path.join(SHOT, 'v127-묵상자료-목록-라이트.png'))
+    if SHOT: pg.wait_for_timeout(3600); pg.mouse.move(0, 0); pg.evaluate("document.querySelector('.pf-sec').scrollIntoView({block:'center'})"); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-목록-라이트.png'))
     ctx.close()
 
     if SHOT:   # 다크
         ctx, pg, errs = run('dark')
         with pg.expect_file_chooser() as fc: pg.click('.pf-sec [data-act=pdf-add]')
         fc.value.set_files(small); pg.wait_for_selector('.pf-sheet', timeout=30000); pg.wait_for_timeout(3600)
-        pg.screenshot(path=os.path.join(SHOT, 'v127-묵상자료-분석전-다크.png'))
+        pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-분석전-다크.png'))
         pg.click('#pf-go'); pg.wait_for_selector('.pf-sheet .ai-full', timeout=20000); pg.wait_for_timeout(300)
-        pg.screenshot(path=os.path.join(SHOT, 'v127-묵상자료-정리-다크.png'))
+        pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-정리-다크.png'))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(450)
-        pg.mouse.move(0, 0); pg.locator('.pf-sec').screenshot(path=os.path.join(SHOT, 'v127-묵상자료-목록-다크.png'))
+        pg.wait_for_timeout(3600); pg.mouse.move(0, 0); pg.evaluate("document.querySelector('.pf-sec').scrollIntoView({block:'center'})"); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(SHOT, 'v129-묵상자료-목록-다크.png'))
         ok('다크 콘솔 오류 없음', not errs, '; '.join(errs)[:200])
         ctx.close()
     b.close()

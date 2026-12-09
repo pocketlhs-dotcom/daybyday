@@ -272,24 +272,36 @@ ${C().KO_STYLE}`;
     up: '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5h-6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8.5z"/><path d="M13.5 3.5v5h5M12 17.5v-6M9.5 14 12 11.5l2.5 2.5"/></svg>'
   };
   const sd = ts => { const d = new Date(ts); return `${d.getMonth() + 1}.${d.getDate()}`; };
-  const metaLine = m => [m.pages ? `${m.pages}쪽` : '', m.kind === 'scan' ? '스캔본' : '', sd(m.at) + ' 올림', m.qn ? `질문 ${m.qn}` : ''].filter(Boolean).join(' · ');
+  const metaLine = (m, short) => [m.pages ? `${m.pages}쪽` : '', !short && m.kind === 'scan' ? '스캔본' : '', sd(m.at) + ' 올림', m.qn ? `질문 ${m.qn}` : ''].filter(Boolean).join(' · ');
   function busyTxt(b) {
     if (!b) return '';
     if (b.step === 'read') return b.n ? `PDF 읽는 중 · ${b.i}/${b.n}쪽` : 'PDF 여는 중…';
     if (b.step === 'q') return '답을 찾는 중';
     return b.n > 1 ? (b.i > b.n ? `정리를 모아 분석하는 중 (${b.n}부분)` : `${b.i}/${b.n}부분 읽는 중`) : '분석하는 중';
   }
+  /* 목록 (v129 다시 그림): 카드 한 장 안에 자료 줄(파일 타일 · 제목 · 쪽/날짜 · AI 핵심 한 줄 · 꺾쇠), 그 아래 점선 '올리기' 줄.
+     비어 있으면 점선 카드 하나(아이콘 타일 · 제목 · 한 줄 설명). 대화 · 캡처 넣기의 점선 줄과 같은 결 */
+  const SPK = '<svg class="pf-spk" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
+  const tile = () => '<span class="pf-file" aria-hidden="true"><i>PDF</i></span>';
   function card(m) {
     const b = PF.busy && PF.busy.id === m.id ? PF.busy : null;
-    const sub = b ? `<span class="pf-st is-busy">${b.step === 'ana' ? `<span data-ai-since="${b.at}">분석하는 중</span>${b.n > 1 ? ' · ' + esc(busyTxt(b)) : ''}` : esc(busyTxt(b))}</span>` : PF.err[m.id] ? `<span class="pf-st is-err">분석하지 못했어요 · 눌러서 다시</span>` : m.head ? `<span class="pf-head">${esc(m.head)}</span>` : `<span class="pf-st">${here[m.id] === false ? '분석 전 · 올린 기기에서 분석할 수 있어요' : '아직 분석 전 · 눌러서 분석하기'}</span>`;
-    return `<button type="button" class="pf-card" data-act="pdf-open" data-id="${esc(m.id)}"><span class="pf-badge" aria-hidden="true">PDF</span><span class="pf-tx"><b>${esc(m.title || m.name)}</b><span class="pf-meta num">${esc(metaLine(m))}</span>${sub}</span></button>`;
+    const sub = b ? `<span class="pf-st is-busy">${b.step === 'ana' ? `<span data-ai-since="${b.at}">분석하는 중</span>${b.n > 1 ? ' · ' + esc(busyTxt(b)) : ''}` : esc(busyTxt(b))}</span>`
+      : PF.err[m.id] ? `<span class="pf-st is-err">분석하지 못했어요 · 눌러서 다시</span>`
+      : m.head ? `<span class="pf-head">${SPK}<span>${esc(m.head)}</span></span>`
+      : `<span class="pf-st">${here[m.id] === false ? '올린 기기에서 분석할 수 있어요' : '눌러서 AI 분석하기'}</span>`;
+    const tag = !m.head && !b ? '<span class="badge pf-tag">분석 전</span>' : m.kind === 'scan' ? '<span class="badge pf-tag">스캔본</span>' : '';
+    return `<button type="button" class="pf-card" data-act="pdf-open" data-id="${esc(m.id)}">${tile()}<span class="pf-tx"><span class="pf-t"><b>${esc(m.title || m.name)}</b>${tag}</span><span class="pf-meta num">${esc(metaLine(m, true))}</span>${sub}</span><span class="pf-chev" aria-hidden="true">${ICON.right}</span></button>`;
   }
   A.pdfBlock = function () {
     const L = list(), rb = PF.busy && PF.busy.step === 'read' && !meta(PF.busy.id) ? PF.busy : null;
     if (L.some(m => !(m.id in here))) scanHere().then(() => { if (document.querySelector('.pf-sec')) paint(); });
-    return `<section class="sec pf-sec"><header><h2>묵상 자료</h2><div class="row"><button class="ibtn dv-ib" data-act="pdf-add" aria-label="PDF 올리기" title="PDF 올리기"${PF.busy ? ' disabled' : ''}>${ICO.up}</button></div></header>
-      ${rb ? `<div class="pf-card is-reading"><span class="pf-badge" aria-hidden="true">PDF</span><span class="pf-tx"><b>${esc(rb.name)}</b><span class="pf-st is-busy" aria-live="polite">${esc(busyTxt(rb))}</span></span></div>` : ''}
-      ${L.length ? `<div class="pf-list">${L.map(card).join('')}</div>` : rb ? '' : `<button type="button" class="pf-empty" data-act="pdf-add">${ICO.up}<span>설교문 · 교재 PDF를 올리면 AI가 읽고 정리해요</span></button>`}</section>`;
+    const reading = rb ? `<div class="pf-card is-reading">${tile()}<span class="pf-tx"><span class="pf-t"><b>${esc(rb.name)}</b></span><span class="pf-st is-busy" aria-live="polite">${esc(busyTxt(rb))}</span></span></div>` : '';
+    const dis = PF.busy ? ' disabled' : '';
+    if (!L.length && !rb) return `<section class="sec pf-sec"><header><h2>묵상 자료</h2></header>
+      <button type="button" class="pf-drop" data-act="pdf-add"${dis}><span class="pf-drop-ic">${ICO.up}</span><span class="pf-drop-tx"><b>PDF 올리기</b><span>설교문 · 큐티 교재 · 신앙 서적을 AI가 읽고 핵심 · 본문 · 묵상 질문으로 정리해요</span></span></button></section>`;
+    return `<section class="sec pf-sec"><header><h2>묵상 자료</h2>${L.length ? `<span class="meta num">${L.length}개</span>` : ''}</header>
+      <div class="kcard pf-box">${reading}${L.map(card).join('')}</div>
+      <button type="button" class="pf-add" data-act="pdf-add"${dis}>${ICON.plus}<span>PDF 올리기</span></button></section>`;
   };
   // 목록만 다시 그리기 (묵상 탭이 보일 때)
   function paint() { const el = document.querySelector('.pf-sec'); if (el) el.outerHTML = A.pdfBlock(); }
