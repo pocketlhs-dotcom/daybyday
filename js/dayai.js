@@ -402,7 +402,7 @@ ${KO_STYLE}`;
       word: O_({ ref: S_('정확한 장절 (개역개정 책 이름)'), text: S_('개역개정 본문 1–2절, 확실할 때만 · 아니면 빈 글'), context: S_('본래 문맥과 의미 2–3문장'), apply: S_('오늘 삶에 적용할 방향 2–3문장') }),
       training: O_({ title: S_('오늘의 내면적 훈련 한 줄'), body: S_('왜 지금 이 훈련인지 · 은혜 안의 자유 2–4문장') }),
       practice: A_('오늘의 실천 0–3개 (구체적 · 부담 없이)'),
-      todo: A_('practice 와 같은 순서 · 개수의 할 일', O_({ title: S_('시간표에 들어갈 짧은 이름 (18자 안팎)'), min: { type: 'integer', description: '권장 시간(분) 5–60, 5분 단위' }, cat: { type: 'string', enum: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'] } })),
+      todo: A_('practice 와 같은 순서 · 개수의 할 일', O_({ title: S_('시간표에 들어갈 짧은 이름 (18자 안팎)'), min: { type: 'integer', description: '권장 시간(분) 5–60, 5분 단위' }, cat: { type: 'string', enum: ['faith', 'work', 'meet', 'biz', 'growth', 'family', 'health', 'rest', 'life'] } })),
       question: S_('오늘 마음에 품을 질문 한 문장'),
       prayer: S_('하루를 시작하는 기도 3–5문장, 아멘으로 끝맺기'),
       gaps: S_('부족한 기록에 대한 한 문장 또는 빈 글'),
@@ -446,7 +446,7 @@ ${KO_STYLE}`;
     if (type === 'open') {
       const w = o.word || {}, t = o.training || {};
       const r = Object.assign(base, { message: tx(o.message), word: { ref: tx(w.ref), text: tx(w.text), context: tx(w.context), apply: tx(w.apply) }, training: { title: tx(t.title), body: tx(t.body) }, practice: arr(o.practice, 3), question: tx(o.question) });
-      r.todo = r.practice.map((p, i) => { const x = (Array.isArray(o.todo) ? o.todo[i] : null) || {}; return { title: tx(x.title) || clip(p, 24), min: tmin(x.min), cat: ['faith', 'work', 'biz', 'growth', 'family', 'health', 'rest', 'life'].includes(x.cat) ? x.cat : 'faith' }; });
+      r.todo = r.practice.map((p, i) => { const x = (Array.isArray(o.todo) ? o.todo[i] : null) || {}; return { title: tx(x.title) || clip(p, 24), min: tmin(x.min), cat: ['faith', 'work', 'meet', 'biz', 'growth', 'family', 'health', 'rest', 'life'].includes(x.cat) ? x.cat : 'faith' }; });
       const raw = (Array.isArray(o.journal) ? o.journal : []).map(x => ({ tab: ['faith', 'insight', 'spouse'].includes(x && x.tab) ? x.tab : 'insight', q: tx(x && x.q) })).filter(x => x.q);
       r.qs = ['faith', 'insight', 'spouse'].flatMap(t2 => raw.filter(x => x.tab === t2).slice(0, 3));
       if (!r.title || !r.message) throw new Error('empty');

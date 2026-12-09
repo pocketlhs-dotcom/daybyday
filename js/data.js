@@ -20,7 +20,7 @@ window.DBD = (function () {
 
   /* ---------- 고정 목록 ---------- */
   const CATS = [
-    { id: 'faith', label: '신앙' }, { id: 'work', label: '업무' }, { id: 'biz', label: '디벨롭' },
+    { id: 'faith', label: '신앙' }, { id: 'work', label: '업무' }, { id: 'meet', label: '미팅' }, { id: 'biz', label: '디벨롭' },
     { id: 'growth', label: '지적 성장' }, { id: 'family', label: '가정' }, { id: 'health', label: '건강' },
     { id: 'rest', label: '휴식' }, { id: 'life', label: '생활' }
   ];
