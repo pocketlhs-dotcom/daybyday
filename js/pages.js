@@ -688,6 +688,7 @@
   const J_PEN = '<svg class="jq-i" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.86 12.44H14V14H0v-3.31l7.7-7.71L11 6.29l-6.14 6.15ZM8.8 1.88 10.45.23a.78.78 0 0 1 1.1 0l2.2 2.2a.78.78 0 0 1 0 1.1L12.1 5.19 8.8 1.88Z"/></svg>';
   const J_WAVE = '<span class="jq-w" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
   const J_CK = '<svg class="jq-ck" viewBox="0 0 13 10" aria-hidden="true"><path d="M1 5.2 4.9 9 12 1"/></svg>';
+  const J_DEL = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 2.5h7M4 2.5V1h2v1.5M2.5 2.5l.5 6.5h4l.5-6.5"/></svg>';   // 지우기 휴지통(10) · 접기 꺾쇠와 같은 선 (v131)
   const jHas = v => !!String(v || '').trim();
   // 펼친 칸 위쪽 상태 한 줄 (키보드가 올라와도 보이는 자리): 듣는 중 · 멈춤 / 받아쓰기가 막힌 곳(아이폰 홈 화면 앱)은 키보드 🎤 안내를 늘 고정
   const J_KB = '키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
@@ -704,7 +705,7 @@
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
         <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" data-ph="${o.ph || ''}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : o.ph || '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea>
-        <div class="jq-ft"><button type="button" class="jq-fold" data-act="jq-fold" data-k="${k}" aria-label="접기 · ${q}">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg></button></div></div></div>`;
+        <div class="jq-ft"><button type="button" class="jq-fold jq-del" data-act="jq-del" data-k="${k}" aria-label="답변 지우기 · ${q}">${J_DEL}지우기</button><button type="button" class="jq-fold" data-act="jq-fold" data-k="${k}" aria-label="접기 · ${q}">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg></button></div></div></div>`;
   }
   function jSavedText(keys, o, saved, pre = '') {
     const n = keys.filter(k => jHas(o[k])).length;
@@ -1111,6 +1112,17 @@
     'jq-repick': el => jPick(el, ''),
     'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
     'jq-fold': el => { const k = jAt(el), t = jTa(k); if (t && document.activeElement === t) t.blur(); jOpen(k, false); },   // 펼친 칸 오른쪽 아래 작은 '접기' (v79)
+    // 펼친 칸 '접기' 옆 '지우기' (v131): 답을 비우고 접음 → 체크 · 탭 숫자도 풀림. 토스트 '되돌리기'로 그대로 복원
+    'jq-del': el => {
+      const k = jAt(el), t = jTa(k); if (!t || !binds[t.dataset.bind]) return;
+      if (VO.on && VO.qa === jQa && VO.k === k) jRecStop();
+      jFlush(); if (!jHas(t.value)) return;
+      const b = snapshot();
+      if (document.activeElement === t) t.blur();
+      if (jKbVoice === jQa + ':' + k) jKbVoice = null;
+      t.value = ''; binds[t.dataset.bind](t); jFlush(); jOpen(k, false);
+      toast('답변을 지웠어요', () => restore(b));
+    },
     'jq-open': el => { const k = jAt(el), c = jCardEl(k); jOpen(k, !(c && c.classList.contains('open')), true); },
     'jq-write': el => { const k = jAt(el); jKbVoice = null; if (VO.on && VO.qa === jQa && VO.k === k) jRecStop(); jOpen(k, true, true); },
     'jq-retry': el => { A.srRetry(); jRec(jAt(el)); },

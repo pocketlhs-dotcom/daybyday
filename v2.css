@@ -436,6 +436,12 @@ body.vo-talk .jq.rec .jq-w i{animation:jq-talk .6s var(--ease) var(--d,0s) infin
 .jq-fold svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
 @media (hover:hover){.jq-fold:hover{color:var(--color-text-2)}}
 .jq-fold:active{transform:scale(var(--press-scale))}
+/* 접기 옆 지우기 (v131): 같은 크기 · 같은 회색, 사이 16 · 적은 답이 있을 때만. 누르면 빨강 */
+.jq-ft{gap:var(--space-4)}
+.jq-del svg{width:10px;height:10px;stroke-width:1.3}
+.jq:not(.has) .jq-del,.jq.rec .jq-del{display:none}
+@media (hover:hover){.jq-del:hover{color:var(--color-danger-text)}}
+.jq-del:active{color:var(--color-danger-text)}
 .jq-ta{display:block;width:100%;min-height:var(--dd-jq-ta);margin:0;padding:var(--space-3) var(--space-1) var(--space-2);border:0;background:none;resize:none;overflow:hidden;font:500 16px/var(--dd-ta-lh) var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);outline:0}
 .jq-ta::placeholder{color:var(--color-placeholder)}
 .jq-ta[readonly]{cursor:pointer}
