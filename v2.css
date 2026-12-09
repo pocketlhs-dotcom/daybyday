@@ -1975,3 +1975,6 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .day-est.is-low>div:first-child dd{color:var(--color-text-2)}
 .day-est{font-size:var(--fs-caption)}
 .day-est dt{white-space:nowrap}
+/* v144: 실행률 숫자 · 단위가 줄바꿈되지 않게 ('15.6시간'의 '간'이 아래로 떨어지던 것). 칸은 내용만큼 넓어지고 남는 폭은 고르게 */
+.rate dl{grid-template-columns:repeat(3,minmax(max-content,1fr))}
+.rate dd{white-space:nowrap}
