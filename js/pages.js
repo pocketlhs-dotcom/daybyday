@@ -793,16 +793,18 @@
   function jPast(k) {
     const j = (st().days[k] && st().days[k].journal) || {};
     const qs = jDayQs(j).concat(A.aiQs ? A.aiQs(k) : []).filter((x, i, a) => a.findIndex(y => y.k === x.k) === i);
-    const ans = qs.filter(x => jHas(j[x.k])).map(x => j[x.k]), logs = JTABS.flatMap(t => jlOf(j, t.id)).map(x => x.t);
-    const all = ans.concat(logs);
-    return { t: String(all[0] || '').replace(/\s+/g, ' ').trim(), n: all.length };
+    // 미리보기로 보인 글이 어디 있는지(탭 · 질문 칸 또는 기록 id)도 함께 → 누르면 그 자리로 가서 잠깐 표시 (v133)
+    const all = qs.filter(x => jHas(j[x.k])).map(x => ({ t: j[x.k], tab: jTabOk(x.tab), k: x.k }))
+      .concat(JTABS.flatMap(t => jlSorted(jlOf(j, t.id)).map(x => ({ t: x.t, tab: t.id, id: x.id }))));
+    const f = all[0] || {};
+    return { t: String(f.t || '').replace(/\s+/g, ' ').trim(), n: all.length, tab: f.tab || '', k: f.k || '', id: f.id || '' };
   }
   const J_CHEV = '<svg class="jpast-c" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5l-3 3"/></svg>';
   function jPastBlock(date) {
     const rows = Object.keys(st().days).filter(k => k !== date && st().days[k].journal).sort().reverse()
       .map(k => [k, jPast(k)]).filter(([, p]) => p.n).slice(0, 6);
     if (!rows.length) return '';
-    return `<section class="kcard jpast"><span class="lbl">지난 회고</span><ol class="jpast-list">${rows.map(([k, p]) => `<li><button type="button" class="jpast-it" data-act="j-go" data-d="${k}" aria-label="${dateLabel(k)} 회고 보기 · ${p.n}개 적음"><span class="jpast-d num">${shortDate(k)}<small>${D.WEEKDAYS[D.parseD(k).getDay()]}</small></span><span class="jpast-t">${esc(p.t)}</span>${p.n > 1 ? `<span class="jpast-n num">+${p.n - 1}</span>` : ''}${J_CHEV}</button></li>`).join('')}</ol></section>`;
+    return `<section class="kcard jpast"><span class="lbl">지난 회고</span><ol class="jpast-list">${rows.map(([k, p]) => `<li><button type="button" class="jpast-it" data-act="j-go" data-d="${k}" data-tab="${p.tab}" data-k="${esc(p.k)}" data-id="${esc(p.id)}" aria-label="${dateLabel(k)} 회고 보기 · ${p.n}개 적음"><span class="jpast-d num">${shortDate(k)}<small>${D.WEEKDAYS[D.parseD(k).getDay()]}</small></span><span class="jpast-t">${esc(p.t)}</span>${p.n > 1 ? `<span class="jpast-n num">+${p.n - 1}</span>` : ''}${J_CHEV}</button></li>`).join('')}</ol></section>`;
   }
   views.journal = function () {
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
@@ -1093,6 +1095,16 @@
     jPaintSaved();
     jDirty = true; clearTimeout(jTimer); jTimer = setTimeout(jFlush, 500);
   }
+  // 지난 회고에서 온 글: 화면 가운데로 옮기고 파란 테두리 · 옅은 바탕으로 잠깐 표시했다가 사라짐 (v133)
+  function jFlash(el) {
+    if (!el) return;
+    const box = el.closest('.jl-it') || el;
+    requestAnimationFrame(() => {
+      box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box.classList.remove('jhl'); void box.offsetWidth; box.classList.add('jhl');
+      setTimeout(() => box.classList.remove('jhl'), 2600);
+    });
+  }
   const jCardEl = (k, qa) => $(`${jSc(qa)} .jq[data-k="${k}"]`);
   const jTa = (k, qa) => $(`${jSc(qa)} textarea.jq-ta[data-k="${k}"]`);
   // 글이 길어지면 칸이 따라 늘어납니다 (안에서 따로 스크롤하지 않게)
@@ -1124,7 +1136,14 @@
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
-    'j-go': el => { jRecStop(); jFlush(); ui.journalDate = el.dataset.d; render.keepScroll = false; render(); },
+    'j-go': el => {
+      jRecStop(); jFlush(); ui.journalDate = el.dataset.d;
+      const { tab, k, id } = el.dataset; if (tab) ui.journalTab = tab;
+      ui.jOpen = k ? 'journal:' + k : null;   // 질문 답이면 그 칸을 펼친 채로 그려서 글이 바로 보이게
+      render.keepScroll = false; render();
+      if (k || id) jFlash(k ? jCardEl(k, 'journal') : $(`[data-journal] .jl-tx[data-id="${CSS.escape(id)}"]`));
+      if (k) jGrow(jTa(k, 'journal'));
+    },
     'jq-fold': el => { const k = jAt(el), t = jTa(k); if (t && document.activeElement === t) t.blur(); jOpen(k, false); },   // 펼친 칸 오른쪽 아래 작은 '접기' (v79)
     // 펼친 칸 '접기' 옆 '지우기' (v131): 답을 비우고 접음 → 체크 · 탭 숫자도 풀림. 토스트 '되돌리기'로 그대로 복원
     'jq-del': el => {
