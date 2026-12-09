@@ -16,7 +16,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 globalThis.window = globalThis;
-for (const f of ['bible.js', 'data.js', 'dayai.js']) vm.runInThisContext(fs.readFileSync(path.join(here, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['bible.js', 'data.js', 'dayai.js', 'news.js']) vm.runInThisContext(fs.readFileSync(path.join(here, '..', 'js', f), 'utf8'), { filename: f });
 const D = globalThis.DBD, X = globalThis.DAYAI;
 
 const argv = process.argv.slice(2), arg = k => { const i = argv.indexOf('--' + k); return i >= 0 ? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true) : null; };
@@ -41,7 +41,7 @@ async function load() {
     const j = typeof docs[k].json === 'string' ? pj(docs[k].json) : null; if (!j) continue;
     if (k.startsWith('m-')) Object.assign(s.days, j);
     else if (k.startsWith('t-')) s.talks.push(...j);
-    else if (/^ai-\d{4}-\d{2}$/.test(k) || k === X.FB) ai[k] = j;   // ai-fb: 사용자 평가 (다음 글에 반영)
+    else if (/^ai-\d{4}-\d{2}$/.test(k) || k === X.FB || k === 'ai-news') ai[k] = j;   // ai-fb: 사용자 평가 (다음 글에 반영) · ai-news: 기사 고르기 비용도 이번 달 상한에
   }
   const state = D.migrate(s); D.Store.state = state;
   return { s: state, ai, mem: docs[X.MEM] ? pj(docs[X.MEM].json) : null, run: docs[X.RUN] ? pj(docs[X.RUN].json) || {} : {} };
