@@ -1946,3 +1946,24 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-bd summary::-webkit-details-marker{display:none}
 .nw-bd summary::after{content:' +';color:var(--color-text-5)}
 .nw-bd[open] summary::after{content:' −'}
+
+/* ---------- 인사이트 · 전체 / 저장 탭 · 저장 버튼 · 이미지로 저장 (v136) ----------
+   탭은 글자 + 밑줄 하나(면 없이). 저장 버튼은 선 아이콘 14px, 저장되면 채워진 강조색 */
+.nw-tabs{display:flex;gap:var(--space-l20,20px);margin-top:var(--space-4);border-bottom:1px solid var(--color-line-3)}
+.nw-tabs button{position:relative;display:inline-flex;align-items:baseline;gap:5px;height:40px;padding:0;border:0;background:none;font:600 15px/40px var(--font-kr);letter-spacing:-.015em;color:var(--color-text-5);cursor:pointer}
+.nw-tabs button .num{font:600 12px var(--font-num);color:var(--color-text-5)}
+.nw-tabs button[aria-selected=true]{color:var(--color-text-1)}
+.nw-tabs button[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--color-text-1)}
+.nw-tabs+*{margin-top:var(--space-6)!important}
+.nw-acts{flex:none;display:inline-flex;align-items:center;gap:2px;margin-right:-8px}
+.nw-acts .nw-ai{margin-right:0}
+.nw-mark{flex:none;display:inline-grid;place-items:center;width:28px;height:26px;padding:0;border:0;border-radius:var(--dd-r-s);background:none;color:var(--color-text-5);cursor:pointer}
+.nw-mark svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:miter}
+.nw-mark.is-on{color:var(--color-accent)}
+.nw-mark.is-on svg{fill:currentColor}
+@media (hover:hover){.nw-mark:hover{color:var(--color-text-2)}.nw-mark.is-on:hover{color:var(--color-accent)}}
+.nw-sum{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font:500 13px/1.55 var(--font-kr);color:var(--color-text-4);word-break:keep-all}
+/* 시트 바닥: 원문 보기 · 이미지로 저장, 그 아래 작게 다시 만들기 */
+.nw-xfoot .nw-save svg{width:16px;height:16px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square}
+.nw-again{display:block;margin:var(--space-3) auto 0;padding:6px 10px;border:0;background:none;font:500 12px/1.4 var(--font-kr);color:var(--color-text-5);cursor:pointer}
+.nw-row .nw-b:has(.nw-sum){grid-template-rows:auto 1fr auto;gap:0}.nw-b:has(.nw-sum) .nw-line2{margin-top:var(--space-2)}

@@ -69,22 +69,27 @@ async function gnDecode(u) {
   const url = JSON.parse(JSON.parse(part)[0][2])[1];
   return /^https?:\/\//.test(url) ? url : '';
 }
+// 왜 못 찾았는지 세어 로그에 남겨요 (gn: Google 뉴스 주소 풀기 실패 · page: 기사 페이지 못 받음 · meta: og:image 없음)
+const why = { gn: 0, page: 0, meta: 0, http: {} };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let gnGate = Promise.resolve();
+// Google 은 한꺼번에 부르면 막아요 → Google 뉴스 주소 풀기는 한 번에 하나씩, 0.4초 간격 · 한 번 더 시도
+const gnOne = u => { const p = gnGate.then(async () => { for (let t = 0; t < 2; t++) { try { const r = await gnDecode(u); if (r) return r; } catch (e) { } await sleep(800); } return ''; }); gnGate = p.then(() => sleep(400)); return p; };
 async function enrich(x) {
-  try {
-    if (/news\.google\.com/.test(x.u)) { const real = await gnDecode(x.u); if (!real) return false; x.u = real; }
-    if (x.i) return true;
-    const pg = await getText(x.u);
-    const i = N.ogImage(pg.text, pg.url);
-    if (i) x.i = i;
-    return !!i;
-  } catch (e) { return false; }
+  if (/news\.google\.com/.test(x.u)) { const real = await gnOne(x.u); if (!real) { why.gn++; return false; } x.u = real; }
+  if (x.i) return true;
+  let pg;
+  try { pg = await getText(x.u); } catch (e) { why.page++; const k = String(e && e.message || e).slice(0, 12); why.http[k] = (why.http[k] || 0) + 1; return false; }
+  const i = N.ogImage(pg.text, pg.url);
+  if (i) x.i = i; else why.meta++;
+  return !!i;
 }
 async function thumbs(out) {
   const list = out.must.concat(...N.CATS.map(([c]) => out.g[c]), ...N.CATS.map(([c]) => (out.more[c] || []).slice(0, 8)));
   let k = 0, got = 0;
   const work = async () => { while (k < list.length) { const x = list[k++]; if (await enrich(x)) got++; } };
   await Promise.all(Array.from({ length: 8 }, work));
-  return { got, n: list.length, has: list.filter(x => x.i).length };
+  return { got, n: list.length, has: list.filter(x => x.i).length, why };
 }
 
 /* ---------- Claude 로 고르기 (dayai.mjs 와 같은 방식) ---------- */
@@ -127,7 +132,10 @@ async function main() {
   // 1) 기사 모으기 — 스타트업 → 경제 → 핫이슈 순으로 넣어 겹치면 앞 분류로
   const feeds = N.feedsOf(o), order = Object.fromEntries(N.CATS.map((c, i) => [c[0], i]));
   feeds.sort((a, b) => order[a.c] - order[b.c] || (!!b.kw - !!a.kw));
-  const res = await Promise.allSettled(feeds.map(fetchFeed));
+  // Google 뉴스 피드는 한꺼번에 부르면 막혀서 0.3초 간격으로 차례로 · 실패하면 한 번 더
+  const retry = async f => { try { return await fetchFeed(f); } catch (e) { await sleep(1500); return fetchFeed(f); } };
+  let gate = Promise.resolve();
+  const res = await Promise.allSettled(feeds.map(f => { if (!/news\.google\.com/.test(f.u)) return retry(f); const p = gate.then(() => retry(f)); gate = p.catch(() => { }).then(() => sleep(300)); return p; }));
   let raw = [], ok = 0; const fail = [];
   res.forEach((r, i) => { if (r.status === 'fulfilled') { ok++; raw = raw.concat(r.value); } else fail.push(feeds[i].kw ? 'Google 뉴스 검색' : feeds[i].n); });
   const items = N.pool(N.dedupe(raw), now, prev);
@@ -154,7 +162,7 @@ async function main() {
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
   out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
   const th = await thumbs(out);
-  say(`썸네일 ${th.has}/${th.n}`);
+  say(`썸네일 ${th.has}/${th.n} · 못 찾은 이유 Google주소 ${why.gn} · 페이지 ${why.page} ${JSON.stringify(why.http)} · og없음 ${why.meta}`);
   // 비용 기록: 최근 120번(약 두 달)만
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
   if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · ')); return 0; }
