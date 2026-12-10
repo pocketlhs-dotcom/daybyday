@@ -256,7 +256,10 @@
     if (!m) return '';
     try { return okImg(new URL(unent(m[1]).trim(), base).href.replace(/^http:/, 'https:')); } catch (e) { return ''; }
   }
-  const NEWS = { DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, DEF_PROFILE, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut, ogImage, walled, isWall, prune, WALL_H, titleSim, pageTitle };
+  /* 지난 브리핑 보관 (v147): 날짜마다 문서 하나 'ai-newsd-YYYY-MM-DD' = { am, pm } · 더 보기 목록은 빼고 가볍게 · 60일 보관 */
+  const DDOC = d => 'ai-newsd-' + d;
+  const archived = r => ({ at: r.at, slot: r.slot, by: r.by, line: r.line || '', note: r.note || '', src: r.src || null, must: r.must || [], g: r.g || {} });
+  const NEWS = { DDOC, archived, DOC, CATS, CAT_L, DEF_KW, DEF_MODEL, DEF_PROFILE, FEEDS, MUST, opts, feedsOf, parse, dedupe, pool, SYS, SCHEMA, buildInput, assemble, spent, slotOf, cut, ogImage, walled, isWall, prune, WALL_H, titleSim, pageTitle };
   G.NEWS = NEWS;
 
   /* ================= 화면 (앱에서만) =================
@@ -322,14 +325,28 @@
     S.aiSet(BDOC, Object.fromEntries(keep.map(q => [q, b[q]])));
   }
 
+  // 날짜별 브리핑: 오늘은 지금 문서 + 보관본, 지난 날은 보관본 (오전 · 저녁)
+  const today = () => D.today();
+  function editions(d) {
+    const a = Object.assign({}, (S.ai && S.ai[DDOC(d)]) || {}), cur = doc();
+    if (cur && cur.slot && cur.slot.slice(0, 10) === d) a[cur.slot.slice(-2)] = cur;
+    return a;
+  }
+  if (G.A.CAL) G.A.CAL.news = { get: () => ui.nwDate || today(), set: k => { ui.nwDate = k === today() ? null : k; ui.nwSlot = null; }, has: k => Object.keys(editions(k)).length > 0, mark: '브리핑이 있는 날', max: () => today() };
+  const CALI = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></svg>';
   views.insight = function () {
-    const r0 = doc(), o = opts(st()), tab = ui.nwTab === 'saved' ? 'saved' : 'all';
+    const day = ui.nwDate || today(), eds = editions(day), slots = ['am', 'pm'].filter(s => eds[s]);
+    const slot = slots.includes(ui.nwSlot) ? ui.nwSlot : slots[slots.length - 1];
+    const r0 = slot ? eds[slot] : (day === today() ? doc() : null), o = opts(st()), tab = ui.nwTab === 'saved' ? 'saved' : 'all';
+    const dd = D.parseD(day), dayL = `${dd.getMonth() + 1}월 ${dd.getDate()}일 (${D.WEEKDAYS[dd.getDay()]})`;
+    const dateRow = tab === 'saved' || (day === today() && slots.length < 2) ? '' : `<div class="nw-dayrow"><span class="nw-day">${day === today() ? '오늘' : dayL}</span>${slots.length > 1 ? `<span class="nw-slots" role="group" aria-label="브리핑 차례">${slots.map(s => `<button type="button" data-act="nw-slot" data-s="${s}" aria-pressed="${s === slot}">${s === 'am' ? '오전' : '저녁'}</button>`).join('')}</span>` : ''}${day !== today() ? '<button type="button" class="nw-today" data-act="nw-today">오늘로</button>' : ''}</div>`;
     // 이미 받은 브리핑에서도 막히는 매체는 숨겨요 (서버가 다음 수집부터 아예 빼요)
     const ok = a => (a || []).filter(x => !walled(x)), r = r0 && r0.g ? Object.assign({}, r0, { must: ok(r0.must), g: Object.fromEntries(CATS.map(([c]) => [c, ok(r0.g[c])])), more: Object.fromEntries(CATS.map(([c]) => [c, ok(r0.more && r0.more[c])])) }) : r0;
     index(r);
-    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></div>
-      <div class="nw-tabs" role="tablist" aria-label="보기">${[['all', '전체', ''], ['saved', '저장', savedN()]].map(([t, l, n]) => `<button type="button" role="tab" data-act="nw-tab" data-t="${t}" aria-selected="${tab === t}">${l}${n ? `<span class="num">${n}</span>` : ''}</button>`).join('')}</div>`;
+    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><span class="nw-tools"><button type="button" class="ibtn nw-set" data-act="nw-cal" aria-label="날짜별 브리핑 보기">${CALI}</button><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></span></div>
+      <div class="nw-tabs" role="tablist" aria-label="보기">${[['all', '전체', ''], ['saved', '저장', savedN()]].map(([t, l, n]) => `<button type="button" role="tab" data-act="nw-tab" data-t="${t}" aria-selected="${tab === t}">${l}${n ? `<span class="num">${n}</span>` : ''}</button>`).join('')}</div>${dateRow}`;
     if (tab === 'saved') return `<div class="page nw-page">${head()}${savedView()}</div>`;
+    if ((!r || !r.g) && day !== today()) return `<div class="page nw-page">${head()}<div class="kcard soft nw-empty"><b>이날은 보관된 브리핑이 없어요</b><p class="muted">지난 브리핑은 12월 10일부터 날짜별로 보관돼요(60일).</p></div></div>`;
     if (!r || !r.g) return `<div class="page nw-page">${head()}<div class="kcard soft nw-empty"><b>아직 모은 기사가 없어요</b><p class="muted">오전 7시 · 오후 6시에 기사를 모아 와요. 첫 기사는 다음 차례에 들어와요.</p></div></div>`;
     const by = r.by === 'ai' ? 'AI가 고름' : '키워드로 고름', ed = /-am$/.test(r.slot || '') ? '오전 브리핑 · ' : /-pm$/.test(r.slot || '') ? '저녁 브리핑 · ' : '';
     const src = r.src ? ` · <span class="num">${r.src.n}</span>개 중` : '';
@@ -563,6 +580,9 @@
     'nw-ai-deep': el => runX(el.dataset.k),
     'nw-save': el => saveImage(el.dataset.k),
     'nw-mark': el => toggleMark(el.dataset.k),
+    'nw-cal': () => G.A.openCal('news'),
+    'nw-slot': el => { ui.nwSlot = el.dataset.s; render(); },
+    'nw-today': () => { ui.nwDate = null; ui.nwSlot = null; render(); G.scrollTo && G.scrollTo(0, 0); },
     'nw-tab': el => { ui.nwTab = el.dataset.t; render(); G.scrollTo && G.scrollTo(0, 0); },
     'nw-ai-again': el => confirmBox('다시 만들까요?', '기사를 다시 읽고 새로 정리해요. 약 50원이 더 쓰여요.', '다시 만들기', () => { const k = el.dataset.k; runX(k); }),
     'nw-more': el => { const c = el.dataset.c; ui.nwMore[c] = !ui.nwMore[c]; render(); },

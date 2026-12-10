@@ -1978,3 +1978,17 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 /* v144: 실행률 숫자 · 단위가 줄바꿈되지 않게 ('15.6시간'의 '간'이 아래로 떨어지던 것). 칸은 내용만큼 넓어지고 남는 폭은 고르게 */
 .rate dl{grid-template-columns:repeat(3,minmax(max-content,1fr))}
 .rate dd{white-space:nowrap}
+
+/* ---------- 인사이트 · 날짜별 브리핑 (v147): 달력 아이콘 · 날짜 줄 · 오전/저녁 ---------- */
+.nw-tools{flex:none;display:flex;align-items:center;margin:2px -8px 0 0}
+.nw-tools .nw-set{margin:0}
+.nw-set svg rect,.nw-set svg path{vector-effect:non-scaling-stroke}
+.nw-set svg rect{fill:none;stroke:currentColor;stroke-width:1.5}
+.nw-dayrow{display:flex;align-items:center;gap:var(--space-3);min-height:32px}
+.nw-day{font:600 14px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-2)}
+.nw-slots{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dd-r-m);background:var(--color-surface)}
+.nw-slots button{height:26px;padding:0 10px;border:0;border-radius:calc(var(--dd-r-m) - 2px);background:none;font:600 12px var(--font-kr);color:var(--color-text-4);cursor:pointer}
+.nw-slots button[aria-pressed=true]{background:var(--color-bg);color:var(--color-text-1);box-shadow:var(--sh-seg)}
+.nw-today{margin-left:auto;height:28px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:none;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.nw-tabs+.nw-dayrow{margin-top:var(--space-4)!important}
+.nw-dayrow+*{margin-top:var(--space-6)!important}
