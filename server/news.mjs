@@ -193,6 +193,12 @@ async function main() {
   out.hist = ((prev && prev.hist) || []).concat(meta.usd ? [{ at: now, usd: meta.usd }] : []).slice(-120);
   if (DRY) { say(`dry: 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · ')); return 0; }
   await col.doc(N.DOC).set({ v: 1, updatedAt: now, json: JSON.stringify(out) });
+  // 날짜별 보관 (v147): 이번 것 + (아직 없으면) 직전 것. 60일 지난 보관본은 지워요
+  const arc = {}, put = r => { if (!r || !r.slot || !r.g) return; const d = r.slot.slice(0, 10), id = N.DDOC(d); arc[id] = arc[id] || (docs[id] && pj(docs[id].json)) || {}; if (r !== out && arc[id][r.slot.slice(-2)]) return; arc[id][r.slot.slice(-2)] = N.archived(r); };
+  put(prev); put(out);
+  for (const id in arc) await col.doc(id).set({ v: 1, updatedAt: Date.now(), json: JSON.stringify(arc[id]) });
+  const old = new Date(now + 9 * 36e5 - 60 * 864e5).toISOString().slice(0, 10);
+  for (const id in docs) if (id.startsWith('ai-newsd-') && id.slice(9) < old) await col.doc(id).delete();
   say(`저장 · 꼭 읽을 ${out.must.length} · ` + N.CATS.map(([c]) => c + ' ' + out.g[c].length).join(' · '));
   return 0;
 }
