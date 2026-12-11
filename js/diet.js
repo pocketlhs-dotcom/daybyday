@@ -343,6 +343,51 @@
     const [name, cat, g, kcal, c, p, f, maker] = r, k = g > 0 ? g / 100 : 1;
     return { name, cat: cat && !name.includes(cat) ? cat : '', maker: maker || '', amount: g > 0 ? `${Math.round(g)}g (1회)` : '100g', kcal: Math.round(kcal * k), c: Math.round(c * k), p: Math.round(p * k), f: Math.round(f * k), src: 'db' };
   }
+  /* 가공식품 DB (v158): 27만 개 · 약 17MB(전송 약 5.5MB). 처음에 한 번 눌러 받으면 기기에 오래 저장(sw.js dbd-data)하고, 다음부터는 열 때 알아서 불러요.
+     data/foods-p.json(목록) → data/foods-p-<해시>.txt (한 줄 = 이름\t업체\t1회 g\tkcal\t탄\t단\t지 · 100g 기준) */
+  const PDB = { meta: null, lines: null, H: null, loading: null, pct: 0, err: false };
+  const P_ON = 'dbd-fdb-p';
+  const pWanted = () => { try { return localStorage.getItem(P_ON) === '1'; } catch (e) { return false; } };
+  function loadP(tick) {
+    if (PDB.H) return Promise.resolve();
+    if (PDB.loading) return PDB.loading;
+    PDB.err = false; PDB.pct = 0;
+    PDB.loading = (async () => {
+      const meta = await (await fetch('data/foods-p.json')).json(); PDB.meta = meta;
+      const res = await fetch('data/' + meta.file); if (!res.ok) throw new Error('HTTP ' + res.status);
+      let text;
+      if (res.body && res.body.getReader) {
+        const rd = res.body.getReader(), parts = [], total = (meta.kb || 1) * 1024; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; const p0 = Math.min(99, Math.round(got / total * 100)); if (p0 !== PDB.pct) { PDB.pct = p0; tick && tick(); } }
+        const all = new Uint8Array(got); let o = 0; parts.forEach(v => { all.set(v, o); o += v.length; });
+        text = new TextDecoder().decode(all);
+      } else text = await res.text();
+      PDB.pct = 100; tick && tick();
+      await new Promise(r => setTimeout(r, 30));
+      const lines = text.split('\n'), H = new Array(lines.length);
+      for (let i = 0; i < lines.length; i++) { const l = lines[i], a = l.indexOf('\t'), b = l.indexOf('\t', a + 1); H[i] = norm(l.slice(0, a)) + '|' + norm(l.slice(a + 1, b)); }
+      PDB.lines = lines; PDB.H = H;
+      try { localStorage.setItem(P_ON, '1'); } catch (e) { }
+    })().catch(e => { PDB.err = true; console.warn('가공식품 DB', e); }).finally(() => { PDB.loading = null; tick && tick(); });
+    return PDB.loading;
+  }
+  function pItem(l) {
+    const [name, maker, g, kcal, c, p, f] = l.split('\t'), w = +g || 0, k = w > 0 ? w / 100 : 1;
+    return { name, maker: maker || '', cat: '', amount: w > 0 ? `${w}g` : '100g', kcal: Math.round(+kcal * k), c: Math.round(+c * k), p: Math.round(+p * k), f: Math.round(+f * k), src: 'p' };
+  }
+  function pSearch(toks, n, max) {
+    if (!PDB.H) return [];
+    const H = PDB.H, hits = [];
+    for (let i = 0; i < H.length && hits.length < 3000; i++) {
+      const h = H[i], bar = h.indexOf('|'), pos = h.indexOf(n);
+      let sc = -1;
+      if (pos >= 0 && pos < bar) sc = pos === 0 ? (bar === n.length ? 0 : 1) + bar / 100 : 2 + pos / 10 + bar / 100;
+      else if (toks.length > 1 && toks.every(k => h.includes(k))) sc = 4 + bar / 100;
+      else if (pos > bar) sc = 5 + bar / 100;   // 업체 이름만 맞을 때 (예: '오뚜기')
+      if (sc >= 0) hits.push([sc, i]);
+    }
+    return hits.sort((a, b) => a[0] - b[0]).slice(0, max).map(z => pItem(PDB.lines[z[1]]));
+  }
   function search(q) {
     const toks = String(q || '').split(/\s+/).map(norm).filter(Boolean); if (!toks.length) return [];
     const n = toks.join('');
@@ -356,7 +401,8 @@
     const pick = (list, f0, max) => list.map(x => [f0(x), x]).filter(z => z[0] >= 0).sort((a, b) => a[0] - b[0]).slice(0, max).map(z => z[1]);
     const me = pick(mine(), x => score(x.name, ''), 4);
     const db = FDB.rows ? pick(FDB.rows, r => { const v = score(r[0], r[7]); return v < 0 ? v : v + (r[7] ? 0.5 : 0); }, 14 - me.length).map(dbItem) : [];
-    return me.concat(db.filter(d => !me.some(m => norm(m.name) === norm(d.name) && m.amount === d.amount)));
+    const out = me.concat(db.filter(d => !me.some(m => norm(m.name) === norm(d.name) && m.amount === d.amount)).slice(0, PDB.H ? 6 : 8));
+    return out.concat(pSearch(toks, n, 12 - out.length));
   }
 
   /* ---------- 기록 시트 (더하기 · 고치기 · 검색 · AI 추정 · 항목 고치기) ---------- */
@@ -404,13 +450,17 @@
         if (!q) { res.hidden = true; res.innerHTML = ''; return; }
         found = search(q);
         res.hidden = false;
-        res.innerHTML = found.slice(0, 8).map((y, i) => `<button type="button" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
-          + (!FDB.rows ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : !found.length ? '<p class="dt-rm">식품 DB에 없는 음식이에요.</p>' : '')
-          + extra(q);
+        res.innerHTML = found.slice(0, 12).map((y, i) => `<button type="button" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : y.src === 'p' ? '<i class="dt-tag dt-tag--p">가공</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
+          + (!FDB.rows ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : !found.length ? `<p class="dt-rm">${PDB.H ? '음식 · 가공식품 DB에 없어요.' : '음식 DB에 없어요.'}</p>` : '')
+          + pRow() + extra(q);
       };
+      // 가공식품 DB 줄: 아직 안 받았으면 받기 단추, 받는 중이면 진행률
+      const pRow = () => PDB.H ? '' : PDB.loading ? `<p class="dt-rp" role="status"><span>가공식품 DB 받는 중 · <b class="num">${PDB.pct}%</b></span><i style="--p:${PDB.pct}%"></i></p>`
+        : `<button type="button" class="dt-rp dt-rp--go" data-rx-p><span>${PDB.err ? '가공식품 DB를 받지 못했어요 · 다시 받기' : '과자 · 음료 · 라면 같은 <b>가공식품</b>도 찾기'}</span><small>처음 한 번 약 5MB</small></button>`;
       const clearQ = () => { f.q.value = ''; res.hidden = true; res.innerHTML = ''; };
       let tq; f.q.addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(showRes, 120); });
-      f.q.addEventListener('focus', () => { loadFoods().then(() => { if (f.isConnected && f.q.value.trim()) showRes(); }); }, { once: true });
+      const reRes = () => { if (f.isConnected && f.q.value.trim()) showRes(); };
+      f.q.addEventListener('focus', () => { loadFoods().then(reRes); if (pWanted()) loadP(reRes); }, { once: true });
       f.q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b0 = res.querySelector('[data-r]') || res.querySelector('[data-rx-ai]') || res.querySelector('[data-rx-me]'); if (b0) b0.click(); } });
       paint();
       el.addEventListener('click', e => {
@@ -427,6 +477,7 @@
           if (y.src === 'db' && by !== 'ai') by = 'db';
           open = -1; clearQ(); paint(); return;
         }
+        if (e.target.closest('[data-rx-p]')) { loadP(reRes); showRes(); return; }
         if (e.target.closest('[data-rx-me]')) { parts.push({ name: f.q.value.trim(), amount: '', kcal: 0, c: 0, p: 0, f: 0 }); open = parts.length - 1; clearQ(); paint(); const n0i = box.querySelector('.dt-pe [data-k=kcal]'); if (n0i) n0i.focus(); return; }
         const rx = e.target.closest('[data-rx-ai]');
         if (rx && !aiOn2) {
