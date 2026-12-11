@@ -401,8 +401,8 @@
     const list = st().faith.verses;
     return `<section class="sec"><header><h2>기억하고 싶은 말씀</h2><button class="btn btn--primary btn--sm" data-act="verse-new">구절 추가</button></header>
       <p class="note">본문은 성경에서 직접 옮겨 적어요. 앱은 성경 문구를 만들어 넣지 않고, 권 · 장 수는 66권 정보로 확인해요.</p>
-      ${list.length ? `<div>${list.map(v => `<article class="entry"><div class="hd"><div class="vs-hd"><h3>${esc(verseRef(v))}</h3>${verseAt(v)}</div><button class="link" data-act="verse-item" data-id="${v.id}">고치기</button></div>
-        ${v.text ? `<p style="color:var(--color-text-2)">${esc(v.text)}</p><span class="muted">${esc(v.source || '')}</span>` : '<span class="muted">본문 아직 안 적음</span>'}${v.note ? `<p class="muted">${esc(v.note)}</p>` : ''}</article>`).join('')}</div>`
+      ${list.length ? `<div class="vs-list">${list.map(v => `<article class="verse vs-card"><div class="row between"><span class="lbl">${verseAt(v) || '저장한 말씀'}</span><button type="button" class="v-btn" data-act="verse-item" data-id="${v.id}">고치기</button></div>
+        <p class="ref">${esc(verseRef(v))}</p>${v.text ? `<blockquote>${esc(v.text)}</blockquote><p class="src">${esc(v.source || st().settings.bibleVersion || '개역개정')}</p>` : '<p class="muted">본문 아직 안 적음</p>'}${v.note ? `<p class="vs-note">${esc(v.note)}</p>` : ''}</article>`).join('')}</div>`
         : emptyBox('아직 저장한 구절이 없어요', '마음에 남은 말씀을 모아 두면 오늘의 말씀으로 다시 꺼낼 수 있어요.', 'verse-new', '구절 추가')}</section>`;
   }
   // 기록한 때: 저장 시각(at)이 있으면 날짜 + 시각, 예전 구절은 날짜만. 올해가 아니면 연도도 붙여요.
