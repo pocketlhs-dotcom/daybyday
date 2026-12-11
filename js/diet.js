@@ -470,7 +470,7 @@
         if (mv) {
           const on = mv.getAttribute('aria-pressed') !== 'true';
           $$('[data-mv]', el).forEach(b => b.setAttribute('aria-pressed', on && b === mv));
-          const h = $('.sh-head h4', el); if (h) h.textContent = on ? `${SL[x.slot]} → ${SL[mv.dataset.mv]}로 옮기기` : `${SL[x.slot]} ${verb}`;
+          const h = $('.sh-head h4', el); if (h) h.textContent = on ? `${SL[x.slot]} → ${SL[mv.dataset.mv]}으로 옮기기` : `${SL[x.slot]} ${verb}`;
         }
         if (e.target.closest('[data-dt-del]')) {
           const s0 = snapshot(); closeSheet();
