@@ -1335,7 +1335,9 @@ window.A = (function () {
   const shiftYM = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + D.pad(d.getMonth() + 1); };
   const dayBtn = (kind, k, cls, extra) => {
     const c = CAL[kind], mx = c.max(), has = c.has(k), d = D.parseD(k);
-    return `<button class="${cls}" data-act="${cls === 'cal-d' ? 'cal-pick' : 'db-pick'}" data-cal="${kind}" data-d="${k}" aria-pressed="${k === c.get()}" data-today="${k === D.today()}" data-has="${has}" ${extra || ''} ${mx && k > mx ? 'disabled' : ''} aria-label="${dateLabel(k)}${has ? ' · 기록 있음' : ''}">${cls === 'cal-d' ? '' : `<span>${D.WEEKDAYS[d.getDay()]}</span>`}<b class="num">${d.getDate()}</b><i></i></button>`;
+    // 달력에 두 번째 표시(예: 식단 탭의 운동한 날)가 있으면 점 옆에 작은 막대로
+    const ex = cls === 'cal-d' && c.ex ? !!c.ex(k) : null;
+    return `<button class="${cls}" data-act="${cls === 'cal-d' ? 'cal-pick' : 'db-pick'}" data-cal="${kind}" data-d="${k}" aria-pressed="${k === c.get()}" data-today="${k === D.today()}" data-has="${has}" ${extra || ''} ${mx && k > mx ? 'disabled' : ''} aria-label="${dateLabel(k)}${has ? ' · 기록 있음' : ''}${ex ? ` · ${c.exMark || '표시'}` : ''}">${cls === 'cal-d' ? '' : `<span>${D.WEEKDAYS[d.getDay()]}</span>`}<b class="num">${d.getDate()}</b>${ex == null ? '<i></i>' : `<span class="cal-mk"><i></i><u data-on="${ex}"></u></span>`}</button>`;
   };
   function dateBar(kind) {
     const c = CAL[kind], date = c.get(), mx = c.max(), ws = D.weekStart(date), d = D.parseD(date);
@@ -1351,10 +1353,11 @@ window.A = (function () {
   function calBody(kind, ym) {
     const c = CAL[kind], mx = c.max(), y = +ym.slice(0, 4), m = +ym.slice(5, 7);
     const last = ym + '-' + D.pad(new Date(y, m, 0).getDate()), end = D.addDays(D.weekStart(last), 6);
-    const cells = []; let n = 0;
+    const cells = []; let n = 0, nx = 0;
     for (let k = D.weekStart(ym + '-01'); k <= end; k = D.addDays(k, 1)) {
       if (ymOf(k) !== ym) { cells.push('<span class="cal-x" aria-hidden="true"></span>'); continue; }
       if (c.has(k)) n++;
+      if (c.ex && c.ex(k)) nx++;
       cells.push(dayBtn(kind, k, 'cal-d'));
     }
     const atMax = mx && ym >= ymOf(mx), onToday = c.get() === D.today() && ym === ymOf(D.today());
@@ -1362,7 +1365,7 @@ window.A = (function () {
         <div class="row"><button class="ibtn" data-act="cal-month" data-n="-1" aria-label="이전 달">${ICON.left}</button><button class="ibtn" data-act="cal-month" data-n="1" ${atMax ? 'disabled' : ''} aria-label="다음 달">${ICON.right}</button></div></div>
       <div class="cal-wd" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 0].map(w => `<span>${D.WEEKDAYS[w]}</span>`).join('')}</div>
       <div class="cal-grid">${cells.join('')}</div>
-      <div class="cal-foot"><p><i class="cal-dot" aria-hidden="true"></i><span>${m}월 ${c.mark} <b class="num">${n}</b>일</span></p>${onToday ? '' : '<button class="btn btn--line btn--sm" data-act="cal-today">오늘로</button>'}</div>`;
+      <div class="cal-foot"><div class="cal-legs"><p><i class="cal-dot" aria-hidden="true"></i><span>${m}월 ${c.mark} <b class="num">${n}</b>일</span></p>${c.ex ? `<p><u class="cal-exm" aria-hidden="true"></u><span>${m}월 ${c.exMark} <b class="num">${nx}</b>일</span></p>` : ''}</div>${onToday ? '' : '<button class="btn btn--line btn--sm" data-act="cal-today">오늘로</button>'}</div>`;
   }
   const paintCal = () => { const b = $('#cal-body'); if (b) b.innerHTML = calBody(ui.calKind, ui.calMonth); };
   function calGo(n) {

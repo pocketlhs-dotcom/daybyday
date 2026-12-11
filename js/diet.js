@@ -50,7 +50,8 @@
   const defSlot = () => { const m = D.nowMin(); return m < 630 ? 'b' : m < 900 ? 'l' : m < 1260 ? 'd' : 's'; };
 
   // 달력 · 날짜 바: 식단 기록이 있는 날에 점
-  CAL.diet = { get: () => ui.date, set: k => { ui.date = k; }, has: k => meals(k).length > 0, mark: '식단을 적은 날', max: () => null };
+  CAL.diet = { get: () => ui.date, set: k => { ui.date = k; }, has: k => meals(k).length > 0, mark: '식단을 적은 날', max: () => null,
+    ex: k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); }, exMark: '운동한 날' };
 
   /* ---------- 화면 ---------- */
   const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['diet', '식단']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;

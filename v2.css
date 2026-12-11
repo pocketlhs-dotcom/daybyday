@@ -2291,3 +2291,13 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-exw-c b{font-weight:700;color:var(--color-text-1)}
 .dt-exw-d{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .dt-exw .dt-exb{display:grid;place-items:center;width:100%;border:0;background:none;padding:0}
+
+/* v163 · 달력: 운동한 날 (식단 탭) — 점 옆 짧은 초록 막대 */
+.cal-mk{display:flex;align-items:center;gap:3px;height:4px}
+.cal-mk u{width:8px;height:3px;border-radius:0;background:transparent}
+.cal-mk u[data-on=true]{background:var(--cat-health)}
+.cal-d[aria-pressed=true] .cal-mk u[data-on=true]{background:var(--cat-health)}
+.cal-legs{display:grid;gap:6px}
+.cal-legs p{margin:0}
+.cal-exm{display:inline-block;width:10px;height:3px;vertical-align:middle;background:var(--cat-health)}
+.cal-d[data-has=false] .cal-mk i,.cal-mk u[data-on=false]{display:none}
