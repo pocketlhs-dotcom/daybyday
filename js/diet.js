@@ -188,11 +188,35 @@
       if (!(e instanceof ai.AiErr)) console.warn('식단 AI 인사이트', e);
     }
   }
+  // AI 글 위에 붙는 그래프 (v160): 숫자는 AI 글이 아니라 지금 기록에서 바로 그려요
+  function aiCharts(date, goal) {
+    const list = meals(date), t = sum(list), P = plan(diet().profile, goal);
+    if (!list.length) return '';
+    const M = [['kcal', '칼로리', 'kcal'], ['c', '탄수화물', 'g'], ['p', '단백질', 'g'], ['f', '지방', 'g']];
+    const gap = (k, u) => {
+      const d = P[k] - t[k], tol = P[k] * 0.05;
+      return Math.abs(d) <= tol ? '<em class="is-ok">거의 맞음</em>' : d > 0 ? `<em>${n0(d)}${u} ${k === 'p' ? '부족' : '남음'}</em>` : `<em class="is-over">${n0(-d)}${u} 넘음</em>`;
+    };
+    const goalRows = P ? `<div class="dt-gc">${M.map(([k, l, u]) => {
+      const r = Math.min(1, t[k] / (P[k] || 1)), over = t[k] > P[k] * 1.05;
+      return `<div class="dt-gr" data-m="${k}"><span class="dt-gl">${l}</span><span class="dt-gt" title="${l} ${n0(t[k])} / ${n0(P[k])}${u}"><i class="${over ? 'is-over' : ''}" style="width:${(r * 100).toFixed(1)}%"></i></span><span class="dt-gv num"><b>${n0(t[k])}</b> / ${n0(P[k])}${u}</span>${gap(k, u)}</div>`;
+    }).join('')}</div>` : '';
+    // 비어 있는 큰 끼니(아침 · 점심 · 저녁)에 남은 단백질을 나눠 보여 줘요
+    const empty = SLOTS.slice(0, 3).filter(([k]) => !list.some(m => m.slot === k)), pg = P ? P.p - t.p : 0;
+    const tip = P && pg > 5 && empty.length ? `<p class="dt-gtip">남은 단백질 <b class="num">${n0(pg)}g</b> · ${empty.length > 1 ? `비어 있는 ${empty.map(x => x[1]).join(' · ')}에 끼니당 약` : ''}${empty.length > 1 ? ` <b class="num">${n0(pg / empty.length)}g</b>` : `남은 큰 끼니는 ${empty[0][1]}뿐이에요`}</p>` : '';
+    const by = SLOTS.map(([k, l]) => [k, l, sum(list.filter(m => m.slot === k))]), mk = Math.max(1, ...by.map(x => x[2].kcal));
+    const slotRows = `<div class="dt-sc">${by.map(([k, l, x]) => `<div class="dt-sr2"><span class="dt-gl">${l}</span>${x.kcal ? `<span class="dt-st" title="${l} ${n0(x.kcal)}kcal · 단백질 ${n0(x.p)}g"><i style="width:${(x.kcal / mk * 100).toFixed(1)}%"></i></span><span class="dt-gv num"><b>${n0(x.kcal)}</b> kcal</span><span class="dt-sp num">단 ${n0(x.p)}g</span>` : '<span class="dt-sn">기록 없음</span>'}</div>`).join('')}</div>`;
+    return `<section class="ai-sec dt-charts">${A.aiCore.secH('AT A GLANCE', '한눈에')}
+      ${goalRows ? `<div class="dt-cb"><h6>목표 대비</h6>${goalRows}${tip}</div>` : ''}
+      <div class="dt-cb"><h6>끼니별 칼로리</h6>${slotRows}</div>
+      <p class="dt-cnote">그래프는 지금 기록 기준이에요.</p></section>`;
+  }
   function openAi(date) {
     const ai = A.aiCore, x = (st().days[date] || {}).dietAi; if (!x) return;
     const g = GOALS[x.goal] || GOALS.keep;
     openSheet(`${sheetHead('식단 AI 인사이트', `${dateLabel(date)} · ${g.l} 목표 · ${ai.hm(x.at)}에 만듦`)}
       <div class="ai-full">
+        ${aiCharts(date, x.goal)}
         <section class="ai-sec ai-today">${ai.secH('DIET INSIGHT', '분석')}<div class="ai-p">${ai.paras(x.body)}</div></section>
         ${x.actions && x.actions.length ? `<section class="ai-sec">${ai.secH('WHAT TO DO', '권장')}<ol class="dt-acts-l">${x.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` : ''}
         ${x.next ? `<section class="ai-sec ai-askq">${ai.secH('NEXT MEAL', '다음 끼니')}<p class="ai-q">${esc(x.next)}</p></section>` : ''}
