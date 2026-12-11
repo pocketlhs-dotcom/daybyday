@@ -2235,3 +2235,9 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-rp--go{grid-template-columns:1fr auto;align-items:center;cursor:pointer;min-height:44px}
 .dt-rp--go span::before{content:'+';display:inline-block;width:14px;font:600 14px var(--font-num);color:var(--color-accent-text)}
 .dt-rp i{display:block;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--color-accent) var(--p),var(--color-surface-strong) var(--p))}
+
+/* v159 · 식단 시트: 끼니 탭 대신 제목, 고칠 때만 끼니 옮기기 */
+.dt-mv{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
+.dt-mv>span{font:600 12px var(--font-kr);color:var(--color-text-4);margin-right:var(--space-2)}
+.dt-mvb{height:28px;padding:0 12px;border:1px solid var(--color-line);border-radius:var(--dd-r-m);background:transparent;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.dt-mvb[aria-pressed=true]{border-color:var(--color-text-1);background:var(--color-text-1);color:var(--color-bg)}

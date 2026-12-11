@@ -419,11 +419,13 @@
     const ai = A.aiCore, aiOn = !!(ai && ai.cfg().on);
     const SRCH = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
     const PEN = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4L9 19H5v-4z"/></svg>';
-    openSheet(`${sheetHead(m ? '식단 고치기' : '식단 기록', dateLabel(date))}
+    // 끼니는 열 때 이미 정해져 있어요(끼니 옆 + 또는 그 끼니 기록). 위 탭 대신 제목에 보이고, 고칠 때만 '끼니 옮기기'로 바꿔요
+    const SL = Object.fromEntries(SLOTS), verb = m ? '고치기' : '기록';
+    openSheet(`${sheetHead(`${SL[x.slot] || '식단'} ${verb}`, dateLabel(date))}
       <form class="form dt-ml" id="dt-ml" autocomplete="off">
-        <div class="seg fill" role="group" aria-label="끼니">${SLOTS.map(([v, l]) => `<button type="button" data-slot="${v}" aria-pressed="${x.slot === v}">${l}</button>`).join('')}</div>
         <div class="dt-sr"><label class="dt-sq">${SRCH}<input type="search" name="q" placeholder="무엇을 먹었나요? 예) 김치찌개, 계란 2개" aria-label="먹은 음식 찾기" enterkeyhint="search" autocomplete="off"></label><div class="dt-res" id="dt-res" hidden></div></div>
         <div class="dt-parts" id="dt-parts"></div>
+        ${m ? `<div class="dt-mv" role="group" aria-label="끼니 옮기기"><span>끼니 옮기기</span>${SLOTS.filter(([v]) => v !== x.slot).map(([v, l]) => `<button type="button" class="dt-mvb" data-mv="${v}" aria-pressed="false">${l}</button>`).join('')}</div>` : ''}
         <div class="sh-foot">${m ? `<button type="button" class="btn btn--danger" data-dt-del>지우기</button>` : ''}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">${m ? '저장' : '넣기'}</button></div>
       </form>`, el => {
       const f = $('#dt-ml', el), res = $('#dt-res', el), box = $('#dt-parts', el);
@@ -464,7 +466,12 @@
       f.q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b0 = res.querySelector('[data-r]') || res.querySelector('[data-rx-ai]') || res.querySelector('[data-rx-me]'); if (b0) b0.click(); } });
       paint();
       el.addEventListener('click', e => {
-        const s = e.target.closest('[data-slot]'); if (s) $$('[data-slot]', el).forEach(b => b.setAttribute('aria-pressed', b === s));
+        const mv = e.target.closest('[data-mv]');
+        if (mv) {
+          const on = mv.getAttribute('aria-pressed') !== 'true';
+          $$('[data-mv]', el).forEach(b => b.setAttribute('aria-pressed', on && b === mv));
+          const h = $('.sh-head h4', el); if (h) h.textContent = on ? `${SL[x.slot]} → ${SL[mv.dataset.mv]}로 옮기기` : `${SL[x.slot]} ${verb}`;
+        }
         if (e.target.closest('[data-dt-del]')) {
           const s0 = snapshot(); closeSheet();
           commit(() => { const d = D.getDay(date); d.meals = (d.meals || []).filter(y => y.id !== id); });
@@ -513,8 +520,8 @@
         if (document.activeElement === f.q && f.q.value.trim()) return;
         parts = parts.filter(y => String(y.name || '').trim());
         if (!parts.length) { f.q.focus(); return toast('먹은 음식을 하나 이상 넣어 주세요'); }
-        const t = sum(parts), sl = ($('[data-slot][aria-pressed=true]', el) || {}).dataset || {};
-        const o = { slot: sl.slot || 'b', name: parts.map(y => y.name.trim()).join(', '), kcal: Math.round(t.kcal), c: Math.round(t.c), p: Math.round(t.p), f: Math.round(t.f),
+        const t = sum(parts), mv = $('[data-mv][aria-pressed=true]', el);
+        const o = { slot: mv ? mv.dataset.mv : x.slot || 'b', name: parts.map(y => y.name.trim()).join(', '), kcal: Math.round(t.kcal), c: Math.round(t.c), p: Math.round(t.p), f: Math.round(t.f),
           parts: parts.map(y => ({ name: y.name.trim(), amount: (y.amount || '').trim(), kcal: Math.round(+y.kcal || 0), c: Math.round(+y.c || 0), p: Math.round(+y.p || 0), f: Math.round(+y.f || 0) })), by };
         closeSheet();
         commit(() => {
