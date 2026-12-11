@@ -12,6 +12,7 @@ window.A = (function () {
   const $$ = (q, el = document) => [...el.querySelectorAll(q)];
   const fmtDur = m => { m = Math.round(m || 0); if (m < 60) return m + '분'; const h = Math.floor(m / 60), r = m % 60; return h + '시간' + (r ? ' ' + r + '분' : ''); };
   const fmtH = m => (Math.round((m || 0) / 6) / 10).toLocaleString('ko-KR');
+  const shortDateLabel = k => { const d = D.parseD(k); return String(d.getFullYear()).slice(2) + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + D.WEEKDAYS[d.getDay()] + ')'; };
   const dateLabel = (k, opt = {}) => { const d = D.parseD(k); return (opt.year ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일' + (opt.noWd ? '' : ' ' + D.WEEKDAYS[d.getDay()] + '요일'); };
   const shortDate = k => { const d = D.parseD(k); return (d.getMonth() + 1) + '.' + d.getDate(); };
   const catTag = c => `<span class="ctag cat" data-cat="${esc(c)}"><i class="dot"></i>${esc((D.CAT[c] || D.CAT.life).label)}</span>`;
@@ -1419,7 +1420,7 @@ window.A = (function () {
     const week = [...Array(7)].map((_, i) => D.addDays(ws, i));
     const preset = s.presets.find(p => p.id === day.presetId);
     return `<div class="page">
-      <div class="phead"><div><h1>Planner</h1><p>시간표와 일정 · ${dateLabel(date, { year: true })}</p></div>
+      <div class="phead"><div class="phead-t"><h1>Planner</h1><span class="phead-date">${shortDateLabel(date)}</span></div>
         <button class="btn btn--primary btn--sm" data-act="ev-new" data-date="${date}">일정 추가</button></div>
       ${dateBar('planner')}
       <div class="toolbar">
