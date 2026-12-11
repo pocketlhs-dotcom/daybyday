@@ -2091,3 +2091,11 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-pl small{color:var(--color-text-5);font-size:12px}
 .dt-pl b{font:600 13px var(--font-num);color:var(--color-text-3)}
 .dt-ml textarea.inp{min-height:0;height:72px;resize:none}
+
+/* ---------- 휴대폰에서 글 쓸 때 화면이 확대되지 않게 (v153) ----------
+   아이폰은 글자 16px 보다 작은 입력칸을 누르면 화면을 확대해요. 손가락으로 쓰는 기기에서만 입력칸 글자를 16px 이상으로 맞춥니다.
+   (통합 디자인 기준 '입력: 글자 16' 과 같아요. 17px 처럼 더 큰 칸은 그대로) */
+@media (hover:none) and (pointer:coarse){
+  :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),textarea,select,[contenteditable=true]){font-size:16px !important}
+  [data-qa=devo] .jq-ta{font-size:17px !important}
+}
