@@ -340,16 +340,23 @@
     return [...seen.values()];
   }
   function dbItem(r) {
-    const [name, cat, g, kcal, c, p, f] = r, k = g > 0 ? g / 100 : 1;
-    return { name, cat, amount: g > 0 ? `${Math.round(g)}g (1인분)` : '100g', kcal: Math.round(kcal * k), c: Math.round(c * k), p: Math.round(p * k), f: Math.round(f * k), src: 'db' };
+    const [name, cat, g, kcal, c, p, f, maker] = r, k = g > 0 ? g / 100 : 1;
+    return { name, cat: cat && !name.includes(cat) ? cat : '', maker: maker || '', amount: g > 0 ? `${Math.round(g)}g (1회)` : '100g', kcal: Math.round(kcal * k), c: Math.round(c * k), p: Math.round(p * k), f: Math.round(f * k), src: 'db' };
   }
   function search(q) {
-    const n = norm(q); if (!n) return [];
-    const score = name => { const t = norm(name); if (t === n) return 0; if (t.startsWith(n)) return 1 + t.length / 100; const i = t.indexOf(n); return i < 0 ? -1 : 2 + i / 10 + t.length / 100; };
-    const pick = (list, nm, max) => list.map(x => [score(nm(x)), x]).filter(z => z[0] >= 0).sort((a, b) => a[0] - b[0]).slice(0, max).map(z => z[1]);
-    const me = pick(mine(), x => x.name, 4);
-    const db = FDB.rows ? pick(FDB.rows, r => r[0], 12 - me.length).map(dbItem) : [];
-    return me.concat(db.filter(d => !me.some(m => norm(m.name) === norm(d.name))));
+    const toks = String(q || '').split(/\s+/).map(norm).filter(Boolean); if (!toks.length) return [];
+    const n = toks.join('');
+    // 이름에서 먼저 찾고, 띄어 쓴 낱말은 업체 이름까지 합쳐 모두 들어 있으면 (예: '스타벅스 라떼'). 같은 점수면 일반 음식(업체 없음) 먼저
+    const score = (name, maker) => {
+      const t = norm(name);
+      if (t === n) return 0; if (t.startsWith(n)) return 1 + t.length / 100;
+      const i = t.indexOf(n); if (i >= 0) return 2 + i / 10 + t.length / 100;
+      const h = t + '|' + norm(maker); return toks.length > 1 && toks.every(k => h.includes(k)) ? 4 + t.length / 100 : -1;
+    };
+    const pick = (list, f0, max) => list.map(x => [f0(x), x]).filter(z => z[0] >= 0).sort((a, b) => a[0] - b[0]).slice(0, max).map(z => z[1]);
+    const me = pick(mine(), x => score(x.name, ''), 4);
+    const db = FDB.rows ? pick(FDB.rows, r => { const v = score(r[0], r[7]); return v < 0 ? v : v + (r[7] ? 0.5 : 0); }, 14 - me.length).map(dbItem) : [];
+    return me.concat(db.filter(d => !me.some(m => norm(m.name) === norm(d.name) && m.amount === d.amount)));
   }
 
   /* ---------- 기록 시트 (더하기 · 고치기 · 검색 · AI 추정 · 항목 고치기) ---------- */
@@ -395,7 +402,7 @@
         found = search(q);
         const wait = !FDB.rows, none = !found.length;
         res.hidden = false;
-        res.innerHTML = found.map((y, i) => `<button type="button" role="option" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${esc(y.amount)}${y.src === 'db' && y.cat ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
+        res.innerHTML = found.map((y, i) => `<button type="button" role="option" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
           + (wait ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : none ? `<p class="dt-rm">${FDB.rows.length ? '찾는 음식이 없어요.' : '식품 DB가 아직 준비 전이라 내 기록에서만 찾아요.'}${aiOn ? ' AI 채우기를 써 보세요.' : ''}</p>` : '');
       };
       let tq; f.q.addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(showRes, 120); });
@@ -414,7 +421,7 @@
           const y = found[+r.dataset.r]; if (!y) return;
           if (!parts.length && f.kcal.value !== '' && f.name.value.trim()) parts.push({ name: f.name.value.trim(), amount: '', kcal: +f.kcal.value || 0, c: +f.c.value || 0, p: +f.p.value || 0, f: +f.f.value || 0 });   // 이미 적어 둔 한 가지도 항목으로
           if (!f.name.value.trim()) autoName = true;
-          parts.push({ name: y.name, amount: y.amount, kcal: y.kcal, c: y.c, p: y.p, f: y.f, src: y.src });
+          parts.push({ name: y.maker ? `${y.name} (${y.maker})` : y.name, amount: y.amount, kcal: y.kcal, c: y.c, p: y.p, f: y.f, src: y.src });
           if (y.src === 'db' && by !== 'ai') by = 'db';
           f.q.value = ''; res.hidden = true; res.innerHTML = '';
           syncName(); total(); paint();
