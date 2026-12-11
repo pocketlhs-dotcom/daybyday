@@ -902,6 +902,26 @@ window.A = (function () {
     ui.presetEdit = id; render.keepScroll = false;
     if (ui.view === 'planner') { render(); scrollTo(0, 0); } else go('planner');
   }
+  /* 프리셋 이름 바로 고치기 (v148): 고른 탭을 한 번 더 누르면 탭이 입력칸이 돼요 · 고치는 대로 저장 · Enter/바깥 누르면 끝 · Esc 는 되돌림 */
+  function peRename(id) {
+    const chip = $(`.pe-pick [data-act="pe-pick"][data-id="${id}"]`), p = st().presets.find(x => x.id === id);
+    if (!chip || !p) return;
+    const was = p.name, inp = document.createElement('input'), m = document.createElement('span');
+    inp.className = 'chip pe-name'; inp.id = 'pe-name'; inp.value = was; inp.maxLength = 30; inp.enterKeyHint = 'done';
+    inp.dataset.bind = 'pe-name'; inp.dataset.id = id; inp.setAttribute('aria-label', '프리셋 이름');
+    m.className = 'chip pe-name pe-measure'; m.setAttribute('aria-hidden', 'true');
+    const fit = () => { m.textContent = inp.value || ' '; inp.style.width = Math.ceil(m.getBoundingClientRect().width) + 2 + 'px'; };
+    chip.replaceWith(inp); inp.after(m); fit();
+    inp.focus(); inp.select();
+    let done = false;
+    const end = () => { if (done) return; done = true; m.remove(); render(); };
+    inp.addEventListener('input', fit);
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); inp.value = was; quiet(s => { const q = s.presets.find(x => x.id === id); if (q) q.name = was; }); inp.blur(); }
+    });
+    inp.addEventListener('blur', end);
+  }
   /* ---------- 프리셋 일정 비우기 (v126) ----------
      프리셋으로 들어온 뒤 손대지 않은 일정(완료 · 캔슬 · 실적 · 메모 없음)만 지워요. 직접 넣은 일정 · 반복 · 프로젝트 · 내일로 보낸 일정은 그대로. 토스트로 되돌리기. */
   const presetOnly = e => e.src && e.src.t === 'preset' && !e.done && !e.cx && e.act == null && !e.memo && !e.ext;
@@ -1374,11 +1394,12 @@ window.A = (function () {
         <button class="btn btn--primary btn--sm" data-act="pe-done">완료</button></div>
       <div class="cols">
         <section class="sec" aria-label="프리셋 시간표">
-          <div class="chips pe-pick" role="group" aria-label="편집할 프리셋">${s.presets.map(x => `<button class="chip" data-act="pe-pick" data-id="${x.id}" aria-pressed="${x.id === p.id}">${esc(x.name)}</button>`).join('')}<button class="chip" data-act="pe-new">${ICON.plus.replace('ico24', 'ico24" style="width:16px;height:16px')}새 프리셋</button></div>
-          <div class="fld"><label for="pe-name" class="lbl">프리셋 이름</label><input class="inp" id="pe-name" data-bind="pe-name" data-id="${p.id}" value="${esc(p.name)}" enterkeyhint="done" maxlength="30"></div>
+          <div class="chips pe-pick" role="group" aria-label="편집할 프리셋">${s.presets.map(x => x.id === p.id
+            ? `<button class="chip pe-cur" data-act="pe-pick" data-id="${x.id}" aria-pressed="true" aria-label="${esc(x.name)} · 이름 고치기">${esc(x.name)}${ICON.edit.replace('ico24', 'ico24 pe-ed')}</button>`
+            : `<button class="chip" data-act="pe-pick" data-id="${x.id}" aria-pressed="false">${esc(x.name)}</button>`).join('')}<button class="chip" data-act="pe-new">${ICON.plus.replace('ico24', 'ico24" style="width:16px;height:16px')}새 프리셋</button></div>
           ${(n => n ? `<div class="pl-issue" role="status"><span class="pl-issue-ico" aria-hidden="true">${ICON.layers}</span><p><b>겹친 블록 ${n}곳</b><small>앞 블록을 다음 블록 시작에서 끝내 맞춰요</small></p><button class="btn btn--line btn--sm" data-act="pe-tidy" data-id="${p.id}">맞추기</button></div>` : '')(tidyBlocks(p.blocks).n)}
           <div class="kcard tight">${timelineHTML({ events: p.blocks }, 'ps:' + p.id)}</div>
-          <p class="muted">빈 칸을 누르면 블록이 생기고, 블록을 누르면 이름 · 시간 · 색을 고쳐요. 길게 눌러 옮기고(PC는 끌기) 아래 끝을 끌면 길이가 바뀌어요.</p>
+          <p class="muted">위 이름 탭을 한 번 더 누르면 이름을 고쳐요. 빈 칸을 누르면 블록이 생기고, 블록을 누르면 이름 · 시간 · 색을 고쳐요. 길게 눌러 옮기고(PC는 끌기) 아래 끝을 끌면 길이가 바뀌어요.</p>
         </section>
         <aside class="aside stack">
           <div class="kcard stack-sm"><span class="lbl">이 프리셋</span>
@@ -1785,15 +1806,15 @@ window.A = (function () {
     'past-toggle': () => { ui.showPast = !ui.showPast; render(); },
     'pl-mode': el => { ui.plannerMode = el.dataset.m; render(); },
     'preset-edit': el => editPreset(el.dataset.id),
-    'pe-pick': el => editPreset(el.dataset.id),
+    'pe-pick': el => el.dataset.id === ui.presetEdit ? peRename(el.dataset.id) : editPreset(el.dataset.id),
     'pe-done': () => { ui.presetEdit = null; render.keepScroll = false; render(); scrollTo(0, 0); },
-    'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); setTimeout(() => { const n = $('#pe-name'); if (n) { n.focus(); n.select(); } }, 60); },
+    'pe-new': () => { const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: '새 프리셋', builtin: false, blocks: [] })); editPreset(id); peRename(id); },
     'pl-apply': () => askApply(null, ui.date),
     'pl-reset': el => resetPreset(el.dataset.date || ui.date),
     'pl-tidy': el => openTidy(el.dataset.date),
     'pe-tidy': el => { const before = snapshot(); commit(s => { const q = s.presets.find(x => x.id === el.dataset.id); if (q) q.blocks = tidyBlocks(q.blocks).blocks; }); toast('겹친 블록을 맞췄어요', () => restore(before)); },
     'pe-apply': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (p) askApply(p, ui.date); },
-    'pe-dup': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: p.name + ' 복사본', builtin: false, blocks: p.blocks.map(b => Object.assign(D.clone(b), { id: D.uid('b') })) })); editPreset(id); toast('복제했어요. 이름을 바꿔 보세요.'); },
+    'pe-dup': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; const id = D.uid('ps'); quiet(s => s.presets.push({ id, name: p.name + ' 복사본', builtin: false, blocks: p.blocks.map(b => Object.assign(D.clone(b), { id: D.uid('b') })) })); editPreset(id); peRename(id); toast('복제했어요. 이름을 바꿔 보세요.'); },
     'pe-del': el => { const p = st().presets.find(x => x.id === el.dataset.id); if (!p) return; confirmBox('프리셋 삭제', `'${p.name}' 프리셋을 지워요. 이미 채운 날의 일정은 그대로 남아요.`, '삭제', () => { const before = snapshot(); ui.presetEdit = null; commit(s => { s.presets = s.presets.filter(x => x.id !== p.id); for (const w in s.settings.weekdayPreset) if (s.settings.weekdayPreset[w] === p.id) s.settings.weekdayPreset[w] = null; }); toast('프리셋을 지웠어요', () => restore(before)); }, true); },
     'preset-overwrite': el => {
       const d = D.getDay(el.dataset.date), p = st().presets.find(x => x.id === el.dataset.id);
