@@ -50,7 +50,8 @@
   const defSlot = () => { const m = D.nowMin(); return m < 630 ? 'b' : m < 900 ? 'l' : m < 1260 ? 'd' : 's'; };
 
   // 달력 · 날짜 바: 식단 기록이 있는 날에 점
-  CAL.diet = { get: () => ui.date, set: k => { ui.date = k; }, has: k => meals(k).length > 0, mark: '식단을 적은 날', max: () => null };
+  CAL.diet = { get: () => ui.date, set: k => { ui.date = k; }, has: k => meals(k).length > 0, mark: '식단을 적은 날', max: () => null,
+    ex: k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); }, exMark: '운동한 날' };
 
   /* ---------- 화면 ---------- */
   const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['diet', '식단']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;
@@ -203,29 +204,30 @@
   function planChart(date, x) {
     const pl = x.plan || [], P = plan(diet().profile, x.goal);
     if (!pl.length || !P) return x.plan ? '' : `<p class="dt-cnote">재생성하면 남은 끼니 계획이 그래프로 나와요.</p>`;
-    const t = sum(meals(date)), reachP = t.p + pl.reduce((a, y) => a + y.p, 0), reachK = t.kcal + pl.reduce((a, y) => a + y.kcal, 0);
-    const mx = Math.max(P.p, reachP) * 1.08, pc = v => (v / mx * 100).toFixed(2) + '%';
+    const t = sum(meals(date)), addP = pl.reduce((a, y) => a + y.p, 0), addK = pl.reduce((a, y) => a + y.kcal, 0), reachP = t.p + addP, reachK = t.kcal + addK;
+    // 막대 한 줄 = 0 ~ 목표(넘으면 도달값)까지. 옅은 회색 트랙이 '아직 빈 구간'
+    const bar = (segs, goal, max) => { const W = v => (Math.max(0, v) / max * 100).toFixed(2) + '%';
+      return `<span class="pc-t" style="--g:${W(goal)}">${segs.map(([cls, from, v]) => v > 0 ? `<i class="${cls}" style="left:${W(from)};width:${W(v)}"></i>` : '').join('')}</span>`; };
+    const mP = Math.max(P.p, reachP);
     let acc = t.p;
-    const steps = pl.map(y => { const from = acc; acc += y.p; return `<div class="dt-wf-r"><span class="dt-wf-l">+ ${SLOT[y.slot]}</span><span class="dt-wf-t"><i class="is-add" style="left:${pc(from)};width:${pc(y.p)}"></i></span><span class="dt-wf-v num">+${n0(y.p)}g</span><small class="dt-wf-f">${esc(y.food)}</small></div>`; }).join('');
-    const dP = P.p - reachP, okP = dP <= P.p * 0.05;
-    const dK = P.kcal - reachK, overK = reachK > P.kcal * 1.05;
+    const rows = [[`<span class="pc-l">지금</span>${bar([['is-now', 0, t.p]], P.p, mP)}<span class="pc-v num">${n0(t.p)}<small>g</small></span>`, '']]
+      .concat(pl.map(y => { const from = acc; acc += y.p;
+        return [`<span class="pc-l">${SLOT[y.slot]}</span>${bar([['is-was', 0, from], ['is-add', from, y.p]], P.p, mP)}<span class="pc-v num is-plus">+${n0(y.p)}<small>g</small></span>`, `<small class="pc-f">${esc(y.food)}</small>`]; }));
+    const dP = P.p - reachP, okP = dP <= P.p * 0.05, mK = Math.max(P.kcal, reachK), dK = P.kcal - reachK, overK = reachK > P.kcal * 1.05;
     return `<section class="ai-sec dt-charts">${A.aiCore.secH('TODAY PLAN', '남은 끼니 계획')}
-      <div class="dt-cb">
-        <div class="dt-wf-h"><h6>단백질</h6><span class="num">목표 <b>${n0(P.p)}g</b></span></div>
-        <div class="dt-wf" style="--goalr:${(P.p / mx).toFixed(4)}">
-          <div class="dt-wf-r"><span class="dt-wf-l">지금</span><span class="dt-wf-t"><i class="is-now" style="left:0;width:${pc(t.p)}"></i></span><span class="dt-wf-v num">${n0(t.p)}g</span></div>
-          ${steps}
-          <div class="dt-wf-r dt-wf-r--sum"><span class="dt-wf-l">도달</span><span class="dt-wf-t"><i class="is-sum" style="left:0;width:${pc(reachP)}"></i>${okP || dP <= 0 ? '' : `<i class="is-gap" style="left:${pc(reachP)};width:${pc(dP)}"></i>`}</span><span class="dt-wf-v num"><b>${n0(reachP)}g</b></span></div>
-          <u class="dt-wf-goal" aria-hidden="true"></u>
-        </div>
-        <p class="dt-wf-res ${okP ? 'is-ok' : ''}">${okP ? '이대로 먹으면 목표를 채워요' : `이대로 먹어도 목표까지 <b class="num">${n0(dP)}g</b> 모자라요`}</p>
+      <div class="pc">
+        <div class="pc-h"><h6>단백질</h6><span class="num">목표 <b>${n0(P.p)}</b>g</span></div>
+        <div class="pc-rows">${rows.map(([r, f]) => `<div class="pc-r">${r}${f}</div>`).join('')}</div>
+        <div class="pc-r pc-r--sum"><span class="pc-l">도달</span>${bar([['is-now', 0, t.p], ['is-add', t.p, addP]], P.p, mP)}<span class="pc-v num"><b>${n0(reachP)}</b><small>g</small></span></div>
+        <p class="pc-res">${okP ? '<b>목표 채움</b> · 이대로 먹으면 충분해요' : `목표까지 <b class="num">${n0(dP)}g</b> 남아요 · 회색 구간`}</p>
       </div>
-      <div class="dt-cb dt-kc">
-        <div class="dt-wf-h"><h6>칼로리</h6><span class="num">권장 <b>${n0(P.kcal)}</b> kcal</span></div>
-        <span class="dt-kt"><i class="is-now" style="width:${(Math.min(1, t.kcal / Math.max(P.kcal, reachK)) * 100).toFixed(2)}%"></i><i class="is-add" style="width:${(Math.min(1, (reachK - t.kcal) / Math.max(P.kcal, reachK)) * 100).toFixed(2)}%"></i>${reachK > P.kcal ? `<u style="left:${(P.kcal / reachK * 100).toFixed(2)}%"></u>` : ''}</span>
-        <p class="dt-kl num"><span><i class="is-now"></i>지금 ${n0(t.kcal)}</span><span><i class="is-add"></i>계획 +${n0(reachK - t.kcal)}</span><em class="${overK ? 'is-over' : ''}">${overK ? `${n0(-dK)} 넘음` : `도달 ${n0(reachK)} · ${n0(Math.max(0, dK))} 남음`}</em></p>
+      <div class="pc">
+        <div class="pc-h"><h6>칼로리</h6><span class="num">권장 <b>${n0(P.kcal)}</b>kcal</span></div>
+        ${bar([['is-now', 0, t.kcal], ['is-add', t.kcal, Math.min(reachK, P.kcal) - t.kcal], ['is-over', Math.max(P.kcal, t.kcal), reachK - Math.max(P.kcal, t.kcal)]], P.kcal, mK)}
+        <p class="pc-k num"><span><i class="is-now"></i>지금 ${n0(t.kcal)}</span><span><i class="is-add"></i>계획 +${n0(addK)}</span><em class="${overK ? 'is-over' : ''}">${overK ? `${n0(-dK)} 넘음` : `${n0(Math.max(0, dK))} 남음`}</em></p>
       </div></section>`;
   }
+
   function openAi(date) {
     const ai = A.aiCore, x = (st().days[date] || {}).dietAi; if (!x) return;
     const g = GOALS[x.goal] || GOALS.keep;
