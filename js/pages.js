@@ -1567,7 +1567,7 @@
   });
   document.addEventListener('click', e => { const b = e.target.closest('#fam-kind button'); if (b) $$('#fam-kind button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   forms.family = f => { const t = f.t.value.trim(); if (!t) return; const k = $('#fam-kind [aria-pressed=true]').dataset.k; commit(s => s.life.family.push({ id: D.uid('f'), date: T(), kind: k, text: t })); };
-  forms.health = f => { const o = { sleep: +f.sleep.value || null, exMin: +f.exMin.value || 0, exType: f.exType.value.trim() }; commit(s => { s.life.health[T()] = o; if (o.exMin) markHabit('운동'); }); toast('오늘 건강 기록을 저장했어요'); };
+  forms.health = f => { const o = { sleep: +f.sleep.value || null, exMin: +f.exMin.value || 0, exType: f.exType.value.trim() }; commit(s => { s.life.health[T()] = Object.assign({}, s.life.health[T()] || {}, o); if (o.exMin) markHabit('운동'); }); toast('오늘 건강 기록을 저장했어요'); };
 
   /* =====================================================================
      Report · 주간 · 월간 · 연간
