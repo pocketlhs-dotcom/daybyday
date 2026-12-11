@@ -797,12 +797,8 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
 - (v150) 기도 응답 AI 인사이트: 신앙 > 기도 > 응답 칸 아래에 오늘 화면 빠른 메모와 같은 작은 'AI 인사이트' 단추 → 같은 카드(미리보기 · 재생성 · 자세히) → 같은 시트(핵심 통찰 · 생각해 볼 질문 · 깊게 다시 만들기). 메모 인사이트 기준에 '기도 제목과 응답을 함께 읽기' 단락을 더하고, 다른 응답 기록 · 응답 무렵 메모를 참고해요. 결과는 그 기도에 저장(동기화), 금액은 '기도 응답 인사이트'로 잡혀요.
 
 
-## 식품 DB (식단 탭 음식 검색 · v154)
+## 식품 DB (식단 탭 음식 검색 · v155)
 
-식단 탭 검색은 `data/foods.json`(식약처 식품영양성분DB · 음식)을 처음 검색할 때 한 번 받아 기기 안에서 찾아요. 이 파일은 GitHub Actions `식품 DB`(.github/workflows/foods.yml · server/foods.mjs)가 만들어요.
-
-1. [공공데이터포털](https://www.data.go.kr)에 로그인 → '전국통합식품영양성분정보(음식)표준데이터' 또는 '식품의약품안전처_식품영양성분DB정보' OpenAPI 활용 신청 (무료 · 보통 바로 승인)
-2. 마이페이지의 일반 인증키(Decoding)를 저장소 Settings → Secrets and variables → Actions 에 `DATA_GO_KR_KEY` 로 넣기
-3. Actions → 식품 DB → Run workflow. 그 뒤로는 매달 2일 새로 받아요
-
-파일이 없을 때는 내 지난 기록에서만 찾아요.
+식단 탭 검색은 `data/foods.json`(식약처 전국통합식품영양성분정보 · 음식 표준데이터, 약 1.9만 개 · 압축 약 280KB)을 처음 검색할 때 한 번 받아 기기 안에서 찾아요.
+새로 받으려면 [공공데이터포털](https://www.data.go.kr/data/15100070/standard.do)에서 CSV 를 내려받아 `python3 tools-src/foods_csv.py <CSV> data/foods.json` 으로 다시 만들고 버전을 올리면 돼요.
+(선택) 저장소 비밀값 `DATA_GO_KR_KEY` 를 넣으면 Actions '식품 DB'(server/foods.mjs)가 매달 API 로 새로 받아요. 키가 없으면 그냥 건너뛰어요.
