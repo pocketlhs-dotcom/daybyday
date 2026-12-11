@@ -2183,3 +2183,46 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .pr-ad{margin-left:4px;font:500 12px/1 var(--font-num);color:var(--color-text-4)}
 .pr-ac .pr-in.pr-answer{min-height:0;margin-top:5px;padding:8px 0 0;border:0;border-radius:0;background:none;font:500 15px/1.55 var(--font-kr)}
 .pr-ac .pr-in.pr-answer:focus{background:none}
+
+/* ---------- v157 식단 기록 시트 다시 잡기: 입력 하나 → 항목 목록 → 합계 ---------- */
+.dt-ml{gap:var(--space-4)}
+.dt-res{max-height:none;overflow:visible}
+.dt-rx{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-2) var(--space-3) var(--space-3);border-top:1px solid var(--color-line-1)}
+.dt-res>.dt-rx:first-child{border-top:0;padding-top:var(--space-3)}
+.dt-rxb{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:var(--color-bg);font:600 13px var(--font-kr);color:var(--color-text-2);cursor:pointer;max-width:100%}
+.dt-rxb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-rxb .ai-ico{width:11px;height:11px}
+.dt-rxb--ai{color:var(--color-accent-text);border-color:color-mix(in srgb,var(--color-accent) 35%,var(--color-line-2))}
+.dt-rm{border-bottom:0}
+.dt-parts{display:grid;gap:0;border-radius:var(--dd-r-m);background:none}
+.dt-parts:has(.dt-pl){background:none}
+.dt-parts .dt-pl{display:grid;gap:0;padding:0;border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);overflow:hidden;background:var(--color-bg)}
+.dt-parts .dt-pl>li+li{border-top:1px solid var(--color-line-1)}
+.dt-pr{min-height:52px;padding:8px var(--space-3)}
+.dt-pr-n{flex:1;min-width:0;display:grid;gap:1px}
+.dt-pr-n b{font:600 14px/1.35 var(--font-kr);color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-pr-n small{font-size:12px;color:var(--color-text-4)}
+.dt-pr-k{flex:none;font:700 14px var(--font-num);color:var(--color-text-2)}
+.dt-pr-k small{font:600 11px var(--font-num);color:var(--color-text-5);margin-left:2px}
+.dt-pr>.ico24{flex:none;width:14px;height:14px;color:var(--color-text-5)}
+.dt-pe{margin:0;padding:var(--space-4) var(--space-3);border-radius:0;box-shadow:none;background:var(--color-surface);gap:var(--space-3)}
+.dt-nf{display:grid;gap:6px;min-width:0}
+.dt-nf>span{font:600 12px var(--font-kr);color:var(--color-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-nf>span small{font-weight:500;color:var(--color-text-5);margin-left:4px}
+.dt-nf .inp{height:44px;padding:0 12px;font-size:16px;background:var(--color-bg)}
+.dt-pe-n{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
+.dt-pe-n .inp{padding:0 8px;text-align:right}
+.dt-pe-b{display:flex;align-items:center;justify-content:space-between;margin-top:var(--space-1)}
+.dt-pe-del{height:36px;padding:0;border:0;background:none;font:600 13px var(--font-kr);color:var(--color-danger-text);cursor:pointer}
+.dt-pe-b .btn{min-width:72px}
+.dt-tot{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-3) var(--space-1) 0}
+.dt-tot>span{font:600 13px var(--font-kr);color:var(--color-text-3)}
+.dt-tot b{font:700 18px var(--font-num);color:var(--color-text-1)}
+.dt-tot b small{font:600 12px var(--font-num);color:var(--color-text-4);margin-left:2px}
+.dt-tot em{margin-left:auto;font:600 12px var(--font-num);font-style:normal;color:var(--color-text-4)}
+.dt-empty{padding:var(--space-5) var(--space-4);border:1px dashed var(--color-line-3);border-radius:var(--dd-r-m);font-size:13px;line-height:1.5;color:var(--color-text-4);text-align:center;word-break:keep-all}
+.dt-pr>.dt-pr-n{flex:1}
+.dt-pr>.dt-pr-k{flex:none}
+.dt-pe{gap:var(--space-4);padding:var(--space-4)}
+.dt-parts>.dt-empty{padding:16px;margin:0}
+.dt-parts .dt-pl>li.dt-pe{display:grid}

@@ -365,49 +365,53 @@
   // 양을 고치면 앞 숫자 비율만큼 칼로리 · 탄단지도 따라 바뀌어요 (예: 계란 2개 → 3개, 200g → 300g)
   const lead = a => { const m = String(a || '').match(/(\d+(?:\.\d+)?)/); return m ? +m[1] : 0; };
   const unit = a => { const m = String(a || '').match(/\d+(?:\.\d+)?\s*([^\s\d()·,]*)/); return m ? m[1].toLowerCase() : ''; };
+  // v157: 입력 하나로 합침 — 무엇을 먹었는지 적으면 ① 식품 DB · 내 기록에서 고르거나 ② 같은 글로 AI 채우기 ③ 직접 적기. 고른 것은 아래 항목 목록에 쌓이고, 합계는 항목에서 계산해요
   function mealSheet(id, slot) {
     const date = ui.date, m = id ? meals(date).find(x => x.id === id) : null;
     if (id && !m) return;
     const x = m || { slot: slot || defSlot(), name: '', kcal: '', c: '', p: '', f: '', parts: null };
     const ai = A.aiCore, aiOn = !!(ai && ai.cfg().on);
-    const num = (n, l, v, ph) => `<div class="fld"><label for="ml-${n}">${l}</label><input class="inp num" id="ml-${n}" name="${n}" type="number" inputmode="decimal" min="0" step="any" value="${v === '' || v == null ? '' : esc(Math.round(v))}" placeholder="${ph}"></div>`;
     const SRCH = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
+    const PEN = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4L9 19H5v-4z"/></svg>';
     openSheet(`${sheetHead(m ? '식단 고치기' : '식단 기록', dateLabel(date))}
       <form class="form dt-ml" id="dt-ml" autocomplete="off">
         <div class="seg fill" role="group" aria-label="끼니">${SLOTS.map(([v, l]) => `<button type="button" data-slot="${v}" aria-pressed="${x.slot === v}">${l}</button>`).join('')}</div>
-        <div class="dt-sr"><label class="dt-sq">${SRCH}<input type="search" name="q" placeholder="음식 검색 · 예) 김치찌개, 닭가슴살" aria-label="음식 검색" enterkeyhint="search" autocomplete="off"></label><div class="dt-res" id="dt-res" role="listbox" aria-label="검색 결과" hidden></div></div>
-        <div class="fld"><label for="ml-n">먹은 것</label><textarea class="inp" id="ml-n" name="name" rows="2" maxlength="200" placeholder="검색해서 고르거나 직접 적어요" required>${esc(x.name)}</textarea>
-          ${aiOn ? `<div class="dt-aibar"><button type="button" class="mai-go" data-dt-ai>${ai.SPARK}<span>AI로 칼로리 · 탄단지 채우기</span></button><small>양을 함께 적으면 더 정확해요</small></div>` : ''}</div>
+        <div class="dt-sr"><label class="dt-sq">${SRCH}<input type="search" name="q" placeholder="무엇을 먹었나요? 예) 김치찌개, 계란 2개" aria-label="먹은 음식 찾기" enterkeyhint="search" autocomplete="off"></label><div class="dt-res" id="dt-res" hidden></div></div>
         <div class="dt-parts" id="dt-parts"></div>
-        <div class="dt-four">${NUMS.map(([n, l]) => num(n, l, x[n], n === 'kcal' ? 'kcal' : '0')).join('')}</div>
         <div class="sh-foot">${m ? `<button type="button" class="btn btn--danger" data-dt-del>지우기</button>` : ''}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">${m ? '저장' : '넣기'}</button></div>
       </form>`, el => {
       const f = $('#dt-ml', el), res = $('#dt-res', el), box = $('#dt-parts', el);
-      let parts = (x.parts || []).map(y => Object.assign({}, y)), by = m ? m.by : 'me', open = -1, found = [], autoName = !x.name || (x.parts && x.name === x.parts.map(y => y.name).join(', '));
-      const total = () => { if (!parts.length) return; const t = sum(parts); NUMS.forEach(([n]) => { f[n].value = Math.round(t[n]); }); };
-      const syncName = () => { if (autoName && parts.length) f.name.value = parts.map(y => y.name).join(', '); };
+      // 예전 기록(항목 없이 합계만)은 한 항목으로 펼쳐서 고쳐요
+      let parts = (x.parts && x.parts.length ? x.parts : x.name ? [{ name: x.name, amount: '', kcal: +x.kcal || 0, c: +x.c || 0, p: +x.p || 0, f: +x.f || 0 }] : []).map(y => Object.assign({}, y));
+      let by = m ? m.by : 'me', open = -1, found = [], aiOn2 = 0;
+      const nf = (k, l, v) => `<label class="dt-nf"><span>${l}</span><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" value="${v === '' || v == null ? '' : Math.round(v)}" placeholder="0"></label>`;
       const rowHTML = (y, i) => i === open
         ? `<li class="dt-pe" data-i="${i}">
-            <div class="dt-pe-top"><input class="inp" data-k="name" value="${esc(y.name)}" aria-label="음식 이름" maxlength="60"><input class="inp dt-pe-amt" data-k="amount" value="${esc(y.amount || '')}" aria-label="양" placeholder="양 · 예) 2개, 150g"></div>
-            <div class="dt-pe-n">${NUMS.map(([n, l]) => `<label><span>${l.replace('(g)', '')}</span><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-k="${n}" value="${y[n] === '' || y[n] == null ? '' : Math.round(y[n])}"></label>`).join('')}</div>
-            <div class="dt-pe-b"><button type="button" class="btn btn--ghost btn--sm dt-pe-del" data-p-del="${i}">빼기</button><button type="button" class="btn btn--line btn--sm" data-p-done>완료</button></div></li>`
-        : `<li><button type="button" class="dt-pr" data-p-open="${i}" aria-label="${esc(y.name)} 고치기"><span>${esc(y.name)}${y.amount ? ` <small>${esc(y.amount)}</small>` : ''}</span><b class="num">${n0(y.kcal)}</b>${ICON.edit ? ICON.edit.replace('ico24', 'ico24 s16') : ''}</button></li>`;
+            <label class="dt-nf dt-nf--w"><span>이름</span><input class="inp" data-k="name" value="${esc(y.name)}" maxlength="60" placeholder="음식 이름"></label>
+            <label class="dt-nf dt-nf--w"><span>양 <small>숫자를 바꾸면 영양값도 따라 바뀌어요</small></span><input class="inp" data-k="amount" value="${esc(y.amount || '')}" placeholder="예) 2개, 150g"></label>
+            <div class="dt-pe-n">${nf('kcal', '칼로리', y.kcal)}${nf('c', '탄수(g)', y.c)}${nf('p', '단백질(g)', y.p)}${nf('f', '지방(g)', y.f)}</div>
+            <div class="dt-pe-b"><button type="button" class="dt-pe-del" data-p-del="${i}">항목 빼기</button><button type="button" class="btn btn--primary btn--sm" data-p-done>완료</button></div></li>`
+        : `<li><button type="button" class="dt-pr" data-p-open="${i}" aria-label="${esc(y.name)} 고치기"><span class="dt-pr-n"><b>${esc(y.name || '이름 없음')}</b>${y.amount ? `<small>${esc(y.amount)}</small>` : ''}</span><span class="dt-pr-k num">${n0(y.kcal)}<small>kcal</small></span>${PEN}</button></li>`;
       const paint = () => {
-        box.innerHTML = parts.length ? `<ul class="dt-pl">${parts.map(rowHTML).join('')}</ul><button type="button" class="dt-padd" data-p-add>${ICON.plus.replace('ico24', 'ico24 s16')}<span>항목 직접 더하기</span></button>` : '';
-        const fo = box.querySelector('.dt-pe input[data-k=name]'); if (fo && fo.dataset.fresh) fo.focus();
+        const t = sum(parts);
+        box.innerHTML = parts.length ? `<ul class="dt-pl">${parts.map(rowHTML).join('')}</ul>
+          <div class="dt-tot num"><span>합계</span><b>${n0(t.kcal)}<small>kcal</small></b><em>탄 ${n0(t.c)} · 단 ${n0(t.p)} · 지 ${n0(t.f)}g</em></div>`
+          : `<p class="dt-empty">위에서 찾아 고르면 여기에 쌓여요. 여러 가지를 먹었으면 하나씩 더해요.</p>`;
       };
+      const extra = q => `<div class="dt-rx">${aiOn ? `<button type="button" class="dt-rxb dt-rxb--ai" data-rx-ai>${ai.SPARK}<span>${aiOn2 ? '추정하는 중…' : `‘${esc(q)}’ AI로 채우기`}</span></button>` : ''}<button type="button" class="dt-rxb" data-rx-me>${PEN}<span>‘${esc(q)}’ 직접 적기</span></button></div>`;
       const showRes = () => {
         const q = f.q.value.trim();
         if (!q) { res.hidden = true; res.innerHTML = ''; return; }
         found = search(q);
-        const wait = !FDB.rows, none = !found.length;
         res.hidden = false;
-        res.innerHTML = found.map((y, i) => `<button type="button" role="option" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
-          + (wait ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : none ? `<p class="dt-rm">${FDB.rows.length ? '찾는 음식이 없어요.' : '식품 DB가 아직 준비 전이라 내 기록에서만 찾아요.'}${aiOn ? ' AI 채우기를 써 보세요.' : ''}</p>` : '');
+        res.innerHTML = found.slice(0, 8).map((y, i) => `<button type="button" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
+          + (!FDB.rows ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : !found.length ? '<p class="dt-rm">식품 DB에 없는 음식이에요.</p>' : '')
+          + extra(q);
       };
+      const clearQ = () => { f.q.value = ''; res.hidden = true; res.innerHTML = ''; };
       let tq; f.q.addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(showRes, 120); });
       f.q.addEventListener('focus', () => { loadFoods().then(() => { if (f.isConnected && f.q.value.trim()) showRes(); }); }, { once: true });
-      f.q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b0 = res.querySelector('[data-r]'); if (b0) b0.click(); } });
+      f.q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b0 = res.querySelector('[data-r]') || res.querySelector('[data-rx-ai]') || res.querySelector('[data-rx-me]'); if (b0) b0.click(); } });
       paint();
       el.addEventListener('click', e => {
         const s = e.target.closest('[data-slot]'); if (s) $$('[data-slot]', el).forEach(b => b.setAttribute('aria-pressed', b === s));
@@ -419,50 +423,48 @@
         const r = e.target.closest('[data-r]');
         if (r) {
           const y = found[+r.dataset.r]; if (!y) return;
-          if (!parts.length && f.kcal.value !== '' && f.name.value.trim()) parts.push({ name: f.name.value.trim(), amount: '', kcal: +f.kcal.value || 0, c: +f.c.value || 0, p: +f.p.value || 0, f: +f.f.value || 0 });   // 이미 적어 둔 한 가지도 항목으로
-          if (!f.name.value.trim()) autoName = true;
-          parts.push({ name: y.maker ? `${y.name} (${y.maker})` : y.name, amount: y.amount, kcal: y.kcal, c: y.c, p: y.p, f: y.f, src: y.src });
+          parts.push({ name: y.maker ? `${y.name} (${y.maker})` : y.name, amount: y.amount, kcal: y.kcal, c: y.c, p: y.p, f: y.f });
           if (y.src === 'db' && by !== 'ai') by = 'db';
-          f.q.value = ''; res.hidden = true; res.innerHTML = '';
-          syncName(); total(); paint();
+          open = -1; clearQ(); paint(); return;
+        }
+        if (e.target.closest('[data-rx-me]')) { parts.push({ name: f.q.value.trim(), amount: '', kcal: 0, c: 0, p: 0, f: 0 }); open = parts.length - 1; clearQ(); paint(); const n0i = box.querySelector('.dt-pe [data-k=kcal]'); if (n0i) n0i.focus(); return; }
+        const rx = e.target.closest('[data-rx-ai]');
+        if (rx && !aiOn2) {
+          const q = f.q.value.trim(); aiOn2 = 1; showRes();
+          estimate(q, items => { parts.push(...items); by = 'ai'; open = -1; clearQ(); paint(); }, () => { aiOn2 = 0; if (f.isConnected && f.q.value.trim()) showRes(); });
           return;
         }
         const po = e.target.closest('[data-p-open]'); if (po) { open = +po.dataset.pOpen; paint(); return; }
-        if (e.target.closest('[data-p-done]')) { open = -1; syncName(); paint(); return; }
-        const pd = e.target.closest('[data-p-del]'); if (pd) { parts.splice(+pd.dataset.pDel, 1); open = -1; syncName(); total(); if (!parts.length) NUMS.forEach(([n]) => { f[n].value = ''; }); paint(); return; }
-        if (e.target.closest('[data-p-add]')) { parts.push({ name: '', amount: '', kcal: 0, c: 0, p: 0, f: 0 }); open = parts.length - 1; paint(); const fo = box.querySelector('.dt-pe input[data-k=name]'); if (fo) fo.focus(); return; }
-        const b = e.target.closest('[data-dt-ai]'); if (b) estimate(f, b, items => { parts = items; by = 'ai'; open = -1; total(); paint(); });
+        if (e.target.closest('[data-p-done]')) { open = -1; paint(); return; }
+        const pd = e.target.closest('[data-p-del]'); if (pd) { parts.splice(+pd.dataset.pDel, 1); open = -1; paint(); return; }
       });
-      // 항목 칸 고치기
+      // 펼친 항목 고치기: 숫자는 바로 합계에, 양은 바꾼 뒤 비율만큼 영양값도
+      const repaintTot = () => { const t = sum(parts), tot = box.querySelector('.dt-tot'); if (tot) { tot.querySelector('b').innerHTML = `${n0(t.kcal)}<small>kcal</small>`; tot.querySelector('em').textContent = `탄 ${n0(t.c)} · 단 ${n0(t.p)} · 지 ${n0(t.f)}g`; } };
       box.addEventListener('input', e => {
         const li = e.target.closest('.dt-pe'), k = e.target.dataset.k; if (!li || !k) return;
         const y = parts[+li.dataset.i]; if (!y) return;
-        if (k === 'name') { y.name = e.target.value; syncName(); return; }
+        if (k === 'name') { y.name = e.target.value; return; }
         if (k === 'amount') return;
-        y[k] = e.target.value === '' ? 0 : Math.max(0, +e.target.value); by = 'me'; total();
+        y[k] = e.target.value === '' ? 0 : Math.max(0, +e.target.value); by = 'me'; repaintTot();
       });
       box.addEventListener('change', e => {
         if (e.target.dataset.k !== 'amount') return;
         const li = e.target.closest('.dt-pe'), y = li && parts[+li.dataset.i]; if (!y) return;
         const a0 = lead(y.amount), a1 = lead(e.target.value);
         if (a0 > 0 && a1 > 0 && a0 !== a1 && unit(y.amount) === unit(e.target.value)) {
-          const k = a1 / a0; NUMS.forEach(([n]) => { y[n] = Math.round((+y[n] || 0) * k); });
+          const k = a1 / a0; ['kcal', 'c', 'p', 'f'].forEach(n => { y[n] = Math.round((+y[n] || 0) * k); });
           $$('.dt-pe-n input', li).forEach(inp => { inp.value = y[inp.dataset.k]; });
-          by = by === 'ai' ? 'ai' : 'me';
         }
-        y.amount = e.target.value.trim(); total();
+        y.amount = e.target.value.trim(); repaintTot();
       });
-      // 합계 칸을 손으로 고치면 '직접'으로
-      f.addEventListener('input', e => { if (e.target.closest('.dt-four')) by = 'me'; if (e.target === f.name) autoName = false; });
       f.addEventListener('submit', e => {
         e.preventDefault();
-        if (document.activeElement === f.q) return;
+        if (document.activeElement === f.q && f.q.value.trim()) return;
         parts = parts.filter(y => String(y.name || '').trim());
-        if (!f.name.value.trim() && parts.length) f.name.value = parts.map(y => y.name).join(', ');
-        const name = f.name.value.trim(); if (!name) return f.name.focus();
-        const sl = ($('[data-slot][aria-pressed=true]', el) || {}).dataset || {};
-        const v = k => f[k].value === '' ? '' : Math.max(0, Math.round(+f[k].value));
-        const o = { slot: sl.slot || 'b', name, kcal: v('kcal'), c: v('c'), p: v('p'), f: v('f'), parts: parts.length ? parts.map(y => ({ name: y.name.trim(), amount: (y.amount || '').trim(), kcal: Math.round(+y.kcal || 0), c: Math.round(+y.c || 0), p: Math.round(+y.p || 0), f: Math.round(+y.f || 0) })) : null, by };
+        if (!parts.length) { f.q.focus(); return toast('먹은 음식을 하나 이상 넣어 주세요'); }
+        const t = sum(parts), sl = ($('[data-slot][aria-pressed=true]', el) || {}).dataset || {};
+        const o = { slot: sl.slot || 'b', name: parts.map(y => y.name.trim()).join(', '), kcal: Math.round(t.kcal), c: Math.round(t.c), p: Math.round(t.p), f: Math.round(t.f),
+          parts: parts.map(y => ({ name: y.name.trim(), amount: (y.amount || '').trim(), kcal: Math.round(+y.kcal || 0), c: Math.round(+y.c || 0), p: Math.round(+y.p || 0), f: Math.round(+y.f || 0) })), by };
         closeSheet();
         commit(() => {
           const d = D.getDay(date); d.meals = d.meals || [];
@@ -484,14 +486,15 @@
     items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'amount', 'kcal', 'carb', 'protein', 'fat'], properties: {
       name: { type: 'string' }, amount: { type: 'string' }, kcal: { type: 'number' }, carb: { type: 'number' }, protein: { type: 'number' }, fat: { type: 'number' } } } }
   } };
-  async function estimate(f, btn, done) {
-    const ai = A.aiCore, c = ai.cfg(), key = ai.getKey(c.provider), text = f.name.value.trim();
-    if (!text) { f.name.focus(); return toast('먹은 것을 먼저 적어 주세요'); }
-    if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return ai.openPrefs(); }
-    if (busy) return;
-    if (navigator.onLine === false) return toast('인터넷에 연결되면 채울 수 있어요');
-    if (Math.round(ai.spentMonth() * ai.fxOf()) >= ai.CAP_WON) return toast(`이번 달 AI 상한(₩${ai.CAP_WON.toLocaleString('ko-KR')})에 닿아서 직접 적어 주세요`, null, 5000);
-    busy = Date.now(); btn.classList.add('is-busy'); btn.disabled = true; const lab = btn.querySelector('span'), old = lab.textContent; lab.textContent = '추정하는 중…';
+  async function estimate(text, done, fin) {
+    const ai = A.aiCore, c = ai.cfg(), key = ai.getKey(c.provider);
+    const stop = msg => { fin(); if (msg) toast(msg, null, 5000); };
+    if (!text) return stop();
+    if (!key) { fin(); closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return ai.openPrefs(); }
+    if (busy) return stop();
+    if (navigator.onLine === false) return stop('인터넷에 연결되면 채울 수 있어요');
+    if (Math.round(ai.spentMonth() * ai.fxOf()) >= ai.CAP_WON) return stop(`이번 달 AI 상한(₩${ai.CAP_WON.toLocaleString('ko-KR')})에 닿아서 직접 적어 주세요`);
+    busy = Date.now();
     try {
       const opt = { schema: SCHEMA, effort: 'low', max: 4000, ms: 90000, name: 'meal_estimate' };
       const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), SYS, text, opt) : await ai.callClaude(key, ai.modelOf(c), SYS, text, false, opt);
@@ -499,12 +502,12 @@
       const items = (o.items || []).map(i => ({ name: String(i.name || '').trim(), amount: String(i.amount || '').trim(), kcal: Math.round(+i.kcal || 0), c: Math.round(+i.carb || 0), p: Math.round(+i.protein || 0), f: Math.round(+i.fat || 0) })).filter(i => i.name);
       A.quiet(() => { ai.logCost(D.getDay(D.today()), r, 'meal'); });
       if (!items.length) throw new ai.AiErr('음식을 알아보지 못했어요. 음식 이름을 적어 주세요.');
-      if (f.isConnected) done(items);
+      busy = 0; fin();
+      if (document.getElementById('dt-ml')) done(items);
     } catch (e) {
+      busy = 0; fin();
       toast(e instanceof ai.AiErr ? e.message : '채우지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
       if (!(e instanceof ai.AiErr)) console.warn('식단 AI 추정', e);
-    } finally {
-      busy = 0; if (btn.isConnected) { btn.classList.remove('is-busy'); btn.disabled = false; lab.textContent = old; }
     }
   }
 
