@@ -2301,3 +2301,24 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .cal-legs p{margin:0}
 .cal-exm{display:inline-block;width:10px;height:3px;vertical-align:middle;background:var(--cat-health)}
 .cal-d[data-has=false] .cal-mk i,.cal-mk u[data-on=false]{display:none}
+
+/* v164 · 식단 탭 주간 칸: 위 = 날짜, 아래 = 운동 (칸 아래 전체가 누르는 영역) */
+.dtw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dtw-c{position:relative;display:grid;grid-template-rows:1fr 28px;height:80px;border-radius:3px;background:var(--color-surface);overflow:hidden}
+.dtw-c[data-sel=true]{background:var(--color-sel)}
+.dtw-d,.dtw-x{display:grid;place-items:center;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dtw-d{position:relative;align-content:end;gap:3px;padding-bottom:2px}
+.dtw-d span{font:600 11px var(--font-kr);color:var(--color-text-4)}
+.dtw-d b{font:700 19px/1 var(--font-num);letter-spacing:-.02em;color:var(--color-text-1)}
+.dtw-c[data-today=true]:not([data-sel=true]) .dtw-d b{color:var(--color-accent-text)}
+.dtw-dot{position:absolute;top:8px;left:50%;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:transparent}
+.dtw-c[data-has=true] .dtw-dot{background:var(--color-danger)}
+.dtw-x{align-content:start;padding-top:2px;color:color-mix(in srgb,var(--color-text-off) 60%,transparent)}
+.dtw-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.dtw-x[aria-pressed=true]{color:var(--color-text-1)}
+.dtw-x:disabled{cursor:default;opacity:.45}
+.dtw-c[data-sel=true] .dtw-d span{color:color-mix(in srgb,var(--color-on-sel) 60%,transparent)}
+.dtw-c[data-sel=true] .dtw-d b{color:var(--color-on-sel)}
+.dtw-c[data-sel=true] .dtw-x{color:color-mix(in srgb,var(--color-on-sel) 30%,transparent)}
+.dtw-c[data-sel=true] .dtw-x[aria-pressed=true]{color:var(--color-on-sel)}
+.dtw-d:focus-visible,.dtw-x:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}

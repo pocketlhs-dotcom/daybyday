@@ -63,18 +63,23 @@
     const head = html.slice(0, i);
     if (ui.planTab !== 'diet') return head + tabsHTML('sched') + html.slice(i);
     const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, `<button class="btn btn--primary btn--sm" data-act="dt-add">식단 기록</button>`).replace('시간표와 일정', '식단과 영양');
-    return h + tabsHTML('diet') + dateBar('diet').replace(/<\/section>\s*$/, exWeek() + '</section>') + dietBody() + '</div>';
+    return h + tabsHTML('diet') + dateBar('diet').replace(/<div class="week">[\s\S]*?<\/div>/, dtWeek()) + dietBody() + '</div>';
   };
 
   // 운동 체크 (v162): 위 주간 날짜 바로 아래, 요일 칸에 맞춰 작은 아이콘. 누르면 그날 운동 했음/안 함
   const exOn = k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); };
   const DUMB = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5v3M4 4.5v7M12 4.5v7M14.5 6.5v3M4 8h8"/></svg>';
-  function exWeek() {
-    const week = [...Array(7)].map((_, i) => D.addDays(D.weekStart(ui.date), i)), n = week.filter(exOn).length;
-    return `<div class="dt-exw" role="group" aria-label="운동한 날">
-      <div class="dt-exw-d">${week.map(k => { const on = exOn(k), dd = D.parseD(k); return `<button type="button" class="dt-exb" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > D.today() ? 'disabled' : ''} aria-label="${dd.getMonth() + 1}월 ${dd.getDate()}일 운동 ${on ? '함' : '안 함'}" title="${on ? '운동함' : '운동 안 함'}"><i>${DUMB}</i></button>`; }).join('')}</div>
-      <p class="dt-exw-c"><span>${DUMB}운동한 날을 눌러 표시해요</span><span class="num">이번 주 <b>${n}</b>일</span></p></div>`;
+  // 식단 탭 주간 칸 (v164): 한 칸 = 요일 · 날짜 · 운동 아이콘. 위쪽은 그 날짜로, 아래쪽(보이지 않는 넓은 영역)은 운동 표시
+  function dtWeek() {
+    const week = [...Array(7)].map((_, i) => D.addDays(D.weekStart(ui.date), i)), T = D.today();
+    return `<div class="dtw" role="group" aria-label="이번 주">${week.map(k => {
+      const on = exOn(k), dd = D.parseD(k), lb = `${dd.getMonth() + 1}월 ${dd.getDate()}일`;
+      return `<div class="dtw-c" data-sel="${k === ui.date}" data-today="${k === T}" data-has="${meals(k).length > 0}" data-ex="${on}">
+        <button type="button" class="dtw-d" data-act="db-pick" data-cal="diet" data-d="${k}" aria-pressed="${k === ui.date}" aria-label="${lb}${meals(k).length ? ' · 식단 기록 있음' : ''}"><i class="dtw-dot" aria-hidden="true"></i><span>${D.WEEKDAYS[dd.getDay()]}</span><b class="num">${dd.getDate()}</b></button>
+        <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb} 운동 ${on ? '함' : '안 함'}">${DUMB}</button>
+      </div>`; }).join('')}</div>`;
   }
+
   function bar(v, max, cls = '') { const r = max ? Math.min(1, v / max) : 0; return `<span class="dt-bar ${cls}${max && v > max * 1.05 ? ' is-over' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`; }
   function dietBody() {
     const dt = diet(), date = ui.date, list = meals(date), t = sum(list), P = plan(dt.profile, dt.goal), g = GOALS[dt.goal] || GOALS.keep;
