@@ -2275,3 +2275,18 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-kl em{margin-left:auto;font-style:normal;font-weight:600;color:var(--color-text-2)}
 .dt-kl em.is-over{color:var(--color-danger)}
 .ai-sec .dt-cnote{font-size:12px;line-height:1.5;color:var(--color-text-4)}
+
+/* v162 · 운동 체크: 주간 날짜 바로 아래 */
+.dt-exw{display:grid;gap:6px;margin-top:-4px}
+.dt-exw .dt-exb{height:30px}
+.dt-exw .dt-exb::after{inset:-4px 0}
+.dt-exw .dt-exb i{width:24px;height:22px;border:0;border-radius:4px;background:none;color:var(--color-text-off)}
+.dt-exw .dt-exb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+.dt-exw .dt-exb[aria-pressed=true] i{background:var(--cat-health);color:var(--color-bg)}
+.dt-exw .dt-exb:not(:disabled):not([aria-pressed=true]):hover i{color:var(--color-text-3)}
+.dt-exw-c{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:0;font-size:12px;color:var(--color-text-4)}
+.dt-exw-c span:first-child{display:inline-flex;align-items:center;gap:5px}
+.dt-exw-c svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+.dt-exw-c b{font-weight:700;color:var(--color-text-1)}
+.dt-exw-d{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dt-exw .dt-exb{display:grid;place-items:center;width:100%;border:0;background:none;padding:0}

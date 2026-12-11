@@ -62,9 +62,18 @@
     const head = html.slice(0, i);
     if (ui.planTab !== 'diet') return head + tabsHTML('sched') + html.slice(i);
     const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, `<button class="btn btn--primary btn--sm" data-act="dt-add">식단 기록</button>`).replace('시간표와 일정', '식단과 영양');
-    return h + tabsHTML('diet') + dateBar('diet') + dietBody() + '</div>';
+    return h + tabsHTML('diet') + dateBar('diet').replace(/<\/section>\s*$/, exWeek() + '</section>') + dietBody() + '</div>';
   };
 
+  // 운동 체크 (v162): 위 주간 날짜 바로 아래, 요일 칸에 맞춰 작은 아이콘. 누르면 그날 운동 했음/안 함
+  const exOn = k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); };
+  const DUMB = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5v3M4 4.5v7M12 4.5v7M14.5 6.5v3M4 8h8"/></svg>';
+  function exWeek() {
+    const week = [...Array(7)].map((_, i) => D.addDays(D.weekStart(ui.date), i)), n = week.filter(exOn).length;
+    return `<div class="dt-exw" role="group" aria-label="운동한 날">
+      <div class="dt-exw-d">${week.map(k => { const on = exOn(k), dd = D.parseD(k); return `<button type="button" class="dt-exb" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > D.today() ? 'disabled' : ''} aria-label="${dd.getMonth() + 1}월 ${dd.getDate()}일 운동 ${on ? '함' : '안 함'}" title="${on ? '운동함' : '운동 안 함'}"><i>${DUMB}</i></button>`; }).join('')}</div>
+      <p class="dt-exw-c"><span>${DUMB}운동한 날을 눌러 표시해요</span><span class="num">이번 주 <b>${n}</b>일</span></p></div>`;
+  }
   function bar(v, max, cls = '') { const r = max ? Math.min(1, v / max) : 0; return `<span class="dt-bar ${cls}${max && v > max * 1.05 ? ' is-over' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`; }
   function dietBody() {
     const dt = diet(), date = ui.date, list = meals(date), t = sum(list), P = plan(dt.profile, dt.goal), g = GOALS[dt.goal] || GOALS.keep;
@@ -88,11 +97,8 @@
     // 최근 7일 칼로리 (목표선)
     const last = [...Array(7)].map((_, i) => D.addDays(date, i - 6)), ks = last.map(k => sum(meals(k)).kcal);
     const mx = Math.max(P ? P.kcal * 1.2 : 0, ...ks, 1), logged = ks.filter(Boolean);
-    // 운동 (v154): 그날 칸을 눌러 했는지 표시. Life > 건강의 운동 분이 있으면 한 것으로
-    const hl = st().life.health, exOn = k => { const h = hl[k] || {}; return !!(h.ex || +h.exMin > 0); }, exN = last.filter(exOn).length;
-    const exRow = `<div class="dt-ex" role="group" aria-label="운동한 날"><span class="dt-ex-l">운동 <b class="num">${exN}</b>/7</span><div class="dt-ex-d">${last.map(k => { const on = exOn(k), dd = D.parseD(k); return `<button type="button" class="dt-exb" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > D.today() ? 'disabled' : ''} aria-label="${dd.getMonth() + 1}월 ${dd.getDate()}일 운동 ${on ? '함' : '안 함'}"><i aria-hidden="true">${on ? '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.6-5.2"/></svg>' : ''}</i></button>`; }).join('')}</div></div>`;
     const week = `<section class="sec"><header><h2>최근 7일</h2>${logged.length ? `<span class="meta">평균 <b class="num">${n0(logged.reduce((a, b) => a + b, 0) / logged.length)}</b> kcal</span>` : ''}</header>
-        <div class="kcard tight dt-week">${logged.length ? `<div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}` : `<div class="dt-wd">${last.map(k => `<span>${D.WEEKDAYS[D.parseD(k).getDay()]}</span>`).join('')}</div>`}${exRow}</div></section>`;
+        <div class="kcard tight dt-week">${logged.length ? `<div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}` : `<div class="dt-wd">${last.map(k => `<span>${D.WEEKDAYS[D.parseD(k).getDay()]}</span>`).join('')}</div>`}</div></section>`;
     const p = dt.profile;
     const body = P ? `<section class="sec"><header><h2>내 기준</h2><button class="btn btn--line btn--sm" data-act="dt-prof">고치기</button></header>
         <div class="kcard dt-base">
