@@ -25,17 +25,24 @@
   const SLOT = Object.fromEntries(SLOTS);
   const CLEAN = [['veg', '채소 · 과일 세 번'], ['water', '물 1.5L'], ['noproc', '가공식품 없이'], ['nosugar', '단 음료 · 간식 없이'], ['nolate', '밤 8시 뒤 안 먹기']];
 
-  const diet = () => Object.assign({ profile: null, goal: 'keep' }, st().diet || {});
-  function plan(p, goal) {
+  const diet = () => Object.assign({ profile: null, goal: 'keep', inbody: [] }, st().diet || {});
+  // 인바디 (v154): 가끔 넣는 측정 기록. 가장 최근 것으로 기초대사량을 맞춰요
+  const ibList = () => (diet().inbody || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const ibLast = () => { const l = ibList(); return l[l.length - 1] || null; };
+  function plan(p, goal, ib) {
     if (!p || !p.w || !p.h || !p.age) return null;
-    const bmr = 10 * p.w + 6.25 * p.h - 5 * p.age + (p.sex === 'f' ? -161 : 5);
+    if (ib === undefined) ib = ibLast();
+    // 기초대사량: 인바디 결과지 값 → 체지방률로 Katch-McArdle → Mifflin-St Jeor 순
+    let bmr = 10 * p.w + 6.25 * p.h - 5 * p.age + (p.sex === 'f' ? -161 : 5), src = 'mifflin';
+    if (ib && +ib.bmr > 0) { bmr = +ib.bmr; src = 'inbody'; }
+    else if (ib && +ib.fat > 0) { bmr = 370 + 21.6 * p.w * (1 - ib.fat / 100); src = 'katch'; }
     const tdee = bmr * (+p.act || 1.2), g = GOALS[goal] || GOALS.keep;
     // 감량이어도 기초대사량 · 최소선(여 1,200 · 남 1,500) 아래로는 권하지 않아요
     const floor = Math.max(bmr, p.sex === 'f' ? 1200 : 1500);
     const kcal = Math.round(Math.max(goal === 'cut' ? floor : 0, tdee * g.k) / 10) * 10;
     const pr = Math.round(p.w * g.p), fat = Math.round(kcal * g.f / 9);
     const carb = Math.max(0, Math.round((kcal - pr * 4 - fat * 9) / 4));
-    return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, p: pr, f: fat, c: carb };
+    return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, p: pr, f: fat, c: carb, src };
   }
   const meals = k => ((st().days[k] || {}).meals || []);
   const sum = list => list.reduce((t, m) => ({ kcal: t.kcal + (+m.kcal || 0), c: t.c + (+m.c || 0), p: t.p + (+m.p || 0), f: t.f + (+m.f || 0) }), { kcal: 0, c: 0, p: 0, f: 0 });
@@ -81,18 +88,199 @@
     // 최근 7일 칼로리 (목표선)
     const last = [...Array(7)].map((_, i) => D.addDays(date, i - 6)), ks = last.map(k => sum(meals(k)).kcal);
     const mx = Math.max(P ? P.kcal * 1.2 : 0, ...ks, 1), logged = ks.filter(Boolean);
-    const week = logged.length ? `<section class="sec"><header><h2>최근 7일</h2><span class="meta">평균 <b class="num">${n0(logged.reduce((a, b) => a + b, 0) / logged.length)}</b> kcal</span></header>
-        <div class="kcard tight dt-week"><div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}</div></section>` : '';
+    // 운동 (v154): 그날 칸을 눌러 했는지 표시. Life > 건강의 운동 분이 있으면 한 것으로
+    const hl = st().life.health, exOn = k => { const h = hl[k] || {}; return !!(h.ex || +h.exMin > 0); }, exN = last.filter(exOn).length;
+    const exRow = `<div class="dt-ex" role="group" aria-label="운동한 날"><span class="dt-ex-l">운동 <b class="num">${exN}</b>/7</span><div class="dt-ex-d">${last.map(k => { const on = exOn(k), dd = D.parseD(k); return `<button type="button" class="dt-exb" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > D.today() ? 'disabled' : ''} aria-label="${dd.getMonth() + 1}월 ${dd.getDate()}일 운동 ${on ? '함' : '안 함'}"><i aria-hidden="true">${on ? '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.6-5.2"/></svg>' : ''}</i></button>`; }).join('')}</div></div>`;
+    const week = `<section class="sec"><header><h2>최근 7일</h2>${logged.length ? `<span class="meta">평균 <b class="num">${n0(logged.reduce((a, b) => a + b, 0) / logged.length)}</b> kcal</span>` : ''}</header>
+        <div class="kcard tight dt-week">${logged.length ? `<div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}` : `<div class="dt-wd">${last.map(k => `<span>${D.WEEKDAYS[D.parseD(k).getDay()]}</span>`).join('')}</div>`}${exRow}</div></section>`;
     const p = dt.profile;
     const body = P ? `<section class="sec"><header><h2>내 기준</h2><button class="btn btn--line btn--sm" data-act="dt-prof">고치기</button></header>
         <div class="kcard dt-base">
-          <div class="dt-nums"><div><span>기초대사량</span><b class="num">${n0(P.bmr)}</b></div><div><span>하루 소비량</span><b class="num">${n0(P.tdee)}</b></div><div><span>권장 칼로리</span><b class="num">${n0(P.kcal)}</b></div></div>
+          <div class="dt-nums"><div><span>기초대사량${P.src === 'mifflin' ? '' : `<i class="dt-src">${P.src === 'inbody' ? '인바디' : '체지방 반영'}</i>`}</span><b class="num">${n0(P.bmr)}</b></div><div><span>하루 소비량</span><b class="num">${n0(P.tdee)}</b></div><div><span>권장 칼로리</span><b class="num">${n0(P.kcal)}</b></div></div>
           <p class="dt-who num">${p.sex === 'f' ? '여' : '남'} · ${p.age}세 · ${p.h}cm · ${p.w}kg · 활동 ${esc((ACT.find(a => a[0] === +p.act) || ACT[0])[1])}</p>
+          ${ibRow()}
         </div></section>` : '';
-    return `<div class="dt">${setup}${sumCard}${goalSeg}
+    return `<div class="dt">${setup}${sumCard}${goalSeg}${aiCard(date)}
       <section class="sec dt-meals"><header><h2>${date === D.today() ? '오늘 식단' : '이날 식단'}</h2><span class="meta">${list.length ? `${list.length}개` : '끼니 옆 + 로 적어요'}</span></header>${SLOTS.map(slotHTML).join('')}</section>
       ${clean}${week}${body}
-      <p class="dt-note">기초대사량은 Mifflin-St Jeor 공식, 음식 칼로리는 일반적인 1인분 기준 추정치예요. 의료 조언이 아니니 질환 · 임신 · 약 복용 중이라면 전문가와 상의해 주세요.</p></div>`;
+      <p class="dt-note">기초대사량은 인바디 측정값, 없으면 체지방률(Katch-McArdle)이나 Mifflin-St Jeor 공식으로 계산하고, 음식 칼로리는 일반적인 1인분 기준 추정치예요. 의료 조언이 아니니 질환 · 임신 · 약 복용 중이라면 전문가와 상의해 주세요.</p></div>`;
+  }
+
+  const md = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const ago = k => { const n = Math.round((D.parseD(D.today()) - D.parseD(k)) / 864e5); return n <= 0 ? '오늘' : n < 7 ? `${n}일 전` : n < 60 ? `${Math.round(n / 7)}주 전` : `${Math.round(n / 30)}달 전`; };
+  const ibVals = x => [x.fat ? `체지방 ${x.fat}%` : '', x.smm ? `골격근 ${x.smm}kg` : '', x.bmr ? `기초 ${n0(x.bmr)}` : ''].filter(Boolean).join(' · ');
+  // 내 기준 카드 아래 한 줄: 가끔 넣는 것이라 작게. 마지막 측정일만 보여 줘요
+  function ibRow() {
+    const x = ibLast();
+    return `<button type="button" class="dt-ib" data-act="dt-ib"><span class="dt-ib-l">인바디</span>${x
+      ? `<span class="dt-ib-v num"><b>${md(x.date)}</b> <small>${ago(x.date)}</small> · ${esc([x.fat ? `체지방 ${x.fat}%` : '', x.smm ? `골격근 ${x.smm}kg` : '', !x.fat && !x.smm && x.w ? `${x.w}kg` : ''].filter(Boolean).join(' · ') || `기초 ${n0(x.bmr)}`)}</span>`
+      : `<span class="dt-ib-v dt-ib-e">결과를 넣으면 기초대사량을 맞춰요</span>`}${ICON.right ? ICON.right.replace('ico24', 'ico24 s16') : '›'}</button>`;
+  }
+
+  /* ---------- 식단 AI 인사이트 (v154) ----------
+     목표 설명 아래 · 오늘 식단 위. 누를 때만 그날 식단 + 최근 7일 + 운동 + 인바디 + 체중 흐름으로 분석 · 권장
+     저장: 그날 기록 day.dietAi → 동기화. 금액은 day.aiLog(kind 'diet'). 카드 · 시트 모양은 메모 AI 인사이트와 같아요 */
+  const aiBusy = {};
+  function aiCard(date) {
+    const ai = A.aiCore; if (!ai || !ai.cfg().on) return '';
+    const x = (st().days[date] || {}).dietAi, on = aiBusy[date], at = `data-date="${date}"`;
+    if (on) return `<div class="mai-w dt-aiw" data-dd="${date}"><span class="mai-go is-busy" role="status">${ai.SPARK}<span data-mai-since="${on}">식단 분석 중 · ${ai.since(on)}</span><small>보통 30초–1분</small></span></div>`;
+    if (!x) return `<div class="mai-w dt-aiw" data-dd="${date}"><button type="button" class="mai-go" data-act="dt-ai-run" ${at}>${ai.SPARK}<span>식단 AI 인사이트</span></button></div>`;
+    return `<div class="mai-w dt-aiw" data-dd="${date}"><div class="mai" data-act="dt-ai-open" ${at}>
+      <div class="mai-h">${ai.SPARK}<span class="mai-l">AI insight</span><span class="mai-m num">${ai.hm(x.at)}</span><span class="mai-bs"><button type="button" class="mai-b" data-act="dt-ai-run" ${at} data-again="1">재생성</button><button type="button" class="mai-b mai-b--on" data-act="dt-ai-open" ${at}>자세히</button></span></div>
+      <p class="mai-core">${esc(String(x.preview || '').replace(/\*\*/g, ''))}</p></div></div>`;
+  }
+  const paintAi = date => { const w = document.querySelector(`.dt-aiw[data-dd="${date}"]`); if (w) w.outerHTML = aiCard(date) || ''; };
+  const DSCHEMA = { type: 'object', additionalProperties: false, required: ['preview', 'body', 'actions', 'next'], properties: {
+    preview: { type: 'string', description: '카드 미리보기: 지금 가장 중요한 진단 한두 문장 (50–90자, 평서문, 기호 없음)' },
+    body: { type: 'string', description: '분석: 목표 대비 오늘 · 최근 7일 식단, 탄단지 균형, 운동 · 체성분 흐름을 숫자로 짚는 2–3문단 (문단 사이 빈 줄). 가장 중요한 1–2곳만 **굵게**. 소제목 · 목록 기호 · 인사말 없음' },
+    actions: { type: 'array', items: { type: 'string' }, description: '바로 할 수 있는 권장 3가지. 각 한 문장, 구체적인 음식 · 양 · 때를 넣어서' },
+    next: { type: 'string', description: '오늘 남은 끼니(또는 내일 아침) 메뉴 제안 한두 문장. 남은 칼로리 · 단백질에 맞춰. 필요 없으면 빈 글' } } };
+  const DSYS = `당신은 스포츠 영양사이자 체중 관리 코치입니다. 사용자의 목표(감량 · 유지 · 클린 식단 · 근육 증가)와 몸 정보, 식단 기록, 운동 체크, 인바디(체성분) 흐름을 읽고, 숫자에 근거한 분석과 실천할 권장을 한국어로 씁니다.
+- 기록에 있는 숫자만 근거로 씁니다. 없는 기록을 지어내지 않고, 기록이 적으면 그렇다고 짧게 말합니다.
+- 목표별 초점: 감량은 적자 크기와 단백질 · 포만감, 근육 증가는 단백질 총량 · 끼니 분배 · 운동 날 탄수화물, 클린은 가공식품 · 당 · 채소, 유지는 균형과 꾸준함.
+- 한국 식단(밥 · 국 · 찌개 · 외식 · 편의점)에서 바로 고를 수 있는 구체적인 음식과 양으로 권합니다.
+- 운동한 날과 안 한 날의 차이, 체중 · 체지방 · 골격근 변화가 있으면 연결해서 짚습니다.
+- 진단 · 처방 · 약 · 보충제 용량은 말하지 않습니다. 극단적인 굶기나 하루 1,200kcal 아래는 권하지 않습니다.
+- 칭찬이나 응원 문구, 상투적인 '꾸준함이 중요해요' 같은 말은 쓰지 않습니다.`;
+  function dietInput(date) {
+    const dt = diet(), p = dt.profile, P = plan(p, dt.goal), g = GOALS[dt.goal] || GOALS.keep, hl = st().life.health, L = [];
+    const now = date === D.today() ? D.fromMin(D.nowMin()) : '하루 끝';
+    L.push(`# 기준\n날짜: ${date} (${D.WEEKDAYS[D.parseD(date).getDay()]}) · 지금: ${now}\n목표: ${g.l} (${g.d})`);
+    if (p && P) L.push(`몸: ${p.sex === 'f' ? '여' : '남'} ${p.age}세 · ${p.h}cm · ${p.w}kg · 활동 ${(ACT.find(a => a[0] === +p.act) || ACT[0])[1]}\n기초대사량 ${P.bmr} (${P.src === 'inbody' ? '인바디 측정' : P.src === 'katch' ? '체지방률로 계산' : 'Mifflin-St Jeor'}) · 하루 소비량 ${P.tdee} · 권장 ${P.kcal}kcal · 탄 ${P.c}g · 단 ${P.p}g · 지 ${P.f}g`);
+    else L.push('몸 정보: 아직 없음 (권장량 계산 전)');
+    const ib = ibList().slice(-4);
+    if (ib.length) L.push('# 인바디\n' + ib.map(x => `- ${x.date}${x.w ? ` 체중 ${x.w}kg` : ''}${x.fat ? ` 체지방률 ${x.fat}%` : ''}${x.smm ? ` 골격근 ${x.smm}kg` : ''}${x.bmr ? ` 기초대사량 ${x.bmr}` : ''}`).join('\n'));
+    const ms = meals(date), t = sum(ms);
+    L.push(`# 이날 식단 (합계 ${Math.round(t.kcal)}kcal · 탄 ${Math.round(t.c)} · 단 ${Math.round(t.p)} · 지 ${Math.round(t.f)}g)\n` + (ms.length ? SLOTS.map(([k, l]) => { const xs = ms.filter(m => m.slot === k); return xs.length ? `${l}: ` + xs.map(m => `${m.name} ${m.kcal === '' ? '?' : m.kcal}kcal (탄${m.c || 0} 단${m.p || 0} 지${m.f || 0})${m.parts && m.parts.length > 1 ? ' [' + m.parts.map(y => `${y.name} ${y.amount || ''} ${y.kcal}`).join(', ') + ']' : ''}`).join(' / ') : `${l}: 기록 없음`; }).join('\n') : '기록 없음'));
+    const cl = (st().days[date] || {}).clean; if (cl) L.push('클린 체크: ' + CLEAN.filter(([k]) => cl[k]).map(([, l]) => l).join(', '));
+    const wk = [...Array(7)].map((_, i) => D.addDays(date, i - 7));
+    L.push('# 앞선 7일\n' + wk.map(k => { const s0 = sum(meals(k)), h = hl[k] || {}; return `- ${k} ${s0.kcal ? `${Math.round(s0.kcal)}kcal 탄${Math.round(s0.c)} 단${Math.round(s0.p)} 지${Math.round(s0.f)}` : '식단 기록 없음'} · 운동 ${h.ex || +h.exMin > 0 ? (h.exMin ? h.exMin + '분' + (h.exType ? ' ' + h.exType : '') : '함') : '안 함'}${h.weight ? ` · 체중 ${h.weight}` : ''}`; }).join('\n'));
+    const ht = hl[date] || {}; L.push(`이날 운동: ${ht.ex || +ht.exMin > 0 ? (ht.exMin ? ht.exMin + '분 ' + (ht.exType || '') : '함') : '아직 안 함'}`);
+    const ws = Object.keys(hl).filter(k => k <= date && k >= D.addDays(date, -60) && hl[k].weight).sort();
+    if (ws.length > 1) L.push('# 체중 흐름 (60일)\n' + ws.slice(-10).map(k => `${k} ${hl[k].weight}kg`).join(' · '));
+    return L.join('\n\n');
+  }
+  async function runAi(date, again) {
+    const ai = A.aiCore, c = ai.cfg(), key = ai.getKey(c.provider);
+    if (!c.on) return ai.askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return ai.openPrefs(); }
+    if (aiBusy[date]) return;
+    if (!meals(date).length && !meals(D.addDays(date, -1)).length) return toast('식단을 한두 끼 적으면 분석할 수 있어요', null, 4000);
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
+    if (Math.round(ai.spentMonth() * ai.fxOf()) >= ai.CAP_WON) return toast(`이번 달 AI 상한(₩${ai.CAP_WON.toLocaleString('ko-KR')})에 닿았어요`, null, 5000);
+    closeSheet();
+    aiBusy[date] = Date.now(); paintAi(date);
+    try {
+      const opt = { schema: DSCHEMA, effort: 'medium', max: 8000, ms: 180000, name: 'diet_insight' };
+      const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), DSYS + '\n\n' + ai.KO_STYLE, dietInput(date), opt) : await ai.callClaude(key, ai.modelOf(c), DSYS + '\n\n' + ai.KO_STYLE, dietInput(date), false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (e) { throw new ai.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tx = v => String(v || '').trim();
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, goal: diet().goal, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), actions: (o.actions || []).map(tx).filter(Boolean).slice(0, 4), next: tx(o.next) };
+      if (!res.body) throw new ai.AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      if (!res.preview) res.preview = res.body.replace(/\*\*/g, '').split(/\n+/)[0].slice(0, 90);
+      delete aiBusy[date];
+      commit(() => { const u = ai.logCost(D.getDay(D.today()), r, 'diet'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; D.getDay(date).dietAi = res; });
+      openAi(date);
+    } catch (e) {
+      delete aiBusy[date]; paintAi(date);
+      toast(e instanceof ai.AiErr ? e.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(e instanceof ai.AiErr)) console.warn('식단 AI 인사이트', e);
+    }
+  }
+  function openAi(date) {
+    const ai = A.aiCore, x = (st().days[date] || {}).dietAi; if (!x) return;
+    const g = GOALS[x.goal] || GOALS.keep;
+    openSheet(`${sheetHead('식단 AI 인사이트', `${dateLabel(date)} · ${g.l} 목표 · ${ai.hm(x.at)}에 만듦`)}
+      <div class="ai-full">
+        <section class="ai-sec ai-today">${ai.secH('DIET INSIGHT', '분석')}<div class="ai-p">${ai.paras(x.body)}</div></section>
+        ${x.actions && x.actions.length ? `<section class="ai-sec">${ai.secH('WHAT TO DO', '권장')}<ol class="dt-acts-l">${x.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` : ''}
+        ${x.next ? `<section class="ai-sec ai-askq">${ai.secH('NEXT MEAL', '다음 끼니')}<p class="ai-q">${esc(x.next)}</p></section>` : ''}
+        <p class="dt-note">기록과 일반 영양 기준으로 만든 참고 의견이에요. 의료 조언이 아니에요.</p>
+        <div class="ai-foot num"><p>${esc(ai.PROV[x.provider] ? ai.PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${ai.costLine(x)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">닫기</button><button type="button" class="btn btn--primary" data-act="dt-ai-run" data-date="${date}" data-again="1">재생성</button></div>`);
+  }
+
+  /* ---------- 인바디 시트 (v154) ---------- */
+  const IBSCHEMA = { type: 'object', additionalProperties: false, required: ['date', 'weight', 'fat_pct', 'smm', 'bmr'], properties: {
+    date: { type: 'string', description: '측정일 YYYY-MM-DD. 안 보이면 빈 글' }, weight: { type: 'number', description: '체중 kg. 없으면 0' },
+    fat_pct: { type: 'number', description: '체지방률 %. 없으면 0' }, smm: { type: 'number', description: '골격근량 kg. 없으면 0' }, bmr: { type: 'number', description: '기초대사량 kcal. 없으면 0' } } };
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.86).split(',')[1]); };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      im.src = url;
+    });
+  }
+  function ibSheet() {
+    const x0 = ibLast(), pr = diet().profile || {}, ai = A.aiCore, aiOn = !!(ai && ai.cfg().on), T = D.today();
+    const past = ibList().reverse().slice(0, 5);
+    const nf = (n, l, ph, v) => `<div class="fld"><label for="ib-${n}">${l}</label><input class="inp num" id="ib-${n}" name="${n}" type="number" inputmode="decimal" step="0.1" min="0" value="${v == null ? '' : esc(v)}" placeholder="${ph}"></div>`;
+    openSheet(`${sheetHead('인바디 넣기', '가장 최근 측정으로 기초대사량을 맞춰요')}
+      <form class="form dt-ibf" id="dt-ibf" autocomplete="off">
+        ${aiOn ? `<label class="dt-photo"><input type="file" accept="image/*" hidden data-ib-photo>${ICON.camera || '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="1.5"/><path d="M8.5 6.5l1.5-2.5h4l1.5 2.5"/><circle cx="12" cy="13" r="3.5"/></svg>'}<span>결과지 사진으로 채우기</span><small>AI가 읽어 칸을 채워요</small></label>` : ''}
+        <div class="dt-two">
+          <div class="fld"><label for="ib-date">측정일</label><input class="inp num" id="ib-date" name="date" type="date" max="${T}" value="${T}" required></div>
+          ${nf('w', '체중(kg)', String(pr.w || '72'), '')}
+        </div>
+        <div class="three">${nf('fat', '체지방률(%)', '20.0', '')}${nf('smm', '골격근량(kg)', '33.0', '')}${nf('bmr', '기초대사량', 'kcal', '')}</div>
+        <p class="dt-hint">있는 칸만 적어도 돼요. 기초대사량이 있으면 그 값을, 없으면 체지방률로 계산해요.</p>
+        ${past.length ? `<div class="dt-ibp"><span class="lbl">지난 측정</span><ul>${past.map(x => `<li><span class="num"><b>${md(x.date)}</b>${x.w ? ` · ${x.w}kg` : ''}${ibVals(x) ? ' · ' + esc(ibVals(x)) : ''}</span><button type="button" class="ibtn dt-x" data-ib-del="${x.id}" aria-label="${md(x.date)} 측정 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></li>`).join('')}</ul></div>` : ''}
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">저장</button></div>
+      </form>`, el => {
+      const f = $('#dt-ibf', el);
+      el.addEventListener('click', e => {
+        const d = e.target.closest('[data-ib-del]'); if (!d) return;
+        const s0 = snapshot(), id = d.dataset.ibDel; closeSheet();
+        commit(s => { s.diet.inbody = (s.diet.inbody || []).filter(y => y.id !== id); });
+        toast('측정 기록을 지웠어요', () => restore(s0));
+      });
+      const ph = $('[data-ib-photo]', el);
+      if (ph) ph.addEventListener('change', async () => {
+        const file = ph.files && ph.files[0]; ph.value = ''; if (!file) return;
+        const c = ai.cfg(), key = ai.getKey(c.provider), lab = ph.parentElement;
+        if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return ai.openPrefs(); }
+        if (Math.round(ai.spentMonth() * ai.fxOf()) >= ai.CAP_WON) return toast('이번 달 AI 상한에 닿아서 직접 적어 주세요', null, 5000);
+        lab.classList.add('is-busy'); const sp = lab.querySelector('span'), o0 = sp.textContent; sp.textContent = '결과지 읽는 중…';
+        try {
+          const data = await shrink(file);
+          const input = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: `오늘: ${T}. 이 인바디(체성분) 결과지에서 측정일 · 체중 · 체지방률 · 골격근량 · 기초대사량을 읽어 주세요. 보이지 않는 값은 0, 날짜가 없으면 빈 글.` }];
+          const sys = '당신은 체성분 측정 결과지(InBody 등)를 정확히 읽는 도우미입니다. 결과지에 적힌 숫자만 그대로 옮기고, 추정하거나 계산하지 않습니다. 단위는 kg · % · kcal.';
+          const opt = { schema: IBSCHEMA, effort: 'low', max: 3000, ms: 120000, name: 'inbody_read' };
+          const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), sys, input, opt) : await ai.callClaude(key, ai.modelOf(c), sys, input, false, opt);
+          A.quiet(() => { ai.logCost(D.getDay(T), r, 'inbody'); });
+          let o; try { o = JSON.parse(r.text); } catch (e) { throw new ai.AiErr('결과지를 읽지 못했어요. 다시 해 주세요.'); }
+          if (!f.isConnected) return;
+          const put = (n, v) => { if (+v > 0) f[n].value = Math.round(v * 10) / 10; };
+          if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && o.date <= T) f.date.value = o.date;
+          put('w', o.weight); put('fat', o.fat_pct); put('smm', o.smm); if (+o.bmr > 0) f.bmr.value = Math.round(o.bmr);
+          if (!(o.weight || o.fat_pct || o.smm || o.bmr)) toast('결과지에서 숫자를 찾지 못했어요. 직접 적어 주세요', null, 5000);
+          else toast('읽은 값을 채웠어요. 맞는지 보고 저장해 주세요', null, 4000);
+        } catch (e) {
+          toast(e instanceof ai.AiErr ? e.message : '읽지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+          if (!(e instanceof ai.AiErr)) console.warn('인바디 읽기', e);
+        } finally { if (lab.isConnected) { lab.classList.remove('is-busy'); sp.textContent = o0; } }
+      });
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        const v = n => { const x = parseFloat(f[n].value); return x > 0 ? Math.round(x * 10) / 10 : null; };
+        const o = { id: D.uid('ib'), date: f.date.value || T, w: v('w'), fat: v('fat'), smm: v('smm'), bmr: v('bmr') ? Math.round(v('bmr')) : null, at: Date.now() };
+        if (!o.w && !o.fat && !o.smm && !o.bmr) return toast('한 칸이라도 적어 주세요');
+        closeSheet();
+        commit(s => {
+          s.diet = Object.assign({ goal: 'keep', profile: null }, s.diet || {});
+          s.diet.inbody = (s.diet.inbody || []).filter(y => y.date !== o.date).concat([o]);
+          const latest = s.diet.inbody.slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
+          if (o.w && latest === o && s.diet.profile) s.diet.profile = Object.assign({}, s.diet.profile, { w: o.w });
+          if (o.w) s.life.health[o.date] = Object.assign({}, s.life.health[o.date] || {}, { weight: o.w });
+        });
+        const P = plan(diet().profile, diet().goal);
+        toast(P ? `인바디 반영 · 기초대사량 ${n0(P.bmr)}, 하루 권장 ${n0(P.kcal)} kcal` : '인바디를 저장했어요. 몸 정보를 넣으면 권장량에 반영돼요', null, 4500);
+      });
+      return el;
+    });
   }
 
   /* ---------- 몸 정보 시트 ---------- */
@@ -132,41 +320,142 @@
     });
   }
 
-  /* ---------- 기록 시트 (더하기 · 고치기 · AI 추정) ---------- */
+  /* ---------- 음식 검색 (v154) ----------
+     · 내 기록: 지난 식단의 항목(이름 · 양 · 칼로리 · 탄단지)을 최근 것부터. 키 없이 바로
+     · 식품 DB: 식약처 식품영양성분DB(음식)를 GitHub Actions 가 받아 만든 data/foods.json (server/foods.mjs). 처음 검색할 때 한 번 받아요
+       한 줄 = [이름, 분류, 1인분 g(없으면 0), kcal, 탄, 단, 지] (100g 기준) */
+  const FDB = { rows: null, loading: null, err: false };
+  function loadFoods() {
+    if (FDB.rows || FDB.loading) return FDB.loading || Promise.resolve();
+    FDB.loading = fetch('data/foods.json').then(r => r.ok ? r.json() : null).then(j => { FDB.rows = (j && j.f) || []; FDB.at = j && j.at; }).catch(() => { FDB.rows = []; FDB.err = true; }).finally(() => { FDB.loading = null; });
+    return FDB.loading;
+  }
+  const norm = t => String(t || '').toLowerCase().replace(/[\s·,()\[\]_\-]/g, '');
+  function mine() {
+    const seen = new Map(), days = st().days;
+    Object.keys(days).sort().reverse().forEach(k => (days[k].meals || []).forEach(m => {
+      const xs = m.parts && m.parts.length ? m.parts : [{ name: m.name, amount: '', kcal: m.kcal, c: m.c, p: m.p, f: m.f }];
+      xs.forEach(x => { const key = norm(x.name) + '|' + norm(x.amount); if (x.name && x.kcal !== '' && x.kcal != null && !seen.has(key)) seen.set(key, { name: x.name, amount: x.amount || '', kcal: +x.kcal || 0, c: +x.c || 0, p: +x.p || 0, f: +x.f || 0, src: 'me' }); });
+    }));
+    return [...seen.values()];
+  }
+  function dbItem(r) {
+    const [name, cat, g, kcal, c, p, f] = r, k = g > 0 ? g / 100 : 1;
+    return { name, cat, amount: g > 0 ? `${Math.round(g)}g (1인분)` : '100g', kcal: Math.round(kcal * k), c: Math.round(c * k), p: Math.round(p * k), f: Math.round(f * k), src: 'db' };
+  }
+  function search(q) {
+    const n = norm(q); if (!n) return [];
+    const score = name => { const t = norm(name); if (t === n) return 0; if (t.startsWith(n)) return 1 + t.length / 100; const i = t.indexOf(n); return i < 0 ? -1 : 2 + i / 10 + t.length / 100; };
+    const pick = (list, nm, max) => list.map(x => [score(nm(x)), x]).filter(z => z[0] >= 0).sort((a, b) => a[0] - b[0]).slice(0, max).map(z => z[1]);
+    const me = pick(mine(), x => x.name, 4);
+    const db = FDB.rows ? pick(FDB.rows, r => r[0], 12 - me.length).map(dbItem) : [];
+    return me.concat(db.filter(d => !me.some(m => norm(m.name) === norm(d.name))));
+  }
+
+  /* ---------- 기록 시트 (더하기 · 고치기 · 검색 · AI 추정 · 항목 고치기) ---------- */
   let busy = 0;
+  const NUMS = [['kcal', '칼로리'], ['c', '탄수(g)'], ['p', '단백질(g)'], ['f', '지방(g)']];
+  // 양을 고치면 앞 숫자 비율만큼 칼로리 · 탄단지도 따라 바뀌어요 (예: 계란 2개 → 3개, 200g → 300g)
+  const lead = a => { const m = String(a || '').match(/(\d+(?:\.\d+)?)/); return m ? +m[1] : 0; };
+  const unit = a => { const m = String(a || '').match(/\d+(?:\.\d+)?\s*([^\s\d()·,]*)/); return m ? m[1].toLowerCase() : ''; };
   function mealSheet(id, slot) {
     const date = ui.date, m = id ? meals(date).find(x => x.id === id) : null;
     if (id && !m) return;
     const x = m || { slot: slot || defSlot(), name: '', kcal: '', c: '', p: '', f: '', parts: null };
     const ai = A.aiCore, aiOn = !!(ai && ai.cfg().on);
     const num = (n, l, v, ph) => `<div class="fld"><label for="ml-${n}">${l}</label><input class="inp num" id="ml-${n}" name="${n}" type="number" inputmode="decimal" min="0" step="any" value="${v === '' || v == null ? '' : esc(Math.round(v))}" placeholder="${ph}"></div>`;
+    const SRCH = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
     openSheet(`${sheetHead(m ? '식단 고치기' : '식단 기록', dateLabel(date))}
       <form class="form dt-ml" id="dt-ml" autocomplete="off">
         <div class="seg fill" role="group" aria-label="끼니">${SLOTS.map(([v, l]) => `<button type="button" data-slot="${v}" aria-pressed="${x.slot === v}">${l}</button>`).join('')}</div>
-        <div class="fld"><label for="ml-n">먹은 것</label><textarea class="inp" id="ml-n" name="name" rows="2" maxlength="200" placeholder="예) 제육볶음 정식, 아이스 라떼 한 잔" required>${esc(x.name)}</textarea>
-          ${aiOn ? `<div class="dt-aibar"><button type="button" class="mai-go" data-dt-ai>${ai.SPARK}<span>AI로 칼로리 · 탄단지 채우기</span></button><small>양을 함께 적으면 더 정확해요</small></div>` : `<small class="dt-hint">설정에서 AI를 켜면 음식 이름만으로 칼로리를 채울 수 있어요.</small>`}</div>
-        <div class="dt-parts" id="dt-parts">${partsHTML(x.parts)}</div>
-        <div class="dt-four">${num('kcal', '칼로리', x.kcal, 'kcal')}${num('c', '탄수(g)', x.c, '0')}${num('p', '단백질(g)', x.p, '0')}${num('f', '지방(g)', x.f, '0')}</div>
+        <div class="dt-sr"><label class="dt-sq">${SRCH}<input type="search" name="q" placeholder="음식 검색 · 예) 김치찌개, 닭가슴살" aria-label="음식 검색" enterkeyhint="search" autocomplete="off"></label><div class="dt-res" id="dt-res" role="listbox" aria-label="검색 결과" hidden></div></div>
+        <div class="fld"><label for="ml-n">먹은 것</label><textarea class="inp" id="ml-n" name="name" rows="2" maxlength="200" placeholder="검색해서 고르거나 직접 적어요" required>${esc(x.name)}</textarea>
+          ${aiOn ? `<div class="dt-aibar"><button type="button" class="mai-go" data-dt-ai>${ai.SPARK}<span>AI로 칼로리 · 탄단지 채우기</span></button><small>양을 함께 적으면 더 정확해요</small></div>` : ''}</div>
+        <div class="dt-parts" id="dt-parts"></div>
+        <div class="dt-four">${NUMS.map(([n, l]) => num(n, l, x[n], n === 'kcal' ? 'kcal' : '0')).join('')}</div>
         <div class="sh-foot">${m ? `<button type="button" class="btn btn--danger" data-dt-del>지우기</button>` : ''}<button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">${m ? '저장' : '넣기'}</button></div>
       </form>`, el => {
-      const f = $('#dt-ml', el); let parts = x.parts || null, by = m ? m.by : 'me';
+      const f = $('#dt-ml', el), res = $('#dt-res', el), box = $('#dt-parts', el);
+      let parts = (x.parts || []).map(y => Object.assign({}, y)), by = m ? m.by : 'me', open = -1, found = [], autoName = !x.name || (x.parts && x.name === x.parts.map(y => y.name).join(', '));
+      const total = () => { if (!parts.length) return; const t = sum(parts); NUMS.forEach(([n]) => { f[n].value = Math.round(t[n]); }); };
+      const syncName = () => { if (autoName && parts.length) f.name.value = parts.map(y => y.name).join(', '); };
+      const rowHTML = (y, i) => i === open
+        ? `<li class="dt-pe" data-i="${i}">
+            <div class="dt-pe-top"><input class="inp" data-k="name" value="${esc(y.name)}" aria-label="음식 이름" maxlength="60"><input class="inp dt-pe-amt" data-k="amount" value="${esc(y.amount || '')}" aria-label="양" placeholder="양 · 예) 2개, 150g"></div>
+            <div class="dt-pe-n">${NUMS.map(([n, l]) => `<label><span>${l.replace('(g)', '')}</span><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-k="${n}" value="${y[n] === '' || y[n] == null ? '' : Math.round(y[n])}"></label>`).join('')}</div>
+            <div class="dt-pe-b"><button type="button" class="btn btn--ghost btn--sm dt-pe-del" data-p-del="${i}">빼기</button><button type="button" class="btn btn--line btn--sm" data-p-done>완료</button></div></li>`
+        : `<li><button type="button" class="dt-pr" data-p-open="${i}" aria-label="${esc(y.name)} 고치기"><span>${esc(y.name)}${y.amount ? ` <small>${esc(y.amount)}</small>` : ''}</span><b class="num">${n0(y.kcal)}</b>${ICON.edit ? ICON.edit.replace('ico24', 'ico24 s16') : ''}</button></li>`;
+      const paint = () => {
+        box.innerHTML = parts.length ? `<ul class="dt-pl">${parts.map(rowHTML).join('')}</ul><button type="button" class="dt-padd" data-p-add>${ICON.plus.replace('ico24', 'ico24 s16')}<span>항목 직접 더하기</span></button>` : '';
+        const fo = box.querySelector('.dt-pe input[data-k=name]'); if (fo && fo.dataset.fresh) fo.focus();
+      };
+      const showRes = () => {
+        const q = f.q.value.trim();
+        if (!q) { res.hidden = true; res.innerHTML = ''; return; }
+        found = search(q);
+        const wait = !FDB.rows, none = !found.length;
+        res.hidden = false;
+        res.innerHTML = found.map((y, i) => `<button type="button" role="option" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : ''}${esc(y.amount)}${y.src === 'db' && y.cat ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
+          + (wait ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : none ? `<p class="dt-rm">${FDB.rows.length ? '찾는 음식이 없어요.' : '식품 DB가 아직 준비 전이라 내 기록에서만 찾아요.'}${aiOn ? ' AI 채우기를 써 보세요.' : ''}</p>` : '');
+      };
+      let tq; f.q.addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(showRes, 120); });
+      f.q.addEventListener('focus', () => { loadFoods().then(() => { if (f.isConnected && f.q.value.trim()) showRes(); }); }, { once: true });
+      f.q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b0 = res.querySelector('[data-r]'); if (b0) b0.click(); } });
+      paint();
       el.addEventListener('click', e => {
         const s = e.target.closest('[data-slot]'); if (s) $$('[data-slot]', el).forEach(b => b.setAttribute('aria-pressed', b === s));
         if (e.target.closest('[data-dt-del]')) {
           const s0 = snapshot(); closeSheet();
           commit(() => { const d = D.getDay(date); d.meals = (d.meals || []).filter(y => y.id !== id); });
-          toast('지웠어요', () => restore(s0));
+          return toast('지웠어요', () => restore(s0));
         }
-        const b = e.target.closest('[data-dt-ai]'); if (b) estimate(f, b, r => { parts = r; by = 'ai'; });
+        const r = e.target.closest('[data-r]');
+        if (r) {
+          const y = found[+r.dataset.r]; if (!y) return;
+          if (!parts.length && f.kcal.value !== '' && f.name.value.trim()) parts.push({ name: f.name.value.trim(), amount: '', kcal: +f.kcal.value || 0, c: +f.c.value || 0, p: +f.p.value || 0, f: +f.f.value || 0 });   // 이미 적어 둔 한 가지도 항목으로
+          if (!f.name.value.trim()) autoName = true;
+          parts.push({ name: y.name, amount: y.amount, kcal: y.kcal, c: y.c, p: y.p, f: y.f, src: y.src });
+          if (y.src === 'db' && by !== 'ai') by = 'db';
+          f.q.value = ''; res.hidden = true; res.innerHTML = '';
+          syncName(); total(); paint();
+          return;
+        }
+        const po = e.target.closest('[data-p-open]'); if (po) { open = +po.dataset.pOpen; paint(); return; }
+        if (e.target.closest('[data-p-done]')) { open = -1; syncName(); paint(); return; }
+        const pd = e.target.closest('[data-p-del]'); if (pd) { parts.splice(+pd.dataset.pDel, 1); open = -1; syncName(); total(); if (!parts.length) NUMS.forEach(([n]) => { f[n].value = ''; }); paint(); return; }
+        if (e.target.closest('[data-p-add]')) { parts.push({ name: '', amount: '', kcal: 0, c: 0, p: 0, f: 0 }); open = parts.length - 1; paint(); const fo = box.querySelector('.dt-pe input[data-k=name]'); if (fo) fo.focus(); return; }
+        const b = e.target.closest('[data-dt-ai]'); if (b) estimate(f, b, items => { parts = items; by = 'ai'; open = -1; total(); paint(); });
       });
-      // 숫자를 손으로 고치면 '직접'으로
-      f.addEventListener('input', e => { if (e.target.type === 'number') by = 'me'; });
+      // 항목 칸 고치기
+      box.addEventListener('input', e => {
+        const li = e.target.closest('.dt-pe'), k = e.target.dataset.k; if (!li || !k) return;
+        const y = parts[+li.dataset.i]; if (!y) return;
+        if (k === 'name') { y.name = e.target.value; syncName(); return; }
+        if (k === 'amount') return;
+        y[k] = e.target.value === '' ? 0 : Math.max(0, +e.target.value); by = 'me'; total();
+      });
+      box.addEventListener('change', e => {
+        if (e.target.dataset.k !== 'amount') return;
+        const li = e.target.closest('.dt-pe'), y = li && parts[+li.dataset.i]; if (!y) return;
+        const a0 = lead(y.amount), a1 = lead(e.target.value);
+        if (a0 > 0 && a1 > 0 && a0 !== a1 && unit(y.amount) === unit(e.target.value)) {
+          const k = a1 / a0; NUMS.forEach(([n]) => { y[n] = Math.round((+y[n] || 0) * k); });
+          $$('.dt-pe-n input', li).forEach(inp => { inp.value = y[inp.dataset.k]; });
+          by = by === 'ai' ? 'ai' : 'me';
+        }
+        y.amount = e.target.value.trim(); total();
+      });
+      // 합계 칸을 손으로 고치면 '직접'으로
+      f.addEventListener('input', e => { if (e.target.closest('.dt-four')) by = 'me'; if (e.target === f.name) autoName = false; });
       f.addEventListener('submit', e => {
         e.preventDefault();
-        const name = f.name.value.trim(); if (!name) return;
+        if (document.activeElement === f.q) return;
+        parts = parts.filter(y => String(y.name || '').trim());
+        if (!f.name.value.trim() && parts.length) f.name.value = parts.map(y => y.name).join(', ');
+        const name = f.name.value.trim(); if (!name) return f.name.focus();
         const sl = ($('[data-slot][aria-pressed=true]', el) || {}).dataset || {};
         const v = k => f[k].value === '' ? '' : Math.max(0, Math.round(+f[k].value));
-        const o = { slot: sl.slot || 'b', name, kcal: v('kcal'), c: v('c'), p: v('p'), f: v('f'), parts, by };
+        const o = { slot: sl.slot || 'b', name, kcal: v('kcal'), c: v('c'), p: v('p'), f: v('f'), parts: parts.length ? parts.map(y => ({ name: y.name.trim(), amount: (y.amount || '').trim(), kcal: Math.round(+y.kcal || 0), c: Math.round(+y.c || 0), p: Math.round(+y.p || 0), f: Math.round(+y.f || 0) })) : null, by };
         closeSheet();
         commit(() => {
           const d = D.getDay(date); d.meals = d.meals || [];
@@ -176,10 +465,6 @@
       });
       return el;
     });
-  }
-  function partsHTML(parts) {
-    if (!parts || parts.length < 2) return '';
-    return `<ul class="dt-pl">${parts.map(p => `<li><span>${esc(p.name)}${p.amount ? ` <small>${esc(p.amount)}</small>` : ''}</span><b class="num">${n0(p.kcal)}</b></li>`).join('')}</ul>`;
   }
 
   const SYS = `당신은 한국 음식에 밝은 영양사입니다. 사용자가 적은 '먹은 것'을 음식별로 나누고 각 음식의 칼로리(kcal)와 탄수화물 · 단백질 · 지방(g)을 추정합니다.
@@ -207,12 +492,7 @@
       const items = (o.items || []).map(i => ({ name: String(i.name || '').trim(), amount: String(i.amount || '').trim(), kcal: Math.round(+i.kcal || 0), c: Math.round(+i.carb || 0), p: Math.round(+i.protein || 0), f: Math.round(+i.fat || 0) })).filter(i => i.name);
       A.quiet(() => { ai.logCost(D.getDay(D.today()), r, 'meal'); });
       if (!items.length) throw new ai.AiErr('음식을 알아보지 못했어요. 음식 이름을 적어 주세요.');
-      const t = sum(items);
-      if (f.isConnected) {
-        ['kcal', 'c', 'p', 'f'].forEach(k => { f[k].value = t[k]; });
-        const pl = document.getElementById('dt-parts'); if (pl) pl.innerHTML = partsHTML(items);
-        done(items);
-      }
+      if (f.isConnected) done(items);
     } catch (e) {
       toast(e instanceof ai.AiErr ? e.message : '채우지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
       if (!(e instanceof ai.AiErr)) console.warn('식단 AI 추정', e);
@@ -225,6 +505,14 @@
     'pl-tab': el => { ui.planTab = el.dataset.v; render(); scrollTo(0, 0); },
     'dt-goal': el => { const v = el.dataset.v; commit(s => { s.diet = Object.assign({ profile: null }, s.diet || {}, { goal: v }); }); },
     'dt-prof': () => profSheet(),
+    'dt-ib': () => ibSheet(),
+    'dt-ai-run': el => { const d = el.dataset.date || ui.date; if (el.dataset.again) A.confirmBox('다시 분석할까요?', '지금까지의 기록으로 새로 분석해요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(수십 원) 쓰여요.', '재생성', () => runAi(d, true)); else runAi(d); },
+    'dt-ai-open': el => openAi(el.dataset.date || ui.date),
+    'dt-ex': el => {
+      const k = el.dataset.d, s0 = snapshot(), h0 = st().life.health[k] || {}, mins = +h0.exMin || 0;
+      commit(s => { const h = Object.assign({}, s.life.health[k] || {}); if (h.ex || +h.exMin > 0) { delete h.ex; h.exMin = 0; } else h.ex = true; s.life.health[k] = h; });
+      if (mins) toast(`운동 ${mins}분 기록을 뺐어요`, () => restore(s0));
+    },
     'dt-add': el => mealSheet(null, el.dataset.slot),
     'dt-edit': el => mealSheet(el.dataset.id),
     'dt-clean': el => { const k = el.dataset.k, date = ui.date; commit(() => { const d = D.getDay(date); d.clean = Object.assign({}, d.clean || {}); if (d.clean[k]) delete d.clean[k]; else d.clean[k] = true; if (!Object.keys(d.clean).length) delete d.clean; }); }
