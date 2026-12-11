@@ -274,7 +274,14 @@ ${C().KO_STYLE}`;
     up: '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5h-6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8.5z"/><path d="M13.5 3.5v5h5M12 17.5v-6M9.5 14 12 11.5l2.5 2.5"/></svg>'
   };
   const sd = ts => { const d = new Date(ts); return `${d.getMonth() + 1}.${d.getDate()}`; };
-  const metaLine = (m, short) => [m.pages ? `${m.pages}쪽` : '', !short && m.kind === 'scan' ? '스캔본' : '', sd(m.at) + ' 올림', m.qn ? `질문 ${m.qn}` : ''].filter(Boolean).join(' · ');
+  /* 올린 날 (v149): 목록은 '12.9 (수) 올림'(올해가 아니면 연도 붙임), 시트는 '2026.12.9 (수) 오후 3:12 올림'까지 */
+  const upDay = (ts, full) => {
+    const d = new Date(ts); if (!ts || isNaN(d)) return '';
+    const y = full || d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '.' : '';
+    const h = d.getHours(), t = full ? ` ${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${D.pad(d.getMinutes())}` : '';
+    return `${y}${sd(ts)} (${D.WEEKDAYS[d.getDay()]})${t} 올림`;
+  };
+  const metaLine = (m, short) => [m.pages ? `${m.pages}쪽` : '', !short && m.kind === 'scan' ? '스캔본' : '', upDay(m.at, !short), m.qn ? `질문 ${m.qn}` : ''].filter(Boolean).join(' · ');
   function busyTxt(b) {
     if (!b) return '';
     if (b.step === 'read') return b.n ? `PDF 읽는 중 · ${b.i}/${b.n}쪽` : 'PDF 여는 중…';
@@ -404,7 +411,7 @@ ${C().KO_STYLE}`;
     const rec = await idbGet(id);
     if (!rec || !rec.file) return toast(rec ? '원본 보기가 생기기 전에 올린 PDF라 원본이 없어요. 같은 파일을 한 번 더 올리면 볼 수 있어요' : '원본 PDF는 올린 기기에만 있어요. 이 기기에서 보려면 같은 파일을 한 번 더 올려 주세요', null, 5000);
     const el = document.createElement('div'); el.className = 'pf-viewer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', m.title || m.name);
-    el.innerHTML = `<header class="pf-vh"><button type="button" class="ibtn pf-vx" aria-label="닫기">${ICON.close}</button><div class="pf-vt"><b>${esc(m.title || m.name)}</b><span class="num" id="pf-vn">${m.pages ? m.pages + '쪽' : ''}</span></div>${aiDoc(id) && aiDoc(id).ana ? `<button type="button" class="pf-ana pf-vana" data-id="${esc(id)}">${SPK}분석보기</button>` : '<span class="pf-vsp"></span>'}</header><div class="pf-vb" id="pf-vb"><p class="pf-vload">PDF 여는 중…</p></div>`;
+    el.innerHTML = `<header class="pf-vh"><button type="button" class="ibtn pf-vx" aria-label="닫기">${ICON.close}</button><div class="pf-vt"><b>${esc(m.title || m.name)}</b><span class="num" id="pf-vn">${[m.pages ? m.pages + '쪽' : '', upDay(m.at)].filter(Boolean).join(' · ')}</span></div>${aiDoc(id) && aiDoc(id).ana ? `<button type="button" class="pf-ana pf-vana" data-id="${esc(id)}">${SPK}분석보기</button>` : '<span class="pf-vsp"></span>'}</header><div class="pf-vb" id="pf-vb"><p class="pf-vload">PDF 여는 중…</p></div>`;
     document.body.append(el); requestAnimationFrame(() => el.classList.add('on'));
     const key = e => { if (e.key === 'Escape') closeView(); };
     VW = { el, doc: null, io: { disconnect() { } }, key };
@@ -416,7 +423,7 @@ ${C().KO_STYLE}`;
       if (!VW || VW.el !== el) { doc.destroy(); return; }
       VW.doc = doc;
       const body = $('#pf-vb', el), n = doc.numPages, p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 });
-      const vn = $('#pf-vn', el); if (vn) vn.textContent = `${n}쪽 · 두 번 누르면 확대`;
+      const vn = $('#pf-vn', el); if (vn) vn.textContent = [`${n}쪽`, upDay(m.at), '두 번 누르면 확대'].filter(Boolean).join(' · ');
       // 쪽 크기를 px 로 직접 정해요 (v130). aspect-ratio · height:100% 에 맡기면 아이폰 Safari 에서 쪽 높이가 틀려 아래가 잘렸음
       const sz = Array.from({ length: n }, () => [v1.width, v1.height]);
       let zoom = 1, fitW = 0;

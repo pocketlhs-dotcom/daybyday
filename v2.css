@@ -1096,6 +1096,10 @@ button.ai-main:active{opacity:.72}
 /* 말씀 기록한 때 (v56): 구절 이름 옆 작은 회색 글씨 */
 .entry .vs-hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
 .entry .vs-at{font:500 12px/1.4 var(--font-num);letter-spacing:0;color:var(--color-text-5);white-space:nowrap}
+/* 저장한 말씀 목록 (v149): 오늘 화면 말씀 카드(project.css .verse)와 같은 별빛 카드로 · 고치기는 카드 오른쪽 위 단추 */
+.vs-list{display:grid;gap:12px;margin-top:4px}
+.vs-card .lbl time{font:inherit;color:inherit}
+.vs-card .vs-note{margin:6px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.6;color:rgba(255,255,255,.72);white-space:pre-wrap;word-break:keep-all}
 /* 오늘의 기록 (v59 → v72 시안): 머리 '오늘의 기록 N'(숫자 파랑) + 밑줄 → 기록은 카드 없이 글처럼(큰 제목 · 회색 때 · 내용 전부) → 맨 아래 쓰는 칸.
    기록을 누르면 수정 시트(지우기도 거기서). 시안 402폭: 머리 15 · 제목 22 · 때 12 · 내용 15/1.45 */
 .jq-ailbl.jq-freelbl{padding-bottom:8px;border-bottom:1px solid var(--color-line-1);font:500 15px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-4)}
@@ -1993,7 +1997,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-tabs+.nw-dayrow{margin-top:var(--space-4)!important}
 .nw-dayrow+*{margin-top:var(--space-6)!important}
 
-/* v149: 기도 응답 AI 인사이트 · 빠른 메모와 같은 단추 → 카드 → 시트. 응답 칸 아래 'ㄴ' 선으로 이어지고 카드는 한 칸 들여서 */
+/* v150: 기도 응답 AI 인사이트 · 빠른 메모와 같은 단추 → 카드 → 시트. 응답 칸 아래 'ㄴ' 선으로 이어지고 카드는 한 칸 들여서 */
 .pr-ans{display:grid;gap:var(--space-2)}
 .pr-ans>.mai-w{position:relative}
 .pr-ans>.mai-w:has(.mai){margin:var(--space-1) 0 0 var(--space-4)}
