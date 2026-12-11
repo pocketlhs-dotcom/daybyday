@@ -1997,13 +1997,6 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-tabs+.nw-dayrow{margin-top:var(--space-4)!important}
 .nw-dayrow+*{margin-top:var(--space-6)!important}
 
-/* v150: 기도 응답 AI 인사이트 · 빠른 메모와 같은 단추 → 카드 → 시트. 응답 칸 아래 'ㄴ' 선으로 이어지고 카드는 한 칸 들여서 */
-.pr-ans{display:grid;gap:var(--space-2)}
-.pr-ans>.mai-w{position:relative}
-.pr-ans>.mai-w:has(.mai){margin:var(--space-1) 0 0 var(--space-4)}
-.pr-ans>.mai-w:has(.mai)::before{content:'';position:absolute;left:-10px;top:-8px;width:6px;height:35px;border:solid var(--color-text-5);border-width:0 0 1px 1px;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);pointer-events:none}
-.mai-quote.pr-quote::before{content:'응답'}
-
 /* ---------- v152 플래너 > 식단 탭 (js/diet.js) ---------- */
 .pl-tabs .tab{min-width:64px}
 .dt{display:grid;gap:var(--space-6)}
@@ -2178,3 +2171,15 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-pe input[type=number]::-webkit-inner-spin-button,.dt-pe input[type=number]::-webkit-outer-spin-button,.dt-four input::-webkit-inner-spin-button,.dt-four input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .dt-pe input[type=number],.dt-four input{-moz-appearance:textfield}
 .dt-pe-b{margin-top:-2px}
+
+/* v155: 기도 응답 · 빠른 메모 아래 AI insight 카드와 같은 모양(ㄴ 선 · 옅은 그라데이션 · 흰 테두리). AI 는 없고, 카드 안에서 그대로 고쳐요 */
+.pr-ans{position:relative;padding-left:var(--space-4)}
+.pr-ans::before{content:'';position:absolute;left:6px;top:-8px;width:6px;height:35px;border:solid var(--color-text-5);border-width:0 0 1px 1px;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);pointer-events:none}
+.pr-ac{padding:15px 15px 12px;border:1px solid var(--dd-mai-line);border-radius:var(--dd-r-l);background:var(--dd-mai-bg);box-shadow:var(--dd-mai-shadow);transition:box-shadow var(--dur-f)}
+.pr-ac:focus-within{box-shadow:var(--dd-mai-shadow),0 0 0 1px var(--dd-mai-blue)}
+.pr-ah{display:flex;align-items:center;gap:6px;min-height:24px;padding-bottom:8px;border-bottom:1px solid var(--dd-mai-line)}
+.pr-ai{width:12px;height:12px;fill:none;stroke:var(--dd-mai-blue);stroke-width:1.8;stroke-linecap:square}
+.pr-al{font:600 15px/1 var(--font-kr);letter-spacing:-.02em;color:var(--dd-mai-blue)}
+.pr-ad{margin-left:4px;font:500 12px/1 var(--font-num);color:var(--color-text-4)}
+.pr-ac .pr-in.pr-answer{min-height:0;margin-top:5px;padding:8px 0 0;border:0;border-radius:0;background:none;font:500 15px/1.55 var(--font-kr)}
+.pr-ac .pr-in.pr-answer:focus{background:none}
