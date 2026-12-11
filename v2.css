@@ -1996,3 +1996,10 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .nw-today{margin-left:auto;height:28px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:none;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
 .nw-tabs+.nw-dayrow{margin-top:var(--space-4)!important}
 .nw-dayrow+*{margin-top:var(--space-6)!important}
+
+/* v150: 기도 응답 AI 인사이트 · 빠른 메모와 같은 단추 → 카드 → 시트. 응답 칸 아래 'ㄴ' 선으로 이어지고 카드는 한 칸 들여서 */
+.pr-ans{display:grid;gap:var(--space-2)}
+.pr-ans>.mai-w{position:relative}
+.pr-ans>.mai-w:has(.mai){margin:var(--space-1) 0 0 var(--space-4)}
+.pr-ans>.mai-w:has(.mai)::before{content:'';position:absolute;left:-10px;top:-8px;width:6px;height:35px;border:solid var(--color-text-5);border-width:0 0 1px 1px;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);pointer-events:none}
+.mai-quote.pr-quote::before{content:'응답'}
