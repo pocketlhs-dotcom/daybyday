@@ -802,3 +802,7 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
 식단 탭 검색은 `data/foods.json`(식약처 전국통합식품영양성분정보 · 음식 표준데이터, 약 1.9만 개 · 압축 약 280KB)을 처음 검색할 때 한 번 받아 기기 안에서 찾아요.
 새로 받으려면 [공공데이터포털](https://www.data.go.kr/data/15100070/standard.do)에서 CSV 를 내려받아 `python3 tools-src/foods_csv.py <CSV> data/foods.json` 으로 다시 만들고 버전을 올리면 돼요.
 (선택) 저장소 비밀값 `DATA_GO_KR_KEY` 를 넣으면 Actions '식품 DB'(server/foods.mjs)가 매달 API 로 새로 받아요. 키가 없으면 그냥 건너뛰어요.
+
+**가공식품 (v158)**: 과자 · 음료 · 라면 같은 가공식품 약 27.5만 개는 `data/foods-p-<해시>.txt`(이름 · 제조사 · 1회 양 · 100g당 칼로리 · 탄단지만 남김, 약 17MB · 전송 약 5.5MB)로 따로 둬요.
+앱 시작 캐시에는 넣지 않고, 검색 결과 아래 '가공식품도 찾기'를 눌렀을 때만 한 번 받아 기기에 보관해요(서비스워커 `dbd-data` 캐시, 버전을 올려도 유지).
+원본 CSV(약 137MB)는 저장소에 올리지 않아요. 새로 만들려면 `python3 tools-src/foods_p.py <가공식품 CSV>` 를 저장소 폴더에서 돌리면 새 해시 파일과 `data/foods-p.json` 이 생겨요.
