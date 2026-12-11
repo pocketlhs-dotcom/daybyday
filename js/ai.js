@@ -1138,93 +1138,6 @@ ${KO_STYLE}`;
     }
   }
 
-  /* ---------- 기도 응답 AI 인사이트 (v150) ----------
-     · 신앙 > 기도 > 응답 칸 아래에, 오늘 화면 빠른 메모와 같은 작은 'AI 인사이트' 단추 → 같은 카드(미리보기 · 재생성 · 자세히) → 같은 시트
-     · 누를 때만 그 기도 하나로 불러요(자동 X). 기준은 메모 인사이트(MSYS)와 같고, 기도 제목과 응답을 함께 읽도록 한 단락을 더해요
-     · 저장: 기도 제목 자체(prayer.ai) → 동기화 · 다른 기기에서도 보임. 금액은 그날 day.aiLog(kind 'prayer') */
-  const PRSYS = deep => MSYS(deep) + `
-
-## 이번 기록의 성격
-이번에 읽을 것은 빠른 메모가 아니라 사용자의 '기도 제목'과 그 기도에 대한 '응답' 기록입니다. 메모 대신 이 기도와 응답을 위 기준으로 읽습니다.
-- 처음 구한 것(기도 제목 · 자세히)과 실제로 받은 응답 사이에 무엇이 같고 무엇이 달라졌는지 짚습니다.
-- 사용자가 이 일을 하나님의 응답으로 고백한 것을 존중하되, 그 해석을 과장하거나 다른 일반화로 넓히지 않습니다.
-- 응답이 사용자의 생각 · 계획 · 관계 · 일에 대해 무엇을 다시 보게 하는지에 초점을 둡니다. 감사로 끝맺는 상투적 문장은 쓰지 않습니다.`;
-  const prOf = id => (st().faith.prayers || []).find(x => x.id === id);
-  function prayerInput(p, deep) {
-    const s = st(), c = cfg(), P = [], end = p.answeredAt || D.today(), md = deep ? 21 : 7, id = deep ? 30 : 14;
-    P.push(`# 이 기도\n제목: ${cut(p.title, 300)}${p.cat ? `\n분류: ${p.cat}` : ''}\n기도 시작: ${p.createdAt || ''}${p.detail ? `\n자세히:\n${cut(p.detail, 2000)}` : ''}`);
-    P.push(`# 응답 (${p.answeredAt || ''}${p.answeredAt ? ' ' + wd(p.answeredAt) + '요일' : ''})\n${cut(p.answer, 3000)}`);
-    const R = [];
-    const other = (s.faith.prayers || []).filter(x => x.id !== p.id && x.status === 'answered' && x.answer && !junk(x.answer)).sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || '')).slice(0, deep ? 8 : 4);
-    if (other.length) R.push('## 다른 응답 기록\n' + other.map(x => `- ${x.answeredAt} ${cut(x.title, 80)}: ${cut(x.answer, 200)}`).join('\n'));
-    const mem = []; for (let i = 0; i <= md; i++) { const k = D.addDays(end, -i), d = s.days[k]; ((d && d.notes) || []).forEach(x => { if (!junk(x.text)) mem.push(`- ${k} ${x.at || ''} ${cut(x.text, 240)}`); }); }
-    if (mem.length) R.push(`## 응답 무렵 ${md}일 메모\n` + mem.slice(0, deep ? 20 : 10).join('\n'));
-    const ins = ((s.growth && s.growth.insights) || []).filter(x => x.date <= end && x.date >= D.addDays(end, -id) && !junk(x.text)).slice(0, deep ? 10 : 6);
-    if (ins.length) R.push(`## 최근 ${id}일 개인 인사이트\n` + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n'));
-    if (R.length) P.push('# 관련된 과거 기록 (관련 있을 때만 참고)\n' + R.join('\n\n'));
-    const old = deep && p.ai ? plain([p.ai.preview, p.ai.body].filter(Boolean).join('\n')) : '';
-    if (old) P.push('# 이전 분석 (되풀이 금지 · 여기에 없던 새 관점을 더할 것)\n' + cut(old, 3000));
-    if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 8000));
-    return P.join('\n\n');
-  }
-  const prBusy = {};
-  A.aiPrayer = function (p) {
-    if (!cfg().on || !p || !p.id || p.status !== 'answered') return '';
-    const on = prBusy[p.id], x = p.ai, at = `data-id="${p.id}"`;
-    if (on) return `<div class="mai-w pr-ai" data-pid="${p.id}"><span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 30초–1분</small></span></div>`;
-    if (!x) return `<div class="mai-w pr-ai" data-pid="${p.id}"><button type="button" class="mai-go" data-act="ai-pr-run" ${at}>${SPARK}<span>AI 인사이트</span></button></div>`;
-    return `<div class="mai-w pr-ai" data-pid="${p.id}"><div class="mai" data-act="ai-pr-open" ${at}>
-      <div class="mai-h">${SPARK}<span class="mai-l">AI insight</span><span class="mai-m num">${hm(x.at)}</span><span class="mai-bs"><button type="button" class="mai-b" data-act="ai-pr-re" ${at}>재생성</button><button type="button" class="mai-b mai-b--on" data-act="ai-pr-open" ${at}>자세히</button></span></div>
-      <p class="mai-core">${esc(memoCore(x))}</p></div></div>`;
-  };
-  const paintPr = id => { const w = document.querySelector(`.pr-ai[data-pid="${id}"]`), p = prOf(id); if (w && p) w.outerHTML = A.aiPrayer(p); };
-  function prayerText(id) {
-    const p = prOf(id), x = p && p.ai; if (!x) return '';
-    return [`기도 응답 AI 인사이트 · ${p.answeredAt ? dateLabel(p.answeredAt) : ''} · ${hm(x.at)}`, '[기도]\n' + p.title + (p.detail ? '\n' + p.detail : ''), '[응답]\n' + (p.answer || ''), txtSec('핵심 통찰', x.body), x.question ? txtSec('생각해 볼 질문', x.question) : ''].filter(Boolean).join('\n\n');
-  }
-  function openPrayer(id) {
-    const p = prOf(id), x = p && p.ai; if (!x) return;
-    openSheet(`${sheetHead('기도 응답 AI 인사이트', `${esc(p.title)} · ${p.answeredAt ? dateLabel(p.answeredAt) + ' 응답 · ' : ''}${hm(x.at)}에 만듦`)}
-      <div class="ai-full">
-        <blockquote class="mai-quote pr-quote">${esc(p.answer || '')}</blockquote>
-        <section class="ai-sec ai-today">${secH(x.deep ? 'DEEP PRAYER INSIGHT' : 'PRAYER INSIGHT', '핵심 통찰')}<div class="ai-p">${paras(x.body)}</div></section>
-        ${x.question ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}<p class="ai-q">${esc(x.question)}</p></section>` : ''}
-        <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
-      </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-pr-copy" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-pr-run" data-id="${id}" data-again="1">깊게 다시 만들기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
-  }
-  async function runPrayer(id, again, force) {
-    const c = cfg(), key = getKey(c.provider), p = prOf(id);
-    if (!p) return;
-    if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.pr-in')) document.activeElement.blur();   // 적던 응답을 먼저 저장
-    if (!c.on) return askOn();
-    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
-    if (prBusy[id]) return;
-    if (junk(p.answer || '')) return toast('응답을 조금 더 적으면 인사이트를 만들 수 있어요', null, 4000);
-    if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
-    if (!force && again) return confirmBox('깊게 다시 만들까요?', '지금 인사이트에 없던 관점으로 더 길게(800–1,200자) 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금 더(백~이백 원) 쓰여요.', '깊게 다시 만들기', () => runPrayer(id, true, true));
-    if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 기도 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runPrayer(id, again, true));
-    closeSheet();
-    prBusy[id] = Date.now(); paintPr(id);
-    try {
-      const deep = !!again, opt = { schema: MSCHEMA, effort: 'high', max: 16000, ms: 300000, name: 'prayer_insight' };
-      const input = prayerInput(p, deep), sys = PRSYS(deep);
-      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), sys, input, opt) : await callClaude(key, modelOf(c), sys, input, false, opt);
-      let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
-      const tx = v => String(v || '').trim();
-      const res = { v: 3, deep, at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), question: tx(o.question), of: cut(p.answer, 80) };
-      if (!res.preview) res.preview = plain(res.body).split(/\n+/)[0].slice(0, 100);
-      if (!res.body) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
-      delete prBusy[id];
-      commit(() => { const u = logCost(D.getDay(D.today()), r, 'prayer'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const q = prOf(id); if (q) q.ai = res; });
-      openPrayer(id);
-    } catch (e) {
-      delete prBusy[id]; paintPr(id);
-      toast(e instanceof AiErr ? e.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
-      if (!(e instanceof AiErr)) console.warn('기도 응답 AI 인사이트', e);
-    }
-  }
-
   // 아침 자동: 그날 처음 열 때 한 번. 클라우드 동기화가 끝난 뒤(다른 기기가 이미 만들었으면 그걸 보여 줌)
   function autoTry(T, n = 0) {
     if (T !== D.today() || AI.busy || document.hidden || (A.dayOn && A.dayOn())) return;   // v89: DAY OPEN 이 아침 인사이트를 대신해요
@@ -1713,10 +1626,6 @@ ${KO_STYLE}`;
     'ai-memo-run': el => runMemo(el.dataset.date, el.dataset.id, !!el.dataset.again),
     'ai-memo-re': el => confirmBox('다시 만들까요?', '이 메모로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runMemo(el.dataset.date, el.dataset.id, false)),
     'ai-memo-open': el => openMemo(el.dataset.date, el.dataset.id),
-    'ai-pr-run': el => runPrayer(el.dataset.id, !!el.dataset.again),
-    'ai-pr-re': el => confirmBox('다시 만들까요?', '이 기도와 응답으로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runPrayer(el.dataset.id, false)),
-    'ai-pr-open': el => openPrayer(el.dataset.id),
-    'ai-pr-copy': async el => { const t = prayerText(el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
     'ai-tab-rerun': el => { closeSheet(); runTab(el.dataset.date, el.dataset.tab); },

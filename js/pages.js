@@ -350,7 +350,7 @@
       <div class="pr-b" id="${id}"${on ? '' : ' inert'}><div class="pr-bi">
         <div class="pr-top">${ta('title', p.title, '기도 제목', '기도 제목 고치기')}<span class="pr-m">${prMeta(p)}</span></div>
         <label class="pr-l"><span>자세히</span>${ta('detail', p.detail, '누구를 위해, 무엇을 구하는지 적어 보세요', '자세한 기도 내용', 2)}</label>
-        ${ans ? `<div class="pr-ans"><label class="pr-l"><span>응답</span>${ta('answer', p.answer, '어떻게 응답하셨나요', '응답 내용', 2)}</label>${window.A && A.aiPrayer ? A.aiPrayer(p) : ''}</div>` : ''}
+        ${ans ? `<div class="pr-ans"><div class="pr-ac"><div class="pr-ah"><svg class="pr-ai" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.6 3.6"/></svg><span class="pr-al">응답</span><span class="pr-ad num">${esc(p.answeredAt || '')}</span></div>${ta('answer', p.answer, '어떻게 응답하셨나요', '응답 내용', 2)}</div></div>` : ''}
         <label class="pr-l"><span>분류</span><input class="pr-in pr-cat" data-bind="prayer" data-id="${p.id}" data-k="cat" value="${esc(p.cat || '')}" placeholder="가정 · 일 · 사람" aria-label="분류" enterkeyhint="done" autocomplete="off"></label>
         <div class="pr-f"><button type="button" class="link pr-del" data-act="prayer-del" data-id="${p.id}">지우기</button>
           ${ans ? `<button type="button" class="btn btn--line btn--sm" data-act="prayer-back" data-id="${p.id}">기도 중으로</button>` : `<button type="button" class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>`}</div>
