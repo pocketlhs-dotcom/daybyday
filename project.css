@@ -404,5 +404,8 @@ body:has(.app-sheet) .toasts{top:calc(16px + env(safe-area-inset-top));bottom:au
 .pe-pick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .pe-pick::-webkit-scrollbar{display:none}
 .pe-pick .chip{flex:none}
+.pe-pick .pe-ed{width:13px;height:13px;stroke-width:1.75;opacity:.6;margin-left:2px}
+.pe-pick .pe-name{box-sizing:border-box;min-width:64px;max-width:70vw;outline:0;cursor:text;background:var(--color-sel);color:var(--color-on-sel);caret-color:currentColor;box-shadow:inset 0 0 0 2px var(--color-focus)}
+.pe-pick .pe-measure{position:absolute;visibility:hidden;white-space:pre;width:auto;min-width:0;max-width:none;pointer-events:none}
 .pe-bar{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;gap:2px}
 .pe-bar i{background:var(--c)}
