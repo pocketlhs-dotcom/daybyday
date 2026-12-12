@@ -203,10 +203,11 @@
       <button class="sd-i" type="button" data-act="soon">${I.block}<span class="t">막힌 일</span><span class="n${blockN ? ' bad' : ''}">${blockN}</span></button>
       <button class="sd-i" type="button" data-act="soon">${I.bulb}<span class="t">인사이트 전체</span><span class="n">${insN}</span></button>
       <div class="sd-h">프로젝트 <button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
-      ${S.projects.map(p => { const g = progress(p); return `
+      ${S.projects.map(p => { const g = progress(p); return S.ui.pdel === p.id ? `<div class="sd-del"><p><b>‘${esc(p.title)}’</b>을(를) 지울까요?<small>업무 ${p.tasks.length}개 · 인사이트 ${p.ins.length}개도 함께 지워져요</small></p>
+          <div><button class="btn btn--line btn--sm" type="button" data-act="pdel-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="pdel-go" data-id="${p.id}">지우기</button></div></div>` : `<div class="sd-pw">
         <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" aria-current="${p.id === S.sel.p}">
           <span class="pdot" style="background:${p.color}"></span><span class="t">${esc(p.title)}</span><span class="n">${g}%</span>
-          <span class="pbar"><i style="width:${g}%"></i></span></button>`; }).join('')}
+          <span class="pbar"><i style="width:${g}%"></i></span></button><button class="sd-x" type="button" data-act="pdel" data-id="${p.id}" aria-label="프로젝트 지우기" title="프로젝트 지우기">${I.x}</button></div>`; }).join('')}
       <div class="sd-h">돌아보기</div>
       <button class="sd-i" type="button" data-act="soon">${I.review}<span class="t">주간 리뷰</span><span class="sd-soon">다음 단계</span></button>
       <button class="sd-i" type="button" data-act="soon">${I.tmpl}<span class="t">업무 절차 틀</span><span class="sd-soon">다음 단계</span></button>
@@ -218,15 +219,15 @@
     const open = p.tasks.filter(t => t.s !== 'done' && !t.repeat).sort((a, b) => diff(a.due) - diff(b.due));
     const nd = open[0], blocks = p.tasks.filter(t => t.s === 'block');
     const wk = p.tasks.filter(t => diff(t.due) >= -6 && diff(t.due) <= 0), wkDone = wk.filter(t => t.s === 'done').length;
-    const pl = pushList(p);
+    const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     $('#main').innerHTML = `
       <div class="pj-crumb">프로젝트<span>›</span><span class="badge">${esc(p.area)}</span></div>
       <div class="pj-h">
         <div class="pj-hl"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false">
           <div class="pj-goal"><label class="pj-g">목표<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label><span class="sep"></span><span class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>–</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
-        <div class="pj-acts"><button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button><button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
+        <div class="pj-acts">${fresh ? '' : `<button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button>`}<button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
       </div>
-      <div class="kpis">
+      ${fresh ? startView(p) : `<div class="kpis">
         <div class="kpi pg"><span>진척도</span><b class="num">${g}<small>%</small></b>
           <div class="pgbar" title="검은 선 = 오늘까지 계획"><i style="width:${g}%"></i><em style="left:${plan}%"></em></div>
           <p>오늘까지 계획 ${plan}% · ${gap === 0 ? '<b class="ok">계획대로</b>' : `<b class="${gap > 0 ? 'ok' : ''}">${gap > 0 ? '+' + gap : gap}%p</b> ${gap > 0 ? '앞섬' : '뒤처짐'}`}</p></div>
@@ -249,7 +250,7 @@
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
         <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : flow(p)}</div>
-      </section>`;
+      </section>`}`;
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
 
@@ -656,7 +657,15 @@
         ${last ? `<p class="bf-note">가설 옆 표시는 ${mdw(last.at)} AI 점검 결과예요 · 위 <b>AI 방향 점검</b>에서 다시 점검해요</p>` : ''}</div>`;
     return `<div class="bf-wrap"><div>${card}${b ? aiKick(p) : ''}</div>
       <div class="bh"><div class="bh-h"><h3>방향 기록</h3><span class="cap">판 ${bs.length} · 점검 ${(p.checks || []).length}</span></div>${history(p)}</div></div>
-      ${b ? aiReport(p) : ''}`;
+      ${b && p.tasks.length ? aiReport(p) : ''}`;
+  }
+  // 새 프로젝트 첫 화면: ① 브리프 → ② AI 첫 분석 → ③ 업무로 시작. 업무가 생기면 진척도 · AI 점검 · 탭이 나타나요
+  function startView(p) {
+    const b = !!brief(p), k = !!p.kick, st = [['브리프 적기', '목표 · 개요 · 방향성 · 가설', b], ['AI 첫 분석', '빠진 것 · 위험 · 단계 구성 제안', k], ['업무로 시작', '제안을 흐름에 넣거나 직접 추가', false]];
+    const cur = st.findIndex(x => !x[2]);
+    return `<section class="sec st-v"><ol class="st-steps">${st.map(([n, d, done], i) => `<li class="${done ? 'done' : i === cur ? 'cur' : ''}"><span class="n">${done ? '<svg class="i s" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>' : i + 1}</span><div><b>${n}</b><small>${d}</small></div></li>`).join('')}</ol>
+      ${briefView(p)}
+      ${b ? `<p class="st-skip">제안 없이 바로 하려면 <button type="button" data-act="task-add">${I.plus}업무 직접 추가</button></p>` : ''}</section>`;
   }
   // 방향 기록: 브리프 판 · AI 점검 · 리포트를 날짜순(최근 위로)
   function history(p) {
@@ -862,6 +871,16 @@
       const t = tk(p, S.sel.task), i = p.tasks.indexOf(t); p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== t.id); });
       S.undo = { t, i }; S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`);
     }
+    else if (a === 'pdel') { S.ui.pdel = b.dataset.id; render(); }
+    else if (a === 'pdel-no') { S.ui.pdel = null; render(); }
+    else if (a === 'pdel-go') {
+      const i = S.projects.findIndex(q => q.id === b.dataset.id), q = S.projects[i]; S.ui.pdel = null;
+      S.undoP = { q, i, sel: S.sel.p }; S.projects.splice(i, 1);
+      if (!S.projects.length) S.projects.push(S.undoP.ph = { id: 'p' + Date.now(), title: '새 프로젝트', area: '회사', color: 'var(--color-accent)', goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] });
+      if (S.sel.p === q.id) { S.sel.p = S.projects[Math.min(i, S.projects.length - 1)].id; S.sel.task = null; }
+      render(); toastUndo(`‘${q.title}’ 프로젝트를 지웠어요`, 'undo-p');
+    }
+    else if (a === 'undo-p' && S.undoP) { const u = S.undoP; if (u.ph && !u.ph.tasks.length && !u.ph.briefs) S.projects = S.projects.filter(x => x !== u.ph); S.projects.splice(Math.min(u.i, S.projects.length), 0, u.q); S.sel.p = u.q.id; S.undoP = null; render(); }
     else if (a === 'undo' && S.undo) { const u = S.undo; p.tasks.splice(u.i, 0, u.t); S.sel.task = u.t.id; S.undo = null; render(); }
     else if (a === 'dep-x') { const t = tk(p, S.sel.task); t.after = t.after.filter(x => x !== b.dataset.id); render(); }
     else if (a === 'ck-x') { const t = tk(p, S.sel.task); t.check.splice(+b.dataset.i, 1); render(); }
@@ -927,7 +946,7 @@
     const f = e.target.closest('[data-form=ck-add]'); if (!f) return; e.preventDefault();
     const v = f.t.value.trim(); if (!v) return; const t = tk(P(), S.sel.task); t.check.push([v, 0]); render(); const n = $('.cl-add input'); n && n.focus();
   });
-  function toastUndo(m) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="undo">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 5000); }
+  function toastUndo(m, act = 'undo') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="${act}">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 7000); }
   document.addEventListener('change', e => {
     const w = e.target.closest('[data-msw]'), sel = e.target.closest('[data-chg=ms]'), p = P();
     if (w) { const g = msOf(p, w.dataset.msw), v = Math.max(0, Math.min(100, Math.round(+w.value || 0))); g.w = v; g.wm = true; render(); toast(`‘${g.title}’ 비중을 ${v}%로 정했어요 · 나머지 단계는 자동`); }
