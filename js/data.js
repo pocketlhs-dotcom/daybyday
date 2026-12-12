@@ -424,6 +424,7 @@ window.DBD = (function () {
       for (const k in remote) {
         const r = remote[k], l = local[k], b = this.base[k];
         if (!r || typeof r.json !== 'string') continue;
+        if (!/^(core|m-|t-)/.test(k)) continue;                          // 'work'(업무 버전) 등 다른 문서는 건드리지 않음
         if (l && r.json === l.json) { this.base[k] = r.json; continue; }
         if (b !== undefined && r.json === b) continue;                    // 클라우드는 그대로, 내 변경만 있음
         if (!l || (b !== undefined && l.json === b) || (r.updatedAt || 0) >= (this.state.meta.updatedAt || 0)) take[k] = r;
