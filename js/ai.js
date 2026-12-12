@@ -1116,7 +1116,7 @@ ${KO_STYLE}`;
     if (junk(n.text)) return toast('메모가 너무 짧아서 인사이트를 만들기 어려워요', null, 4000);
     if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
     if (!force && again) return confirmBox('깊게 다시 만들까요?', '지금 인사이트에 없던 관점으로 더 길게(800–1,200자) 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금 더(백~이백 원) 쓰여요.', '깊게 다시 만들기', () => runMemo(date, id, true, true));
-    if (!force && Math.round(spentMonth() * fxOf()) >= CAP_WON) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${CAP_WON.toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runMemo(date, id, again, true));
+    if (!force && Math.round(spentMonth() * fxOf()) >= capWon()) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${capWon().toLocaleString('ko-KR')}을 넘었어요. 그래도 이 메모 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runMemo(date, id, again, true));
     closeSheet();
     memoBusy[id] = Date.now(); paintMemo(date, id);
     try {
@@ -1364,7 +1364,7 @@ ${KO_STYLE}`;
 
   /* ---------- 리포트 모음 (v80): 날짜별 기록 모으기 · 기간 종합 분석 ----------
      · 날짜별 리포트 화면(js/reports.js)이 쓰는 기록 도구(A.rec)와, 고른 기간을 한꺼번에 읽는 '최종 AI 분석'
-     · 분석 전에 보낼 글 길이로 금액을 미리 어림해 보여 주고(원화 · 이번 달 1만 원 상한 대비), 결과는 state.aiReports 에 저장(동기화)
+     · 분석 전에 보낼 글 길이로 금액을 미리 어림해 보여 주고(원화 · 이번 달 상한 대비), 결과는 state.aiReports 에 저장(동기화)
      · 요청은 다른 AI 기능과 같은 req() 를 거쳐요 → 끊김 보호(v52) · 화면 켜 두기 같은 공통 처리를 그대로 받아요 */
   const jHasAny = j => !!(j && Object.keys(j).some(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]).trim()));
   const userEv = e => e.done || e.cx || e.act != null || e.memo || (e.src && !['preset', 'recurring'].includes(e.src.t));
@@ -1484,7 +1484,8 @@ ${KO_STYLE}`;
 
 ${KO_STYLE}`;
   // 금액 어림: 보낼 글자 수 × 글자당 토큰(처음엔 넉넉히 0.9, 분석할 때마다 실제 값으로 맞춰 이 기기에 기억) · 쓴 양은 4천–1만6천 토큰
-  const CAP_WON = 10000;   // 월 상한 (프로젝트 약속: 선불 · 월 1만 원)
+  // 월 상한 (프로젝트 약속: 선불 · 기본 월 2만 원, 사용이 정말 많은 달만 3만 원) · v165: 설정에 따라 바뀌어서 함수로
+  const capWon = () => window.DAYAI ? DAYAI.capOf(st().settings.ai, monthKey()) : 20000;
   const tpc = () => { try { const v = +localStorage.getItem('dbd-ai-tpc'); return v > 0.2 && v < 2 ? v : 0.9; } catch (e) { return 0.9; } };
   function periodEst(p) {
     const [a, b] = periodRange(p), days = daysIn(a, b), c = cfg();
@@ -1543,11 +1544,11 @@ ${KO_STYLE}`;
     if (st().meta.sample) return toast('지금은 예시 데이터라 분석하지 않아요. 설정에서 비우고 시작해 주세요.', null, 4000);
     A.jFlush && A.jFlush();
     const e = periodEst(PB.p); if (!e.days.length) return toast('이 기간에는 분석할 기록이 없어요');
-    const mon = spentMonth(), left = leftUsd(), over = e.hi != null && wonN(mon + e.hi) > CAP_WON;
+    const mon = spentMonth(), left = leftUsd(), over = e.hi != null && wonN(mon + e.hi) > capWon();
     const P = PROV[c.provider];
     openSheet(`${sheetHead(`${PERIODS[PB.p]} 종합 분석`, `${dateLabel(e.a, { noWd: true })} – ${dateLabel(e.b, { noWd: true })} · 기록 있는 날 ${e.days.length}일`)}
-      <dl class="ai-cost rp-est${over ? ' is-low' : ''}"><div><dt>예상 금액 <em>추정</em></dt><dd>${estTxt(e)}</dd></div><div><dt>이번 달 쓴 금액</dt><dd>${won(mon)} <span class="ai-usd">/ ₩${CAP_WON.toLocaleString('ko-KR')}</span></dd></div>${left != null ? `<div><dt>남은 잔액</dt><dd>${money(Math.max(0, left))}</dd></div>` : ''}</dl>
-      ${over ? `<p class="rp-ai-err">이번 분석까지 하면 이번 달 1만 원을 넘을 수 있어요.</p>` : ''}
+      <dl class="ai-cost rp-est${over ? ' is-low' : ''}"><div><dt>예상 금액 <em>추정</em></dt><dd>${estTxt(e)}</dd></div><div><dt>이번 달 쓴 금액</dt><dd>${won(mon)} <span class="ai-usd">/ ₩${capWon().toLocaleString('ko-KR')}</span></dd></div>${left != null ? `<div><dt>남은 잔액</dt><dd>${money(Math.max(0, left))}</dd></div>` : ''}</dl>
+      ${over ? `<p class="rp-ai-err">이번 분석까지 하면 이번 달 상한(₩${capWon().toLocaleString('ko-KR')})을 넘을 수 있어요.</p>` : ''}
       <p class="rp-est-note">회고 · 묵상 · 기도 · 일정 같은 사적인 기록이 ${esc(P.co)}(${esc(P.label)})로 전송돼요. 보통 1–3분 걸리고, 그동안 앱을 켜 두세요. 결과는 리포트 모음에 저장돼요.</p>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button type="button" class="btn btn--primary" id="rp-go" style="flex:1">분석 시작</button></div>`,
     el => $('#rp-go', el).addEventListener('click', () => { closeSheet(); runPeriod(PB.p, e); }));
@@ -1656,7 +1657,7 @@ ${KO_STYLE}`;
   // 다른 날로 넘어가면 다시 자동 확인
   document.addEventListener('visibilitychange', () => { if (!document.hidden) AI.err = AI.busy ? AI.err : ''; });
   /* ---------- 비용 보기 (#cost, v82): 더보기 › 비용 ----------
-     그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(1만 원 상한 대비) · 기능별 · 날짜별로 보여 줘요.
+     그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(상한 대비) · 기능별 · 날짜별로 보여 줘요.
      · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
      · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
   const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^prayer$/, '기도 응답 인사이트'], [/^meal$/, '식단 칼로리 추정'], [/^inbody$/, '인바디 결과지 읽기'], [/^diet$/, '식단 AI 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기'], [/^pdf$/, '묵상 자료 분석'], [/^pdf-q$/, '묵상 자료 질문']];
@@ -1688,7 +1689,7 @@ ${KO_STYLE}`;
     const c = cfg(), list = costDays(), mk = monthKey();
     const total = list.reduce((t, x) => t + x.usd, 0), calls = list.reduce((t, x) => t + x.log.length, 0), unk = list.reduce((t, x) => t + x.log.filter(l => l.usd == null).length, 0);
     const mon = list.filter(x => x.k.startsWith(mk)).reduce((t, x) => t + x.usd, 0), first = list.length ? list[list.length - 1].k : '';
-    const pct = Math.min(100, wonN(mon) / CAP_WON * 100), left = leftUsd();
+    const pct = Math.min(100, wonN(mon) / capWon() * 100), left = leftUsd();
     const by = {}; list.forEach(x => x.log.forEach(l => { const n = kindL(l.kind); by[n] = by[n] || { n: 0, usd: 0 }; by[n].n++; by[n].usd += l.usd || 0; }));
     const kinds = Object.entries(by).sort((a, b) => b[1].usd - a[1].usd || b[1].n - a[1].n), top = kinds.length ? Math.max(...kinds.map(x => x[1].usd)) : 0;
     let m0 = '', days = '';
@@ -1700,17 +1701,25 @@ ${KO_STYLE}`;
         <p class="cs-lbl">지금까지 쓴 금액 <em>추정</em></p>
         <p class="cs-big num">${wonS(total)}<span class="ai-usd">${dol(total)}</span></p>
         <p class="cs-sub num">${dateLabel(first, { noWd: true })}부터 ${dayNo(first)}일 · ${calls}번 불렀어요</p>
-        <div class="cs-cap${pct >= 80 ? ' is-low' : ''}"><div class="cs-cap-h"><span>이번 달 <span class="num">${+mk.slice(5)}월</span></span><b class="num">${wonS(mon)} <span>/ ₩${CAP_WON.toLocaleString('ko-KR')}</span></b></div><i style="--v:${pct.toFixed(1)}%" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="이번 달 상한 대비"></i>${left != null ? `<div class="cs-cap-f"><span>남은 잔액</span><b class="num">${wonS(Math.max(0, left))}</b></div>` : ''}</div>
+        <div class="cs-cap${pct >= 80 ? ' is-low' : ''}"><div class="cs-cap-h"><span>이번 달 <span class="num">${+mk.slice(5)}월</span></span><b class="num">${wonS(mon)} <span>/ ₩${capWon().toLocaleString('ko-KR')}</span></b></div><i style="--v:${pct.toFixed(1)}%" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="이번 달 상한 대비"></i>${left != null ? `<div class="cs-cap-f"><span>남은 잔액</span><b class="num">${wonS(Math.max(0, left))}</b></div>` : ''}${capHiRow()}</div>
       </section>
       <section class="cs-sec"><h2 class="cs-h">기능별</h2><ul class="cs-kinds">${kinds.map(([n, v]) => `<li><span class="cs-kn">${esc(n)}<small class="num">${v.n}번</small></span><b class="num">${wonS(v.usd)}</b><i style="--v:${top ? (v.usd / top * 100).toFixed(1) : 0}%"></i></li>`).join('')}</ul></section>
       <section class="cs-sec"><h2 class="cs-h">날짜별</h2>${days}</section>` : `<div class="kcard soft"><p class="muted">아직 AI를 부른 기록이 없어요. 브리핑 · 오늘의 질문 · 인사이트 · 종합 분석을 쓰면 날마다 금액이 쌓여요.</p></div>`}
       <p class="cs-foot">받은 토큰 수 × 공식 단가 × 환율 ${fx}원으로 계산한 추정치예요. 실제 청구 금액은 <a href="${PROV[c.provider].console}" target="_blank" rel="noopener">${PROV[c.provider].co} 콘솔</a>에서 확인해 주세요.${first ? ` ${dateLabel(first, { noWd: true })} 전에는 사용 기록이 없어요.` : ''}${unk ? ` 금액을 모르는 ${unk}번(ChatGPT · 단가표에 없는 모델)은 합계에서 빠져 있어요.` : ''} 이 앱에서 부른 것만 세요.</p>
     </div>`;
   };
+  // v165: 사용이 정말 많은 달만 그 달에 한해 상한을 3만 원으로 (다음 달 1일엔 저절로 2만 원)
+  const capHiRow = () => { const hi = capWon() > DAYAI.CAP; return `<div class="cs-cap-f cs-cap-up"><span>${hi ? `다음 달엔 ₩${DAYAI.CAP.toLocaleString('ko-KR')}으로 돌아가요` : `많이 쓴 달은 ₩${DAYAI.CAP_HI.toLocaleString('ko-KR')}까지`}</span><button type="button" class="link" data-act="cap-hi">${hi ? '되돌리기' : '이번 달만 올리기'}</button></div>`; };
   Object.assign(acts, {
+    'cap-hi': () => {
+      const hi = capWon() > DAYAI.CAP, set = v => commit(s => { s.settings.ai = Object.assign({}, cfg(), { capHi: v }); });
+      if (hi) { set(''); toast(`이번 달 상한을 ₩${DAYAI.CAP.toLocaleString('ko-KR')}으로 되돌렸어요`); return; }
+      confirmBox('이번 달만 상한 올리기', `이번 달(${+monthKey().slice(5)}월)만 AI 월 상한을 ₩${DAYAI.CAP_HI.toLocaleString('ko-KR')}으로 올려요. 다음 달 1일에는 저절로 ₩${DAYAI.CAP.toLocaleString('ko-KR')}으로 돌아가요.`, '올리기',
+        () => { set(monthKey()); toast(`이번 달 상한을 ₩${DAYAI.CAP_HI.toLocaleString('ko-KR')}으로 올렸어요`); });
+    },
     'cost-toggle': el => { const k = el.dataset.d; if (ui.costOpen[k]) delete ui.costOpen[k]; else ui.costOpen[k] = 1; const li = el.closest('.cs-day'), x = costDays().find(y => y.k === k); if (li && x) li.outerHTML = costDay(x); else render(); }
   });
   // v89: DAY OPEN · CLOSE 화면(js/dayui.js)이 같은 부르기 · 비용 · 본문 도구를 씀
-  A.aiCore = { cfg, getKey, PROV, modelOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, CAP_WON, spentMonth,
+  A.aiCore = { cfg, getKey, PROV, modelOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, get CAP_WON() { return capWon(); }, capWon, spentMonth,
     logCost, leftUsd, KO_STYLE, STR, strs, txtSec, esc };   // v127: 묵상 자료(PDF, js/pdfnote.js)도 같이 씀
 })();

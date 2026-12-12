@@ -519,7 +519,10 @@ ${KO_STYLE}`;
   const DEF_MODEL = 'claude-opus-5-5';
   // 한 번 생성 예상 금액(원): 상한을 넘기지 않도록 이만큼 남아 있을 때만 자동 생성
   const RESERVE = m => /opus|fable/.test(m) ? 650 : 300;   // v145: 상한 여유분 = 바로 부를 때 한 번 금액 (서버 로그 · Opus CLOSE 최대 약 ₩600)
-  const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: +a.dayaiCap > 0 ? +a.dayaiCap : 10000, fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
+  // v165: 월 상한(모든 AI 기능 합계) 기본 2만 원 · 사용이 정말 많은 달만 그 달에 한해 3만 원 (settings.ai.capHi = 'YYYY-MM', 다음 달엔 저절로 2만 원)
+  const CAP = 20000, CAP_HI = 30000;
+  const capOf = (a, month) => (a && a.capHi && a.capHi === (month || seoul().date.slice(0, 7))) ? CAP_HI : CAP;
+  const opts = s => { const a = s.settings.ai || {}; return { on: !!a.dayai, model: (a.dayaiModel || '').trim() || DEF_MODEL, cap: capOf(a), fx: +a.fx || 1320, effort: a.dayaiEffort || 'high', since: a.dayaiSince || '' }; };
 
-  G.DAYAI = { fixWord, parseRef, V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
+  G.DAYAI = { fixWord, parseRef, V, AT, LABEL, MEM, RUN, monthDoc, buildInput, SYS, SCHEMA, normalize, applyMemory, seoul, due, put, get, usdOf, spentMonth, refId, opts, CAP, CAP_HI, capOf, DEF_MODEL, RESERVE, carryText, todoOf, FB, FB_L, fbKey };
 })(typeof window !== 'undefined' ? window : globalThis);

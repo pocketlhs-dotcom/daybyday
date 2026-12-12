@@ -351,10 +351,9 @@
       ${on ? `<form class="form" data-form="day" autocomplete="off">
         <div class="day-pf-row">
           <label class="ai-num"><span>모델</span><input class="inp num" name="model" value="${esc(c.dayaiModel || '')}" placeholder="${X.DEF_MODEL}" spellcheck="false" autocapitalize="off"></label>
-          <label class="ai-num"><span>월 상한</span><b>₩</b><input class="inp num" name="cap" inputmode="numeric" value="${esc(String(c.dayaiCap || ''))}" placeholder="10000"></label>
         </div>
         ${avgLine(o)}
-        <p class="muted ai-help">이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 한 번 더 만들면 상한을 넘을 때부터 자동 생성을 멈춰요.</p>
+        <p class="muted ai-help">이번 달 쓴 금액(모든 AI 기능 합계) <b class="num">${C.won(mon)}</b> / ₩${o.cap.toLocaleString('ko-KR')} · 한 번 더 만들면 상한을 넘을 때부터 자동 생성을 멈춰요. 많이 쓴 달은 AI 비용 화면에서 그 달만 ₩${X.CAP_HI.toLocaleString('ko-KR')}까지 올릴 수 있어요.</p>
         <button class="btn btn--line btn--sm">저장</button>
       </form>
       <div class="fld day-srv"><span class="lbl">자동 생성 서버</span>
@@ -386,14 +385,14 @@
     'day-on': () => {
       const c = cfg(); if (!c.on) return C.askOn();
       if (c.dayai) { commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayai: false }); }); toast('DAY OPEN · CLOSE 를 껐어요. 아침 AI 인사이트로 돌아가요'); return; }
-      confirmBox('DAY OPEN · CLOSE 켜기', `매일 두 번(오전 6시 · 오후 11시) 회고 · 묵상 · 감정 · 일정 같은 사적인 기록이 ${C.PROV[c.provider].co}(${C.PROV[c.provider].label})로 전송돼 글을 만들어요. 서버를 설정하면 서버가, 아니면 시각이 지난 뒤 앱을 열 때 이 기기가 만들어요. 이번 달 상한(기본 ₩10,000)에 닿으면 자동 생성을 멈춰요.`, '켜기',
+      confirmBox('DAY OPEN · CLOSE 켜기', `매일 두 번(오전 6시 · 오후 11시) 회고 · 묵상 · 감정 · 일정 같은 사적인 기록이 ${C.PROV[c.provider].co}(${C.PROV[c.provider].label})로 전송돼 글을 만들어요. 서버를 설정하면 서버가, 아니면 시각이 지난 뒤 앱을 열 때 이 기기가 만들어요. 이번 달 상한(기본 ₩20,000)에 닿으면 자동 생성을 멈춰요.`, '켜기',
         () => { commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayai: true, dayaiSince: cfg().dayaiSince || D.today() }); }); toast('켰어요. 오늘 화면에서 확인해 보세요'); });
     }
   });
   Object.assign(A.forms, {
     day: f => {
-      const m = f.model.value.trim(), cap = +String(f.cap.value).replace(/[^0-9]/g, '');
-      commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayaiModel: m, dayaiCap: cap > 0 ? cap : '' }); });
+      const m = f.model.value.trim();
+      commit(s => { s.settings.ai = Object.assign({}, cfg(), { dayaiModel: m }); });
       toast('저장했어요');
     }
   });
