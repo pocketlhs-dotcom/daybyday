@@ -2,7 +2,7 @@
 // 번들: esbuild src/fire.js --bundle --minify --format=iife --outfile=../dbd/js/fire.js
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 
 // 웹 앱 설정값은 공개돼도 되는 값입니다. 접근은 Firestore 보안 규칙(본인 uid 만)으로 막습니다.
 const config = {
@@ -36,6 +36,15 @@ window.DBDFire = {
         }, onErr);
       },
       set(k, v) { return setDoc(doc(col, k), v); }
+    };
+  },
+  // 업무 버전 작업물(캡처 미리보기 · AI 정리): users/<uid>/workfiles/<id>. docs 와 따로 둬서 실시간 동기화에 끌려오지 않게
+  files(uid) {
+    const col = collection(db, 'users', uid, 'workfiles');
+    return {
+      get(id) { return getDoc(doc(col, id)).then(s => s.exists() ? s.data() : null); },
+      set(id, v) { return setDoc(doc(col, id), v); },
+      del(id) { return deleteDoc(doc(col, id)); }
     };
   }
 };
