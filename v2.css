@@ -2323,3 +2323,14 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtw-c[data-sel=true] .dtw-x{color:color-mix(in srgb,var(--color-on-sel) 30%,transparent)}
 .dtw-c[data-sel=true] .dtw-x[aria-pressed=true]{color:var(--color-on-sel)}
 .dtw-d:focus-visible,.dtw-x:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+
+/* ---------- 업무 버전(ver2) 넘어가기 · PC 넓은 화면에서만 (v167 시안) ----------
+   프레임 오른쪽 여백 위쪽, 동기화됨 표시와 같은 높이. 휴대폰 · 홈 화면 앱에서는 보이지 않음 */
+.to-work{display:none}
+@media (min-width:960px) and (hover:hover) and (pointer:fine){
+  .to-work{position:fixed;top:calc((var(--header-h) - 32px) / 2);left:calc(100vw - var(--frame-x) + var(--space-6));z-index:var(--z-topbar);display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);color:var(--color-text-2);font:600 var(--fs-caption) var(--font-kr);text-decoration:none;white-space:nowrap;box-shadow:var(--sh-seg);transition:border-color .15s,color .15s}
+  .to-work svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .to-work svg.ar{width:12px;height:12px;margin-left:-2px;color:var(--color-text-5)}
+  .to-work:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
+  .to-work:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+}

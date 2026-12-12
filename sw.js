@@ -3,10 +3,11 @@
    · 실행은 기기 저장본으로 바로 열림 · 오프라인도 동작
    · 앱을 열거나 다시 앞으로 가져오면 새 버전을 확인 → 받으면 화면이 스스로 새로고침 (index.html 아래 스크립트)
    · 배포할 때는 VERSION 만 올리면 됩니다 (안 올리면 기기에 반영되지 않아요) */
-const VERSION = 'dbd-v166';
+const VERSION = 'dbd-v167';
 const DATA = 'dbd-data';   // v158: 큰 데이터(가공식품 DB)는 버전과 따로 두고 오래 보관 (파일 이름에 해시가 있어 바뀔 때만 새로 받음)
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
   'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/pages.js', 'js/fire.js', 'data/foods.json', 'manifest.webmanifest',
+  'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js',   // v167: 업무 버전(ver2) 시안
   'icons/icon-192.png', 'icons/verse-bg.webp', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];
 
@@ -41,8 +42,9 @@ self.addEventListener('fetch', e => {
     return;
   }
   const nav = req.mode === 'navigate';
+  if (nav && /\/work$/.test(url.pathname)) return;   // v167: /work → /work/ 로 넘기는 건 서버에 맡김
   e.respondWith(caches.open(VERSION).then(async cache => {
-    const hit = await cache.match(nav ? 'index.html' : req, { ignoreSearch: true });
+    const hit = await cache.match(nav ? (/\/work\/(index\.html)?$/.test(url.pathname) ? 'work/index.html' : 'index.html') : req, { ignoreSearch: true });   // v167: /work/ 은 업무 버전 화면
     if (hit) return hit;
     try {
       const res = await fetch(nav ? req : new Request(req, { cache: 'no-cache' }));
