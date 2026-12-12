@@ -345,25 +345,32 @@
     const s0 = pd(sp[0] < p.start ? sp[0] : p.start), e0 = pd(sp[1] > p.end ? sp[1] : p.end), days = Math.max(28, Math.round((e0 - s0) / DAY) + 1);
     const x = s => ((pd(s) - s0) / DAY) / days * 100, wdt = (a, b) => ((pd(b) - pd(a)) / DAY + 1) / days * 100, cw = 100 / days;
     const dl = []; for (let i = 0; i < days; i++) dl.push(new Date(s0.getTime() + i * DAY));
-    const wkend = dl.map((d, i) => d.getDay() === 0 || d.getDay() === 6 ? `<i class="gt-we" style="left:${i * cw}%;width:${cw}%"></i>` : '').join('');
+    const wkend = dl.map((d, i) => d.getDay() === 6 ? `<i class="gt-we" style="left:${i * cw}%;width:${cw * 2}%"></i>` : '').join('');
     const mons = dl.map((d, i) => d.getDay() === 1 ? `<i class="gt-wk" style="left:${i * cw}%"></i>` : '').join('');
-    const bg = `<div class="gt-bg">${wkend}${mons}</div>`;
-    const ti = -diff(iso(s0)), tl = ti >= 0 && ti < days ? `<i class="gt-now" style="left:${(ti + .5) * cw}%"></i>` : '';
+    const ti = -diff(iso(s0)), on = ti >= 0 && ti < days;
+    const bg = `<div class="gt-bg">${wkend}${mons}${on ? `<i class="gt-now" style="left:${(ti + .5) * cw}%"></i>` : ''}</div>`;
     const months = []; dl.forEach((d, i) => { if (i === 0 || d.getDate() === 1) months.push(`<span class="gt-mo" style="left:${i * cw}%">${d.getMonth() + 1}월</span>`); });
-    const ticks = dl.map((d, i) => d.getDay() === 1 ? `<span class="gt-d" style="left:${i * cw}%">${d.getDate()}</span>` : '').join('');
-    let rows = `<div class="gt-hd"><div class="gt-n"><span>업무</span><span class="gt-cnt">${all.length}</span></div><div class="gt-tr">${months.join('')}${ticks}${ti >= 0 && ti < days ? `<span class="gt-nowl" style="left:${(ti + .5) * cw}%">오늘</span>` : ''}</div></div>`;
+    const ticks = dl.map((d, i) => d.getDay() === 1 && Math.abs(i - ti) > 1 ? `<span class="gt-d" style="left:${(i + .5) * cw}%">${d.getDate()}</span>` : '').join('');
+    const when = t => t.repeat ? `<span class="rp">${esc(t.repeat)}</span>` : t.start === t.due ? `<span class="a"></span><i></i><span class="b">${md(t.due)}</span>` : `<span class="a">${md(t.start)}</span><i>–</i><span class="b">${md(t.due)}</span>`;
+    let rows = `<div class="gt-hd"><div class="gt-n"><span>업무 <em>${all.length}</em></span><span class="gt-wh">기간</span></div><div class="gt-tr">${months.join('')}${ticks}${on ? `<span class="gt-nowl" style="left:${(ti + .5) * cw}%">${md(iso(T0))}</span>` : ''}</div></div>`;
     groups(p).forEach(m => {
       const ts = inG(p, m); if (!ts.length) return;
       const [a, b] = span(ts), pc = msPct(p, m);
-      rows += `<div class="gt-row msr"><div class="gt-n"><b>${esc(m.title)}</b><span class="num">${pc}%</span></div><div class="gt-tr">${bg}${tl}<span class="gt-ms" style="left:${x(a)}%;width:${wdt(a, b)}%"><i style="width:${pc}%"></i></span></div></div>`;
+      rows += `<div class="gt-row msr"><div class="gt-n"><b>${esc(m.title)}</b><span class="gt-wh num">${pc}%</span></div><div class="gt-tr">${bg}<span class="gt-ms" style="left:${x(a)}%;width:${wdt(a, b)}%"><i style="width:${pc}%"></i></span></div></div>`;
       ts.forEach(t => {
-        const sl = slack(p, t), lim = sl && t.s !== 'done' ? `<i class="gt-dl${sl.days <= 0 ? ' hot' : ''}" style="left:${x(sl.by.start)}%" title="${esc(sl.by.title)} ${md(sl.by.start)}부터"></i>` : '';
-        const L = x(t.start), Wd = wdt(t.start, t.due), right = L + Wd > 82;
-        rows += `<div class="gt-row${t.id === S.sel.task ? ' on' : ''}" data-act="task" data-id="${t.id}"><div class="gt-n"><span class="dot" data-s="${t.s}" aria-label="${ST[t.s]}"></span><span class="t">${esc(t.title)}</span></div>
-          <div class="gt-tr">${bg}${tl}${lim}<span class="gt-bar" data-s="${t.s}" style="left:${L}%;width:${Wd}%"></span><span class="gt-lb num${right ? ' r' : ''}" style="${right ? `right:${100 - L + .6}%` : `left:${L + Wd + .6}%`}">${t.repeat ? esc(t.repeat) : `${md(t.start)}${t.start !== t.due ? ' – ' + md(t.due) : ''}`}${t.s === 'block' ? ` · ${blockedDays(t)}일째 막힘` : ''}</span></div></div>`;
+        const L = x(t.start), Wd = wdt(t.start, t.due), end = L + Wd, sl = t.s !== 'done' && !t.repeat ? slack(p, t) : null;
+        // 뒤 업무까지: 여유는 점선, 겹치면(여유 없음) 막대 끝을 빨갛게
+        let link = '';
+        if (sl) { const nx = x(sl.by.start);
+          link = nx > end + .01 ? `<i class="gt-gap" style="left:${end}%;width:${nx - end}%" title="${esc(sl.by.title)}까지 여유 ${sl.days - 1}일"></i>`
+            : `<i class="gt-hit" style="left:${Math.max(L, nx)}%;width:${end - Math.max(L, nx)}%" title="${esc(sl.by.title)}(${md(sl.by.start)}) 시작과 겹쳐요"></i>`; }
+        const ck = t.check.length, cd = t.check.filter(c => c[1]).length, fill = t.s === 'doing' && ck ? Math.round(cd / ck * 100) : 100;
+        const side = t.s === 'block' ? `<b class="bad">${blockedDays(t)}일째</b>` : sl && sl.days <= 0 ? '<b class="bad">겹침</b>' : '';
+        rows += `<div class="gt-row${t.id === S.sel.task ? ' on' : ''}" data-act="task" data-id="${t.id}" data-s="${t.s}"><div class="gt-n"><span class="dot" data-s="${t.s}" aria-label="${ST[t.s]}"></span><span class="t">${esc(t.title)}</span><span class="gt-wh num">${side}${when(t)}</span></div>
+          <div class="gt-tr">${bg}${link}<span class="gt-bar" data-s="${t.s}" style="left:${L}%;width:${Wd}%" title="${ST[t.s]} · ${md(t.start)} – ${md(t.due)}${ck ? ` · 할 일 ${cd}/${ck}` : ''}">${t.s === 'doing' && ck ? `<i style="width:${fill}%"></i>` : ''}</span></div></div>`;
       });
     });
-    return `<div class="gt">${rows}</div><p class="gt-note"><i class="gt-dl"></i>뒤 업무가 시작하는 날 · 막대가 이 눈금을 넘으면 뒤 일정도 밀려요</p>`;
+    return `<div class="gt">${rows}</div><p class="gt-note"><span><i class="k-gap"></i>뒤 업무 시작까지 여유</span><span><i class="k-hit"></i>뒤 업무와 겹침 · 뒤 일정이 밀려요</span><span><i class="k-doing"></i>진한 부분 = 할 일 끝낸 만큼</span></p>`;
   }
   /* ---------- 캘린더: 하루하루 어떻게 전개됐나 ----------
      지난 날 = 실제로 일어난 일(완료 · 시작 · 막힘 · 인사이트 · 마감 지남), 오늘부터 = 계획(시작 예정 · 마감).
