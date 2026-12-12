@@ -231,6 +231,8 @@
     }
     // 규칙으로 고를 때(또는 AI가 비워 둔 분야): 관심 키워드 검색에서 온 것 → 매체 피드, 최신순
     const rank = c => items.filter(x => x.c === c && !used.has(x.id)).sort((a, b) => (!!b.kw - !!a.kw) || (b.d || 0) - (a.d || 0));
+    // v166: AI 없이 고를 때도(키 없음 · 상한 · 오류) 꼭 읽을 기사를 비우지 않아요 — 분야 순서대로 가장 위 기사(스타트업은 2개)
+    if (!ai) { for (const c of ['startup', 'ai', 'economy', 'startup', 'brand', 'hot']) { if (must.length >= MUST) break; const x = rank(c)[0]; if (x) { used.add(x.id); must.push(Object.assign(slim(x), { c })); } } }
     if (!ai) CATS.forEach(([c, , , , n]) => { for (const x of rank(c)) { if (g[c].length >= n) break; used.add(x.id); g[c].push(slim(x)); } });
     const more = {}; CATS.forEach(([c]) => { more[c] = rank(c).slice(0, 12).map(slim); });
     // 다음 브리핑에서 다시 넣지 않을 기사 (보여 준 것)
