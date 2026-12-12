@@ -88,7 +88,7 @@
       missing: ['광고 시작 뒤 성과를 판단할 기준(CPA · ROAS 목표)이 아직 없어요.', '랜딩 오픈 뒤 결제 · 모바일 점검 업무가 빠져 있어요.'],
       next: '이번 주는 막힘을 푸는 데 집중하고, 다음 주 초에 광고 성과 기준을 정해 롤링 단계의 "예산 증액 판단"이 숫자로 결정되게 해요.' } };
     return {
-      sel: { p: 'p1', task: by('비즈니스 계정 · 픽셀 설치'), view: 'flow', lay: 'board', fold: true }, link: {}, ui: { open: {}, lc: {} },
+      sample: true, sel: { p: 'p1', task: by('비즈니스 계정 · 픽셀 설치'), view: 'flow', lay: 'board', fold: true }, link: {}, ui: { open: {}, lc: {} },
       projects: [
         { id: 'p1', title: '파우치 활성화', area: '회사', color: 'var(--color-accent)', goal: '월 판매 1,000개', start: at(-11), end: at(50), ai: proj,
           ms: [{ id: 'm1', title: '랜딩 제작' }, { id: 'm2', title: '메타 광고 세팅' }, { id: 'm3', title: '롤링 · 확대' }], tasks: t, ins },
@@ -111,7 +111,13 @@
   function fix() { S.ui = { open: {}, lc: {} }; S.sel.lay = S.sel.lay || 'board'; if (S.sel.fold == null) S.sel.fold = true;
     S.projects.forEach(p => p.ms.forEach(m => { if (m.w != null && m.wm == null) m.wm = true; })); }
   fix();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  // 저장: 이 기기에 바로, 데이터가 바뀌었으면 클라우드에도 (아래 SYNC)
+  let lastJ = null;
+  const save = () => {
+    const j = JSON.stringify({ projects: S.projects, link: S.link, sample: S.sample });
+    if (j !== lastJ) { if (lastJ !== null) S.savedAt = Date.now(); lastJ = j; if (typeof cloudSave === 'function') cloudSave(); }
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
+  };
   const P = () => S.projects.find(p => p.id === S.sel.p) || S.projects[0];
   const tk = (p, id) => p.tasks.find(t => t.id === id);
 
@@ -170,14 +176,15 @@
       <button class="sd-i" type="button" data-act="soon">${I.week}<span class="t">이번 주 마감</span><span class="n">${weekN}</span></button>
       <button class="sd-i" type="button" data-act="soon">${I.block}<span class="t">막힌 일</span><span class="n${blockN ? ' bad' : ''}">${blockN}</span></button>
       <button class="sd-i" type="button" data-act="soon">${I.bulb}<span class="t">인사이트 전체</span><span class="n">${insN}</span></button>
-      <div class="sd-h">프로젝트 <button class="ib" type="button" data-act="soon" aria-label="프로젝트 추가">${I.plus}</button></div>
+      <div class="sd-h">프로젝트 <button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
       ${S.projects.map(p => { const g = progress(p); return `
         <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" aria-current="${p.id === S.sel.p}">
           <span class="pdot" style="background:${p.color}"></span><span class="t">${esc(p.title)}</span><span class="n">${g}%</span>
           <span class="pbar"><i style="width:${g}%"></i></span></button>`; }).join('')}
       <div class="sd-h">돌아보기</div>
       <button class="sd-i" type="button" data-act="soon">${I.review}<span class="t">주간 리뷰</span><span class="sd-soon">다음 단계</span></button>
-      <button class="sd-i" type="button" data-act="soon">${I.tmpl}<span class="t">업무 절차 틀</span><span class="sd-soon">다음 단계</span></button>`;
+      <button class="sd-i" type="button" data-act="soon">${I.tmpl}<span class="t">업무 절차 틀</span><span class="sd-soon">다음 단계</span></button>
+      ${S.sample ? `<div class="sd-sample"><b>지금은 예시 데이터예요</b><p>파우치 예시로 둘러본 뒤, 비우고 내 프로젝트로 시작해요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우고 시작</button></div>` : ''}`;
   }
 
   function main() {
@@ -189,8 +196,8 @@
     $('#main').innerHTML = `
       <div class="pj-crumb">프로젝트<span>›</span><span class="badge">${esc(p.area)}</span></div>
       <div class="pj-h">
-        <div><h1>${esc(p.title)}</h1>
-          <div class="pj-goal">${p.goal ? `<span>목표 <b>${esc(p.goal)}</b></span><span class="sep"></span>` : ''}<span class="num">${mdw(p.start)} – ${mdw(p.end)}</span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
+        <div class="pj-hl"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false">
+          <div class="pj-goal"><label class="pj-g">목표<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label><span class="sep"></span><span class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>–</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
         <div class="pj-acts"><button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button><button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
       </div>
       <div class="kpis">
@@ -551,6 +558,66 @@
     runAI('ask', { id: t.id }, ctxOf(p, t) + `\n\n앞서 받은 제안: ${JSON.stringify(t.ai.r)}\n${(t.ai.qa || []).map(x => `Q: ${x.q}\nA: ${x.a}`).join('\n')}\n\n이어서 묻는 말: ${q}`, x => { t.ai.qa = (t.ai.qa || []).concat({ q, a: x.r.answer }); });
   });
 
+  /* ---------- 저장: 이 기기(localStorage) + 클라우드(Firestore users/<uid>/docs/work) ----------
+     개인 버전과 같은 Google 로그인 · 같은 Firebase 를 쓰고, 문서만 'work' 하나로 따로 둬요 (보안 규칙은 그대로: 본인 uid 경로만).
+     동기화하는 것 = 프로젝트 · 연동 표시(projects · link · sample). 보고 있던 화면(sel · ui)은 기기마다 따로.
+     병합: 마지막으로 맞춘 내용(base)과 비교해 클라우드만 바뀌었으면 받고, 둘 다 바뀌면 나중에 저장한 쪽 */
+  const SYNC = { ad: null, base: null, at: 0, timer: null, st: 'local', user: null, pend: null };
+  const BASEK = KEY + '.base';
+  const dataOf = () => ({ projects: S.projects, link: S.link || {}, sample: !!S.sample });
+  const jsonOf = () => JSON.stringify(dataOf());
+  function setSt(s) {
+    SYNC.st = s; const el = $('#wk-sync'); if (!el) return;
+    const L = { local: '이 기기에만 저장', signin: '로그인하면 동기화', busy: '저장 중', cloud: '동기화됨', offline: '오프라인 · 기기에 저장', denied: '저장 권한 없음' };
+    el.dataset.s = s; el.querySelector('span').textContent = L[s] || s;
+  }
+  function cloudSave(now) {
+    if (!SYNC.ad) return;
+    clearTimeout(SYNC.timer);
+    SYNC.timer = setTimeout(async () => {
+      const j = jsonOf(); if (j === SYNC.base) { setSt('cloud'); return; }
+      if (navigator.onLine === false) { setSt('offline'); return; }
+      setSt('busy'); const at = Date.now();
+      try { await SYNC.ad.set('work', { v: 1, updatedAt: at, json: j }); SYNC.base = j; SYNC.at = at; try { localStorage.setItem(BASEK, JSON.stringify({ j, at })); } catch (e) { } setSt('cloud'); }
+      catch (e) { console.warn('업무 저장 실패', e); setSt(e && e.code === 'permission-denied' ? 'denied' : 'offline'); }
+    }, now ? 200 : 1200);
+  }
+  const editing = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || !!drag; };
+  function takeRemote(r) {
+    try { const d = JSON.parse(r.json); S.projects = d.projects || []; S.link = d.link || {}; S.sample = !!d.sample; } catch (e) { return; }
+    SYNC.base = r.json; SYNC.at = r.updatedAt || 0; try { localStorage.setItem(BASEK, JSON.stringify({ j: r.json, at: SYNC.at })); } catch (e) { }
+    if (!P()) S.sel.p = (S.projects[0] || {}).id;
+    if (S.sel.task && !tk(P(), S.sel.task)) S.sel.task = null;
+    render();
+  }
+  function onRemote(r, first) {
+    if (!r || typeof r.json !== 'string') { if (first) cloudSave(true); return; }   // 클라우드에 아직 없음 → 지금 것을 올림
+    const local = jsonOf();
+    if (r.json === local) { SYNC.base = r.json; SYNC.at = r.updatedAt || 0; setSt('cloud'); return; }
+    const mineChanged = SYNC.base != null && local !== SYNC.base;
+    const cloudChanged = SYNC.base == null || r.json !== SYNC.base;
+    if (first && S.sample && !mineChanged) { takeRemote(r); setSt('cloud'); return; }       // 예시만 있던 기기 → 클라우드 그대로
+    if (cloudChanged && (!mineChanged || (r.updatedAt || 0) >= (S.savedAt || 0))) {
+      if (!first && editing()) { SYNC.pend = r; return; }                                   // 입력 중이면 끝난 뒤 반영
+      takeRemote(r); setSt('cloud'); if (!first) toast('다른 기기에서 바꾼 내용을 받았어요');
+    } else cloudSave(true);
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (SYNC.pend && !editing()) { const r = SYNC.pend; SYNC.pend = null; onRemote(r, false); } }, 50));
+  function connect() {
+    const F = window.DBDFire; if (!F) return;
+    try { const b = JSON.parse(localStorage.getItem(BASEK) || 'null'); if (b) { SYNC.base = b.j; SYNC.at = b.at; } } catch (e) { }
+    F.onUser(u => {
+      SYNC.user = u;
+      if (!u) { SYNC.ad = null; setSt('signin'); return; }
+      SYNC.ad = F.adapter(u.uid); setSt('busy'); let first = true;
+      SYNC.ad.watch(docs => { if (first) { first = false; onRemote(docs.work, true); return; } if (docs.work) onRemote(docs.work, false); },
+        e => { console.warn('클라우드 연결 안 됨', e); setSt(e && e.code === 'permission-denied' ? 'denied' : 'offline'); });
+    });
+  }
+  if (window.DBDFire) connect(); else window.addEventListener('dbdfire', connect, { once: true });
+  window.addEventListener('online', () => cloudSave(true));
+  window.addEventListener('offline', () => { if (SYNC.ad) setSt('offline'); });
+
   /* ---------- 동작 ---------- */
   function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 2400); }
   document.addEventListener('click', e => {
@@ -574,6 +641,16 @@
     else if (a === 'cal-today') { S.sel.calAt = null; render(); }
     else if (a === 'cal-mv') { const span = S.sel.cal || 7, c = S.sel.calAt ? pd(S.sel.calAt) : new Date(T0); if (span === 30) c.setMonth(c.getMonth() + +b.dataset.d, 1); else c.setDate(c.getDate() + span * b.dataset.d); S.sel.calAt = iso(c); render(); }
     else if (a === 'cal-day') { S.sel.cal = 7; S.sel.calAt = b.dataset.d; render(); }
+    else if (a === 'proj-add') {
+      const np = { id: 'p' + Date.now(), title: '새 프로젝트', area: '회사', color: ['var(--pt-1)', 'var(--pt-3)', 'var(--pt-5)', 'var(--color-accent)'][S.projects.length % 4], goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
+      S.projects.push(np); S.sel.p = np.id; S.sel.task = null; S.sel.view = 'flow'; render(); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+    }
+    else if (a === 'clear-sample') {
+      const np = { id: 'p' + Date.now(), title: '첫 프로젝트', area: '회사', color: 'var(--color-accent)', goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
+      S.projects = [np]; S.link = {}; S.sample = false; S.sel = { p: np.id, task: null, view: 'flow', lay: 'board', fold: true }; S.ui = { open: {}, lc: {} }; render();
+      toast('예시를 지웠어요 · 프로젝트 이름부터 적어 주세요'); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+    }
+    else if (a === 'sync') { if (SYNC.st === 'signin' && window.DBDFire) window.DBDFire.signIn().catch(() => toast('로그인하지 못했어요')); else if (SYNC.st !== 'cloud') cloudSave(true); }
     else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
     else if (a === 'task-add') {
       const g = b.dataset.g != null ? b.dataset.g : (p.ms[0] || NONE).id;
@@ -631,9 +708,10 @@
   // 상세에서 고치기: 제목 · 기간 · 막힌 이유 · 할 일 · 먼저 끝낼 일
   document.addEventListener('click', e => { const d = e.target.closest('.dpick input'); if (d && d.showPicker) try { d.showPicker(); } catch (er) { } });
   document.addEventListener('input', e => { if (e.target.matches('.dt-title')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });
-  document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why],[data-pj]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   document.addEventListener('change', e => {
-    const p = P(), t = tk(p, S.sel.task), ed = e.target.dataset.ed, ck = e.target.dataset.ck;
+    const p = P(), t = tk(p, S.sel.task), ed = e.target.dataset.ed, ck = e.target.dataset.ck, pj = e.target.dataset.pj;
+    if (pj) { const v = e.target.value.trim(); if (pj === 'title') { if (v) p.title = v; } else if (pj === 'goal') p.goal = v; else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { p[pj] = v; if (p.start > p.end) { if (pj === 'start') p.end = v; else p.start = v; } } render(); return; }
     if (t && ed) {
       const v = e.target.value;
       if (ed === 'title') { const n = v.replace(/\s+/g, ' ').trim(); if (n) t.title = n; else if (!t.title) { p.tasks.splice(p.tasks.indexOf(t), 1); S.sel.task = null; } }
