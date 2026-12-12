@@ -517,3 +517,54 @@ svg.i.spk{width:12px;height:12px}
 .aid-more:hover{color:var(--color-text-1)}
 .aid-f{display:flex;align-items:center;justify-content:space-between}
 .aid-f .aid-more{margin-top:var(--space-3)}
+
+/* ---------- 캘린더 (v169): 지난 날 = 일어난 일, 오늘부터 = 계획 ---------- */
+.cal-bar{display:flex;align-items:center;gap:var(--space-6);margin-bottom:var(--space-4)}
+.cal-nav{display:flex;align-items:center;gap:var(--space-2)}
+.cal-nav b{min-width:120px;text-align:center;font:700 var(--fs-w-body) var(--font-kr);letter-spacing:-.02em;color:var(--color-text-1)}
+.cal-nav .btn{margin-left:var(--space-2)}
+.cal-sum{margin-left:auto;display:flex;align-items:center;gap:var(--space-4);font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.cal-sum span{display:inline-flex;align-items:center;gap:6px}
+.cal-sum b{font-weight:600;color:var(--color-text-1)}
+.cal-sum i,.ci>i{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.ck-done,.ci-done{color:var(--color-text-4)}
+.ck-done i,.ci-done>i{width:7px;height:4px;border-radius:0;background:none;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:translateY(-1px) rotate(-45deg)}
+.ck-go,.ci-go{color:var(--color-accent-text)}
+.ck-bad,.ci-bad{color:var(--wk-block)}
+.ck-ins i{border-radius:0;width:9px;height:9px;background:var(--color-text-4);clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--color-line-2);border-left:1px solid var(--color-line-3)}
+.cal-w{height:32px;display:flex;align-items:center;padding:0 10px;border-right:1px solid var(--color-line-3);border-bottom:1px solid var(--color-line-2);font:600 11px var(--font-kr);color:var(--color-text-5);letter-spacing:.02em}
+.cal-w.we{color:var(--color-text-off)}
+.cal-d{display:flex;flex-direction:column;min-width:0;min-height:120px;padding:8px 8px 10px;border-right:1px solid var(--color-line-3);border-bottom:1px solid var(--color-line-3)}
+.cal-7 .cal-d{min-height:300px}
+.cal-14 .cal-d{min-height:176px}
+.cal-d.we{background:color-mix(in srgb,var(--color-surface) 55%,transparent)}
+.cal-d.out{opacity:.4}
+.cal-d.today{box-shadow:inset 0 2px 0 var(--color-accent)}
+.cal-dh{display:flex;align-items:center;gap:6px;height:22px;padding:0 2px;margin-bottom:4px}
+.cal-dh span{font:600 var(--fs-w-tool) var(--font-kr);color:var(--color-text-2)}
+.cal-d.past .cal-dh span{color:var(--color-text-5)}
+.cal-d.today .cal-dh span{color:var(--color-accent-text);font-weight:700}
+.cal-dh em{font-style:normal;font:700 10px var(--font-kr);color:var(--color-accent-text)}
+.cal-dh small{margin-left:auto;font:500 11px var(--font-kr);color:var(--color-text-off)}
+.cal-it{display:grid;gap:2px;align-content:start}
+.ci{display:flex;align-items:center;gap:6px;width:100%;min-width:0;height:24px;padding:0 4px;border:0;border-radius:var(--dd-r-s);background:none;text-align:left;font:500 12px var(--font-kr);cursor:pointer}
+.ci:hover{background:var(--color-surface)}
+.ci.on{background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--color-line-1)}
+.ci span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-2)}
+.ci small{flex:none;font-size:10px;font-weight:600;color:inherit;opacity:.85}
+.ci-done span{color:var(--color-text-5)}
+.ci-due{color:var(--color-text-3)}
+.ci-due>i{background:none;box-shadow:inset 0 0 0 1.25px currentColor}
+.ci-plan{color:var(--color-text-off)}
+.ci-plan>i{width:6px;height:1.5px;border-radius:0}
+.ci-plan span{color:var(--color-text-4)}
+.ci-ins{color:var(--color-text-4)}
+.ci-ins svg{width:10px;height:10px}
+.ci-ins span{color:var(--color-text-4);font-style:normal}
+.cal-7 .ci{height:auto;min-height:26px;padding:4px 6px;align-items:flex-start}
+.cal-7 .ci>i,.cal-7 .ci svg{margin-top:5px}
+.cal-7 .ci span{white-space:normal;line-height:1.4;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cal-7 .ci small{margin-top:2px}
+.ci-more{justify-self:start;margin-top:2px;padding:2px 4px;border:0;background:none;font:600 11px var(--font-kr);color:var(--color-text-5);cursor:pointer}
+.ci-more:hover{color:var(--color-text-1)}

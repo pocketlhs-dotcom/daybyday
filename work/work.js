@@ -32,6 +32,8 @@
     bulb: '<svg class="i spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',
     review: '<svg class="i" viewBox="0 0 16 16"><path d="M2 13.5h12M4 11V7M8 11V3.5M12 11V8.5"/></svg>',
     spark: '<svg class="i s spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',
+    lt: '<svg class="i" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5"/></svg>',
+    gt: '<svg class="i" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg>',
     more: '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".6" fill="currentColor"/><circle cx="8" cy="8" r=".6" fill="currentColor"/><circle cx="12.5" cy="8" r=".6" fill="currentColor"/></svg>',
     tmpl: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><path d="M11.5 9v5M9 11.5h5"/></svg>'
   };
@@ -67,6 +69,8 @@
       { id: 'i3', date: at(-3), text: '지인 5명 반응: "수납"보다 "꺼내기 쉬움"에 더 끌림 → 광고 소재 A/B로 확인해 보기.', task: by('랜딩 카피 쓰기'), made: by('소재 A/B 교체') },
       { id: 'i4', date: at(-6), text: '픽셀은 개발사 권한이 필요함. 다음 프로젝트에선 1단계 첫 업무로 미리 요청하기.', task: by('비즈니스 계정 · 픽셀 설치') }
     ];
+    // 지난 기록(캘린더용): 완료는 마감날, 진행은 시작날, 막힘은 막힌 날
+    t.forEach(x => { x.log = []; if (x.s !== 'wait') x.log.push({ d: x.start, s: 'doing' }); if (x.s === 'done') x.log.push({ d: x.due, s: 'done' }); if (x.block) x.log.push({ d: x.block.since, s: 'block' }); });
     const px = t.find(x => x.title === '비즈니스 계정 · 픽셀 설치');
     px.ai = { demo: true, at: at(0), model: '', r: {
       guess: '개발사 담당자가 요청을 우선순위로 보지 않았거나, 무엇을 해 줘야 하는지 정확히 몰라 미루고 있을 수 있어요.',
@@ -208,10 +212,10 @@
           <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div></section>` : ''}
       <section class="sec">
         <div class="vtabs" role="tablist">
-          ${[['flow', '흐름', p.tasks.length], ['gantt', '일정', ''], ['ins', '인사이트', p.ins.length]].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
+          ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length]].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
-        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'ins' ? insights(p) : flow(p)}</div>
+        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : flow(p)}</div>
       </section>`;
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
@@ -328,6 +332,52 @@
     });
     return `<div class="gt">${rows}</div><p class="gt-note"><i class="gt-dl"></i>뒤 업무가 시작하는 날 · 막대가 이 눈금을 넘으면 뒤 일정도 밀려요</p>`;
   }
+  /* ---------- 캘린더: 하루하루 어떻게 전개됐나 ----------
+     지난 날 = 실제로 일어난 일(완료 · 시작 · 막힘 · 인사이트 · 마감 지남), 오늘부터 = 계획(시작 예정 · 마감).
+     업무 상태가 바뀔 때마다 그날을 업무 기록(t.log)에 남겨서 그립니다. 타임라인(막대표)은 기간 · 선후 계획을, 캘린더는 날짜별 흐름을 봐요 */
+  const KIND = { done: ['완료', 'done'], doing: ['시작', 'go'], block: ['막힘', 'bad'], ins: ['인사이트', 'ins'], due: ['마감', 'due'], late: ['마감 지남', 'bad'], plan: ['시작 예정', 'plan'] };
+  function dayItems(p, d) {
+    const past = d < iso(T0), out = [];
+    p.tasks.forEach(t => (t.log || []).forEach(l => { if (l.d === d && KIND[l.s]) out.push({ k: l.s, t }); }));
+    p.ins.forEach(n => { if (n.date === d) out.push({ k: 'ins', n, t: tk(p, n.task) }); });
+    p.tasks.forEach(t => {
+      if (t.s === 'done' || t.repeat) return;
+      if (t.due === d) out.push({ k: past ? 'late' : 'due', t });
+      else if (!past && t.start === d && t.s === 'wait') out.push({ k: 'plan', t });
+    });
+    const ord = { block: 0, late: 1, done: 2, doing: 3, due: 4, plan: 5, ins: 6 };
+    return out.sort((a, b) => ord[a.k] - ord[b.k]);
+  }
+  function calendar(p) {
+    const span = S.sel.cal || 7, base = S.sel.calAt ? pd(S.sel.calAt) : T0;
+    let s0;
+    if (span === 30) { s0 = new Date(base.getFullYear(), base.getMonth(), 1); }
+    else s0 = new Date(base);
+    const wd = (s0.getDay() + 6) % 7; s0 = new Date(s0.getTime() - wd * DAY);                     // 월요일부터
+    const n = span === 30 ? Math.ceil((wd + new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate()) / 7) * 7 : span;
+    const days = Array.from({ length: n }, (_, i) => new Date(s0.getTime() + i * DAY));
+    const mon = base.getMonth(), lim = span === 7 ? 9 : span === 14 ? 5 : 3;
+    const title = span === 30 ? `${base.getFullYear()}년 ${mon + 1}월` : `${md(iso(days[0]))} – ${md(iso(days[n - 1]))}`;
+    // 이 기간 요약
+    const all = days.flatMap(d => dayItems(p, iso(d)));
+    const cnt = k => all.filter(x => x.k === k).length;
+    const head = `<div class="cal-bar">
+      <div class="seg fl-seg" role="group" aria-label="기간">${[[7, '1주'], [14, '2주'], [30, '한 달']].map(([v, l]) => `<button type="button" data-act="cal" data-v="${v}" aria-pressed="${span === v}">${l}</button>`).join('')}</div>
+      <div class="cal-nav"><button class="ib" type="button" data-act="cal-mv" data-d="-1" aria-label="이전">${I.lt}</button><b class="num">${title}</b><button class="ib" type="button" data-act="cal-mv" data-d="1" aria-label="다음">${I.gt}</button>
+        <button class="btn btn--line btn--sm" type="button" data-act="cal-today">오늘</button></div>
+      <div class="cal-sum">${[['done', '완료'], ['doing', '시작'], ['block', '막힘'], ['ins', '인사이트']].map(([k, l]) => `<span class="ck-${KIND[k][1]}"><i></i>${l} <b class="num">${cnt(k)}</b></span>`).join('')}</div></div>`;
+    const grid = `<div class="cal cal-${span}">${['월', '화', '수', '목', '금', '토', '일'].map((w, i) => `<div class="cal-w${i > 4 ? ' we' : ''}">${w}</div>`).join('')}
+      ${days.map(d => { const k = iso(d), it = dayItems(p, k), past = k < iso(T0), today = k === iso(T0), out = span === 30 && d.getMonth() !== mon;
+        return `<div class="cal-d${past ? ' past' : ''}${today ? ' today' : ''}${out ? ' out' : ''}${d.getDay() % 6 === 0 ? ' we' : ''}">
+          <div class="cal-dh"><span class="num">${d.getDate() === 1 || (span !== 30 && d === days[0]) ? `${d.getMonth() + 1}/${d.getDate()}` : d.getDate()}</span>${today ? '<em>오늘</em>' : ''}${it.length > lim ? `<small>${it.length}</small>` : ''}</div>
+          <div class="cal-it">${it.slice(0, lim).map(x => {
+            const [lab, cls] = KIND[x.k], t = x.t;
+            return x.k === 'ins' ? `<button type="button" class="ci ci-ins" ${t ? `data-act="task" data-id="${t.id}"` : ''} title="${esc(x.n.text)}">${I.ins}<span>${esc(x.n.text)}</span></button>`
+              : `<button type="button" class="ci ci-${cls}${t.id === S.sel.task ? ' on' : ''}" data-act="task" data-id="${t.id}" title="${lab} · ${esc(t.title)}"><i></i><span>${esc(t.title)}</span>${span === 7 ? `<small>${lab}</small>` : ''}</button>`; }).join('')}
+            ${it.length > lim ? `<button type="button" class="ci-more" data-act="cal-day" data-d="${k}">외 ${it.length - lim}개</button>` : ''}</div></div>`; }).join('')}</div>`;
+    return head + grid + `<p class="gt-note">지난 날은 실제로 한 일, 오늘부터는 계획이에요 · 업무 상태를 바꾸면 그날 기록에 남아요</p>`;
+  }
+
   function insights(p) {
     return `<form class="ins-add" data-form="ins"><input class="inp" name="t" placeholder="일하다 떠오른 것, 바로 적어 두기 (선택한 업무에 붙어요)" autocomplete="off"><button class="btn btn--primary btn--sm" style="--bh:44px">남기기</button></form>
       <div class="ins-l">${p.ins.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(n => { const t = tk(p, n.task), m = n.made && tk(p, n.made);
@@ -510,7 +560,7 @@
     else if (a === 'task') { S.sel.task = b.dataset.id; render(); }
     else if (a === 'tab') { S.sel.view = b.dataset.v; render(); if (b.dataset.v === 'ins') setTimeout(() => { const i = $('.ins-add .inp'); i && i.focus(); }, 0); }
     else if (a === 'close') { S.sel.task = null; render(); }
-    else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
+    else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; t.log = (t.log || []).filter(l => !(l.d === iso(T0) && l.s !== 'add')).concat(t.s === 'wait' ? [] : [{ d: iso(T0), s: t.s }]); if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
     else if (a === 'ck') { const t = tk(p, S.sel.task); t.check[+b.dataset.i][1] = b.checked ? 1 : 0; render(); }
     else if (a === 'mk') {
       const n = p.ins.find(x => x.id === b.dataset.id), src = tk(p, n.task), ms = src ? src.ms : (p.ms[0] || NONE).id;
@@ -520,6 +570,10 @@
     else if (a === 'link') { S.link[S.sel.task] = !S.link[S.sel.task]; render(); toast(S.link[S.sel.task] ? '오늘 일정으로 보낼 업무로 표시했어요 (시안)' : '표시를 껐어요'); }
     else if (a === 'mode') { const d = document.body.dataset.mode === 'dark'; setMode(!d); try { localStorage.setItem(KEY + '.mode', d ? 'light' : 'dark'); } catch (e) { } }
     else if (a === 'soon') toast('시안이라 아직 자리만 있어요');
+    else if (a === 'cal') { S.sel.cal = +b.dataset.v; render(); }
+    else if (a === 'cal-today') { S.sel.calAt = null; render(); }
+    else if (a === 'cal-mv') { const span = S.sel.cal || 7, c = S.sel.calAt ? pd(S.sel.calAt) : new Date(T0); if (span === 30) c.setMonth(c.getMonth() + +b.dataset.d, 1); else c.setDate(c.getDate() + span * b.dataset.d); S.sel.calAt = iso(c); render(); }
+    else if (a === 'cal-day') { S.sel.cal = 7; S.sel.calAt = b.dataset.d; render(); }
     else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
     else if (a === 'task-add') {
       const g = b.dataset.g != null ? b.dataset.g : (p.ms[0] || NONE).id;
