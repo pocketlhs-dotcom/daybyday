@@ -1,7 +1,7 @@
 /* DAY BY DAY · DAY OPEN(06:00) · DAY CLOSE(23:00) 자동 생성 — GitHub Actions 예약 실행이 부릅니다 (.github/workflows/dayai.yml)
    하는 일: Firestore 에서 기록을 읽어 → 앱과 같은 엔진(js/dayai.js)으로 보낼 글을 만들고 → Claude 를 부르고 → 결과를 users/<uid>/docs/ai-YYYY-MM 에 저장
    · 같은 날짜 · 같은 종류가 이미 있으면 부르지 않아요 (재시도 실행이 여러 번 돌아도 한 번만 생성). --force 로만 다시 만들어요
-   · 앱 설정의 'DAY OPEN · CLOSE' 가 꺼져 있거나, 이번 달 쓴 금액이 상한(기본 1만 원)에 닿았으면 부르지 않아요
+   · 앱 설정의 'DAY OPEN · CLOSE' 가 꺼져 있거나, 이번 달 쓴 금액이 상한(기본 2만 원 · 올린 달만 3만 원)에 닿았으면 부르지 않아요
    · 이 저장소는 공개라서 실행 기록(로그)도 공개돼요 → 기록 내용 · 결과 글은 절대 출력하지 않고, 상태 한 줄만 남겨요
    필요한 비밀값(Secrets): ANTHROPIC_API_KEY · FIREBASE_SERVICE_ACCOUNT(서비스 계정 JSON 전체) · DBD_UID(앱 설정에 보이는 내 계정 ID) · (선택) ANTHROPIC_WORKSPACE_ID
    직접 실행: node dayai.mjs --type auto|open|close [--date YYYY-MM-DD] [--force] */

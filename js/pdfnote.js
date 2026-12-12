@@ -7,7 +7,7 @@
      글자가 거의 없으면(쪽당 40자 미만) 스캔본으로 보고, Claude 에 PDF 를 그대로 보내 페이지를 직접 읽게 해요(600쪽 · 22MB 까지).
    · 분량이 크면: 읽는 양이 45만 토큰(ChatGPT 20만) 이하면 한 번에 통째로, 넘으면 30만 토큰씩 나눠 부분마다 정리 → 정리들을 모아 한 번 더.
      부분 정리는 이 기기에 남겨 두어, 중간에 끊겨도 다시 누르면 이어서 해요.
-   · 금액: 누르기 전에 예상 금액 · 이번 달 쓴 금액 / 1만 원 · 사적인 자료가 AI 회사로 간다는 안내. 쓴 금액은 그날 aiLog(kind 'pdf' · 'pdf-q').
+   · 금액: 누르기 전에 예상 금액 · 이번 달 쓴 금액 / 월 상한 · 사적인 자료가 AI 회사로 간다는 안내. 쓴 금액은 그날 aiLog(kind 'pdf' · 'pdf-q').
    · DAY OPEN · CLOSE 가 최근 14일 안에 정리한 자료의 짧은 요약(sum)을 맥락으로 읽어요 (js/dayai.js pdfText). */
 (function () {
   const { D, S, st, acts, esc, $, dateLabel, ICON, commit, render, openSheet, closeSheet, sheetHead, confirmBox, toast, snapshot, restore } = A;
@@ -347,7 +347,7 @@ ${C().KO_STYLE}`;
     const p = plan(m), mon = C().spentMonth(), left = C().leftUsd(), over = p.hi != null && C().wonN(mon + p.hi) > C().CAP_WON, P = C().PROV[c.provider];
     const scanBad = m.kind === 'scan' && c.provider !== 'claude';
     return `${err}<dl class="ai-cost rp-est${over ? ' is-low' : ''}"><div><dt>예상 금액 <em>추정</em></dt><dd>${estTxt(p)}</dd></div><div><dt>이번 달 쓴 금액</dt><dd>${C().won(mon)} <span class="ai-usd">/ ₩${C().CAP_WON.toLocaleString('ko-KR')}</span></dd></div>${left != null ? `<div><dt>남은 잔액</dt><dd>${C().money(Math.max(0, left))}</dd></div>` : ''}</dl>
-      ${over ? `<p class="rp-ai-err">이번 분석까지 하면 이번 달 1만 원을 넘을 수 있어요.</p>` : ''}
+      ${over ? `<p class="rp-ai-err">이번 분석까지 하면 이번 달 상한(₩${C().CAP_WON.toLocaleString('ko-KR')})을 넘을 수 있어요.</p>` : ''}
       <p class="rp-est-note">${m.kind === 'scan' ? '글자를 읽을 수 없는 스캔본이라 PDF를 그대로 보내 AI가 페이지를 직접 읽어요. ' : p.parts > 1 ? `분량이 많아 ${p.parts}부분으로 나눠 읽고, 정리들을 모아 한 번 더 분석해요. 중간에 끊겨도 다시 누르면 이어서 해요. ` : '문서 전체를 한 번에 읽어요. '}PDF 내용이 ${esc(P.co)}(${esc(P.label)})로 전송돼요. ${p.parts > 1 ? '몇 분' : '보통 1–3분'} 걸리고, 그동안 앱을 켜 두세요.</p>
       <button type="button" class="jq-tabai-go rp-ai-go${b && b.step === 'ana' ? ' is-busy' : ''}" id="pf-go" data-act="pdf-run" data-id="${esc(id)}"${b || scanBad ? ' disabled' : ''}>${C().SPARK}<span${b && b.step === 'ana' ? ` data-ai-since="${b.at}"` : ''}>${b && b.step === 'ana' ? '분석하는 중 · 0:00' : scanBad ? '스캔본은 Claude로만 읽을 수 있어요' : '이 자료 분석하기'}</span>${b && b.step === 'ana' ? `<span class="jq-tabai-sub">${esc(busyTxt(b))} · 다른 탭은 봐도 돼요 · 앱을 나가면 끊겨요</span>` : ''}</button>`;
   }
