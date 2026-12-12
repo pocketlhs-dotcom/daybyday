@@ -86,11 +86,36 @@
         { task: '랜딩 디자인', why: '오픈까지 여유가 없어서 하루만 밀려도 광고 시작이 같이 밀려요.' },
         { task: '광고 소재 3종 제작', why: '"꺼내기 쉬움" 반응이 좋았으니 그 컷부터 만들면 A/B 준비가 같이 돼요.' }],
       missing: ['광고 시작 뒤 성과를 판단할 기준(CPA · ROAS 목표)이 아직 없어요.', '랜딩 오픈 뒤 결제 · 모바일 점검 업무가 빠져 있어요.'],
-      next: '이번 주는 막힘을 푸는 데 집중하고, 다음 주 초에 광고 성과 기준을 정해 롤링 단계의 "예산 증액 판단"이 숫자로 결정되게 해요.' } };
+      next: '이번 주는 막힘을 푸는 데 집중하고, 다음 주 초에 광고 성과 기준을 정해 롤링 단계의 "예산 증액 판단"이 숫자로 결정되게 해요.',
+      hyp: [{ text: '20–30대 여성은 가방 속 정리에 돈을 쓴다', verdict: '맞아 가요', why: '타깃 정리와 지인 반응에서 "가방 속" 장면에 관심이 많았어요.' },
+        { text: '"수납"보다 "꺼내기 쉬움"이 클릭을 만든다', verdict: '아직 몰라요', why: '지인 5명 반응은 그랬지만, 광고 소재 A/B를 돌려야 숫자로 확인돼요.' },
+        { text: '랜딩 전환율 2% 이상이면 광고로 키울 수 있다', verdict: '아직 몰라요', why: '랜딩 오픈 전이에요. 판단할 CPA 기준이 아직 없어요.' }],
+      sug: { change: true, about: '', dir: '', why: '광고를 키울지 판단할 숫자가 없어서 "예산 증액 판단"이 늦어질 수 있어요. 세 번째 가설에 CPA 기준을 붙이면 롤링 단계에서 바로 결정돼요.',
+        hyp: ['20–30대 여성은 가방 속 정리에 돈을 쓴다', '"수납"보다 "꺼내기 쉬움"이 클릭을 만든다', '랜딩 전환율 2% · CPA 8,000원 이하면 예산을 늘린다'] } } };
+    const H1 = '20–30대 여성은 가방 속 정리에 돈을 쓴다';
+    const briefs = [
+      { v: 1, at: at(-11), by: 'me', why: '', goal: '월 판매 1,000개', about: '신제품 파우치를 자사몰에서 키우는 프로젝트. 첫 달은 반응을 보고, 둘째 달부터 판매를 늘려요.',
+        dir: '인스타 인플루언서 협찬으로 먼저 알리고, 후기가 쌓이면 자사몰 판매로 연결', hyp: [H1, '협찬 후기가 구매로 이어진다', '첫 구매 고객 30%가 재구매한다'] },
+      { v: 2, at: at(-6), by: 'me', why: '협찬 2건을 해 보니 조회 대비 구매가 거의 없고 단가가 높았어요. 숫자를 보며 키울 수 있는 직접 광고로 바꿨어요.', goal: '월 판매 1,000개', about: '신제품 파우치를 자사몰에서 키우는 프로젝트. 첫 달은 반응을 보고, 둘째 달부터 판매를 늘려요.',
+        dir: '메타 광고 + 전용 랜딩으로 직접 판매. 협찬은 후기 콘텐츠를 얻는 용도로만 작게', hyp: [H1, '"수납"보다 "꺼내기 쉬움"이 클릭을 만든다', '랜딩 전환율 2% 이상이면 광고로 키울 수 있다'] }];
+    const chk0 = { demo: true, at: at(-4), model: '', r: { summary: '방향을 직접 광고로 바꾼 뒤 랜딩 제작은 빨리 시작했지만, 광고 계정 준비가 늦어요.', push: [], missing: [], next: '',
+      hyp: [{ text: H1, verdict: '맞아 가요', why: '' }, { text: '"수납"보다 "꺼내기 쉬움"이 클릭을 만든다', verdict: '아직 몰라요', why: '' }, { text: '랜딩 전환율 2% 이상이면 광고로 키울 수 있다', verdict: '아직 몰라요', why: '' }],
+      sug: { change: false, about: '', dir: '', hyp: [], why: '' } } };
+    const report = { demo: true, at: at(-1), model: '', r: {
+      start: '인스타 인플루언서 협찬으로 알리고, 후기가 쌓이면 자사몰 판매로 잇는 계획으로 출발했어요.',
+      turns: [{ when: md(at(-6)), from: '인플루언서 협찬 중심', to: '메타 광고 + 전용 랜딩 직접 판매', why: '협찬 2건이 조회 대비 구매가 거의 없고 단가가 높았어요.', result: '랜딩 카피를 바로 끝내고 디자인에 들어갔어요. 대신 광고 계정 · 픽셀 준비가 새로 필요해졌어요.' }],
+      now: '랜딩 마무리와 광고 세팅을 같이 밀고 있어요. 픽셀 권한 막힘이 광고 시작일을 붙잡고 있어요.',
+      lessons: ['채널을 작게 먼저 시험해서 큰돈 쓰기 전에 방향을 바꿀 수 있었어요.', '방향을 바꾸면 새로 필요한 준비(계정 · 권한)가 생겨요. 바꾼 날 바로 목록에 넣어야 해요.'],
+      carry: ['새 채널은 2건 정도로 작게 시험하고 숫자로 판단하기', '광고를 쓸 프로젝트는 첫 주에 계정 · 픽셀 권한부터 받기'] } };
+    const themes = { demo: true, at: at(0), model: '', r: {
+      themes: [{ name: '첫 화면 · 메시지는 "꺼내기 쉬움"', summary: '사람들이 끌린 건 수납보다 꺼내는 장면이라, 랜딩 첫 컷과 광고 소재를 그쪽으로 모으고 있어요.', items: [2, 3] },
+        { name: '일정 · 권한은 미리', summary: '광고 시작에서 거꾸로 세면 랜딩과 픽셀이 먼저 끝나야 해요. 외부 권한은 일찍 요청해야 해요.', items: [1, 4] }],
+      common: ['외부 협력사가 필요한 일(권한 · 검수)은 프로젝트 첫 주 업무로 올리기'] } };
     return {
       sample: true, sel: { p: 'p1', task: by('비즈니스 계정 · 픽셀 설치'), view: 'flow', lay: 'board', fold: true }, link: {}, ui: { open: {}, lc: {} },
       projects: [
         { id: 'p1', title: '파우치 활성화', area: '회사', color: 'var(--color-accent)', goal: '월 판매 1,000개', start: at(-11), end: at(50), ai: proj,
+          briefs, checks: [chk0, proj], reports: [report], themes, kick: null,
           ms: [{ id: 'm1', title: '랜딩 제작' }, { id: 'm2', title: '메타 광고 세팅' }, { id: 'm3', title: '롤링 · 확대' }], tasks: t, ins },
         mini('p2', '텀블러 신제품 런칭', 'var(--pt-1)', 0.22, 1),
         mini('p3', '스마트스토어 리뉴얼', 'var(--pt-3)', 0.68, 0),
@@ -108,7 +133,8 @@
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (!S || !S.projects) S = sample();
   // v0.1 저장본: 비중이 숫자로 박혀 있던 단계는 '직접 정함'으로 옮김
-  function fix() { S.ui = { open: {}, lc: {} }; S.sel.lay = S.sel.lay || 'board'; if (S.sel.fold == null) S.sel.fold = true;
+  function fix() { if (S.sample && !S.projects.some(p => p.briefs)) S = sample();   // 예전 예시 데이터 → 브리프가 들어간 새 예시
+    S.ui = { open: {}, lc: {} }; S.projects.forEach(p => { if (!p.checks) p.checks = p.ai && !p.ai.demo ? [p.ai] : []; }); S.sel.lay = S.sel.lay || 'board'; if (S.sel.fold == null) S.sel.fold = true;
     S.projects.forEach(p => p.ms.forEach(m => { if (m.w != null && m.wm == null) m.wm = true; })); }
   fix();
   // 저장: 이 기기에 바로, 데이터가 바뀌었으면 클라우드에도 (아래 SYNC)
@@ -219,10 +245,10 @@
           <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div></section>` : ''}
       <section class="sec">
         <div class="vtabs" role="tablist">
-          ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length]].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
+          ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
-        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : flow(p)}</div>
+        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : flow(p)}</div>
       </section>`;
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
@@ -386,6 +412,11 @@
   }
 
   function insights(p) {
+    const tv = S.sel.insV === 'theme';
+    return `<div class="ins-bar"><div class="seg fl-seg" role="group" aria-label="보기">${[['date', '날짜순'], ['theme', '주제별']].map(([v, n]) => `<button type="button" data-act="ins-v" data-v="${v}" aria-pressed="${(S.sel.insV || 'date') === v}">${n}</button>`).join('')}</div></div>
+      ${tv ? insThemes(p) : insDate(p)}`;
+  }
+  function insDate(p) {
     return `<form class="ins-add" data-form="ins"><input class="inp" name="t" placeholder="일하다 떠오른 것, 바로 적어 두기 (선택한 업무에 붙어요)" autocomplete="off"><button class="btn btn--primary btn--sm" style="--bh:44px">남기기</button></form>
       <div class="ins-l">${p.ins.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(n => { const t = tk(p, n.task), m = n.made && tk(p, n.made);
         return `<div class="ins"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p><div class="on">${t ? `<a data-act="task" data-id="${t.id}">${I.dep}${esc(t.title)}</a>` : ''}${m ? `<span class="made">→ 업무로 만듦: ${esc(m.title)}</span>` : ''}</div></div>
@@ -459,7 +490,24 @@
       summary: STR('지금 프로젝트 상태 한 문장 진단'),
       push: { type: 'array', description: '이번 주 가장 밀어야 할 것 2–3개', items: obj(['task', 'why'], { task: STR('업무 이름 (기존 업무면 그 이름 그대로)'), why: STR('왜 지금인지 한 문장') }) },
       missing: { type: 'array', description: '놓치고 있는 것 1–3개 (업무 목록에 없는 것)', items: STR('한 문장') },
-      next: STR('다음 단계 방향 한두 문장') }),
+      next: STR('다음 단계 방향 한두 문장'),
+      hyp: { type: 'array', description: '브리프의 가설마다 지금까지 기록으로 본 판정 (가설이 없으면 빈 배열)', items: obj(['text', 'verdict', 'why'], { text: STR('가설 원문 그대로'), verdict: { type: 'string', enum: ['맞아 가요', '어긋나요', '아직 몰라요'] }, why: STR('근거 한 문장 (기록에 있는 것으로)') }) },
+      sug: obj(['change', 'about', 'dir', 'hyp', 'why'], { change: { type: 'boolean', description: '쌓인 기록으로 보아 브리프를 고칠 만하면 true' }, about: STR('고친 개요 (그대로면 빈 문자열)'), dir: STR('고친 방향성 (그대로면 빈 문자열)'),
+        hyp: { type: 'array', description: '고친 가설 전체 목록 (그대로면 빈 배열)', items: STR('가설 한 줄') }, why: STR('고치자는 이유 한두 문장 (change가 false면 빈 문자열)') }) }),
+    kick: obj(['read', 'ask', 'risks', 'stages'], {
+      read: STR('브리프를 읽고 이해한 이 프로젝트 핵심 한두 문장'),
+      ask: { type: 'array', description: '브리프에서 빠져 먼저 정하면 좋은 것 1–3개 (질문 형태)', items: STR('한 문장') },
+      risks: { type: 'array', description: '위험 요소 1–3개', items: STR('한 문장') },
+      stages: { type: 'array', description: '추천 단계 3–5개 (순서대로)', items: obj(['title', 'tasks'], { title: STR('단계 이름 (짧게)'), tasks: { type: 'array', description: '업무 2–5개', items: STR('업무 제목 (20자 안팎)') } }) } }),
+    report: obj(['start', 'turns', 'now', 'lessons', 'carry'], {
+      start: STR('처음 어떻게 출발했는지 한두 문장'),
+      turns: { type: 'array', description: '방향이 바뀐 지점들 (시간순, 없으면 빈 배열)', items: obj(['when', 'from', 'to', 'why', 'result'], { when: STR('날짜 (예: 12/6)'), from: STR('이전 방향 (짧게)'), to: STR('바뀐 방향 (짧게)'), why: STR('바꾼 이유'), result: STR('그 뒤 어떻게 됐는지') }) },
+      now: STR('지금 상태 한두 문장'),
+      lessons: { type: 'array', description: '배운 것 1–3개', items: STR('한 문장') },
+      carry: { type: 'array', description: '다음 프로젝트에 가져갈 것 1–3개 (바로 따라 할 수 있게)', items: STR('한 문장') } }),
+    themes: obj(['themes', 'common'], {
+      themes: { type: 'array', description: '주제 2–5개', items: obj(['name', 'summary', 'items'], { name: STR('주제 이름 (짧게)'), summary: STR('이 묶음이 말하는 것 한 문장'), items: { type: 'array', description: '속한 인사이트 번호', items: { type: 'integer' } } }) },
+      common: { type: 'array', description: '프로젝트를 넘어 쓸 교훈 0–3개', items: STR('한 문장') } }),
     ask: obj(['answer'], { answer: STR('질문에 대한 답. 3–6문장, 바로 할 수 있게 구체적으로') })
   };
   const SYS = '너는 혼자 회사를 운영하는 사람 곁의 실무 코치야. 프로젝트 기록(목표 · 단계 · 업무 · 선후 관계 · 막힘 · 인사이트)을 읽고, 진척을 실제로 밀어 주는 구체적인 다음 행동을 제안해. 일반론 말고 이 기록에 있는 이름 · 날짜 · 사람을 써. 한국어 존댓말(해요체), 짧고 분명하게. 기록에 없는 사실은 지어내지 말고 짐작이면 짐작이라고 말해.';
@@ -469,6 +517,7 @@
       const w = x.after.map(i => tk(p, i)).filter(Boolean).map(y => y.title);
       L.push(`- ${x.title} · ${ST[x.s]} · ${md(x.start)}–${md(x.due)}${x.repeat ? ' · ' + x.repeat : ''}${w.length ? ` · 먼저: ${w.join(', ')}` : ''}${x.block ? ` · 막힘 ${blockedDays(x)}일째: ${x.block.why}` : ''}${x.check.length ? ` · 할 일 ${x.check.map(c => (c[1] ? '[v]' : '[ ]') + c[0]).join(' ')}` : ''}`); }); });
     if (p.ins.length) { L.push('\n[인사이트]'); p.ins.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(n => L.push(`- ${md(n.date)} ${n.text}${n.task && tk(p, n.task) ? ` (업무: ${tk(p, n.task).title})` : ''}`)); }
+    L.push(briefCtx(p));
     if (t) L.push(`\n[지금 볼 업무] ${t.title}`);
     return L.join('\n');
   }
@@ -529,21 +578,26 @@
   // 프로젝트 방향 점검: 진단 한 줄 · 지금 밀 것 · 놓치고 있는 것 · 다음 방향
   function aiDir(p) {
     const a = p.ai, k = 'dir' + p.id;
-    if (!a) return `<section class="aid aid-empty"><div class="ai-h">${I.spark}<b>AI 방향 점검</b><span class="cap">진척 · 지연 · 인사이트를 읽고 지금 밀 것과 놓치고 있는 것을 정리해요</span>
+    if (!a) return `<section class="aid aid-empty"><div class="ai-h">${I.spark}<b>AI 방향 점검</b><span class="cap">브리프 · 진척 · 인사이트를 읽고 지금 밀 것, 가설이 맞아 가는지, 브리프를 고칠지 짚어요</span>
       <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">${I.spark}점검하기</button></div>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
-    const R = a.r;
-    return `<section class="aid"><div class="ai-h">${I.spark}<b>AI 방향 점검</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<span class="cap">${a.demo ? '' : mdw(a.at)}</span><button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button></div>
-      <p class="aid-sum">${esc(R.summary)}</p>
+    const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null;
+    const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
+        <ul>${sg.dir ? `<li><span>방향성</span>${esc(sg.dir)}</li>` : ''}${sg.about ? `<li><span>개요</span>${esc(sg.about)}</li>` : ''}${sg.hyp.length ? `<li><span>가설</span>${sg.hyp.map(esc).join(' · ')}</li>` : ''}</ul></div>
+        <div class="aid-sug-a"><button class="btn btn--primary btn--sm" type="button" data-act="sug-use">브리프 v${brief(p) ? brief(p).v + 1 : 1}로 반영</button><button class="ai-re" type="button" data-act="sug-skip">넘기기</button></div></div>` : '';
+    const hypH = (R.hyp || []).length ? `<div class="aid-hyp"><h4>가설 점검</h4><ul>${R.hyp.map(h => `<li><em class="vd ${VERD[h.verdict] || ''}">${esc(h.verdict)}</em><b>${esc(h.text)}</b><span>${esc(h.why)}</span></li>`).join('')}</ul></div>` : '';
+    return `<section class="aid"><div class="ai-h">${I.spark}<b>AI 방향 점검</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<span class="cap">${[a.demo ? '' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일 · 이번 주 점검할 때예요</span>` : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button></div>
+      <p class="aid-sum">${esc(R.summary)}</p>${sugH}
       ${!S.ui.dirOpen ? `<button class="aid-more" type="button" data-act="dir-tg">지금 밀 것 · 놓치고 있는 것 · 다음 방향 보기<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button></section>` : ''}
       <div class="aid-c"><div><h4>지금 밀 것</h4><ol>${R.push.map(x => { const m = p.tasks.find(t => t.title === x.task); return `<li>${m ? `<a data-act="task" data-id="${m.id}">${esc(x.task)}</a>` : `<b>${esc(x.task)}</b>`}<span>${esc(x.why)}</span></li>`; }).join('')}</ol></div>
         <div><h4>놓치고 있는 것</h4><ul>${R.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
-        <div><h4>다음 방향</h4><p>${esc(R.next)}</p></div></div>
+        <div><h4>다음 방향</h4><p>${esc(R.next)}</p></div></div>${hypH}
       ${S.ui.aiNeed === 'dir' ? aiNeed() : ''}<div class="aid-f">${aiFoot(a)}<button class="aid-more" type="button" data-act="dir-tg">접기<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg></button></div></section>`;
   }
   function aiAct(a, b, p) {
     const t = tk(p, S.sel.task);
     if (a === 'ai-unblock') runAI('unblock', t, ctxOf(p, t) + `\n\n이 업무가 막혔어요: "${t.title}" — 이유: ${t.block ? t.block.why : '(이유 없음)'}. 풀 방법 2–3개와 추천 하나, 기다리는 동안 할 일을 주세요.`, x => { t.ai = x; });
-    else if (a === 'ai-dir') runAI('dir', p, ctxOf(p) + '\n\n이 프로젝트의 방향을 점검해 주세요.', x => { p.ai = x; });
+    else if (a === 'ai-dir') runAI('dir', p, ctxOf(p) + '\n\n이 프로젝트의 방향을 점검해 주세요. 브리프의 가설마다 지금까지 기록으로 판정하고, 지난 점검과 비교해 달라진 점이 있으면 진단에 넣어 주세요. 쌓인 기록으로 보아 브리프(개요 · 방향성 · 가설)를 고칠 만하면 고친 안을 주세요.', x => { p.ai = x; p.checks = (p.checks || []).concat(x).slice(-20); });
+    else if (briefAct(a, b, p)) { }
     else if (a === 'ai-mk') {
       const i = +b.dataset.i, o = t.ai.r.options[i], n = { id: 't' + Date.now(), ms: t.ms, title: o.title, s: 'doing', start: iso(T0), due: at(o.size === '하루 이상' ? 2 : 0), after: [], notes: [], check: [] };
       p.tasks.splice(p.tasks.indexOf(t), 0, n); t.after = t.after.concat(n.id); t.ai.made = Object.assign({}, t.ai.made, { [i]: n.id }); render(); toast(`‘${o.title}’ 업무를 만들고, 막힌 업무 앞에 걸었어요`);
@@ -551,6 +605,146 @@
     else return false;
     return true;
   }
+  /* ---------- 방향: 브리프(판으로 쌓임) · AI 첫 분석 · 방향 기록 · 흐름 리포트 ----------
+     목표 · 개요 · 방향성 · 가설을 먼저 적으면 AI가 거기서 출발해요. 고칠 때마다 덮어쓰지 않고 새 판(v2, v3…)으로 남고,
+     점검 · 리포트도 날짜와 함께 쌓여서 "처음엔 이랬는데 이렇게 바뀌었다"를 돌아볼 수 있어요 */
+  const BF = [['goal', '목표'], ['about', '개요'], ['dir', '방향성'], ['hyp', '가설']];
+  const brief = p => (p.briefs || [])[(p.briefs || []).length - 1];
+  const VERD = { '맞아 가요': 'ok', '어긋나요': 'bad', '아직 몰라요': '' };
+  const hypTxt = h => (h || []).map((x, i) => `${i + 1}. ${x}`).join(' / ');
+  function briefCtx(p, full) {
+    const bs = p.briefs || []; if (!bs.length) return '\n[브리프] 아직 없음';
+    const b = brief(p), L = [`\n[브리프 v${b.v} · ${md(b.at)}]`, `목표: ${b.goal || '-'}`, `개요: ${b.about || '-'}`, `방향성: ${b.dir || '-'}`, `가설: ${hypTxt(b.hyp) || '-'}`];
+    if (bs.length > 1) { L.push('\n[방향 기록]'); bs.forEach(x => L.push(`- v${x.v} ${md(x.at)}${x.by === 'ai' ? ' (AI 제안 반영)' : ''}${x.why ? ' · 바꾼 이유: ' + x.why : ' · 출발'}${full || x !== b ? ` · 방향성: ${x.dir || '-'} · 가설: ${hypTxt(x.hyp) || '-'}` : ''}`)); }
+    const cs = (p.checks || []).filter(c => !c.demo || S.sample);
+    if (cs.length) { L.push('\n[지난 AI 점검]'); cs.slice(-6).forEach(c => L.push(`- ${md(c.at)} ${c.r.summary}${(c.r.hyp || []).length ? ' · 가설: ' + c.r.hyp.map(h => `${h.text}=${h.verdict}`).join(', ') : ''}${c.used ? ' · 제안을 브리프에 반영함' : ''}`)); }
+    return L.join('\n');
+  }
+  // 업무 상태 기록을 날짜순으로 (리포트용)
+  function logCtx(p) {
+    const ev = []; p.tasks.forEach(t => (t.log || []).forEach(l => ev.push([l.d, `${t.title} → ${ST[l.s]}`])));
+    ev.sort((a, b) => a[0] < b[0] ? -1 : 1); return ev.length ? '\n[업무 진행 기록]\n' + ev.map(e => `- ${md(e[0])} ${e[1]}`).join('\n') : '';
+  }
+  function verChanges(a, b) {
+    return BF.filter(([k]) => JSON.stringify(a[k] || (k === 'hyp' ? [] : '')) !== JSON.stringify(b[k] || (k === 'hyp' ? [] : ''))).map(([k, n]) => {
+      if (k !== 'hyp') return `<div class="bh-ch"><span>${n}</span><p>${a[k] ? `<s>${esc(a[k])}</s>` : ''}<b>${esc(b[k] || '(비움)')}</b></p></div>`;
+      const add = (b.hyp || []).filter(x => !(a.hyp || []).includes(x)), del = (a.hyp || []).filter(x => !(b.hyp || []).includes(x));
+      return `<div class="bh-ch"><span>가설</span><p>${del.map(x => `<s>${esc(x)}</s>`).join('')}${add.map(x => `<b>${esc(x)}</b>`).join('')}</p></div>`; }).join('');
+  }
+  function briefView(p) {
+    const bs = p.briefs || [], b = brief(p), ed = S.ui.bEdit || !b, last = (p.checks || [])[(p.checks || []).length - 1];
+    const verdOf = h => last && (last.r.hyp || []).find(x => x.text === h);
+    const card = ed ? `<form class="bf bf-ed" data-form="brief">
+        <div class="bf-h"><h3>${b ? `브리프 고치기 <small>v${b.v + 1}로 남아요</small>` : '브리프 적기'}</h3></div>
+        ${b ? '' : '<p class="bf-lead">목표 · 개요 · 방향성 · 가설부터 적어요. AI가 여기서 분석을 시작하고, 진행하면서 함께 고쳐 가요.</p>'}
+        <label class="bf-f"><span>목표</span><input class="inp" name="goal" value="${esc(b ? b.goal : p.goal || '')}" placeholder="숫자로 · 예: 1월 말까지 월 판매 1,000개" maxlength="60"></label>
+        <label class="bf-f"><span>개요</span><textarea class="inp" name="about" rows="2" placeholder="무엇을 왜 하는지 · 예: 신제품 파우치를 자사몰에서 키우는 프로젝트">${esc(b ? b.about : '')}</textarea></label>
+        <label class="bf-f"><span>방향성</span><textarea class="inp" name="dir" rows="2" placeholder="어떤 길로 갈지 · 예: 인플루언서 협찬으로 알리고 후기로 판매 연결">${esc(b ? b.dir : '')}</textarea></label>
+        <label class="bf-f"><span>가설</span><textarea class="inp" name="hyp" rows="3" placeholder="한 줄에 하나 · 맞는지 확인해 갈 것&#10;예: 20–30대 여성은 &quot;꺼내기 쉬움&quot;에 돈을 쓴다">${esc(b ? (b.hyp || []).join('\n') : '')}</textarea></label>
+        ${b ? `<label class="bf-f"><span>바꾸는 이유</span><input class="inp" name="why" placeholder="나중에 돌아볼 때 가장 중요해요 · 예: 협찬 2건이 구매로 거의 안 이어짐" maxlength="120"></label>` : ''}
+        <div class="bf-acts">${b ? '<button class="btn btn--line btn--sm" type="button" data-act="bf-cancel">취소</button>' : ''}<button class="btn btn--primary btn--sm">${b ? `v${b.v + 1}로 남기기` : '브리프 남기기'}</button></div></form>`
+      : `<div class="bf"><div class="bf-h"><h3>브리프 <small>v${b.v} · ${mdw(b.at)}${b.by === 'ai' ? ' · AI 제안 반영' : ''}</small></h3><button class="ai-re" type="button" data-act="bf-edit">고치기</button></div>
+        <dl class="bf-dl">${BF.map(([k, n]) => `<dt>${n}</dt><dd>${k === 'hyp' ? ((b.hyp || []).length ? `<ol class="bf-hyp">${b.hyp.map(h => { const v = verdOf(h); return `<li><span>${esc(h)}</span>${v ? `<em class="vd ${VERD[v.verdict] || ''}" title="${esc(v.why)}">${esc(v.verdict)}</em>` : ''}</li>`; }).join('')}</ol>` : '<i>없음</i>')
+          : b[k] ? esc(b[k]) : '<i>없음</i>'}</dd>`).join('')}</dl>
+        ${last ? `<p class="bf-note">가설 옆 표시는 ${mdw(last.at)} AI 점검 결과예요 · 위 <b>AI 방향 점검</b>에서 다시 점검해요</p>` : ''}</div>`;
+    return `<div class="bf-wrap"><div>${card}${b ? aiKick(p) : ''}</div>
+      <div class="bh"><div class="bh-h"><h3>방향 기록</h3><span class="cap">판 ${bs.length} · 점검 ${(p.checks || []).length}</span></div>${history(p)}</div></div>
+      ${b ? aiReport(p) : ''}`;
+  }
+  // 방향 기록: 브리프 판 · AI 점검 · 리포트를 날짜순(최근 위로)
+  function history(p) {
+    const ev = [];
+    (p.briefs || []).forEach((b, i, a) => ev.push({ at: b.at, o: 0, h: i === 0
+      ? `<b>v1 출발</b><p>${esc(b.dir || b.about || b.goal || '')}</p>`
+      : `<b>v${b.v} ${b.by === 'ai' ? 'AI 제안 반영' : '방향 바꿈'}</b>${b.why ? `<p class="bh-why">${esc(b.why)}</p>` : ''}${verChanges(a[i - 1], b)}`, k: i === 0 ? 'start' : 'turn' }));
+    (p.checks || []).forEach(c => { const v = (c.r.hyp || []).reduce((o, h) => (o[h.verdict] = (o[h.verdict] || 0) + 1, o), {});
+      ev.push({ at: c.at, o: 1, k: 'chk', h: `<b>AI 점검</b><p>${esc(c.r.summary)}</p>${Object.keys(v).length ? `<p class="bh-vd">${Object.entries(v).map(([n, c]) => `<em class="vd ${VERD[n] || ''}">${esc(n)} ${c}</em>`).join('')}</p>` : ''}` }); });
+    (p.reports || []).forEach(r => ev.push({ at: r.at, o: 2, k: 'rep', h: `<b>흐름 리포트</b><p>${esc(r.r.now)}</p>` }));
+    ev.forEach((e, i) => { e.n = i; }); ev.sort((a, b) => a.at === b.at ? b.n - a.n : a.at < b.at ? 1 : -1);
+    return ev.length ? `<ol class="bh-l">${ev.map(e => `<li data-k="${e.k}"><time>${mdw(e.at)}</time><div>${e.h}</div></li>`).join('')}</ol>`
+      : '<p class="bh-empty">브리프를 남기면 여기에 판과 점검이 날짜순으로 쌓여요.</p>';
+  }
+  // AI 첫 분석: 브리프를 읽고 되물을 것 · 위험 · 추천 단계 구성
+  function aiKick(p) {
+    const a = p.kick, k = 'kick' + p.id;
+    if (!a) return `<div class="ai ai-empty"><div class="ai-h">${I.spark}<b>AI 첫 분석</b></div>
+      <p>브리프를 읽고 빠진 것을 되묻고, 위험 요소와 단계 · 업무 구성을 제안해요. 제안한 구성은 눌러서 바로 흐름에 넣을 수 있어요.</p>
+      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">${I.spark}첫 분석 받기</button>${S.ui.aiNeed === 'kick' ? aiNeed() : ''}</div>`;
+    const R = a.r;
+    return `<div class="ai"><div class="ai-h">${I.spark}<b>AI 첫 분석</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">다시 분석</button></div>
+      <p class="ai-guess">${esc(R.read)}</p>
+      ${R.ask.length ? `<div class="ai-mw"><b>먼저 정하면 좋은 것</b><ul>${R.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${R.risks.length ? `<div class="ai-mw"><b>위험 요소</b><ul>${R.risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      <div class="ai-mw"><b>추천 단계 구성</b><ol class="kk-st">${R.stages.map(s => `<li><b>${esc(s.title)}</b><span>${s.tasks.map(esc).join(' · ')}</span></li>`).join('')}</ol></div>
+      ${a.used ? '<span class="ai-made">→ 흐름에 넣었어요</span>' : `<button class="ai-mk" style="margin-left:0" type="button" data-act="kick-use">${I.up}이 구성으로 단계 · 업무 만들기</button>`}
+      ${S.ui.aiNeed === 'kick' ? aiNeed() : ''}${aiFoot(a)}</div>`;
+  }
+  // 흐름 리포트: 처음 출발 → 바뀐 지점(언제 · 왜 · 결과) → 지금 → 교훈 · 다음에 가져갈 것
+  function aiReport(p) {
+    const rs = p.reports || [], i = Math.min(S.ui.rep == null ? rs.length - 1 : S.ui.rep, rs.length - 1), a = rs[i], k = 'report' + p.id;
+    const head = `<div class="sec-h rp-h"><h2>흐름 리포트</h2><span class="cap">처음 설정과 지금이 어떻게 달라졌는지 · 단계가 끝났을 때나 원할 때</span>
+      ${rs.length > 1 ? `<div class="rp-tabs">${rs.map((r, j) => `<button type="button" data-act="rep" data-i="${j}" aria-pressed="${j === i}">${md(r.at)}</button>`).join('')}</div>` : ''}
+      <button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-report">${I.spark}${a ? '지금까지로 새로 만들기' : '리포트 만들기'}</button></div>`;
+    if (!a) return `<section class="sec rp">${head}<p class="rp-empty">브리프 판 · AI 점검 · 업무 진행 기록 · 인사이트를 함께 읽고 "이렇게 시작했고, 이때 이런 이유로 바뀌었고, 결과는 이랬다"를 정리해요.</p>${S.ui.aiNeed === 'report' ? aiNeed() : ''}</section>`;
+    const R = a.r;
+    return `<section class="sec rp">${head}
+      <div class="rp-b"><div class="rp-flow">
+        <div class="rp-s"><span>출발</span><p>${esc(R.start)}</p></div>
+        ${R.turns.map(t => `<div class="rp-s rp-t"><span>${esc(t.when)}</span><div><p class="rp-ft"><s>${esc(t.from)}</s>${I.gt}<b>${esc(t.to)}</b></p><p><em>왜</em>${esc(t.why)}</p><p><em>결과</em>${esc(t.result)}</p></div></div>`).join('')}
+        <div class="rp-s rp-now"><span>지금</span><p>${esc(R.now)}</p></div></div>
+        <div class="rp-side"><h4>배운 것</h4><ul>${R.lessons.map(x => `<li>${esc(x)}</li>`).join('')}</ul><h4>다음 프로젝트에 가져갈 것</h4><ul>${R.carry.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+      ${S.ui.aiNeed === 'report' ? aiNeed() : ''}${aiFoot(a)}</section>`;
+  }
+  // 인사이트 주제별 묶기 (다른 프로젝트 인사이트도 읽고 공통 교훈)
+  function insThemes(p) {
+    const a = p.themes, k = 'themes' + p.id, byN = n => p.ins[n - 1];
+    const btn = `<button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-themes">${I.spark}${a ? '다시 묶기' : 'AI로 주제별 묶기'}</button>`;
+    if (!a) return `<div class="ai ai-empty th-empty"><p>인사이트가 쌓이면 AI가 주제별로 묶고, 다른 프로젝트와 겹치는 공통 교훈도 뽑아요.</p>${btn}${S.ui.aiNeed === 'themes' ? aiNeed() : ''}</div>`;
+    const used = new Set(), R = a.r;
+    const row = n => `<div class="ins th-i"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p></div></div>`;
+    const blocks = R.themes.map(t => { const it = t.items.map(byN).filter(Boolean); it.forEach(n => used.add(n.id));
+      return `<div class="th"><div class="th-h"><b>${esc(t.name)}</b><small>${it.length}</small></div><p class="th-s">${esc(t.summary)}</p>${it.map(row).join('')}</div>`; }).join('');
+    const rest = p.ins.filter(n => !used.has(n.id));
+    return `<div class="th-top"><span class="cap">${a.demo ? '예시 답' : `${mdw(a.at)} 묶음`}${rest.length ? ` · 그 뒤 새 인사이트 ${rest.length}개` : ''}</span>${btn}</div>
+      ${R.common.length ? `<div class="th-common"><h4>${I.spark}프로젝트를 넘는 교훈</h4><ul>${R.common.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      <div class="th-l">${blocks}${rest.length ? `<div class="th"><div class="th-h"><b>아직 안 묶음</b><small>${rest.length}</small></div>${rest.map(row).join('')}</div>` : ''}</div>
+      ${S.ui.aiNeed === 'themes' ? aiNeed() : ''}`;
+  }
+  function briefAct(a, b, p) {
+    if (a === 'bf-edit') { S.ui.bEdit = true; render(); const f = $('[data-form=brief] [name=dir]'); f && f.focus(); }
+    else if (a === 'bf-cancel') { S.ui.bEdit = false; render(); }
+    else if (a === 'rep') { S.ui.rep = +b.dataset.i; render(); }
+    else if (a === 'ai-kick') runAI('kick', { id: p.id }, ctxOf(p) + '\n\n이 프로젝트를 이제 시작하려고 해요. 브리프를 읽고 첫 분석을 해 주세요. 이미 있는 업무와 겹치지 않게 단계 3–5개와 단계마다 업무 2–5개를 제안해 주세요.', x => { p.kick = x; });
+    else if (a === 'ai-report') runAI('report', { id: p.id }, ctxOf(p) + briefCtx(p, true) + logCtx(p) + '\n\n처음 브리프에서 지금까지 어떻게 흘러왔는지 리포트를 써 주세요. 방향이 바뀐 지점(판)마다 언제 · 무엇에서 무엇으로 · 왜 · 그 결과를 짚고, 배운 것과 다음 프로젝트에 가져갈 것을 뽑아 주세요. 바뀐 적이 없으면 turns는 빈 배열로.', x => { p.reports = (p.reports || []).concat(x).slice(-12); S.ui.rep = null; });
+    else if (a === 'ai-themes') {
+      const others = S.projects.filter(q => q !== p && q.ins.length).map(q => `\n[다른 프로젝트: ${q.title}]\n` + q.ins.map(n => `- ${n.text}`).join('\n')).join('');
+      runAI('themes', { id: p.id }, `프로젝트: ${p.title}\n\n[이 프로젝트 인사이트 · 번호]\n${p.ins.map((n, i) => `${i + 1}. ${md(n.date)} ${n.text}`).join('\n')}${others}\n\n이 프로젝트 인사이트를 주제 2–5개로 묶어 주세요 (items는 위 번호). common에는 다른 프로젝트 인사이트와 겹치거나 앞으로도 쓸 교훈을 0–3개.`, x => { p.themes = x; S.sel.insV = 'theme'; });
+    }
+    else if (a === 'ins-v') { S.sel.insV = b.dataset.v; render(); }
+    else if (a === 'kick-use') {
+      const R = p.kick.r, n = R.stages.reduce((s, x) => s + x.tasks.length, 0), len = Math.max(n, diff(p.end) || 30); let d = 0;
+      R.stages.forEach((st, si) => { const m = { id: 'm' + Date.now() + si, title: st.title }; p.ms.push(m);
+        st.tasks.forEach(title => { const span = Math.max(1, Math.round(len / Math.max(1, n))); p.tasks.push({ id: 't' + Date.now() + '' + si + p.tasks.length, ms: m.id, title, s: 'wait', start: at(d), due: at(d + span - 1), after: [], notes: [], check: [], log: [] }); d += span; }); });
+      p.kick.used = true; S.sel.view = 'flow'; render(); toast(`단계 ${R.stages.length}개 · 업무 ${n}개를 흐름에 넣었어요 · 날짜는 고르게 펼쳐 두었어요`);
+    }
+    else if (a === 'sug-use' || a === 'sug-skip') {
+      const c = p.checks[p.checks.length - 1], sg = c.r.sug, cur = brief(p) || { v: 0, goal: p.goal || '', about: '', dir: '', hyp: [] }; p.briefs = p.briefs || [];
+      if (a === 'sug-use') { p.briefs.push({ v: cur.v + 1, at: iso(T0), goal: cur.goal, about: sg.about || cur.about, dir: sg.dir || cur.dir, hyp: sg.hyp.length ? sg.hyp : cur.hyp, why: sg.why, by: 'ai' }); c.used = true; toast(`브리프 v${cur.v + 1}로 남겼어요 · 방향 기록에 쌓여요`); }
+      else c.skip = true;
+      render();
+    }
+    else return false;
+    return true;
+  }
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-form=brief]'); if (!f) return; e.preventDefault();
+    const p = P(), cur = brief(p), v = n => (f[n] ? f[n].value : '').trim();
+    const nb = { v: cur ? cur.v + 1 : 1, at: iso(T0), goal: v('goal'), about: v('about'), dir: v('dir'), hyp: v('hyp').split('\n').map(s => s.replace(/^\s*(\d+[.)]|[-·•])\s*/, '').trim()).filter(Boolean), why: v('why'), by: 'me' };
+    if (!nb.goal && !nb.about && !nb.dir && !nb.hyp.length) { toast('한 칸이라도 적어 주세요'); return; }
+    if (cur && BF.every(([k]) => JSON.stringify(cur[k] || (k === 'hyp' ? [] : '')) === JSON.stringify(nb[k]))) { S.ui.bEdit = false; render(); return; }
+    p.briefs = (p.briefs || []).concat(nb); if (nb.goal) p.goal = nb.goal; S.ui.bEdit = false; render();
+    toast(cur ? `v${nb.v}로 남겼어요 · 이전 판은 방향 기록에 있어요` : '브리프를 남겼어요 · 아래에서 AI 첫 분석을 받아 보세요');
+  });
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form=ai-ask]'); if (!f) return; e.preventDefault();
     const q = f.q.value.trim(); if (!q) return; const p = P(), t = tk(p, S.sel.task);
@@ -643,12 +837,12 @@
     else if (a === 'cal-day') { S.sel.cal = 7; S.sel.calAt = b.dataset.d; render(); }
     else if (a === 'proj-add') {
       const np = { id: 'p' + Date.now(), title: '새 프로젝트', area: '회사', color: ['var(--pt-1)', 'var(--pt-3)', 'var(--pt-5)', 'var(--color-accent)'][S.projects.length % 4], goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
-      S.projects.push(np); S.sel.p = np.id; S.sel.task = null; S.sel.view = 'flow'; render(); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+      S.projects.push(np); S.sel.p = np.id; S.sel.task = null; S.sel.view = 'brief'; render(); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
     }
     else if (a === 'clear-sample') {
       const np = { id: 'p' + Date.now(), title: '첫 프로젝트', area: '회사', color: 'var(--color-accent)', goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
-      S.projects = [np]; S.link = {}; S.sample = false; S.sel = { p: np.id, task: null, view: 'flow', lay: 'board', fold: true }; S.ui = { open: {}, lc: {} }; render();
-      toast('예시를 지웠어요 · 프로젝트 이름부터 적어 주세요'); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+      S.projects = [np]; S.link = {}; S.sample = false; S.sel = { p: np.id, task: null, view: 'brief', lay: 'board', fold: true }; S.ui = { open: {}, lc: {} }; render();
+      toast('예시를 지웠어요 · 이름을 적고 아래 브리프부터 채워 보세요'); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
     }
     else if (a === 'sync') { if (SYNC.st === 'signin' && window.DBDFire) window.DBDFire.signIn().catch(() => toast('로그인하지 못했어요')); else if (SYNC.st !== 'cloud') cloudSave(true); }
     else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
@@ -711,7 +905,7 @@
   document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why],[data-pj]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   document.addEventListener('change', e => {
     const p = P(), t = tk(p, S.sel.task), ed = e.target.dataset.ed, ck = e.target.dataset.ck, pj = e.target.dataset.pj;
-    if (pj) { const v = e.target.value.trim(); if (pj === 'title') { if (v) p.title = v; } else if (pj === 'goal') p.goal = v; else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { p[pj] = v; if (p.start > p.end) { if (pj === 'start') p.end = v; else p.start = v; } } render(); return; }
+    if (pj) { const v = e.target.value.trim(); if (pj === 'title') { if (v) p.title = v; } else if (pj === 'goal') { p.goal = v; if (brief(p)) brief(p).goal = v; } else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { p[pj] = v; if (p.start > p.end) { if (pj === 'start') p.end = v; else p.start = v; } } render(); return; }
     if (t && ed) {
       const v = e.target.value;
       if (ed === 'title') { const n = v.replace(/\s+/g, ' ').trim(); if (n) t.title = n; else if (!t.title) { p.tasks.splice(p.tasks.indexOf(t), 1); S.sel.task = null; } }
