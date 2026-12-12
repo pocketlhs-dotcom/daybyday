@@ -4,7 +4,7 @@
    진척도 = 단계마다 (완료 업무 / 업무 수) × 단계 비중 의 합 · 계획 = 오늘까지 끝났어야 할 업무로 같은 계산 */
 (() => {
   'use strict';
-  const KEY = 'daybyday.work.v0';
+  const KEY = 'daybyday.work.v1';   // v168: 단계 비중 자동 · AI 예시가 들어간 새 예시 데이터로 (v0 시안 데이터는 두고 안 씀)
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const DAY = 864e5;
@@ -23,14 +23,16 @@
     plus: '<svg class="i s" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>',
     dep: '<svg class="i s" viewBox="0 0 16 16"><path d="M3 3v5a2 2 0 0 0 2 2h8"/><path d="m10 7 3 3-3 3"/></svg>',
     rep: '<svg class="i s" viewBox="0 0 16 16"><path d="M12.5 6A5 5 0 0 0 3.6 4.6M3.5 10a5 5 0 0 0 8.9 1.4"/><path d="M3.5 2v3h3M12.5 14v-3h-3"/></svg>',
-    ins: '<svg class="i s" viewBox="0 0 16 16"><path d="M6 12.5h4M6.5 14.5h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2v.6h4v-.6c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z"/></svg>',
+    ins: '<svg class="i s spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',   // 인사이트 = 개인 버전과 같은 엣지 있는 별
     up: '<svg class="i s" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg>',
     x: '<svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
     today: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>',
     week: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>',
     block: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M3.8 12.2l8.4-8.4"/></svg>',
-    bulb: '<svg class="i" viewBox="0 0 16 16"><path d="M6 12.5h4M6.5 14.5h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2v.6h4v-.6c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z"/></svg>',
+    bulb: '<svg class="i spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',
     review: '<svg class="i" viewBox="0 0 16 16"><path d="M2 13.5h12M4 11V7M8 11V3.5M12 11V8.5"/></svg>',
+    spark: '<svg class="i s spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',
+    more: '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".6" fill="currentColor"/><circle cx="8" cy="8" r=".6" fill="currentColor"/><circle cx="12.5" cy="8" r=".6" fill="currentColor"/></svg>',
     tmpl: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><path d="M11.5 9v5M9 11.5h5"/></svg>'
   };
 
@@ -65,11 +67,27 @@
       { id: 'i3', date: at(-3), text: '지인 5명 반응: "수납"보다 "꺼내기 쉬움"에 더 끌림 → 광고 소재 A/B로 확인해 보기.', task: by('랜딩 카피 쓰기'), made: by('소재 A/B 교체') },
       { id: 'i4', date: at(-6), text: '픽셀은 개발사 권한이 필요함. 다음 프로젝트에선 1단계 첫 업무로 미리 요청하기.', task: by('비즈니스 계정 · 픽셀 설치') }
     ];
+    const px = t.find(x => x.title === '비즈니스 계정 · 픽셀 설치');
+    px.ai = { demo: true, at: at(0), model: '', r: {
+      guess: '개발사 담당자가 요청을 우선순위로 보지 않았거나, 무엇을 해 줘야 하는지 정확히 몰라 미루고 있을 수 있어요.',
+      options: [
+        { title: '개발사에 전화로 직접 요청', how: '메일 대신 담당자에게 바로 전화해 "비즈니스 관리자에 관리자 권한 추가"만 5분이면 된다고 구체적으로 알려 주고, 오늘 안에 해 달라고 날짜를 정해요.', size: '30분' },
+        { title: '파트너 권한만 받아 직접 설치', how: '전체 관리자 대신 내 비즈니스 관리자를 파트너로 추가해 달라고 하면 권한 범위가 작아 더 빨리 받아요. 픽셀은 쇼핑몰 설정 화면에서 직접 넣어요.', size: '반나절' },
+        { title: '전환 API는 광고 시작 뒤로 미루기', how: '광고 시작(12/22)에는 기본 픽셀만 있어도 돼요. 전환 API는 롤링 단계 첫 주 업무로 옮겨 지금 막힘을 줄여요.', size: '30분' }],
+      pick: 0, why: '광고 시작까지 10일이고 랜딩 오픈 뒤 픽셀 확인이 필요해서, 3일째 답이 없는 지금은 채널을 바꿔 오늘 끝내는 게 가장 빨라요.',
+      meanwhile: ['광고 소재 3종 중 "꺼내기 쉬움" 컷부터 만들기', '타깃 오디언스 초안을 미리 적어 두기'] } };
+    const proj = { demo: true, at: at(0), model: '', r: {
+      summary: '랜딩은 계획대로 가고 있지만, 픽셀 막힘이 광고 시작(12/22)을 붙잡는 가장 큰 위험이에요.',
+      push: [{ task: '비즈니스 계정 · 픽셀 설치', why: '3일째 막혀 있고, 광고 시작 전에 랜딩에서 전환 확인까지 해야 해요.' },
+        { task: '랜딩 디자인', why: '오픈까지 여유가 없어서 하루만 밀려도 광고 시작이 같이 밀려요.' },
+        { task: '광고 소재 3종 제작', why: '"꺼내기 쉬움" 반응이 좋았으니 그 컷부터 만들면 A/B 준비가 같이 돼요.' }],
+      missing: ['광고 시작 뒤 성과를 판단할 기준(CPA · ROAS 목표)이 아직 없어요.', '랜딩 오픈 뒤 결제 · 모바일 점검 업무가 빠져 있어요.'],
+      next: '이번 주는 막힘을 푸는 데 집중하고, 다음 주 초에 광고 성과 기준을 정해 롤링 단계의 "예산 증액 판단"이 숫자로 결정되게 해요.' } };
     return {
-      sel: { p: 'p1', task: by('비즈니스 계정 · 픽셀 설치'), view: 'flow' }, link: {},
+      sel: { p: 'p1', task: by('비즈니스 계정 · 픽셀 설치'), view: 'flow', lay: 'board', fold: true }, link: {}, ui: { open: {}, lc: {} },
       projects: [
-        { id: 'p1', title: '파우치 활성화', area: '회사', color: 'var(--color-accent)', goal: '월 판매 1,000개', start: at(-11), end: at(50),
-          ms: [{ id: 'm1', title: '랜딩 제작', w: 35 }, { id: 'm2', title: '메타 광고 세팅', w: 30 }, { id: 'm3', title: '롤링 · 확대', w: 35 }], tasks: t, ins },
+        { id: 'p1', title: '파우치 활성화', area: '회사', color: 'var(--color-accent)', goal: '월 판매 1,000개', start: at(-11), end: at(50), ai: proj,
+          ms: [{ id: 'm1', title: '랜딩 제작' }, { id: 'm2', title: '메타 광고 세팅' }, { id: 'm3', title: '롤링 · 확대' }], tasks: t, ins },
         mini('p2', '텀블러 신제품 런칭', 'var(--pt-1)', 0.22, 1),
         mini('p3', '스마트스토어 리뉴얼', 'var(--pt-3)', 0.68, 0),
         mini('p4', 'B2B 납품 제안', 'var(--pt-5)', 0.1, 0)
@@ -79,27 +97,43 @@
   // 다른 프로젝트는 목록 · 진척도만 보이는 자리 (시안)
   function mini(id, title, color, r, blocked) {
     const tasks = Array.from({ length: 10 }, (_, i) => ({ id: id + 't' + i, ms: id + 'm1', title: '업무 ' + (i + 1), s: i < Math.round(r * 10) ? 'done' : i === 9 && blocked ? 'block' : 'wait', start: at(i - 3), due: at(i), after: [], notes: [], check: [] }));
-    return { id, title, area: '회사', color, goal: '', start: at(-10), end: at(30), ms: [{ id: id + 'm1', title: '진행', w: 100 }], tasks, ins: [], mini: true };
+    return { id, title, area: '회사', color, goal: '', start: at(-10), end: at(30), ms: [{ id: id + 'm1', title: '진행' }], tasks, ins: [], mini: true };
   }
 
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (!S || !S.projects) S = sample();
+  // v0.1 저장본: 비중이 숫자로 박혀 있던 단계는 '직접 정함'으로 옮김
+  function fix() { S.ui = { open: {}, lc: {} }; S.sel.lay = S.sel.lay || 'board'; if (S.sel.fold == null) S.sel.fold = true;
+    S.projects.forEach(p => p.ms.forEach(m => { if (m.w != null && m.wm == null) m.wm = true; })); }
+  fix();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   const P = () => S.projects.find(p => p.id === S.sel.p) || S.projects[0];
   const tk = (p, id) => p.tasks.find(t => t.id === id);
 
   /* ---------- 계산 ---------- */
+  // 단계 묶음: 단계에 안 들어간 업무가 있으면 맨 앞에 '단계 없음' 묶음 (단계 없이 업무 목록만으로도 씀)
+  const NONE = { id: '', title: '단계 없음', none: true };
+  const hasMs = (p, t) => t.ms && p.ms.some(m => m.id === t.ms);
+  const inG = (p, g) => p.tasks.filter(t => g.none ? !hasMs(p, t) : t.ms === g.id);
+  const groups = p => (p.tasks.some(t => !hasMs(p, t)) || !p.ms.length ? [NONE] : []).concat(p.ms);
+  // 비중: 기본은 자동(남은 비중을 고르게), 직접 정한 단계(wm)만 그 값
+  function weights(p) {
+    const gs = groups(p), man = gs.filter(g => g.wm), fixed = man.reduce((a, g) => a + (+g.w || 0), 0), rest = gs.length - man.length;
+    const each = rest ? Math.max(0, 100 - fixed) / rest : 0, o = {};
+    gs.forEach(g => { o[g.id] = g.wm ? +g.w || 0 : each; }); o.over = fixed > 100; return o;
+  }
   function progress(p, planned) {
-    let sum = 0, wsum = 0;
-    p.ms.forEach(m => {
-      const ts = p.tasks.filter(t => t.ms === m.id); if (!ts.length) return;
+    const W = weights(p); let sum = 0, wsum = 0;
+    groups(p).forEach(g => {
+      const ts = inG(p, g); if (!ts.length) return;
       const k = planned ? ts.filter(t => diff(t.due) < 0).length : ts.filter(t => t.s === 'done').length;
-      sum += m.w * k / ts.length; wsum += m.w;
+      sum += W[g.id] * k / ts.length; wsum += W[g.id];
     });
     return wsum ? Math.round(sum / wsum * 100) : 0;
   }
-  const msPct = (p, m) => { const ts = p.tasks.filter(t => t.ms === m.id); return ts.length ? Math.round(ts.filter(t => t.s === 'done').length / ts.length * 100) : 0; };
+  const msPct = (p, m) => { const ts = inG(p, m); return ts.length ? Math.round(ts.filter(t => t.s === 'done').length / ts.length * 100) : 0; };
+  const span = ts => ts.length ? [ts.reduce((a, t) => t.start < a ? t.start : a, ts[0].start), ts.reduce((a, t) => t.due > a ? t.due : a, ts[0].due)] : null;
   const nexts = (p, t) => p.tasks.filter(x => x.after.includes(t.id));
   const waitingOn = (p, t) => t.after.map(i => tk(p, i)).filter(x => x && x.s !== 'done');
   // 여유: 뒤에 이어지는 업무가 시작해야 하는 날까지 남은 날 (뒤 업무가 없으면 자기 마감)
@@ -153,7 +187,7 @@
       <div class="pj-h">
         <div><h1>${esc(p.title)}</h1>
           <div class="pj-goal">${p.goal ? `<span>목표 <b>${esc(p.goal)}</b></span><span class="sep"></span>` : ''}<span class="num">${mdw(p.start)} – ${mdw(p.end)}</span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
-        <div class="pj-acts"><button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button><button class="btn btn--primary btn--sm" type="button" data-act="soon">${I.plus}업무 추가</button></div>
+        <div class="pj-acts"><button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button><button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
       </div>
       <div class="kpis">
         <div class="kpi pg"><span>진척도</span><b class="num">${g}<small>%</small></b>
@@ -163,6 +197,7 @@
         <div class="kpi"><span>막힌 일</span><b class="num">${blocks.length}<small>건</small></b><p class="${blocks.length ? 'bad' : ''}">${blocks.length ? `${esc(blocks[0].title)} · ${blockedDays(blocks[0])}일째` : '막힌 일 없음'}</p></div>
         <div class="kpi"><span>지난 7일 마감</span><b class="num">${wkDone}<small>/ ${wk.length}</small></b><p>그중 끝낸 업무</p></div>
       </div>
+      ${aiDir(p)}
       ${pl.length ? `<section class="sec"><div class="sec-h"><h2>지금 밀어야 할 것</h2><span class="cap">막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
       <div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
         const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}`
@@ -174,24 +209,92 @@
       <section class="sec">
         <div class="vtabs" role="tablist">
           ${[['flow', '흐름', p.tasks.length], ['gantt', '일정', ''], ['ins', '인사이트', p.ins.length]].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
-          <div class="r">${S.sel.view === 'gantt' ? `<span class="legend"><span><i style="background:var(--color-accent)"></i>진행</span><span><i style="background:var(--color-danger)"></i>막힘</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--color-text-off)"></i>대기</span><span><i style="background:var(--color-line-1)"></i>완료</span></span>` : S.sel.view === 'flow' ? '<span>단계 비중으로 진척도를 계산해요</span>' : ''}</div>
+          <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
         <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'ins' ? insights(p) : flow(p)}</div>
       </section>`;
   }
-  const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || {}).title || '';
+  const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
 
+  /* ---------- 흐름: 단계 칸(옆으로 넘김) · 목록 ----------
+     단계는 자유롭게: 추가 · 이름 고치기 · 지우기(안의 업무 옮기기) · 끌어서 순서 바꾸기 · 비중 자동/직접.
+     업무 카드는 다른 단계로 끌어 옮겨요. 단계가 4개 이상이면 위에 단계 띠(누르면 그 칸으로). 다 된 단계는 접혀요 */
   function flow(p) {
-    return `<div class="flowc">${p.ms.map((m, mi) => { const ts = p.tasks.filter(t => t.ms === m.id), pc = msPct(p, m);
-      const rng = ts.length ? `${md(ts.reduce((a, t) => t.start < a ? t.start : a, ts[0].start))} – ${md(ts.reduce((a, t) => t.due > a ? t.due : a, ts[0].due))}` : '';
-      return `<div class="ms"><div class="ms-h"><span class="no${pc === 100 ? ' done' : ''}">${mi + 1}</span><h3>${esc(m.title)}</h3><span class="pc">${pc}%</span>
-        <span class="meta num">${rng} · 비중 ${m.w}% · ${ts.filter(t => t.s === 'done').length}/${ts.length}</span><span class="pbar"><i style="width:${pc}%"></i></span></div>
-        ${ts.map(t => card(p, t)).join('')}
-        <button class="ms-add" type="button" data-act="soon">${I.plus}업무 추가</button></div>`; }).join('')}</div>`;
+    const gs = groups(p), W = weights(p), many = gs.length > 3;
+    const bar = `<div class="fl-bar">
+      <div class="seg fl-seg" role="group" aria-label="보기">${[['board', '칸'], ['list', '목록']].map(([v, n]) => `<button type="button" data-act="lay" data-v="${v}" aria-pressed="${S.sel.lay === v}">${n}</button>`).join('')}</div>
+      <label class="fl-fold"><input type="checkbox" data-act="fold" ${S.sel.fold ? 'checked' : ''}><span>다 된 단계 접기</span></label>
+      ${W.over ? '<span class="fl-warn">직접 정한 비중이 100%를 넘어요</span>' : ''}
+      <button class="btn btn--line btn--sm fl-add" type="button" data-act="ms-add">${I.plus}단계 추가</button></div>`;
+    const strip = many && S.sel.lay === 'board' ? `<div class="mstrip" role="list">${gs.map((g, i) => { const pc = msPct(p, g); return `<button type="button" role="listitem" data-act="ms-go" data-g="${g.id}" class="${pc === 100 ? 'done' : ''}">
+      <span class="no">${g.none ? '–' : noOf(p, g)}</span><span class="t">${esc(g.title)}</span><span class="pc num">${pc}%</span></button>${i < gs.length - 1 ? '<i aria-hidden="true"></i>' : ''}`; }).join('')}</div>` : '';
+    return bar + strip + (S.sel.lay === 'list' ? listView(p, gs, W) : board(p, gs, W));
+  }
+  const noOf = (p, g) => p.ms.indexOf(g) + 1;
+  const wTxt = (g, W) => `비중 ${Math.round(W[g.id])}%${g.wm ? ' · 직접' : ''}`;
+  const folded = (p, g) => S.sel.fold && !g.none && inG(p, g).length && msPct(p, g) === 100 && !S.ui.open[g.id];
+
+  function board(p, gs, W) {
+    return `<div class="board${gs.length > 3 ? ' many' : ''}" id="board">${gs.map(g => {
+      const ts = inG(p, g), pc = msPct(p, g), sp = span(ts);
+      if (folded(p, g)) return `<button class="ms fold" type="button" data-act="ms-open" data-g="${g.id}" data-col="${g.id}" title="${esc(g.title)} 펼치기">
+        <span class="no done">${noOf(p, g)}</span><span class="vt">${esc(g.title)}</span><span class="ok">${ts.length}/${ts.length}</span></button>`;
+      return `<div class="ms${g.none ? ' none' : ''}" data-col="${g.id}" data-dropg="${g.id}">
+        <div class="ms-h" ${g.none ? '' : `draggable="true" data-dragms="${g.id}"`}>
+          ${g.none ? '<span class="no off">–</span>' : `<span class="no${pc === 100 ? ' done' : ''}">${noOf(p, g)}</span>`}
+          ${S.ui.edit === g.id ? `<input class="ms-in" data-msname="${g.id}" value="${esc(g.title)}" maxlength="30" aria-label="단계 이름">` : `<h3 ${g.none ? '' : `data-act="ms-rename" data-g="${g.id}" title="눌러서 이름 고치기"`}>${esc(g.title)}</h3>`}
+          <span class="pc">${pc}%</span>
+          ${g.none ? '' : `<button class="ib ms-more" type="button" data-act="ms-menu" data-g="${g.id}" aria-label="${esc(g.title)} 단계 메뉴" aria-expanded="${S.ui.menu === g.id}">${I.more}</button>`}
+          <span class="meta num">${sp ? `${md(sp[0])} – ${md(sp[1])} · ` : ''}${wTxt(g, W)} · ${ts.filter(t => t.s === 'done').length}/${ts.length}</span><span class="pbar"><i style="width:${pc}%"></i></span>
+          ${S.ui.menu === g.id ? msMenu(p, g, W) : ''}</div>
+        ${S.ui.del === g.id ? delBox(p, g) : ''}
+        <div class="ms-body">${ts.map(t => card(p, t)).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>
+        <button class="ms-add" type="button" data-act="task-add" data-g="${g.id}">${I.plus}업무 추가</button></div>`; }).join('')}</div>`;
+  }
+  function msMenu(p, g, W) {
+    const i = p.ms.indexOf(g);
+    return `<div class="menu" role="menu">
+      <button type="button" role="menuitem" data-act="ms-rename" data-g="${g.id}">이름 고치기</button>
+      <div class="menu-w"><span>비중</span><input class="num" type="number" min="0" max="100" step="5" data-msw="${g.id}" value="${Math.round(W[g.id])}" aria-label="비중(%)"><span>%</span>
+        <button type="button" class="${g.wm ? '' : 'on'}" data-act="ms-wauto" data-g="${g.id}">자동</button></div>
+      <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="-1" ${i <= 0 ? 'disabled' : ''}>왼쪽으로</button>
+      <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="1" ${i >= p.ms.length - 1 ? 'disabled' : ''}>오른쪽으로</button>
+      <button type="button" role="menuitem" class="bad" data-act="ms-del" data-g="${g.id}">단계 지우기</button></div>`;
+  }
+  function delBox(p, g) {
+    const n = inG(p, g).length, i = p.ms.indexOf(g), prev = p.ms[i - 1], next = p.ms[i + 1];
+    return `<div class="delbox"><b>‘${esc(g.title)}’ 안의 업무 ${n}개를 어떻게 할까요?</b>
+      ${prev ? `<button type="button" class="btn btn--line btn--sm" data-act="ms-del-go" data-g="${g.id}" data-to="${prev.id}">앞 단계 ‘${esc(prev.title)}’로 옮기기</button>` : ''}
+      ${next ? `<button type="button" class="btn btn--line btn--sm" data-act="ms-del-go" data-g="${g.id}" data-to="${next.id}">뒤 단계 ‘${esc(next.title)}’로 옮기기</button>` : ''}
+      <button type="button" class="btn btn--line btn--sm" data-act="ms-del-go" data-g="${g.id}" data-to="">단계 없이 남기기</button>
+      <div class="delbox-f"><button type="button" class="btn btn--danger btn--sm" data-act="ms-del-go" data-g="${g.id}" data-to="-">업무까지 지우기</button><button type="button" class="btn btn--ghost btn--sm" data-act="ms-del-x">취소</button></div></div>`;
+  }
+
+  function listView(p, gs, W) {
+    return `<div class="lv">${gs.map(g => {
+      const ts = inG(p, g), pc = msPct(p, g), sp = span(ts), shut = S.ui.lc[g.id] != null ? S.ui.lc[g.id] : folded(p, g);
+      return `<section class="lv-g" data-dropg="${g.id}">
+        <div class="lv-h" ${g.none ? '' : `draggable="true" data-dragms="${g.id}"`}>
+          <button class="lv-tg" type="button" data-act="lv-tg" data-g="${g.id}" aria-expanded="${!shut}" aria-label="${esc(g.title)} ${shut ? '펼치기' : '접기'}"><svg class="i s" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
+          ${g.none ? '<span class="no off">–</span>' : `<span class="no${pc === 100 ? ' done' : ''}">${noOf(p, g)}</span>`}
+          ${S.ui.edit === g.id ? `<input class="ms-in" data-msname="${g.id}" value="${esc(g.title)}" maxlength="30" aria-label="단계 이름">` : `<b ${g.none ? '' : `data-act="ms-rename" data-g="${g.id}"`}>${esc(g.title)}</b>`}
+          <span class="lv-bar"><i style="width:${pc}%"></i></span><span class="pc num">${pc}%</span>
+          <span class="meta num">${sp ? `${md(sp[0])} – ${md(sp[1])}` : ''}</span><span class="meta">${wTxt(g, W)}</span><span class="meta num">${ts.filter(t => t.s === 'done').length}/${ts.length}</span>
+          ${g.none ? '<span></span>' : `<button class="ib ms-more" type="button" data-act="ms-menu" data-g="${g.id}" aria-label="${esc(g.title)} 단계 메뉴">${I.more}</button>`}
+          ${S.ui.menu === g.id ? msMenu(p, g, W) : ''}</div>
+        ${S.ui.del === g.id ? delBox(p, g) : ''}
+        ${shut ? '' : `<div class="ms-body">${ts.map(t => { const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
+          return `<button class="lv-r" type="button" draggable="true" data-dragtask="${t.id}" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
+            <span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b>
+            <span class="dep">${t.s !== 'done' && w.length ? `${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}` : t.s === 'block' && t.block ? `<em>${esc(t.block.why)}</em>` : ''}</span>
+            <span class="ni">${ni ? `${I.ins}${ni}` : ''}</span>
+            <span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? esc(t.repeat) : `${md(t.start)} – ${md(t.due)}`}</span>
+            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span></button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
+      </section>`; }).join('')}</div>`;
   }
   function card(p, t) {
     const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
-    return `<button class="tk" type="button" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
+    return `<button class="tk" type="button" draggable="true" data-dragtask="${t.id}" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
       <span class="l1"><b>${esc(t.title)}</b><span class="st" data-s="${t.s}">${ST[t.s]}</span></span>
       ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc(t.block.why)}</span>` : ''}
       <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
@@ -199,26 +302,32 @@
         ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span></button>`;
   }
 
+  /* 일정: 날짜 눈금(달 · 월요일) · 주말 옅게 · 단계 띠 · 업무 막대(옆에 날짜) · 오늘 선 · 뒤 업무 시작일 눈금 */
   function gantt(p) {
-    const s0 = pd(p.start), days = Math.max(28, Math.round((pd(p.end) - s0) / DAY) + 1);
-    const x = s => ((pd(s) - s0) / DAY) / days * 100, wdt = (a, b) => ((pd(b) - pd(a)) / DAY + 1) / days * 100;
-    const weeks = []; for (let d = new Date(s0); d - s0 < days * DAY; d = new Date(d.getTime() + DAY)) if (d.getDay() === 1) weeks.push(iso(d));
-    const grid = weeks.map(w => `<span class="gt-wk" style="left:${x(w)}%"></span>`).join('');
-    const tl = diff(p.start) <= 0 && -diff(p.start) < days ? `<span class="gt-today" style="left:${x(iso(T0)) + 0.5 / days * 100}%"></span>` : '';
-    let rows = `<div class="gt-row hd"><div class="gt-n">업무</div><div class="gt-tr">${weeks.map(w => `<span class="gt-wk" style="left:${x(w)}%"><span>${md(w)}</span></span>`).join('')}${tl.replace('</span>', '<b>오늘</b></span>')}</div></div>`;
-    p.ms.forEach(m => {
-      const ts = p.tasks.filter(t => t.ms === m.id); if (!ts.length) return;
-      const a = ts.reduce((q, t) => t.start < q ? t.start : q, ts[0].start), b = ts.reduce((q, t) => t.due > q ? t.due : q, ts[0].due);
-      rows += `<div class="gt-row msr"><div class="gt-n"><span>${esc(m.title)}</span></div><div class="gt-tr">${grid}${tl}<span class="gt-ms" style="left:${x(a)}%;width:${wdt(a, b)}%"><i style="width:${msPct(p, m)}%"></i></span></div></div>`;
+    const all = p.tasks, sp = span(all) || [p.start, p.end];
+    const s0 = pd(sp[0] < p.start ? sp[0] : p.start), e0 = pd(sp[1] > p.end ? sp[1] : p.end), days = Math.max(28, Math.round((e0 - s0) / DAY) + 1);
+    const x = s => ((pd(s) - s0) / DAY) / days * 100, wdt = (a, b) => ((pd(b) - pd(a)) / DAY + 1) / days * 100, cw = 100 / days;
+    const dl = []; for (let i = 0; i < days; i++) dl.push(new Date(s0.getTime() + i * DAY));
+    const wkend = dl.map((d, i) => d.getDay() === 0 || d.getDay() === 6 ? `<i class="gt-we" style="left:${i * cw}%;width:${cw}%"></i>` : '').join('');
+    const mons = dl.map((d, i) => d.getDay() === 1 ? `<i class="gt-wk" style="left:${i * cw}%"></i>` : '').join('');
+    const bg = `<div class="gt-bg">${wkend}${mons}</div>`;
+    const ti = -diff(iso(s0)), tl = ti >= 0 && ti < days ? `<i class="gt-now" style="left:${(ti + .5) * cw}%"></i>` : '';
+    const months = []; dl.forEach((d, i) => { if (i === 0 || d.getDate() === 1) months.push(`<span class="gt-mo" style="left:${i * cw}%">${d.getMonth() + 1}월</span>`); });
+    const ticks = dl.map((d, i) => d.getDay() === 1 ? `<span class="gt-d" style="left:${i * cw}%">${d.getDate()}</span>` : '').join('');
+    let rows = `<div class="gt-hd"><div class="gt-n"><span>업무</span><span class="gt-cnt">${all.length}</span></div><div class="gt-tr">${months.join('')}${ticks}${ti >= 0 && ti < days ? `<span class="gt-nowl" style="left:${(ti + .5) * cw}%">오늘</span>` : ''}</div></div>`;
+    groups(p).forEach(m => {
+      const ts = inG(p, m); if (!ts.length) return;
+      const [a, b] = span(ts), pc = msPct(p, m);
+      rows += `<div class="gt-row msr"><div class="gt-n"><b>${esc(m.title)}</b><span class="num">${pc}%</span></div><div class="gt-tr">${bg}${tl}<span class="gt-ms" style="left:${x(a)}%;width:${wdt(a, b)}%"><i style="width:${pc}%"></i></span></div></div>`;
       ts.forEach(t => {
-        const sl = slack(p, t), lim = sl && t.s !== 'done' ? `<span class="gt-dl" style="left:${x(sl.by.start)}%" title="${esc(sl.by.title)} 시작"></span>` : '';
-        rows += `<div class="gt-row"><div class="gt-n"><span class="st" data-s="${t.s}" style="padding:0;background:none;box-shadow:none" aria-label="${ST[t.s]}"></span><span>${esc(t.title)}</span></div>
-          <div class="gt-tr">${grid}${tl}<button class="gt-bar" type="button" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}" style="left:${x(t.start)}%;width:${wdt(t.start, t.due)}%" aria-label="${esc(t.title)} ${md(t.start)} – ${md(t.due)}"></button>${lim}</div></div>`;
+        const sl = slack(p, t), lim = sl && t.s !== 'done' ? `<i class="gt-dl${sl.days <= 0 ? ' hot' : ''}" style="left:${x(sl.by.start)}%" title="${esc(sl.by.title)} ${md(sl.by.start)}부터"></i>` : '';
+        const L = x(t.start), Wd = wdt(t.start, t.due), right = L + Wd > 82;
+        rows += `<div class="gt-row${t.id === S.sel.task ? ' on' : ''}" data-act="task" data-id="${t.id}"><div class="gt-n"><span class="dot" data-s="${t.s}" aria-label="${ST[t.s]}"></span><span class="t">${esc(t.title)}</span></div>
+          <div class="gt-tr">${bg}${tl}${lim}<span class="gt-bar" data-s="${t.s}" style="left:${L}%;width:${Wd}%"></span><span class="gt-lb num${right ? ' r' : ''}" style="${right ? `right:${100 - L + .6}%` : `left:${L + Wd + .6}%`}">${t.repeat ? esc(t.repeat) : `${md(t.start)}${t.start !== t.due ? ' – ' + md(t.due) : ''}`}${t.s === 'block' ? ` · ${blockedDays(t)}일째 막힘` : ''}</span></div></div>`;
       });
     });
-    return `<div class="gt">${rows}</div><p class="hint" style="margin-top:12px;font-size:var(--fs-w-meta)">빨간 눈금 = 뒤 업무가 시작하는 날. 막대가 눈금을 넘으면 뒤 일정이 함께 밀려요. (다음 단계: 막대를 끌어 기간 바꾸기 · 밀리면 뒤 업무 자동으로 같이 밀기)</p>`;
+    return `<div class="gt">${rows}</div><p class="gt-note"><i class="gt-dl"></i>뒤 업무가 시작하는 날 · 막대가 이 눈금을 넘으면 뒤 일정도 밀려요</p>`;
   }
-
   function insights(p) {
     return `<form class="ins-add" data-form="ins"><input class="inp" name="t" placeholder="일하다 떠오른 것, 바로 적어 두기 (선택한 업무에 붙어요)" autocomplete="off"><button class="btn btn--primary btn--sm" style="--bh:44px">남기기</button></form>
       <div class="ins-l">${p.ins.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(n => { const t = tk(p, n.task), m = n.made && tk(p, n.made);
@@ -234,18 +343,22 @@
     const on = !!S.link[t.id];
     $('#aside').innerHTML = `<div class="dt">
       <div class="dt-crumb"><span>${esc(p.title)}</span><span>›</span><span>${esc(msName(p, t))}</span><button class="ib" type="button" data-act="close" aria-label="닫기">${I.x}</button></div>
-      <h2>${esc(t.title)}</h2>
+      <textarea class="dt-title" data-ed="title" rows="1" maxlength="60" aria-label="업무 제목" spellcheck="false">${esc(t.title)}</textarea>
       <div class="dt-seg" role="group" aria-label="상태">${Object.keys(ST).map(k => `<button type="button" data-act="st" data-s="${k}" aria-pressed="${t.s === k}">${ST[k]}</button>`).join('')}</div>
-      ${t.s === 'block' && t.block ? `<div class="dt-block"><b>${blockedDays(t)}일째</b>${esc(t.block.why)}</div>` : ''}
+      ${t.s === 'block' && t.block ? `<label class="dt-block"><b>${blockedDays(t)}일째</b><input data-ed="why" value="${esc(t.block.why)}" placeholder="왜 막혔는지 · 누구를 기다리는지" aria-label="막힌 이유"></label>` : ''}
+      ${t.s === 'block' || t.ai ? aiUnblock(p, t) : ''}
       <dl class="props">
-        <dt>기간</dt><dd class="num">${mdw(t.start)} – ${mdw(t.due)}${t.s !== 'done' ? `<span class="muted">· ${dueTxt(t.due)}</span>` : ''}</dd>
+        <dt>단계</dt><dd><select class="dt-sel" data-chg="ms" aria-label="단계 옮기기">${groups(p).concat(groups(p).some(g => g.none) ? [] : [NONE]).map(g => `<option value="${g.id}" ${(hasMs(p, t) ? t.ms : '') === g.id ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></dd>
+        <dt>기간</dt><dd class="num dt-dates"><label class="dpick"><span>${mdw(t.start)}</span><input type="date" data-ed="start" value="${t.start}" aria-label="시작일 바꾸기"></label><i>–</i><label class="dpick"><span>${mdw(t.due)}</span><input type="date" data-ed="due" value="${t.due}" aria-label="마감일 바꾸기"></label>${t.s !== 'done' ? `<span class="muted">${dueTxt(t.due)}</span>` : ''}</dd>
         ${t.repeat ? `<dt>반복</dt><dd>${esc(t.repeat)}</dd>` : ''}
         <dt>담당</dt><dd>나</dd>
-        <dt>먼저 끝낼 일</dt><dd>${w.length ? w.map(lk).join('') : '<span class="muted">없음</span>'}</dd>
+        <dt>먼저 끝낼 일</dt><dd>${w.map(x => `<span class="lkx">${lk(x)}<button type="button" class="lk-x" data-act="dep-x" data-id="${x.id}" aria-label="${esc(x.title)} 빼기">${I.x}</button></span>`).join('')}
+          <select class="dt-sel dt-add" data-chg="dep" aria-label="먼저 끝낼 일 더하기"><option value="">${w.length ? '+' : '+ 더하기'}</option>${p.tasks.filter(x => x.id !== t.id && !t.after.includes(x.id) && !nexts(p, t).includes(x)).map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select></dd>
         <dt>이어지는 일</dt><dd>${nx.length ? nx.map(lk).join('') : '<span class="muted">없음</span>'}</dd>
         ${sl && t.s !== 'done' ? `<dt>여유</dt><dd>${sl.days <= 0 ? `<b style="color:var(--wk-block)">없음</b><span class="muted">· ${esc(sl.by.title)} ${md(sl.by.start)}부터</span>` : `${sl.days}일<span class="muted">· ${esc(sl.by.title)} ${md(sl.by.start)}부터</span>`}</dd>` : ''}
       </dl>
-      ${t.check.length ? `<div class="dt-sec"><h3>할 일 <small>${t.check.filter(c => c[1]).length}/${t.check.length}</small></h3><div class="cl">${t.check.map((c, i) => `<label><input type="checkbox" data-act="ck" data-i="${i}" ${c[1] ? 'checked' : ''}><span>${esc(c[0])}</span></label>`).join('')}</div></div>` : ''}
+      <div class="dt-sec"><h3>할 일 <small>${t.check.filter(c => c[1]).length}/${t.check.length}</small></h3><div class="cl">${t.check.map((c, i) => `<div class="cl-r${c[1] ? ' on' : ''}"><input type="checkbox" data-act="ck" data-i="${i}" ${c[1] ? 'checked' : ''} aria-label="${esc(c[0])} 했음"><input class="cl-t" data-ck="${i}" value="${esc(c[0])}" aria-label="할 일 고치기"><button type="button" class="cl-x" data-act="ck-x" data-i="${i}" aria-label="${esc(c[0])} 지우기">${I.x}</button></div>`).join('')}
+          <form class="cl-add" data-form="ck-add">${I.plus}<input name="t" placeholder="할 일 추가 · Enter" autocomplete="off" aria-label="할 일 추가"></form></div></div>
       <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small></h3>
         <div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<br><button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
           <form class="note-add" data-form="ins"><input class="inp" name="t" placeholder="떠오른 것 적기" autocomplete="off"><button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
@@ -253,8 +366,140 @@
         <div class="link-db"><div><b>Day by Day 오늘 일정으로</b><small>켜면 개인 버전 플래너에 내려가고, 완료하면 여기로 올라와요</small></div>
           <button class="sw-t tg" type="button" role="switch" data-act="link" aria-checked="${on}" aria-label="Day by Day 오늘 일정으로 보내기"></button></div>
         <p class="hint">연동은 다음 단계예요. 지금은 표시만 바뀌어요.</p>
+        <button type="button" class="dt-del" data-act="task-del">업무 지우기</button>
       </div></div>`;
+    const ta = $('.dt-title'); if (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
   }
+
+  /* ---------- AI: 막힌 업무 풀기 · 프로젝트 방향 점검 · 이어서 묻기 ----------
+     개인 버전과 같은 키 · 회사 · 모델(설정 → AI)을 씁니다. 누를 때만 부르고, 한 달 상한(기본 2만 원, 많은 달 3만 원)을 넘으면 부르지 않아요.
+     쓴 금액은 이 기기의 업무 버전 기록(daybyday.work.ailog)에 남기고, 상한은 개인 버전에서 이번 달 쓴 금액과 합쳐서 봐요. */
+  const AIK = KEY + '.ailog';
+  const mainSt = () => { try { return JSON.parse(localStorage.getItem('daybyday.v1') || '{}'); } catch (e) { return {}; } };
+  const aiCfg = () => Object.assign({ on: false, provider: 'claude', model: '', ws: '', fx: '' }, (mainSt().settings || {}).ai || {});
+  const DEFM = { claude: 'claude-opus-5-5', gpt: 'gpt-6.2-astra' };
+  const aiKey = pv => { try { return String(localStorage.getItem('dbd-ai-key-' + pv) || '').replace(/[\s"'`​-‍﻿]/g, '').replace(/^(bearer|x-api-key:)/i, ''); } catch (e) { return ''; } };
+  const aiReady = () => !!aiKey(aiCfg().provider);
+  const aiLog = () => { try { return JSON.parse(localStorage.getItem(AIK) || '[]'); } catch (e) { return []; } };
+  const fx = () => +aiCfg().fx || 1320;
+  const wonOf = usd => usd == null ? '' : '₩' + Math.max(1, Math.round(usd * fx())).toLocaleString('ko-KR');
+  function monthWon() {
+    const mk = iso(T0).slice(0, 7); let usd = 0;
+    Object.entries(mainSt().days || {}).forEach(([k, d]) => { if (k.startsWith(mk)) (d && d.aiLog || []).forEach(x => { usd += x.usd || 0; }); });
+    aiLog().forEach(x => { if (x.m === mk) usd += x.usd || 0; });
+    return usd * fx();
+  }
+  const capWon = () => window.DAYAI ? DAYAI.capOf(aiCfg(), iso(T0).slice(0, 7)) : 20000;
+  const STR = d => ({ type: 'string', description: d });
+  const obj = (req, props) => ({ type: 'object', additionalProperties: false, required: req, properties: props });
+  const SC = {
+    unblock: obj(['guess', 'options', 'pick', 'why', 'meanwhile'], {
+      guess: STR('왜 막혔는지 짐작 한 문장 (확실하지 않으면 ~일 수 있어요)'),
+      options: { type: 'array', description: '풀 방법 2–3개', items: obj(['title', 'how', 'size'], { title: STR('업무 제목으로 바로 쓸 수 있는 짧은 행동 (20자 안팎)'), how: STR('어떻게 하는지 1–2문장, 누구에게 무엇을'), size: { type: 'string', enum: ['30분', '반나절', '하루 이상'] } }) },
+      pick: { type: 'integer', description: '추천하는 방법의 번호 (0부터)' }, why: STR('그 방법을 추천하는 이유 한 문장 (일정 · 뒤 업무와 연결해서)'),
+      meanwhile: { type: 'array', description: '기다리는 동안 먼저 할 수 있는 일 0–2개 (진척을 멈추지 않게)', items: STR('짧은 행동') } }),
+    dir: obj(['summary', 'push', 'missing', 'next'], {
+      summary: STR('지금 프로젝트 상태 한 문장 진단'),
+      push: { type: 'array', description: '이번 주 가장 밀어야 할 것 2–3개', items: obj(['task', 'why'], { task: STR('업무 이름 (기존 업무면 그 이름 그대로)'), why: STR('왜 지금인지 한 문장') }) },
+      missing: { type: 'array', description: '놓치고 있는 것 1–3개 (업무 목록에 없는 것)', items: STR('한 문장') },
+      next: STR('다음 단계 방향 한두 문장') }),
+    ask: obj(['answer'], { answer: STR('질문에 대한 답. 3–6문장, 바로 할 수 있게 구체적으로') })
+  };
+  const SYS = '너는 혼자 회사를 운영하는 사람 곁의 실무 코치야. 프로젝트 기록(목표 · 단계 · 업무 · 선후 관계 · 막힘 · 인사이트)을 읽고, 진척을 실제로 밀어 주는 구체적인 다음 행동을 제안해. 일반론 말고 이 기록에 있는 이름 · 날짜 · 사람을 써. 한국어 존댓말(해요체), 짧고 분명하게. 기록에 없는 사실은 지어내지 말고 짐작이면 짐작이라고 말해.';
+  function ctxOf(p, t) {
+    const L = [`오늘: ${mdw(iso(T0))}`, `프로젝트: ${p.title}${p.goal ? ` · 목표 ${p.goal}` : ''} · 기간 ${mdw(p.start)} – ${mdw(p.end)} · 진척도 ${progress(p)}% (오늘까지 계획 ${progress(p, true)}%)`];
+    groups(p).forEach(g => { L.push(`\n[단계] ${g.title} (${msPct(p, g)}%)`); inG(p, g).forEach(x => {
+      const w = x.after.map(i => tk(p, i)).filter(Boolean).map(y => y.title);
+      L.push(`- ${x.title} · ${ST[x.s]} · ${md(x.start)}–${md(x.due)}${x.repeat ? ' · ' + x.repeat : ''}${w.length ? ` · 먼저: ${w.join(', ')}` : ''}${x.block ? ` · 막힘 ${blockedDays(x)}일째: ${x.block.why}` : ''}${x.check.length ? ` · 할 일 ${x.check.map(c => (c[1] ? '[v]' : '[ ]') + c[0]).join(' ')}` : ''}`); }); });
+    if (p.ins.length) { L.push('\n[인사이트]'); p.ins.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(n => L.push(`- ${md(n.date)} ${n.text}${n.task && tk(p, n.task) ? ` (업무: ${tk(p, n.task).title})` : ''}`)); }
+    if (t) L.push(`\n[지금 볼 업무] ${t.title}`);
+    return L.join('\n');
+  }
+  async function callAI(kind, user) {
+    const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', key = aiKey(pv), model = (c.model || '').trim() || DEFM[pv];
+    if (!key) throw new Error('KEY');
+    if (monthWon() >= capWon()) throw new Error(`이번 달 AI 상한(₩${capWon().toLocaleString('ko-KR')})에 닿아서 부르지 않았어요.`);
+    let r, j;
+    if (pv === 'claude') {
+      const h = way => Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, way === 'x' ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, c.ws ? { 'anthropic-workspace-id': c.ws } : {});
+      const body = JSON.stringify({ model, max_tokens: 4000, system: SYS, messages: [{ role: 'user', content: user }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SC[kind] } } });
+      let way = localStorage.getItem('dbd-ai-auth') === 'x' ? 'x' : 'b';
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body });
+      if (r.status === 401) { way = way === 'x' ? 'b' : 'x'; r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body }); }
+      j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`AI가 답하지 못했어요 (${r.status}${j.error ? ' · ' + String(j.error.message || '').slice(0, 80) : ''})`);
+      const u = j.usage || {};
+      return { r: JSON.parse((j.content || []).filter(b => b.type === 'text').map(b => b.text).join('')), model: j.model || model, usage: { in: u.input_tokens || 0, out: u.output_tokens || 0 } };
+    }
+    r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, input: [{ role: 'system', content: SYS }, { role: 'user', content: user }], max_output_tokens: 4000, text: { format: { type: 'json_schema', name: kind, schema: SC[kind], strict: true } } }) });
+    j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`AI가 답하지 못했어요 (${r.status})`);
+    const part = (j.output || []).flatMap(o => o.content || []).find(x => x.type === 'output_text') || {};
+    return { r: JSON.parse(part.text || '{}'), model: j.model || model, usage: { in: (j.usage || {}).input_tokens || 0, out: (j.usage || {}).output_tokens || 0 } };
+  }
+  async function runAI(kind, target, user, put) {
+    if (!aiReady()) { S.ui.aiNeed = kind; render(); return; }
+    S.ui.busy = kind + (target.id || ''); render();
+    try {
+      const x = await callAI(kind, user), usd = window.DAYAI ? DAYAI.usdOf(x.model, x.usage) : null;
+      try { localStorage.setItem(AIK, JSON.stringify(aiLog().concat([{ at: Date.now(), m: iso(T0).slice(0, 7), kind, model: x.model, usd }]).slice(-300))); } catch (e) { }
+      put({ at: iso(T0), model: x.model, usd, r: x.r });
+    } catch (e) { toast(e.message === 'KEY' ? 'AI 키가 없어요' : e.message); }
+    S.ui.busy = null; render();
+  }
+  const aiFoot = a => `<div class="ai-f"><span>${a.demo ? '예시 답 · 실제로는 내 기록으로 만들어요' : `${mdw(a.at)} · ${esc(a.model)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}`}</span></div>`;
+  const aiNeed = () => `<div class="ai-need">개인 버전 <a href="../#prefs">설정 → AI</a>에 키를 넣으면 같은 키로 여기서도 써요. 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요.</div>`;
+  const busy = k => S.ui.busy === k;
+  // 막힌 업무 상세: 풀 방법 2–3개 · 추천 · 기다리며 할 일 · 이어서 묻기
+  function aiUnblock(p, t) {
+    const a = t.ai, k = 'unblock' + t.id;
+    if (!a) return `<div class="ai ai-empty"><div class="ai-h">${I.spark}<b>AI 풀 방법</b></div>
+      <p>프로젝트 목표 · 일정 · 그동안 쌓인 인사이트를 읽고, 이 막힘을 풀 방법 2–3개와 추천 하나를 드려요.</p>
+      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">${I.spark}풀 방법 묻기</button>${S.ui.aiNeed === 'unblock' ? aiNeed() : ''}</div>`;
+    const R = a.r;
+    return `<div class="ai"><div class="ai-h">${I.spark}<b>AI 풀 방법</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">다시 묻기</button></div>
+      <p class="ai-guess">${esc(R.guess)}</p>
+      <ol class="ai-opts">${R.options.map((o, i) => { const made = (a.made || {})[i] && tk(p, a.made[i]); return `<li class="${i === R.pick ? 'pick' : ''}">
+        <div class="ai-ot"><span class="n">${i + 1}</span><b>${esc(o.title)}</b>${i === R.pick ? '<span class="ai-pick">추천</span>' : ''}<span class="ai-sz">${esc(o.size)}</span></div>
+        <p>${esc(o.how)}</p>${made ? `<span class="ai-made">→ 업무로 만듦</span>` : `<button class="ai-mk" type="button" data-act="ai-mk" data-i="${i}">${I.up}업무로 만들기</button>`}</li>`; }).join('')}</ol>
+      <p class="ai-why"><b>추천 이유</b>${esc(R.why)}</p>
+      ${R.meanwhile && R.meanwhile.length ? `<div class="ai-mw"><b>기다리는 동안</b><ul>${R.meanwhile.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+      ${(a.qa || []).map(q => `<div class="ai-qa"><b>${esc(q.q)}</b><p>${esc(q.a)}</p></div>`).join('')}
+      <form class="ai-ask" data-form="ai-ask"><input class="inp" name="q" placeholder="이어서 묻기 · 예: 개발사가 계속 답이 없으면?" autocomplete="off"><button class="btn btn--line btn--sm${busy('ask' + t.id) ? ' is-busy' : ''}" style="--bh:36px">묻기</button></form>
+      ${S.ui.aiNeed === 'unblock' || S.ui.aiNeed === 'ask' ? aiNeed() : ''}${aiFoot(a)}</div>`;
+  }
+  // 프로젝트 방향 점검: 진단 한 줄 · 지금 밀 것 · 놓치고 있는 것 · 다음 방향
+  function aiDir(p) {
+    const a = p.ai, k = 'dir' + p.id;
+    if (!a) return `<section class="aid aid-empty"><div class="ai-h">${I.spark}<b>AI 방향 점검</b><span class="cap">진척 · 지연 · 인사이트를 읽고 지금 밀 것과 놓치고 있는 것을 정리해요</span>
+      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">${I.spark}점검하기</button></div>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
+    const R = a.r;
+    return `<section class="aid"><div class="ai-h">${I.spark}<b>AI 방향 점검</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<span class="cap">${a.demo ? '' : mdw(a.at)}</span><button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button></div>
+      <p class="aid-sum">${esc(R.summary)}</p>
+      ${!S.ui.dirOpen ? `<button class="aid-more" type="button" data-act="dir-tg">지금 밀 것 · 놓치고 있는 것 · 다음 방향 보기<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button></section>` : ''}
+      <div class="aid-c"><div><h4>지금 밀 것</h4><ol>${R.push.map(x => { const m = p.tasks.find(t => t.title === x.task); return `<li>${m ? `<a data-act="task" data-id="${m.id}">${esc(x.task)}</a>` : `<b>${esc(x.task)}</b>`}<span>${esc(x.why)}</span></li>`; }).join('')}</ol></div>
+        <div><h4>놓치고 있는 것</h4><ul>${R.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        <div><h4>다음 방향</h4><p>${esc(R.next)}</p></div></div>
+      ${S.ui.aiNeed === 'dir' ? aiNeed() : ''}<div class="aid-f">${aiFoot(a)}<button class="aid-more" type="button" data-act="dir-tg">접기<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg></button></div></section>`;
+  }
+  function aiAct(a, b, p) {
+    const t = tk(p, S.sel.task);
+    if (a === 'ai-unblock') runAI('unblock', t, ctxOf(p, t) + `\n\n이 업무가 막혔어요: "${t.title}" — 이유: ${t.block ? t.block.why : '(이유 없음)'}. 풀 방법 2–3개와 추천 하나, 기다리는 동안 할 일을 주세요.`, x => { t.ai = x; });
+    else if (a === 'ai-dir') runAI('dir', p, ctxOf(p) + '\n\n이 프로젝트의 방향을 점검해 주세요.', x => { p.ai = x; });
+    else if (a === 'ai-mk') {
+      const i = +b.dataset.i, o = t.ai.r.options[i], n = { id: 't' + Date.now(), ms: t.ms, title: o.title, s: 'doing', start: iso(T0), due: at(o.size === '하루 이상' ? 2 : 0), after: [], notes: [], check: [] };
+      p.tasks.splice(p.tasks.indexOf(t), 0, n); t.after = t.after.concat(n.id); t.ai.made = Object.assign({}, t.ai.made, { [i]: n.id }); render(); toast(`‘${o.title}’ 업무를 만들고, 막힌 업무 앞에 걸었어요`);
+    }
+    else return false;
+    return true;
+  }
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-form=ai-ask]'); if (!f) return; e.preventDefault();
+    const q = f.q.value.trim(); if (!q) return; const p = P(), t = tk(p, S.sel.task);
+    if (!aiReady()) { S.ui.aiNeed = 'ask'; render(); return; }
+    runAI('ask', { id: t.id }, ctxOf(p, t) + `\n\n앞서 받은 제안: ${JSON.stringify(t.ai.r)}\n${(t.ai.qa || []).map(x => `Q: ${x.q}\nA: ${x.a}`).join('\n')}\n\n이어서 묻는 말: ${q}`, x => { t.ai.qa = (t.ai.qa || []).concat({ q, a: x.r.answer }); });
+  });
 
   /* ---------- 동작 ---------- */
   function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 2400); }
@@ -268,14 +513,139 @@
     else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
     else if (a === 'ck') { const t = tk(p, S.sel.task); t.check[+b.dataset.i][1] = b.checked ? 1 : 0; render(); }
     else if (a === 'mk') {
-      const n = p.ins.find(x => x.id === b.dataset.id), src = tk(p, n.task), ms = src ? src.ms : p.ms[0].id;
+      const n = p.ins.find(x => x.id === b.dataset.id), src = tk(p, n.task), ms = src ? src.ms : (p.ms[0] || NONE).id;
       const t = { id: 't' + Date.now(), ms, title: n.text.split(/[.。→]/)[0].slice(0, 28), s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
       p.tasks.push(t); n.made = t.id; S.sel.task = t.id; render(); toast('인사이트를 새 업무로 만들었어요 · 제목과 기간을 다듬어 주세요');
     }
     else if (a === 'link') { S.link[S.sel.task] = !S.link[S.sel.task]; render(); toast(S.link[S.sel.task] ? '오늘 일정으로 보낼 업무로 표시했어요 (시안)' : '표시를 껐어요'); }
     else if (a === 'mode') { const d = document.body.dataset.mode === 'dark'; setMode(!d); try { localStorage.setItem(KEY + '.mode', d ? 'light' : 'dark'); } catch (e) { } }
     else if (a === 'soon') toast('시안이라 아직 자리만 있어요');
+    else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
+    else if (a === 'task-add') {
+      const g = b.dataset.g != null ? b.dataset.g : (p.ms[0] || NONE).id;
+      const t = { id: 't' + Date.now(), ms: g || null, title: '새 업무', s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
+      p.tasks.push(t); S.sel.task = t.id; render(); const ta = $('.dt-title'); if (ta) { ta.focus(); ta.select(); }
+    }
+    else if (a === 'task-del') {
+      const t = tk(p, S.sel.task), i = p.tasks.indexOf(t); p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== t.id); });
+      S.undo = { t, i }; S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`);
+    }
+    else if (a === 'undo' && S.undo) { const u = S.undo; p.tasks.splice(u.i, 0, u.t); S.sel.task = u.t.id; S.undo = null; render(); }
+    else if (a === 'dep-x') { const t = tk(p, S.sel.task); t.after = t.after.filter(x => x !== b.dataset.id); render(); }
+    else if (a === 'ck-x') { const t = tk(p, S.sel.task); t.check.splice(+b.dataset.i, 1); render(); }
+    else if (!aiAct(a, b, p)) msAct(a, b, p, e);
   });
+  /* ---------- 단계 조정 ---------- */
+  const msOf = (p, id) => p.ms.find(m => m.id === id);
+  function msAct(a, b, p, e) {
+    const g = msOf(p, b.dataset.g);
+    if (a === 'lay') { S.sel.lay = b.dataset.v; S.ui.menu = S.ui.del = null; render(); }
+    else if (a === 'fold') { S.sel.fold = b.checked; S.ui.open = {}; S.ui.lc = {}; render(); }
+    else if (a === 'ms-add') {
+      const m = { id: 'm' + Date.now(), title: '새 단계' }; p.ms.push(m); S.ui.edit = m.id; S.ui.menu = null; render();
+      const el = document.querySelector(`[data-col="${m.id}"]`); el && el.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+    }
+    else if (a === 'ms-go') { const el = document.querySelector(`[data-col="${b.dataset.g}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); } }
+    else if (a === 'ms-open') { S.ui.open[b.dataset.g] = 1; render(); }
+    else if (a === 'lv-tg') { const sh = b.getAttribute('aria-expanded') === 'true'; S.ui.lc[b.dataset.g] = sh; render(); }
+    else if (a === 'ms-menu') { S.ui.menu = S.ui.menu === b.dataset.g ? null : b.dataset.g; S.ui.del = null; render(); }
+    else if (a === 'ms-rename') { if (S.ui.edit === b.dataset.g) return; S.ui.edit = b.dataset.g; S.ui.menu = null; render(); }
+    else if (a === 'ms-wauto') { if (g) { delete g.w; delete g.wm; } render(); toast('비중을 자동으로 돌렸어요'); }
+    else if (a === 'ms-move') { const i = p.ms.indexOf(g), j = i + +b.dataset.d; if (j < 0 || j >= p.ms.length) return; p.ms.splice(i, 1); p.ms.splice(j, 0, g); render(); }
+    else if (a === 'ms-del') { S.ui.menu = null; if (!inG(p, g).length) { p.ms.splice(p.ms.indexOf(g), 1); render(); toast(`‘${g.title}’ 단계를 지웠어요`); } else { S.ui.del = g.id; render(); } }
+    else if (a === 'ms-del-x') { S.ui.del = null; render(); }
+    else if (a === 'ms-del-go') {
+      const to = b.dataset.to, ts = inG(p, g), n = ts.length;
+      if (to === '-') { const ids = new Set(ts.map(t => t.id)); p.tasks = p.tasks.filter(t => !ids.has(t.id)); p.tasks.forEach(t => { t.after = t.after.filter(i => !ids.has(i)); }); if (ids.has(S.sel.task)) S.sel.task = null; }
+      else ts.forEach(t => { t.ms = to || null; });
+      p.ms.splice(p.ms.indexOf(g), 1); S.ui.del = null; render();
+      toast(to === '-' ? `단계와 업무 ${n}개를 지웠어요` : `단계를 지우고 업무 ${n}개를 ${to ? `‘${msOf(p, to).title}’로` : '단계 없이'} 옮겼어요`);
+    }
+  }
+  // 이름 고치기: Enter · 다른 곳 누르면 저장, Esc 는 취소
+  function nameDone(inp, keep) {
+    const p = P(), g = msOf(p, inp.dataset.msname); S.ui.edit = null;
+    if (g && keep) { const v = inp.value.trim(); if (v) g.title = v; }
+    render();
+  }
+  document.addEventListener('keydown', e => {
+    const n = e.target.closest && e.target.closest('[data-msname]');
+    if (n && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); nameDone(n, e.key === 'Enter'); }
+    if (e.key === 'Escape' && (S.ui.menu || S.ui.del)) { S.ui.menu = S.ui.del = null; render(); }
+  });
+  document.addEventListener('focusout', e => { const n = e.target.closest && e.target.closest('[data-msname]'); if (n && S.ui.edit) setTimeout(() => { if (S.ui.edit === n.dataset.msname) nameDone(n, true); }, 0); });
+  // 상세에서 고치기: 제목 · 기간 · 막힌 이유 · 할 일 · 먼저 끝낼 일
+  document.addEventListener('click', e => { const d = e.target.closest('.dpick input'); if (d && d.showPicker) try { d.showPicker(); } catch (er) { } });
+  document.addEventListener('input', e => { if (e.target.matches('.dt-title')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });
+  document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('change', e => {
+    const p = P(), t = tk(p, S.sel.task), ed = e.target.dataset.ed, ck = e.target.dataset.ck;
+    if (t && ed) {
+      const v = e.target.value;
+      if (ed === 'title') { const n = v.replace(/\s+/g, ' ').trim(); if (n) t.title = n; else if (!t.title) { p.tasks.splice(p.tasks.indexOf(t), 1); S.sel.task = null; } }
+      else if (ed === 'why') t.block.why = v.trim() || t.block.why;
+      else if ((ed === 'start' || ed === 'due') && /^\d{4}-\d{2}-\d{2}$/.test(v)) { t[ed] = v; if (t.start > t.due) { if (ed === 'start') t.due = v; else t.start = v; } }
+      render(); return;
+    }
+    if (t && ck != null) { const v = e.target.value.trim(); if (v) t.check[+ck][0] = v; else t.check.splice(+ck, 1); render(); return; }
+    if (t && e.target.dataset.chg === 'dep' && e.target.value) { t.after.push(e.target.value); render(); return; }
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-form=ck-add]'); if (!f) return; e.preventDefault();
+    const v = f.t.value.trim(); if (!v) return; const t = tk(P(), S.sel.task); t.check.push([v, 0]); render(); const n = $('.cl-add input'); n && n.focus();
+  });
+  function toastUndo(m) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="undo">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 5000); }
+  document.addEventListener('change', e => {
+    const w = e.target.closest('[data-msw]'), sel = e.target.closest('[data-chg=ms]'), p = P();
+    if (w) { const g = msOf(p, w.dataset.msw), v = Math.max(0, Math.min(100, Math.round(+w.value || 0))); g.w = v; g.wm = true; render(); toast(`‘${g.title}’ 비중을 ${v}%로 정했어요 · 나머지 단계는 자동`); }
+    if (sel) { const t = tk(p, S.sel.task); t.ms = sel.value || null; render(); toast(`‘${msName(p, t)}’로 옮겼어요`); }
+  });
+  // 메뉴 밖을 누르면 닫기
+  document.addEventListener('pointerdown', e => { if (S.ui.menu && !e.target.closest('.menu,[data-act=ms-menu]')) { S.ui.menu = null; render(); } });
+
+  /* 끌어서 옮기기: 업무 카드 → 다른 단계(놓은 자리 순서까지) · 단계 머리 → 단계 순서 */
+  let drag = null, ph = null;
+  const clearDrop = () => { if (ph) ph.remove(); ph = null; document.querySelectorAll('.drop-l,.drop-r,.drop-on').forEach(x => x.classList.remove('drop-l', 'drop-r', 'drop-on')); };
+  document.addEventListener('dragstart', e => {
+    const t = e.target.closest && e.target.closest('[data-dragtask]'), m = e.target.closest && e.target.closest('[data-dragms]');
+    if (t) drag = { type: 'task', id: t.dataset.dragtask, el: t }; else if (m) drag = { type: 'ms', id: m.dataset.dragms }; else return;
+    e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', drag.id); } catch (er) { }
+    setTimeout(() => { if (drag && drag.el) drag.el.classList.add('dragging'); }, 0);
+  });
+  document.addEventListener('dragend', () => { if (drag && drag.el) drag.el.classList.remove('dragging'); drag = null; clearDrop(); });
+  document.addEventListener('dragover', e => {
+    if (!drag) return;
+    const col = e.target.closest('[data-dropg]'); if (!col) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    if (drag.type === 'task') {
+      const body = col.querySelector('.ms-body') || col; col.classList.add('drop-on');
+      const items = [...body.querySelectorAll('[data-dragtask]')].filter(x => x.dataset.dragtask !== drag.id);
+      const before = items.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      if (!ph) { ph = document.createElement('div'); ph.className = 'drop-ph'; }
+      ph.dataset.before = before ? before.dataset.dragtask : ''; ph.dataset.g = col.dataset.dropg;
+      before ? body.insertBefore(ph, before) : body.append(ph);
+      document.querySelectorAll('.drop-on').forEach(x => { if (x !== col) x.classList.remove('drop-on'); });
+    } else {
+      if (col.dataset.dropg === '' || col.dataset.dropg === drag.id) { document.querySelectorAll('.drop-l,.drop-r').forEach(x => x.classList.remove('drop-l', 'drop-r')); return; }
+      const r = col.getBoundingClientRect(), left = S.sel.lay === 'list' ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2;
+      document.querySelectorAll('.drop-l,.drop-r').forEach(x => x.classList.remove('drop-l', 'drop-r'));
+      col.classList.add(left ? 'drop-l' : 'drop-r'); drag.at = { g: col.dataset.dropg, left };
+    }
+  });
+  document.addEventListener('drop', e => {
+    if (!drag) return; e.preventDefault(); const p = P();
+    if (drag.type === 'task' && ph) {
+      const t = tk(p, drag.id), g = ph.dataset.g, bf = ph.dataset.before, from = msName(p, t);
+      t.ms = g || null; p.tasks.splice(p.tasks.indexOf(t), 1);
+      const bi = bf ? p.tasks.findIndex(x => x.id === bf) : -1;
+      if (bi >= 0) p.tasks.splice(bi, 0, t); else { const last = p.tasks.map(x => x.ms || null).lastIndexOf(g || null); p.tasks.splice(last + 1 || p.tasks.length, 0, t); }
+      const to = msName(p, t); clearDrop(); drag = null; render(); if (from !== to) toast(`‘${t.title}’ → ${to}`);
+    } else if (drag.type === 'ms' && drag.at) {
+      const m = msOf(p, drag.id), tg = msOf(p, drag.at.g); p.ms.splice(p.ms.indexOf(m), 1);
+      p.ms.splice(p.ms.indexOf(tg) + (drag.at.left ? 0 : 1), 0, m); clearDrop(); drag = null; render();
+    }
+  });
+
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form=ins]'); if (!f) return; e.preventDefault();
     const v = f.t.value.trim(); if (!v) return;
@@ -290,6 +660,6 @@
     let pref = q; try { pref = pref || localStorage.getItem(KEY + '.mode'); if (!pref) pref = (JSON.parse(localStorage.getItem('daybyday.v1') || '{}').settings || {}).theme; } catch (e) { }
     setMode(pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   })();
-  if (new URLSearchParams(location.search).has('reset')) S = sample();
+  if (new URLSearchParams(location.search).has('reset')) { S = sample(); fix(); }
   render();
 })();
