@@ -180,6 +180,7 @@ async function main() {
       say(`AI 실패 · ${e && e.status ? e.status + ' · ' : ''}${String(e && (e.message || e) || '').replace(/sk-ant-[\w-]+/g, 'sk-ant-…').slice(0, 200)}`);
     }
   }
+  if (note) say(`AI 건너뜀 · ${note}${/상한/.test(note) ? ` (이번 달 ${Math.round(spentWon).toLocaleString('ko-KR')}원 / 상한 ${co.cap.toLocaleString('ko-KR')}원)` : ''}`);
   const out = Object.assign(N.assemble(items, pick), meta, { v: 1, at: now, slot, note, src: { ok, all: feeds.length, n: items.length } });
   out.seen = [...new Set(out.seen.concat((prev && prev.seen) || []))].slice(0, 240);   // 최근 몇 번 브리핑에 나온 기사는 다시 넣지 않아요
   const th = await thumbs(out);
