@@ -535,14 +535,19 @@
           : `<p class="dt-empty">위에서 찾아 고르면 여기에 쌓여요. 여러 가지를 먹었으면 하나씩 더해요.</p>`;
       };
       const extra = q => `<div class="dt-rx">${aiOn ? `<button type="button" class="dt-rxb dt-rxb--ai" data-rx-ai>${ai.SPARK}<span>${aiOn2 ? '추정하는 중…' : `‘${esc(q)}’ AI로 채우기`}</span></button>` : ''}<button type="button" class="dt-rxb" data-rx-me>${PEN}<span>‘${esc(q)}’ 직접 적기</span></button></div>`;
+      // 키보드가 떠 있을 때 시트가 키보드 위 보이는 화면 안에 들어가게 (v174: 위쪽이 잘려 결과 목록 위로 못 올리던 문제)
+      const unfit = A.kbFit(el); el._onClose = unfit;
       const showRes = () => {
         const q = f.q.value.trim();
         if (!q) { res.hidden = true; res.innerHTML = ''; return; }
         found = search(q);
+        const first = res.hidden;
         res.hidden = false;
         res.innerHTML = found.slice(0, 12).map((y, i) => `<button type="button" class="dt-ri" data-r="${i}"><span class="dt-rn"><b>${esc(y.name)}</b><small>${y.src === 'me' ? '<i class="dt-tag">내 기록</i>' : y.src === 'p' ? '<i class="dt-tag dt-tag--p">가공</i>' : ''}${y.maker ? esc(y.maker) + ' · ' : ''}${esc(y.amount)}${y.src === 'db' && y.cat && !y.maker ? ' · ' + esc(y.cat) : ''}</small></span><span class="dt-rk num">${n0(y.kcal)}<small>kcal</small></span></button>`).join('')
           + (!FDB.rows ? '<p class="dt-rm">식품 DB 불러오는 중…</p>' : !found.length ? `<p class="dt-rm">${PDB.H ? '음식 · 가공식품 DB에 없어요.' : '음식 DB에 없어요.'}</p>` : '')
           + pRow() + extra(q);
+        // 결과가 처음 펼쳐질 때 키보드가 떠 있으면 검색창을 시트 맨 위로 → 검색창과 첫 결과부터 보여요
+        if (first && el.classList.contains('kb')) { const sr = $('.dt-sr', el); el.scrollTop += sr.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; }
       };
       // 가공식품 DB 줄: 아직 안 받았으면 받기 단추, 받는 중이면 진행률
       const pRow = () => PDB.H ? '' : PDB.loading ? `<p class="dt-rp" role="status"><span>가공식품 DB 받는 중 · <b class="num">${PDB.pct}%</b></span><i style="--p:${PDB.pct}%"></i></p>`
