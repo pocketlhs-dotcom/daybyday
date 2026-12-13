@@ -2360,3 +2360,15 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
   .to-work:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
   .to-work:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 }
+/* 회고 글마다 AI 인사이트 (v179): 탭 전체 묶음 대신 적은 글 하나씩. 메모 인사이트(.mai-go · .mai)와 같은 단추 · 카드
+   · 질문 답: 펼친 칸 아래 줄 왼쪽에 작은 단추(지우기 · 접기는 오른쪽 그대로) → 만들면 그 줄 위에 미리보기 카드
+   · 접힌 칸: 질문 끝에 9px 파란 별 하나로 '인사이트 있음' · 오늘의 기록: 기록 아래 12 띄워 단추 · 카드 */
+.jq-ft{flex-wrap:wrap;align-items:center}
+.jq-ft>.eai-w{margin-right:auto}
+.jq-ft>.eai-w:empty,.jq:not(.has) .eai-w,.jq.rec .eai-w{display:none}
+.jq-ft>.eai-w:has(.mai){order:-1;flex-basis:100%;margin:var(--space-1) 0 var(--space-3)}
+.jq-ins{display:none;flex:none;width:9px;height:9px;margin-left:6px;vertical-align:1px;fill:var(--color-accent)}
+.jq.has-ins:not(.open) .jq-ins{display:inline-block}
+.jl-it>.eai-w{margin-top:var(--space-3)}
+.jl-it>.eai-w:empty{display:none}
+.eai-quote::before{content:attr(data-q)}

@@ -933,7 +933,7 @@ ${KO_STYLE}`;
     if (!cfg().on || !TABN[tab]) return '';
     const x = st().days[date] && st().days[date].tabIns && st().days[date].tabIns[tab], on = tabBusy[date + tab];
     return `<div class="jq-tabai">${x ? `<button type="button" class="jq-tabai-card" data-act="ai-tab-open" data-date="${date}" data-tab="${tab}"><span class="ai-top">${SPARK}<span class="ai-lbl">${TABN[tab].ko} AI 인사이트</span><span class="ai-meta num">${hm(x.at)}</span></span><span class="ai-head">${esc(x.core)}</span></button>` : ''}
-      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '재생성' : `${TABN[tab].ko} 회고 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
+      <button type="button" class="jq-tabai-go${on ? ' is-busy' : ''}" data-act="ai-tab-run" data-date="${date}" data-tab="${tab}"${on ? ' disabled' : ''}>${SPARK}<span${on ? ` data-ai-since="${on}"` : ''}>${on ? '분석하는 중 · 0:00' : x ? '재생성' : `${TABN[tab].ko} 회고 전체 AI 인사이트`}</span>${on ? '<span class="jq-tabai-sub">보통 1–3분 · 앱을 나가면 끊겨요</span>' : ''}</button></div>`;
   };
   const paintTabBtn = (date, tab) => { const w = document.querySelector(`.jpane[data-pane="${tab}"] .jq-tabai`); if (w) w.outerHTML = A.aiTabBtn(date, tab); };
   async function runTab(date, tab, force) {
@@ -1135,6 +1135,135 @@ ${KO_STYLE}`;
       delete memoBusy[id]; paintMemo(date, id);
       toast(e instanceof AiErr ? e.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
       if (!(e instanceof AiErr)) console.warn('메모 AI 인사이트', e);
+    }
+  }
+
+  /* ---------- 회고 글마다 AI 인사이트 (v179) ----------
+     · 탭 전체를 묶은 분석 대신, 적은 글 하나(매일 질문 · 오늘의 질문 답, 오늘의 기록 한 건)마다 작은 'AI 인사이트' 단추. 누를 때만 그 글 하나로 불러요(비용)
+     · 질문 답: 펼친 칸 아래(지우기 · 접기 줄)에 단추 → 만들면 글 칸 바로 아래에 미리보기 카드. 접힌 칸에는 질문 끝에 작은 별
+     · 오늘의 기록: 기록 아래에 단추 · 카드 (메모 인사이트와 같은 모양)
+     · 저장: 질문 답은 day.jIns[칸] · 오늘의 기록은 그 기록(x.ai) → 동기화. 금액은 오늘 day.aiLog(kind 'entry')
+     · 보내는 것: 그 글 · 같은 날 같은 탭의 다른 글 · 같은 질문의 지난 답(오늘의 기록은 최근 기록) · 탭에 맞는 최근 기록(묵상 · 개인 인사이트) · 개인 컨텍스트 앞부분 */
+  const entBusy = {};
+  function entOf(date, key) {
+    const d = st().days[date], j = (d && d.journal) || {};
+    if (key.startsWith('L:')) {
+      const id = key.slice(2);
+      for (const t of Object.keys(TABN)) { const it = (Array.isArray(j['log-' + t]) ? j['log-' + t] : []).find(x => x && x.id === id); if (it) return { log: true, tab: t, q: '오늘의 기록', text: String(it.t || '').trim(), at: it.at, x: it.ai, item: it }; }
+      return null;
+    }
+    const v = j[key];
+    return { log: false, tab: tabOfKey(key, d), q: jLabel(key, d).replace(/ \(AI 질문\)$/, ''), text: typeof v === 'string' ? v.trim() : '', x: d && d.jIns && d.jIns[key] };
+  }
+  A.aiEntryHas = (date, key) => { const e = cfg().on && entOf(date, key); return !!(e && e.x && e.text); };
+  A.aiEntry = function (date, key) {
+    if (!cfg().on) return '';
+    const e = entOf(date, key), bk = date + '|' + key, on = entBusy[bk], at = `data-date="${date}" data-key="${esc(key)}"`, w = c => `<div class="eai-w" data-key="${esc(key)}">${c}</div>`;
+    if (!e) return w('');
+    if (on) return w(`<span class="mai-go is-busy" role="status">${SPARK}<span data-mai-since="${on}">생각 정리 중 · ${since(on)}</span><small>보통 30초–1분</small></span>`);
+    if (!e.x || !e.text) return w(`<button type="button" class="mai-go" data-act="ai-ent-run" ${at} aria-label="이 글 AI 인사이트">${SPARK}<span>AI 인사이트</span></button>`);
+    return w(`<div class="mai" data-act="ai-ent-open" ${at}>
+      <div class="mai-h">${SPARK}<span class="mai-l">AI insight</span><span class="mai-m num">${hm(e.x.at)}</span><span class="mai-bs"><button type="button" class="mai-b" data-act="ai-ent-re" ${at}>재생성</button><button type="button" class="mai-b mai-b--on" data-act="ai-ent-open" ${at}>자세히</button></span></div>
+      <p class="mai-core">${esc(memoCore(e.x))}</p></div>`);
+  };
+  const paintEnt = (date, key) => { document.querySelectorAll(`.eai-w[data-key="${CSS.escape(key)}"]`).forEach(w => { w.outerHTML = A.aiEntry(date, key); }); };
+  const ESYS = tab => `당신은 'DAY BY DAY' 회고 페이지에서, 사용자가 적은 글 한 편을 읽고 그 생각을 한 단계 더 깊고 넓게 발전시키는 사유의 파트너예요.
+탭 전체를 묶어 분석하는 것이 아니라 지금 이 글 하나에 집중해요. 요약이나 문장 정돈이 아니라, 혼자서는 발견하기 어려웠던 의미와 관점을 주세요.
+사용자는 개혁주의 신학을 지향하는 그리스도인이며, 자기가 쓴 내용을 이미 알고 있어요.
+
+## 원칙
+- 글을 그대로 반복하거나 바꿔 말하지 마세요. 근거가 필요할 때만 짧게 인용해요.
+- 이 글에서 가장 의미 있는 하나를 충분히 깊게. 여러 개의 피상적 분석보다 하나의 깊은 분석.
+- 탐색할 것: 생각 이면의 전제, 감정의 근본 이유, 가치관과 행동 사이의 긴장, 다른 가능한 해석, 더 근본적인 질문, 생각을 발전시킬 새 관점.
+- 무조건 동의도, 문제 찾기식 비판도 하지 마세요. 이미 성숙하고 타당한 생각이면 왜 의미 있는지, 어디까지 확장할 수 있는지 설명해요.
+- 같은 날 다른 글 · 지난 기록은 이 글을 더 깊이 이해하는 데 필요할 때만 참고하고, 억지로 연결하지 마세요. 기록 하나로 반복 패턴이 확인된 것처럼 말하지 마세요.
+- 기록된 사실 · 이 사람의 해석 · 당신의 새 가설을 구분해요. 타인의 의도나 내면 동기를 확정하지 마세요.
+- 일정 달성률 · 미완료 과업은 말하지 마세요. 불필요한 과제나 의무를 주지 마세요. 이전 분석이 있으면 되풀이하지 마세요.
+- 성경 구절은 장절과 내용 설명만, 본문을 따옴표로 인용하거나 지어내지 마세요.
+- 글이 아주 짧거나 단순한 기록이면 억지로 늘리지 말고 짧게 써요.
+
+${TSYS_TAB[tab].split('\n').filter(l => !/^섹션/.test(l)).join('\n')}
+
+## 출력 형식
+- preview (미리보기): 50–100자. 글의 요약이 아니라 발견한 가장 가치 있는 통찰.
+- body (핵심 통찰): 권장 300–600자, 자연스럽게 이어지는 2–4개 문단(문단 사이 빈 줄). 가장 중요한 통찰 1–2개만 **굵게**. 소제목 · 목록 기호 · 인사말 · 서론 · 맺음말 없음. 말씀을 연결할 때는 장절을 문장 안에.
+- question (생각해 볼 질문): 핵심 통찰과 이어지는 질문 1개. 정해진 답으로 유도하지 않기. 단순 기록이면 빈 글.
+
+${KO_STYLE}`;
+  function entInput(date, key, e) {
+    const s = st(), c = cfg(), d = s.days[date], j = d.journal, P = [], R = [];
+    P.push(`# 이 글 (${date} ${wd(date)}요일 · ${TABN[e.tab].ko} 회고${e.log ? ' · 오늘의 기록' + (e.at ? ' ' + jAt(e.at) : '') : ''})\n${e.log ? '' : `질문: ${e.q}\n답: `}${cut(e.text, 3000)}`);
+    const same = [];
+    Object.keys(j).forEach(x => { if (x === key || x === 'savedAt' || x === 'via' || /^(?:free|log)-/.test(x) || typeof j[x] !== 'string' || tabOfKey(x, d) !== e.tab) return; const a = keep(j[x], 400); if (a) same.push(`- (${jLabel(x, d)}) ${a}`); });
+    (Array.isArray(j['log-' + e.tab]) ? j['log-' + e.tab] : []).forEach(x => { if (x && x.id !== key.slice(2)) { const a = keep(x.t, 400); if (a) same.push(`- (오늘의 기록${x.at ? ' ' + jAt(x.at) : ''}) ${a}`); } });
+    if (same.length) R.push(`## 같은 날 ${TABN[e.tab].ko} 탭의 다른 글\n` + same.slice(0, 10).join('\n'));
+    const past = [];
+    for (let i = 1; i <= 21; i++) {
+      const k = D.addDays(date, -i), pj = s.days[k] && s.days[k].journal; if (!pj) continue;
+      if (!e.log) { const a = keep(pj[key], 300); if (a) past.push(`- ${k}: ${a}`); }
+      else if (i <= 7) (Array.isArray(pj['log-' + e.tab]) ? pj['log-' + e.tab] : []).forEach(x => { const a = x && keep(x.t, 240); if (a) past.push(`- ${k}: ${a}`); });
+    }
+    if (past.length) R.push((e.log ? `## 최근 7일 ${TABN[e.tab].ko} 오늘의 기록` : `## 같은 질문의 지난 답 (최근 3주)`) + '\n' + past.slice(0, 10).join('\n'));
+    if (e.tab === 'faith') { const dv = []; for (let i = 0; i <= 3; i++) { const k = D.addDays(date, -i); (s.faith.devotions || []).filter(v => v.date === k).forEach(v => { const dl = devoLines(v).map(x => cut(x, 400)); if (dl.length) dv.push(`- ${k}${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}\n  ` + dl.join('\n  ')); }); } if (dv.length) R.push('## 최근 묵상\n' + dv.join('\n')); }
+    if (e.tab === 'insight') { const ins = ((s.growth && s.growth.insights) || []).filter(x => x.date <= date && x.date >= D.addDays(date, -14) && !junk(x.text)).slice(0, 6); if (ins.length) R.push('## 최근 개인 인사이트\n' + ins.map(x => `- ${x.date} ${cut(x.text, 300)}`).join('\n')); }
+    if (R.length) P.push('# 관련된 다른 기록 (관련 있을 때만 참고)\n' + R.join('\n\n'));
+    if (e.x) P.push('# 이전 분석 (되풀이 금지 · 여기에 없던 새 관점으로)\n' + cut(plain([e.x.preview, e.x.body].filter(Boolean).join('\n')), 2000));
+    if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 8000));
+    return P.join('\n\n');
+  }
+  function entBody(x) {
+    return `<section class="ai-sec ai-today">${secH('ENTRY INSIGHT', '핵심 통찰')}<div class="ai-p">${paras(x.body)}</div></section>
+      ${x.question ? `<section class="ai-sec ai-askq">${secH('A QUESTION FOR YOU', '생각해 볼 질문')}<p class="ai-q">${esc(x.question)}</p></section>` : ''}`;
+  }
+  function entText(date, key) {
+    const e = entOf(date, key), x = e && e.x; if (!x) return '';
+    return [`${TABN[e.tab].ko} 회고 글 AI 인사이트 · ${dateLabel(date)} · ${hm(x.at)}`, `[${e.q}]\n${e.text}`, txtSec('핵심 통찰', x.body), x.question ? txtSec('생각해 볼 질문', x.question) : ''].filter(Boolean).join('\n\n');
+  }
+  function openEnt(date, key) {
+    const e = entOf(date, key), x = e && e.x; if (!x) return;
+    const at = `data-date="${date}" data-key="${esc(key)}"`;
+    openSheet(`${sheetHead('AI 인사이트', `${dateLabel(date)} ${TABN[e.tab].ko} 회고 · ${hm(x.at)}에 만듦`)}
+      <div class="ai-full">
+        <blockquote class="mai-quote eai-quote" data-q="${esc(e.q)}">${esc(e.text)}</blockquote>
+        ${entBody(x)}
+        <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
+      </div>
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-ent-copy" ${at} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-ent-re" ${at}>재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+  async function runEnt(date, key, force) {
+    const c = cfg(), k0 = getKey(c.provider), bk = date + '|' + key;
+    if (!c.on) return askOn();
+    if (!k0) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (entBusy[bk]) return;
+    A.jFlush && A.jFlush();
+    const e = entOf(date, key);
+    if (!e || !e.text || junk(e.text)) return toast('글이 너무 짧아서 인사이트를 만들기 어려워요', null, 4000);
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 만들 수 있어요');
+    if (!force && Math.round(spentMonth() * fxOf()) >= capWon()) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${capWon().toLocaleString('ko-KR')}을 넘었어요. 그래도 이 글 하나만 만들까요? (백 원 안팎)`, '그래도 만들기', () => runEnt(date, key, true));
+    closeSheet();
+    entBusy[bk] = Date.now(); paintEnt(date, key);
+    try {
+      const opt = { schema: MSCHEMA, effort: 'high', max: 12000, ms: 300000, name: 'entry_insight' };
+      const input = entInput(date, key, e), sys = ESYS(e.tab);
+      const r = c.provider === 'gpt' ? await callGPT(k0, modelOf(c), sys, input, opt) : await callClaude(k0, modelOf(c), sys, input, false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (er) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const tx = v => String(v || '').trim();
+      const res = { v: 3, at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), question: tx(o.question), of: cut(e.text, 80) };
+      if (!res.preview) res.preview = plain(res.body).split(/\n+/)[0].slice(0, 100);
+      if (!res.body) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      delete entBusy[bk];
+      commit(() => {
+        const u = logCost(D.getDay(D.today()), r, 'entry'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6;
+        const d = D.getDay(date), j = d.journal || {};
+        if (key.startsWith('L:')) { const it = (Array.isArray(j['log-' + e.tab]) ? j['log-' + e.tab] : []).find(x => x && x.id === key.slice(2)); if (it) it.ai = res; }
+        else d.jIns = Object.assign({}, d.jIns, { [key]: res });
+      });
+      paintEnt(date, key); A.jInsMark && A.jInsMark(key);
+      openEnt(date, key);
+    } catch (er) {
+      delete entBusy[bk]; paintEnt(date, key);
+      toast(er instanceof AiErr ? er.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(er instanceof AiErr)) console.warn('회고 글 AI 인사이트', er);
     }
   }
 
@@ -1627,6 +1756,10 @@ ${KO_STYLE}`;
     'ai-memo-run': el => runMemo(el.dataset.date, el.dataset.id, !!el.dataset.again),
     'ai-memo-re': el => confirmBox('다시 만들까요?', '이 메모로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runMemo(el.dataset.date, el.dataset.id, false)),
     'ai-memo-open': el => openMemo(el.dataset.date, el.dataset.id),
+    'ai-ent-run': el => runEnt(el.dataset.date, el.dataset.key),
+    'ai-ent-re': el => confirmBox('다시 만들까요?', '이 글로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runEnt(el.dataset.date, el.dataset.key)),
+    'ai-ent-open': el => openEnt(el.dataset.date, el.dataset.key),
+    'ai-ent-copy': async el => { const t = entText(el.dataset.date, el.dataset.key); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
     'ai-tab-rerun': el => { closeSheet(); runTab(el.dataset.date, el.dataset.tab); },
@@ -1660,7 +1793,7 @@ ${KO_STYLE}`;
      그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(상한 대비) · 기능별 · 날짜별로 보여 줘요.
      · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
      · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
-  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^prayer$/, '기도 응답 인사이트'], [/^meal$/, '식단 칼로리 추정'], [/^inbody$/, '인바디 결과지 읽기'], [/^diet$/, '식단 AI 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기'], [/^pdf$/, '묵상 자료 분석'], [/^pdf-q$/, '묵상 자료 질문']];
+  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^entry$/, '회고 글 인사이트'], [/^prayer$/, '기도 응답 인사이트'], [/^meal$/, '식단 칼로리 추정'], [/^inbody$/, '인바디 결과지 읽기'], [/^diet$/, '식단 AI 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기'], [/^pdf$/, '묵상 자료 분석'], [/^pdf-q$/, '묵상 자료 질문']];
   const kindL = k => { const m = KIND_L.find(x => x[0].test(String(k || ''))); return m ? m[1] : '기타'; };
   function costDays() {
     const days = st().days, out = [];
