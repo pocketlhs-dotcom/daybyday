@@ -2141,6 +2141,12 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-ib .ico24{flex:none;color:var(--color-text-5)}
 .dt-ibf{display:grid;gap:var(--space-4)}
 .dt-two{display:grid;grid-template-columns:1.3fr 1fr;gap:var(--space-2)}
+.dt-exf .fld{gap:var(--space-2)}
+.dt-exq{display:flex;flex-wrap:wrap;gap:6px}
+.dt-exq .chip{height:32px;padding:0 12px;font-size:13px}
+.dt-exm{display:flex;align-items:center;gap:var(--space-2)}
+.dt-exm .inp{flex:1 1 auto;min-width:0}
+.dt-exm span{flex:none;font-size:14px;color:var(--color-text-3)}
 .dt-photo{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:var(--space-2);padding:10px var(--space-3);border:1px dashed var(--color-line-3);border-radius:var(--dd-r-m);cursor:pointer;color:var(--color-text-2)}
 .dt-photo span{font:600 14px var(--font-kr)}
 .dt-photo small{grid-column:2;font-size:12px;color:var(--color-text-5)}
@@ -2305,7 +2311,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 
 /* v164 · 식단 탭 주간 칸: 위 = 날짜, 아래 = 운동 (칸 아래 전체가 누르는 영역) */
 .dtw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-.dtw-c{position:relative;display:grid;grid-template-rows:1fr 28px;height:80px;border-radius:3px;background:var(--color-surface);overflow:hidden}
+.dtw-c{position:relative;display:grid;grid-template-rows:1fr 32px;height:84px;border-radius:3px;background:var(--color-surface);overflow:hidden}
 .dtw-c[data-sel=true]{background:var(--color-sel)}
 .dtw-d,.dtw-x{display:grid;place-items:center;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dtw-d{position:relative;align-content:end;gap:3px;padding-bottom:2px}
@@ -2314,9 +2320,12 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtw-c[data-today=true]:not([data-sel=true]) .dtw-d b{color:var(--color-accent-text)}
 .dtw-dot{position:absolute;top:8px;left:50%;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:transparent}
 .dtw-c[data-has=true] .dtw-dot{background:var(--color-danger)}
-.dtw-x{align-content:start;padding-top:2px;color:color-mix(in srgb,var(--color-text-off) 60%,transparent)}
+.dtw-x{align-content:start;gap:2px;padding-top:2px;color:color-mix(in srgb,var(--color-text-off) 60%,transparent)}
 .dtw-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .dtw-x[aria-pressed=true]{color:var(--color-text-1)}
+.dtw-x small{font:600 10px/1 var(--font-num);letter-spacing:-.01em;color:var(--color-text-3)}
+.dtw-xd{display:block;width:3px;height:3px;margin-top:2px;border-radius:50%;background:currentColor}
+.dtw-c[data-sel=true] .dtw-x small{color:color-mix(in srgb,var(--color-on-sel) 75%,transparent)}
 .dtw-x:disabled{cursor:default;opacity:.45}
 .dtw-c[data-sel=true] .dtw-d span{color:color-mix(in srgb,var(--color-on-sel) 60%,transparent)}
 .dtw-c[data-sel=true] .dtw-d b{color:var(--color-on-sel)}
