@@ -119,7 +119,7 @@
           <p class="dt-who num">${p.sex === 'f' ? '여' : '남'} · ${p.age}세 · ${p.h}cm · ${p.w}kg · 활동 ${esc((ACT.find(a => a[0] === +p.act) || ACT[0])[1])}</p>
           ${ibRow()}
         </div></section>` : '';
-    return `<div class="dt">${setup}${sumCard}${goalSeg}${aiCard(date)}
+    return `<div class="dt">${setup}${A.health ? A.health.card(date) : ''}${sumCard}${goalSeg}${aiCard(date)}
       <section class="sec dt-meals"><header><h2>${date === D.today() ? '오늘 식단' : '이날 식단'}</h2><span class="meta">${list.length ? `${list.length}개` : '끼니 옆 + 로 적어요'}</span></header>${SLOTS.map(slotHTML).join('')}</section>
       ${clean}${week}${body}
       <p class="dt-note">기초대사량은 인바디 측정값, 없으면 체지방률(Katch-McArdle)이나 Mifflin-St Jeor 공식으로 계산하고, 음식 칼로리는 일반적인 1인분 기준 추정치예요. 의료 조언이 아니니 질환 · 임신 · 약 복용 중이라면 전문가와 상의해 주세요.</p></div>`;
@@ -188,6 +188,7 @@
     else L.push('몸 정보: 아직 없음 (권장량 계산 전)');
     const ib = ibList().slice(-4);
     if (ib.length) L.push('# 인바디\n' + ib.map((x, i) => '- ' + ibLine(x, i === ib.length - 1)).join('\n') + (ib[ib.length - 1].ai ? `\n최근 측정 AI 해석: ${ib[ib.length - 1].ai.summary.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 400)}${ib[ib.length - 1].ai.diet ? ` / 식단 목표 제안: ${ib[ib.length - 1].ai.diet}` : ''}` : ''));
+    const hc = A.health && A.health.coachLast(); if (hc) L.push(`# 건강 코칭 (${hc.date})\n${hc.headline}\n집중할 것: ${(hc.focus || []).map(y => y.t).join(' / ')}`);
     const ms = meals(date), t = sum(ms);
     L.push(`# 이날 식단 (합계 ${Math.round(t.kcal)}kcal · 탄 ${Math.round(t.c)} · 단 ${Math.round(t.p)} · 지 ${Math.round(t.f)}g)\n` + (ms.length ? SLOTS.map(([k, l]) => { const xs = ms.filter(m => m.slot === k); return xs.length ? `${l}: ` + xs.map(m => `${m.name} ${m.kcal === '' ? '?' : m.kcal}kcal (탄${m.c || 0} 단${m.p || 0} 지${m.f || 0})${m.parts && m.parts.length > 1 ? ' [' + m.parts.map(y => `${y.name} ${y.amount || ''} ${y.kcal}`).join(', ') + ']' : ''}`).join(' / ') : `${l}: 기록 없음`; }).join('\n') : '기록 없음'));
     const cl = (st().days[date] || {}).clean; if (cl) L.push('클린 체크: ' + CLEAN.filter(([k]) => cl[k]).map(([, l]) => l).join(', '));
@@ -861,5 +862,5 @@
     'dt-edit': el => mealSheet(el.dataset.id),
     'dt-clean': el => { const k = el.dataset.k, date = ui.date; commit(() => { const d = D.getDay(date); d.clean = Object.assign({}, d.clean || {}); if (d.clean[k]) delete d.clean[k]; else d.clean[k] = true; if (!Object.keys(d.clean).length) delete d.clean; }); }
   });
-  A.diet = { plan, GOALS, ACT };
+  A.diet = { plan, GOALS, ACT, diet, ibList, ibLast, ibLine, ibView, meals, sum, md, ago };
 })();
