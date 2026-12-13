@@ -2147,10 +2147,17 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-exm{display:flex;align-items:center;gap:var(--space-2)}
 .dt-exm .inp{flex:1 1 auto;min-width:0}
 .dt-exm span{flex:none;font-size:14px;color:var(--color-text-3)}
-.dt-photo{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:var(--space-2);padding:10px var(--space-3);border:1px dashed var(--color-line-3);border-radius:var(--dd-r-m);cursor:pointer;color:var(--color-text-2)}
+.dt-photo{display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3) 0 0;border:1px dashed var(--color-line-3);border-radius:var(--dd-r-m);color:var(--color-text-2);transition:border-color .15s,background .15s}
+.dt-photo.on{border-color:var(--color-accent);background:var(--color-accent-soft)}
+.dt-photo-pick{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:var(--space-2);padding:10px var(--space-3);cursor:pointer}
 .dt-photo span{font:600 14px var(--font-kr)}
 .dt-photo small{grid-column:2;font-size:12px;color:var(--color-text-5)}
 .dt-photo.is-busy{opacity:.6;pointer-events:none}
+/* 붙여넣기 (v175): 캡처 · 아트보드를 복사해 와서 바로. 작고 각지게, 누르는 범위는 넉넉히 */
+.dt-paste{flex:none;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border:0;border-radius:var(--dd-r-xs);background:var(--color-accent-soft);color:var(--color-accent-text);font:600 12px var(--font-kr);cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.dt-paste::after{content:'';position:absolute;inset:-7px -4px}
+.dt-paste .ico24{width:15px;height:15px;stroke-width:1.8}
+.dt-paste:active{transform:scale(var(--press-scale))}
 .dt-ibp{display:grid;gap:var(--space-1)}
 .dt-ibp ul{list-style:none;margin:0;padding:0}
 .dt-ibp li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:36px;border-bottom:1px solid var(--color-line-1);font-size:12px;color:var(--color-text-3)}

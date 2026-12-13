@@ -324,7 +324,7 @@
     const nf = (n, l, ph, v) => `<div class="fld"><label for="ib-${n}">${l}</label><input class="inp num" id="ib-${n}" name="${n}" type="number" inputmode="decimal" step="0.1" min="0" value="${v == null ? '' : esc(v)}" placeholder="${ph}"></div>`;
     openSheet(`${sheetHead('인바디 넣기', '가장 최근 측정으로 기초대사량을 맞춰요')}
       <form class="form dt-ibf" id="dt-ibf" autocomplete="off">
-        ${aiOn ? `<label class="dt-photo"><input type="file" accept="image/*" hidden data-ib-photo>${ICON.camera || '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="1.5"/><path d="M8.5 6.5l1.5-2.5h4l1.5 2.5"/><circle cx="12" cy="13" r="3.5"/></svg>'}<span>결과지 사진으로 채우기</span><small>AI가 읽어 칸을 채워요</small></label>` : ''}
+        ${aiOn ? `<div class="dt-photo" data-ib-drop><label class="dt-photo-pick"><input type="file" accept="image/*" hidden data-ib-photo>${ICON.camera || '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="1.5"/><path d="M8.5 6.5l1.5-2.5h4l1.5 2.5"/><circle cx="12" cy="13" r="3.5"/></svg>'}<span>결과지 사진으로 채우기</span><small>AI가 읽어 칸을 채워요</small></label><button type="button" class="dt-paste" data-ib-paste aria-label="복사한 캡처 붙여넣기"><svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></svg>붙여넣기</button></div>` : ''}
         <div class="dt-two">
           <div class="fld"><label for="ib-date">측정일</label><input class="inp num" id="ib-date" name="date" type="date" max="${T}" value="${T}" required></div>
           ${nf('w', '체중(kg)', String(pr.w || '72'), '')}
@@ -341,10 +341,11 @@
         commit(s => { s.diet.inbody = (s.diet.inbody || []).filter(y => y.id !== id); });
         toast('측정 기록을 지웠어요', () => restore(s0));
       });
-      const ph = $('[data-ib-photo]', el);
-      if (ph) ph.addEventListener('change', async () => {
-        const file = ph.files && ph.files[0]; ph.value = ''; if (!file) return;
-        const c = ai.cfg(), key = ai.getKey(c.provider), lab = ph.parentElement;
+      // 결과지 읽기 (v175: 사진 고르기 · 붙여넣기(⌘V · 붙여넣기 단추) · 끌어다 놓기 모두 여기로)
+      const ph = $('[data-ib-photo]', el), box = $('[data-ib-drop]', el);
+      const readImg = async file => {
+        if (!file || !box || box.classList.contains('is-busy')) return;
+        const c = ai.cfg(), key = ai.getKey(c.provider), lab = box;
         if (!key) { closeSheet(); toast('이 기기에 키를 먼저 넣어 주세요'); return ai.openPrefs(); }
         if (Math.round(ai.spentMonth() * ai.fxOf()) >= ai.CAP_WON) return toast('이번 달 AI 상한에 닿아서 직접 적어 주세요', null, 5000);
         lab.classList.add('is-busy'); const sp = lab.querySelector('span'), o0 = sp.textContent; sp.textContent = '결과지 읽는 중…';
@@ -366,7 +367,27 @@
           toast(e instanceof ai.AiErr ? e.message : '읽지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
           if (!(e instanceof ai.AiErr)) console.warn('인바디 읽기', e);
         } finally { if (lab.isConnected) { lab.classList.remove('is-busy'); sp.textContent = o0; } }
-      });
+      };
+      if (ph) ph.addEventListener('change', () => { const file = ph.files && ph.files[0]; ph.value = ''; readImg(file); });
+      const imgOf = list => [...(list || [])].find(x => /^image\//.test(x.type));
+      const pickClip = e => {
+        if (!f.isConnected) return document.removeEventListener('paste', pickClip);
+        const it = imgOf(e.clipboardData && e.clipboardData.items); if (!it || it.kind !== 'file') return;
+        e.preventDefault(); readImg(it.getAsFile());
+      };
+      if (box) {
+        document.addEventListener('paste', pickClip);
+        $('[data-ib-paste]', el).addEventListener('click', async () => {
+          if (!navigator.clipboard || !navigator.clipboard.read) return toast('여기서는 바로 붙일 수 없어요. ⌘V로 붙여넣거나 사진으로 골라 주세요', null, 5000);
+          try {
+            for (const it of await navigator.clipboard.read()) { const ty = it.types.find(x => x.startsWith('image/')); if (ty) return readImg(await it.getType(ty)); }
+            toast('복사해 둔 캡처가 없어요. 결과지를 캡처 · 복사한 뒤 다시 눌러 주세요', null, 5000);
+          } catch (er) { toast('붙여넣기가 막혔어요. 사진으로 골라 주세요', null, 5000); }
+        });
+        box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('on'); });
+        box.addEventListener('dragleave', () => box.classList.remove('on'));
+        box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('on'); const x = imgOf(e.dataTransfer && e.dataTransfer.files); if (x) readImg(x); else toast('이미지(캡처)만 읽을 수 있어요'); });
+      }
       f.addEventListener('submit', e => {
         e.preventDefault();
         const v = n => { const x = parseFloat(f[n].value); return x > 0 ? Math.round(x * 10) / 10 : null; };
