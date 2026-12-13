@@ -690,6 +690,9 @@
   const J_CK = '<svg class="jq-ck" viewBox="0 0 13 10" aria-hidden="true"><path d="M1 5.2 4.9 9 12 1"/></svg>';
   const J_DEL = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 2.5h7M4 2.5V1h2v1.5M2.5 2.5l.5 6.5h4l.5-6.5"/></svg>';   // 지우기 휴지통(10) · 접기 꺾쇠와 같은 선 (v131)
   const jHas = v => !!String(v || '').trim();
+  // 접힌 칸에서도 그 답에 AI 인사이트가 있는 걸 알게: 질문 끝에 작은 파란 별 (v179 · .jq.has-ins 일 때만 보임)
+  const J_INS = '<svg class="jq-ins" viewBox="0 0 16 16" role="img" aria-label="AI 인사이트 있음"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4z"/></svg>';
+  window.A && (A.jInsMark = k => document.querySelectorAll(`[data-journal] .jq[data-k="${CSS.escape(k)}"]`).forEach(c => c.classList.add('has-ins')));
   // 펼친 칸 위쪽 상태 한 줄 (키보드가 올라와도 보이는 자리): 듣는 중 · 멈춤 / 받아쓰기가 막힌 곳(아이폰 홈 화면 앱)은 키보드 🎤 안내를 늘 고정
   const J_KB = '키보드의 🎤를 눌러 말해 주세요. 말하는 대로 바로 적혀요';
   const jStKey = rec => rec ? VO.st : !SR || A.srKbOnly() ? 'nosr' : A.srOff() ? 'kb' : '';
@@ -699,13 +702,14 @@
     const how = jHas(v) ? (via && via[k]) || 't' : '';   // 어떻게 적었는지: t 글 · v 말 · tv 둘 다 (예전 기록은 글로)
     const open = ui.jOpen === bind + ':' + k, rec = VO.on && VO.qa === bind && VO.k === k;
     const id = bind === 'journal' ? 'jq-' + k : `jq-${bind}-${k}`;   // 회고 칸 id 는 예전 그대로
-    return `<div class="jq${jHas(v) ? ' has' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
-      <div class="jq-h">${o.qEdit ? '<div class="jq-qw">' : ''}<button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}${o.tag ? ` <em class="jq-opt jq-gone">${o.tag}</em>` : ''}</span></button>${o.qEdit ? `<textarea class="jq-qin" data-bind="aiq" data-k="${k}" rows="1" enterkeyhint="done" aria-label="질문 고치기">${q}</textarea></div>` : ''}
+    const ai = bind === 'journal' && o.date && window.A && A.aiEntry;   // v179: 회고 글마다 AI 인사이트 (js/ai.js)
+    return `<div class="jq${jHas(v) ? ' has' : ''}${ai && A.aiEntryHas(o.date, k) ? ' has-ins' : ''}${open || rec ? ' open' : ''}${rec ? ' rec' : ''}" data-k="${k}" data-st="${jStKey(rec)}" data-how="${how}">
+      <div class="jq-h">${o.qEdit ? '<div class="jq-qw">' : ''}<button type="button" class="jq-q" data-act="jq-open" data-k="${k}" aria-expanded="${open || rec}" aria-controls="${id}">${J_CK}<span>${q}${o.opt ? ' <em class="jq-opt">선택</em>' : ''}${o.tag ? ` <em class="jq-opt jq-gone">${o.tag}</em>` : ''}${ai ? J_INS : ''}</span></button>${o.qEdit ? `<textarea class="jq-qin" data-bind="aiq" data-k="${k}" rows="1" enterkeyhint="done" aria-label="질문 고치기">${q}</textarea></div>` : ''}
         <button type="button" class="jq-b jq-pen" data-act="jq-write" data-k="${k}" aria-label="글로 쓰기 · ${q}">${J_PEN}</button>
         ${`<button type="button" class="jq-b jq-mic" data-act="jq-rec" data-k="${k}" aria-pressed="${rec}" aria-label="${rec ? '받아쓰기 멈추기' : '말로 쓰기'} · ${q}">${J_WAVE}</button>`}</div>
       <div class="jq-a"><p class="jq-st" aria-live="polite"><span>${esc(jStMsg(rec))}</span><button type="button" class="jq-retry" data-act="jq-retry" data-k="${k}">다시 시도</button></p>
         <textarea class="jq-ta" id="${id}" data-bind="${bind}" data-k="${k}" rows="6" data-ph="${o.ph || ''}" placeholder="${rec ? '말하면 여기에 바로 적혀요' : o.ph || '입력해주세요'}" aria-label="${q}"${rec ? ' readonly' : ''}>${esc(v || '')}</textarea>
-        <div class="jq-ft"><button type="button" class="jq-fold jq-del" data-act="jq-del" data-k="${k}" aria-label="답변 지우기 · ${q}">${J_DEL}지우기</button><button type="button" class="jq-fold" data-act="jq-fold" data-k="${k}" aria-label="접기 · ${q}">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg></button></div></div></div>`;
+        <div class="jq-ft">${ai ? A.aiEntry(o.date, k) : ''}<button type="button" class="jq-fold jq-del" data-act="jq-del" data-k="${k}" aria-label="답변 지우기 · ${q}">${J_DEL}지우기</button><button type="button" class="jq-fold" data-act="jq-fold" data-k="${k}" aria-label="접기 · ${q}">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3"/></svg></button></div></div></div>`;
   }
   function jSavedText(keys, o, saved, pre = '') {
     const n = keys.filter(k => jHas(o[k])).length;
@@ -721,7 +725,7 @@
     const pk = jPickOf(date, tab), shown = list.filter(x => x.k === pk || jHas(j[x.k]));
     if (shown.length) {
       const re = list.length > 1 && !shown.some(x => jHas(j[x.k]));
-      return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문${re ? `<button type="button" class="jq-repick" data-act="jq-repick" data-tab="${tab}">다시 고르기</button>` : ''}</p>${shown.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요', qEdit: true })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
+      return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문${re ? `<button type="button" class="jq-repick" data-act="jq-repick" data-tab="${tab}">다시 고르기</button>` : ''}</p>${shown.map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { ph: '생각나는 만큼만 적어도 돼요', qEdit: true, date })).join('')}</div><p class="jq-ailbl jq-daily">매일 질문</p>`;
     }
     return `<div class="jq-aiq"><p class="jq-ailbl">${AI_ICO}오늘의 질문 <span>하나를 골라 주세요</span>${A.aiQBtn ? A.aiQBtn(date, tab) : ''}</p>
       <div class="jq-picks" role="group" aria-label="오늘의 질문 후보">${list.map(x => `<button type="button" class="jq-pick" data-act="jq-pick" data-tab="${tab}" data-k="${esc(x.k)}"><i aria-hidden="true"></i><span>${esc(x.q)}</span></button>`).join('')}</div></div><p class="jq-ailbl jq-daily">매일 질문</p>`;
@@ -775,7 +779,7 @@
     // 위로 올라간 기록이 화면 위로 가려지면 보이게
     const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
   }
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button></li>`; };
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button>${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}</li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
@@ -819,7 +823,7 @@
       <div class="cols">
         <form class="jqs" data-journal="${date}" data-qa="journal" onsubmit="return false">
           ${JTABS.map(t => `<div class="jqs jpane" id="jp-${t.id}" role="tabpanel" aria-labelledby="jt-${t.id}" data-pane="${t.id}"${t.id === jt ? '' : ' hidden'}>
-            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jLogBlock(t, j, date)}${A.aiTabBtn ? A.aiTabBtn(date, t.id) : ''}</div>`).join('')}
+            ${jAiBlock(aq.filter(x => x.tab === t.id), j, date, t.id)}${qs.filter(x => x.tab === t.id).map(x => jCard(x.k, esc(x.q), j[x.k], 'journal', j.via, { tag: x.gone ? '뺀 질문' : '', opt: x.opt, date })).join('') || `<p class="muted jq-none">아직 질문이 없어요. <button type="button" class="link" data-act="jq-edit" data-tab="${t.id}">질문 추가</button></p>`}${jLogBlock(t, j, date)}${A.aiTabBtn ? A.aiTabBtn(date, t.id) : ''}</div>`).join('')}
           <p class="muted jq-saved" id="j-saved">${jJournalSaved(j)}</p>
         </form>
         <aside class="aside stack">
