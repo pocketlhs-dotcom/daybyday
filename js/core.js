@@ -95,6 +95,21 @@ window.A = (function () {
     setTimeout(() => { s.remove(); c.remove(); }, 320);
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { }
   }
+  /* 키보드가 떠도 시트 전체를 볼 수 있게 (v174): 아이폰은 키보드가 올라오면 화면을 위로 밀어 시트 위쪽이 화면 밖으로 잘리고,
+     시트 안을 끝까지 올려도 그 부분이 안 보여요. 시트 바닥을 키보드 바로 위에, 최대 높이를 보이는 화면만큼으로 맞춰요. 해제 함수를 돌려줘요 */
+  function kbFit(el) {
+    const vv = window.visualViewport; if (!vv) return () => { };
+    const fit = () => {
+      if (!el.isConnected) return;
+      const kb = window.innerHeight - vv.height > 120;
+      const bottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+      el.style.bottom = kb ? bottom + 'px' : '';
+      el.style.maxHeight = kb ? Math.round(vv.height - 8) + 'px' : '';
+      el.classList.toggle('kb', kb);
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }
   const sheetHead = (title, sub) => `<div class="sh-head"><div><h4>${esc(title)}</h4>${sub ? `<p class="muted" style="margin-top:2px">${esc(sub)}</p>` : ''}</div><button class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>`;
   function confirmBox(title, msg, okLabel, onOk, danger) {
     openSheet(`${sheetHead(title)}<p style="font-size:15px;color:var(--color-text-3);line-height:1.6">${esc(msg)}</p>
@@ -1870,6 +1885,6 @@ window.A = (function () {
   };
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
-    commit, quiet, render, go, openSheet, closeSheet, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt, pickLine, syncPickLine, bindPickLine,
+    commit, quiet, render, go, openSheet, closeSheet, kbFit, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt, pickLine, syncPickLine, bindPickLine,
     applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal, CAL };   // CAL: 다른 화면(인사이트)도 달력 종류를 더해 써요
 })();

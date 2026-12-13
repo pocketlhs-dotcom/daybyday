@@ -2187,6 +2187,9 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 
 /* ---------- v157 식단 기록 시트 다시 잡기: 입력 하나 → 항목 목록 → 합계 ---------- */
 .dt-ml{gap:var(--space-4)}
+/* v174 키보드가 떠 있을 때(kbFit): 아래 안전 여백은 키보드가 가리니 빼요 */
+.sheet.app-sheet.kb{padding-bottom:20px}
+.sheet.app-sheet.kb .sh-foot{bottom:-20px;margin-bottom:-20px;padding-bottom:14px}
 .dt-res{max-height:none;overflow:visible}
 .dt-rx{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-2) var(--space-3) var(--space-3);border-top:1px solid var(--color-line-1)}
 .dt-res>.dt-rx:first-child{border-top:0;padding-top:var(--space-3)}
