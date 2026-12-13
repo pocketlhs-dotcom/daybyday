@@ -82,7 +82,8 @@
   }
   // 적은 날 (v180): 주간 칸 바로 아래, 왼쪽 정렬 목록. '12월 7일 : 20분 • 유산소'. 누르면 그날 운동 시트
   function exRow(week) {
-    const xs = week.map(k => { const h = st().life.health[k] || {}; return { k, mn: +h.exMin || 0, ty: (h.exType || '').trim() }; }).filter(x => x.mn || x.ty);
+    // v182: 고른 날 것만 한 줄 (기록 없으면 줄 없음)
+    const xs = week.filter(k => k === ui.date).map(k => { const h = st().life.health[k] || {}; return { k, mn: +h.exMin || 0, ty: (h.exType || '').trim() }; }).filter(x => x.mn || x.ty);
     if (!xs.length) return '';
     return `<ul class="dtw-ex">${xs.map(x => `<li><button type="button" data-act="dt-ex" data-d="${x.k}"><b class="num">${md(x.k)}</b><span class="dtw-ex-s">:</span><span class="num">${[x.mn ? x.mn + '분' : '', esc(x.ty)].filter(Boolean).join('<i aria-hidden="true">•</i>')}</span></button></li>`).join('')}</ul>`;
   }
