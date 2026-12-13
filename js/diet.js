@@ -279,26 +279,34 @@
   const IBG = [
     ['체성분', [['tbw', '체수분', 'L'], ['icw', '세포내수분', 'L'], ['ecw', '세포외수분', 'L'], ['protein', '단백질', 'kg'], ['mineral', '무기질', 'kg'], ['fatkg', '체지방량', 'kg'], ['muscle', '근육량', 'kg'], ['ffm', '제지방량', 'kg']]],
     ['비만 · 복부', [['bmi', 'BMI', ''], ['obesity', '비만도', '%'], ['whr', '복부비만율', ''], ['waist', '복부둘레', 'cm'], ['vfl', '내장지방 레벨', ''], ['vfa', '내장지방 면적', 'cm²'], ['vfkg', '내장지방량', 'kg']]],
-    ['몸 상태', [['ecwr', '세포외수분비', ''], ['cell', '세포량', 'kg'], ['smi', '근육지수(SMI)', ''], ['body_age', '신체 나이', '세'], ['kcal_need', '1일 필요 열량', 'kcal'], ['score', '종합 점수', '점']]],
+    ['몸 상태', [['ecwr', '세포외수분비', ''], ['cell', '세포량', 'kg'], ['smi', '근육지수(SMI)', ''], ['asmi', '팔다리 근육(ASMI)', ''], ['ffmi', '제지방지수(FFMI)', ''], ['body_age', '신체 나이', '세'], ['kcal_need', '1일 필요 열량', 'kcal'], ['score', '종합 점수', '점']]],
     ['체중 조절', [['target_w', '권장 체중', 'kg'], ['w_ctrl', '체중 조절', 'kg'], ['m_ctrl', '근육 조절', 'kg'], ['f_ctrl', '지방 조절', 'kg']]]
   ];
   const SEG = [['ra', '오른팔'], ['la', '왼팔'], ['tr', '몸통'], ['rl', '오른다리'], ['ll', '왼다리']];
-  const IBK = Object.fromEntries(IBG.flatMap(([, xs]) => xs.map(([k, l, u]) => [k, { l, u }])).concat(SEG.flatMap(([k, l]) => [['m_' + k, { l: l + ' 근육', u: 'kg' }], ['f_' + k, { l: l + ' 지방', u: 'kg' }]])));
+  const IBK = Object.fromEntries(IBG.flatMap(([, xs]) => xs.map(([k, l, u]) => [k, { l, u }])).concat(SEG.flatMap(([k, l]) => [['m_' + k, { l: l + ' 근육', u: 'kg' }], ['f_' + k, { l: l + ' 지방', u: 'kg' }], ['mp_' + k, { l: l + ' 근육(표준 대비)', u: '%' }], ['fp_' + k, { l: l + ' 지방(표준 대비)', u: '%' }]])));
+  // 판정 (v181): 핵심 4개(체중 · 체지방률 · 골격근량)도 표준 범위 · 판정을 받아요. 값은 inbody[].w · fat · smm 에 그대로, 범위 · 판정만 rg · jd 에
+  const CORE_J = { w: '체중', fat: '체지방률', smm: '골격근량' };
   const IBSCHEMA = { type: 'object', additionalProperties: false, required: ['date', 'weight', 'fat_pct', 'smm', 'bmr', 'items', 'type', 'upper', 'lower'], properties: {
     date: { type: 'string', description: '측정일 YYYY-MM-DD. 안 보이면 빈 글' }, weight: { type: 'number', description: '체중 kg. 없으면 0' },
     fat_pct: { type: 'number', description: '체지방률 %. 없으면 0' }, smm: { type: 'number', description: '골격근량 kg. 없으면 0' }, bmr: { type: 'number', description: '기초대사량 kcal. 없으면 0' },
-    items: { type: 'array', description: '그 밖에 결과지에 적힌 상세 항목. 보이는 것만 넣고 없는 항목은 빼요. 부위별(m_ · f_)은 kg 값', items: { type: 'object', additionalProperties: false, required: ['key', 'value', 'lo', 'hi'], properties: {
-      key: { type: 'string', enum: Object.keys(IBK), description: Object.entries(IBK).map(([k, x]) => `${k}=${x.l}`).join(', ') + '. *_ctrl 은 +/− 그대로' },
-      value: { type: 'number' }, lo: { type: 'number', description: '결과지에 적힌 표준 범위 아래 값. 없으면 0' }, hi: { type: 'number', description: '표준 범위 위 값. 없으면 0' } } } },
+    items: { type: 'array', description: '그 밖에 결과지에 적힌 상세 항목과 판정. 보이는 것만 넣고 없는 항목은 빼요. 부위별 m_ · f_ 는 kg, mp_ · fp_ 는 괄호 안 % 값. w · fat · smm(체중 · 체지방률 · 골격근량)도 표준 범위 · 판정을 담으려고 꼭 넣어요', items: { type: 'object', additionalProperties: false, required: ['key', 'value', 'lo', 'hi', 'judge'], properties: {
+      key: { type: 'string', enum: Object.keys(IBK).concat(Object.keys(CORE_J)), description: Object.entries(IBK).map(([k, x]) => `${k}=${x.l}`).concat(Object.entries(CORE_J).map(([k, l]) => `${k}=${l}`)).join(', ') + '. *_ctrl 은 +/− 그대로' },
+      value: { type: 'number' }, lo: { type: 'number', description: '결과지에 적힌 표준 범위 아래 값(막대 그래프 항목은 \'표준\' 칸 양 끝 눈금, 단위가 % 눈금이면 0). 없으면 0' }, hi: { type: 'number', description: '표준 범위 위 값. 없으면 0' },
+      judge: { type: 'string', description: '결과지가 보여 주는 판정을 결과지 낱말 그대로 짧게: 적힌 판정(예: 표준이상 · 표준 · 과체중 · 경계), 없으면 막대가 끝나는 구간(표준이하 · 표준 · 표준이상, 내장지방은 피하형 · 균형형 · 경계 · 내장비만 · 고도내장비만). 판정할 수 없는 항목(조절량 · 점수 · 열량 등)은 빈 글' } } } },
     type: { type: 'string', description: '체형 판정(예: 과체중, 표준). 없으면 빈 글' },
     upper: { type: 'string', description: '상체 좌우 균형 판정(균형 · 약한 불균형 · 심한 불균형). 없으면 빈 글' }, lower: { type: 'string', description: '하체 좌우 균형 판정. 없으면 빈 글' } } };
   const r1 = v => Math.round(v * 1000) / 1000;
   // 결과지에서 읽은 상세(items) → 저장 모양
   function ibDetail(o) {
-    const d = {}, rg = {};
-    (Array.isArray(o.items) ? o.items : []).forEach(y => { if (!y || !IBK[y.key] || !isFinite(+y.value) || (+y.value === 0 && !/_ctrl$/.test(y.key))) return; d[y.key] = r1(+y.value); if (+y.hi > 0 && +y.hi >= +y.lo) rg[y.key] = [r1(+y.lo), r1(+y.hi)]; });
+    const d = {}, rg = {}, jd = {};
+    (Array.isArray(o.items) ? o.items : []).forEach(y => {
+      if (!y || !(IBK[y.key] || CORE_J[y.key]) || !isFinite(+y.value)) return;
+      if (IBK[y.key]) { if (+y.value === 0 && !/_ctrl$/.test(y.key)) return; d[y.key] = r1(+y.value); }
+      if (+y.hi > 0 && +y.hi >= +y.lo) rg[y.key] = [r1(+y.lo), r1(+y.hi)];
+      const j = String(y.judge || '').replace(/\s+/g, '').slice(0, 10); if (j) jd[y.key] = j;
+    });
     const tx = v => String(v || '').trim().slice(0, 20), bal = [tx(o.upper) && '상체 ' + tx(o.upper), tx(o.lower) && '하체 ' + tx(o.lower)].filter(Boolean).join(' · ');
-    return Object.keys(d).length || tx(o.type) ? { d, rg, type: tx(o.type), bal } : null;
+    return Object.keys(d).length || tx(o.type) ? { d, rg, jd, type: tx(o.type), bal } : null;
   }
   function shrink(file) {
     return new Promise((res, rej) => {
@@ -429,7 +437,7 @@
         if (!o.w && !o.fat && !o.smm && !o.bmr) return toast('한 칸이라도 적어 주세요');
         // 상세: 이번에 읽은 것, 없으면 같은 날 기록에 있던 것을 이어서
         const same = ibList().find(y => y.date === o.date), dd = det || (same && same.d ? same : null);
-        if (dd) { o.d = dd.d; o.rg = dd.rg || {}; if (dd.type) o.type = dd.type; if (dd.bal) o.bal = dd.bal; }
+        if (dd) { o.d = dd.d; o.rg = dd.rg || {}; o.jd = dd.jd || {}; if (dd.type) o.type = dd.type; if (dd.bal) o.bal = dd.bal; }
         closeSheet();
         commit(s => {
           s.diet = Object.assign({ goal: 'keep', profile: null }, s.diet || {});
@@ -454,22 +462,44 @@
   const fmt = (v, k) => k === 'bmr' || k === 'kcal_need' || k === 'vfa' || k === 'score' || k === 'body_age' ? n0(v) : /_ctrl$/.test(k) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) : String(Math.round(v * 1000) / 1000);
   const dlt = (a, b, k) => { if (a == null || b == null) return ''; const d = Math.round((a - b) * 100) / 100; if (!d) return '<span class="ibv-d">0</span>'; return `<span class="ibv-d" data-up="${d > 0}">${d > 0 ? '+' : '−'}${k === 'bmr' || k === 'kcal_need' ? n0(Math.abs(d)) : Math.abs(d).toFixed(Math.abs(d) < 0.1 ? 2 : 1)}</span>`; };
   // 근육 · 단백질 · 무기질처럼 많을수록 괜찮은 항목은 '표준 이상'을 경고색으로 칠하지 않아요
-  const UPOK = /^(muscle|ffm|protein|mineral|cell|smi|m_\w+)$/;
-  const stOf = (v, r, k) => !r || v == null ? '' : v < r[0] ? 'lo' : v > r[1] ? (UPOK.test(k || '') ? 'up' : 'hi') : 'ok';
+  const UPOK = /^(smm|tbw|icw|muscle|ffm|protein|mineral|cell|smi|asmi|ffmi|m_\w+|mp_\w+)$/;
+  // 결과지 판정 낱말 → lo · ok · hi(up). 판정이 없으면 표준 범위로 계산
+  const jOf = j => !j ? '' : /이하|부족|저체중|미달|피하형/.test(j) ? 'lo' : /이상|비만|과체중|경계|불균형|부종|높/.test(j) ? 'hi' : /표준|정상|균형|적정/.test(j) ? 'ok' : '';
+  const stOf = (v, r, k, j) => { let s0 = jOf(j); if (!s0) s0 = !r || v == null ? '' : v < r[0] ? 'lo' : v > r[1] ? 'hi' : 'ok'; return s0 === 'hi' && UPOK.test(k || '') ? 'up' : s0; };
   const ST_L = { lo: '표준 이하', ok: '표준', hi: '표준 이상', up: '표준 이상' };
+  const stLabel = (s0, j) => j && !/^표준(이하|이상)?$/.test(j) && s0 ? j : ST_L[s0] || '';
+  // 판정 요약: 표준을 벗어난 항목 (이름 · 판정). 내 건강 · AI 입력에서도 써요
+  function ibFlags(x) {
+    const rg = x.rg || {}, jd = x.jd || {}, out = { hi: [], up: [], lo: [] };
+    const see = (k, l) => { const v = ibv(x, k); if (v == null) return; const s0 = stOf(v, rg[k], k, jd[k]); if (out[s0]) out[s0].push({ k, l, j: stLabel(s0, jd[k]) }); };
+    CORE4.forEach(([k, l]) => see(k, l)); IBG.forEach(([, xs]) => xs.forEach(([k, l]) => see(k, l)));
+    SEG.forEach(([k, l]) => { see('m_' + k, l + ' 근육'); see('f_' + k, l + ' 지방'); });
+    return out;
+  }
   const ibBusy = {};
   function ibView(id) {
     const L = ibList(), i = L.findIndex(y => y.id === id), x = L[i]; if (!x) return;
     const ai = A.aiCore, aiOn = !!(ai && ai.cfg().on), pv = L.slice(0, i).reverse(), py = pv[0];
     const prev = k => { const y = pv.find(y => ibv(y, k) != null); return y ? ibv(y, k) : null; };
     const rg = x.rg || {}, d = x.d || {};
-    const tiles = CORE4.filter(([k]) => ibv(x, k) != null).map(([k, l, u]) => `<div><span>${l}</span><b class="num">${fmt(ibv(x, k), k)}<small>${u}</small></b>${dlt(ibv(x, k), prev(k), k)}</div>`).join('');
-    const row = (k, l, u) => { const v = ibv(x, k); if (v == null) return ''; const r = rg[k], s0 = stOf(v, r, k);
-      return `<li><span class="ibv-l">${l}${r ? `<small class="num">${fmt(r[0], k)}–${fmt(r[1], k)}</small>` : ''}</span><span class="ibv-v num">${fmt(v, k)}<small>${u}</small></span>${s0 ? `<i class="ibv-s" data-s="${s0}">${ST_L[s0]}</i>` : '<i></i>'}${dlt(v, prev(k), k) || '<span class="ibv-d"></span>'}</li>`; };
+    const jd = x.jd || {};
+    const tiles = CORE4.filter(([k]) => ibv(x, k) != null).map(([k, l, u]) => { const v = ibv(x, k), s0 = stOf(v, rg[k], k, jd[k]);
+      return `<div><span>${l}</span><b class="num">${fmt(v, k)}<small>${u}</small></b><span class="ibv-tl">${s0 ? `<i class="ibv-s" data-s="${s0}">${esc(stLabel(s0, jd[k]))}</i>` : ''}${dlt(v, prev(k), k)}</span></div>`; }).join('');
+    const row = (k, l, u) => { const v = ibv(x, k); if (v == null) return ''; const r = rg[k], s0 = stOf(v, r, k, jd[k]);
+      return `<li><span class="ibv-l">${l}${r ? `<small class="num">${fmt(r[0], k)}–${fmt(r[1], k)}</small>` : ''}</span><span class="ibv-v num">${fmt(v, k)}<small>${u}</small></span>${s0 ? `<i class="ibv-s" data-s="${s0}">${esc(stLabel(s0, jd[k]))}</i>` : '<i></i>'}${dlt(v, prev(k), k) || '<span class="ibv-d"></span>'}</li>`; };
+    // 판정 요약 (v181): 체형 판정을 크게, 표준을 벗어난 항목을 한눈에
+    const F = ibFlags(x), fl = (arr, s0) => arr.map(y => `<li><i class="ibv-s" data-s="${s0}">${esc(y.j)}</i>${esc(y.l)}</li>`).join('');
+    const judge = x.type || F.hi.length || F.lo.length || F.up.length ? `<section class="ibv-j">
+        ${x.type ? `<div class="ibv-jt"><span>체형 판정</span><b>${esc(x.type)}</b>${d.score != null ? `<small class="num">종합 ${n0(d.score)}점</small>` : ''}${d.body_age != null ? `<small class="num">신체 나이 ${n0(d.body_age)}세</small>` : ''}</div>` : ''}
+        ${F.hi.length ? `<div class="ibv-jr"><h6>챙길 항목 <b class="num">${F.hi.length}</b></h6><ul>${fl(F.hi, 'hi')}</ul></div>` : ''}
+        ${F.lo.length ? `<div class="ibv-jr"><h6>표준 이하 <b class="num">${F.lo.length}</b></h6><ul>${fl(F.lo, 'lo')}</ul></div>` : ''}
+        ${F.up.length ? `<div class="ibv-jr"><h6>넉넉한 항목 <b class="num">${F.up.length}</b></h6><ul>${fl(F.up, 'up')}</ul></div>` : ''}
+        ${x.bal ? `<p class="ibv-bal">신체 균형 · ${esc(x.bal)}</p>` : ''}</section>` : '';
     const groups = IBG.map(([g, xs]) => { const rs = xs.map(([k, l, u]) => row(k, l, u)).join(''); return rs ? `<section class="ibv-g"><h6>${g}</h6><ul class="ibv-ul">${rs}</ul></section>` : ''; }).join('');
     const segOn = SEG.some(([k]) => d['m_' + k] != null || d['f_' + k] != null);
-    const segC = (k) => { const v = d[k]; if (v == null) return '<td>–</td>'; const s0 = stOf(v, rg[k], k); return `<td class="num"${s0 ? ` data-s="${s0}"` : ''}>${fmt(v, k)}${dlt(v, prev(k), k)}</td>`; };
-    const seg = segOn ? `<section class="ibv-g"><h6>부위별 근육 · 지방 <small>kg</small></h6><table class="ibv-seg"><thead><tr><th></th><th>근육</th><th>지방</th></tr></thead><tbody>${SEG.map(([k, l]) => `<tr><th>${l}</th>${segC('m_' + k)}${segC('f_' + k)}</tr>`).join('')}</tbody></table>${x.bal ? `<p class="ibv-bal">${esc(x.bal)}</p>` : ''}</section>` : (x.bal ? `<p class="ibv-bal">${esc(x.bal)}</p>` : '');
+    const segC = (k) => { const v = d[k]; if (v == null) return '<td>–</td>'; const s0 = stOf(v, rg[k], k, jd[k]), pk = k.replace(/^(m|f)_/, '$1p_'), pc = d[pk];
+      return `<td class="num"${s0 ? ` data-s="${s0}"` : ''}>${fmt(v, k)}${pc != null ? `<small class="ibv-pc">${fmt(pc, pk)}%</small>` : ''}${s0 && s0 !== 'ok' ? `<i class="ibv-s" data-s="${s0}">${esc(stLabel(s0, jd[k]))}</i>` : ''}${dlt(v, prev(k), k)}</td>`; };
+    const seg = segOn ? `<section class="ibv-g"><h6>부위별 근육 · 지방 <small>kg</small></h6><table class="ibv-seg"><thead><tr><th></th><th>근육</th><th>지방</th></tr></thead><tbody>${SEG.map(([k, l]) => `<tr><th>${l}</th>${segC('m_' + k)}${segC('f_' + k)}</tr>`).join('')}</tbody></table>${SEG.some(([k]) => d['mp_' + k] != null) ? '<p class="ibv-bal">숫자 옆 작은 %는 표준 체중 대비예요</p>' : ''}</section>` : '';
     const chips = L.length > 1 ? `<div class="ibv-dates" role="tablist" aria-label="측정일">${L.slice(-6).reverse().map(y => `<button type="button" class="chip num" data-ib-go="${y.id}" aria-pressed="${y.id === id}">${md(y.date)}</button>`).join('')}</div>` : '';
     const A0 = x.ai, busy = ibBusy[id];
     const aiSec = A0 ? `<section class="ai-sec ai-today">${ai.secH('INBODY INSIGHT', 'AI 해석')}<div class="ai-p">${ai.paras(A0.summary)}</div></section>
@@ -479,13 +509,14 @@
         ${A0.diet ? `<section class="ai-sec ai-askq">${ai.secH('DIET', '식단 목표와 연결')}<p class="ai-q">${esc(A0.diet)}</p></section>` : ''}
         <div class="ai-foot num"><p>${esc(ai.PROV[A0.provider] ? ai.PROV[A0.provider].co : '')} · ${esc(A0.model || '')} · ${ai.hm(A0.at)}에 만듦</p>${ai.costLine(A0)}</div>`
       : aiOn ? `<div class="ibv-aiw"><button type="button" class="btn btn--line ibv-aigo${busy ? ' is-busy' : ''}" data-ib-ai="${id}"${busy ? ' disabled' : ''}>${ai.SPARK}${busy ? '인바디 해석 중 · 보통 30초–1분' : 'AI로 해석하기'}</button><p>좋은 점 · 챙길 점과 그 이유${py ? ', 지난 측정과의 변화' : ''}, 식단 목표와의 연결을 짚어요. 한 번에 수십 원 정도예요.</p></div>` : '';
-    const sub = [x.type ? `체형 ${x.type}` : '', d.score != null ? `종합 ${n0(d.score)}점` : '', py ? `지난 측정 ${md(py.date)}` : '첫 측정'].filter(Boolean).join(' · ');
+    const sub = py ? `지난 측정 ${md(py.date)}과 비교` : '첫 측정';
     const html = `${sheetHead(`인바디 · ${md(x.date)}`, sub)}
       <div class="ibv">${chips}
         ${tiles ? `<div class="dt-nums ibv-top">${tiles}</div>` : ''}
+        ${judge}
         ${aiSec ? `<div class="ai-full ibv-ai">${aiSec}</div>` : ''}
         ${groups}${seg}
-        ${!x.d ? `<p class="dt-hint">결과지 사진을 넣으면 체수분 · 내장지방 · 부위별 근육처럼 상세 항목도 함께 남아요.</p>` : ''}
+        ${!x.d ? `<p class="dt-hint">결과지 사진을 넣으면 체수분 · 내장지방 · 부위별 근육처럼 상세 항목과 판정도 함께 남아요.</p>` : !x.jd ? `<p class="dt-hint">판정은 표준 범위로 계산했어요. 결과지를 다시 넣으면 체중 · 골격근 · 체지방률과 내장지방 단계까지 결과지 판정 그대로 남아요.</p>` : ''}
         <p class="dt-note">표준 범위는 결과지에 적힌 값이에요. 해석은 일반적인 기준으로 만든 참고 의견이고 의료 조언이 아니에요.</p>
       </div>
       <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">닫기</button>${A0 && aiOn ? `<button type="button" class="btn btn--line" data-ib-ai="${id}" data-again="1">해석 다시</button>` : ''}<button type="button" class="btn btn--primary" data-act="dt-ib">새 측정 넣기</button></div>`;
@@ -502,28 +533,31 @@
     });
   }
   const IBAI_SCHEMA = { type: 'object', additionalProperties: false, required: ['summary', 'good', 'care', 'change', 'diet'], properties: {
-    summary: { type: 'string', description: '지금 몸 상태 요약 2문단(문단 사이 빈 줄). 체형 · 근육 · 지방 · 수분 균형을 숫자와 표준 범위로. 가장 중요한 1–2곳만 **굵게**. 소제목 · 목록 기호 · 인사말 없음' },
+    summary: { type: 'string', description: '지금 몸 상태 요약 2문단(문단 사이 빈 줄). 첫 문장은 결과지 판정(체형 판정, 표준 이상 · 이하인 항목)을 그대로 분명히 (예: 체형 판정은 과체중이고, 체중 · 체지방량 · BMI · 비만도가 표준 이상이에요). 이어서 근육 · 지방 · 수분 균형을 숫자와 표준 범위로. 가장 중요한 1–2곳만 **굵게**. 소제목 · 목록 기호 · 인사말 없음' },
     good: { type: 'array', description: '좋은 점 2–3가지 (표준이거나 강점인 것)', items: { type: 'object', additionalProperties: false, required: ['t', 'why'], properties: { t: { type: 'string', description: '한 문장, 숫자 포함' }, why: { type: 'string', description: '왜 좋은지 한두 문장' } } } },
     care: { type: 'array', description: '챙길 점 2–4가지. 가장 중요한 것부터', items: { type: 'object', additionalProperties: false, required: ['t', 'do', 'why'], properties: { t: { type: 'string', description: '무엇이 문제인지 한 문장, 숫자 · 표준 범위 포함' }, do: { type: 'string', description: '구체적으로 할 일 한 문장 (식단 · 운동 · 생활)' }, why: { type: 'string', description: '왜 챙겨야 하는지 몸의 원리로 한두 문장' } } } },
     change: { type: 'string', description: '이전 측정이 있으면 무엇이 얼마나 변했고 그게 무슨 뜻인지 1문단. 이전 측정이 없으면 빈 글' },
     diet: { type: 'string', description: '이 결과로 본 식단 목표 제안 한두 문장 (감량 · 유지 · 근육 중 무엇, 하루 칼로리 · 단백질 방향). 현재 목표와 다르면 이유와 함께' } } };
   const IBAI_SYS = `당신은 체성분 분석(InBody · ACCUNIQ 등) 결과를 쉽게 풀어 주는 운동 · 영양 코치입니다. 결과지 숫자와 결과지에 적힌 표준 범위만 근거로, 지금 몸 상태와 할 일을 한국어로 씁니다.
 - 숫자를 지어내지 않습니다. 없는 항목은 말하지 않습니다.
+- 결과지 판정(체형 판정 · 표준 이하/표준/표준 이상 · 내장지방 단계 · 신체 균형)을 먼저 그대로 알려 주고, 그 판정이 무슨 뜻인지 풀어 줍니다. 근육처럼 많을수록 괜찮은 항목의 '표준 이상'은 강점으로 말합니다.
 - 체지방량 · 체지방률 · 내장지방(레벨 · 면적) · 복부비만율, 골격근량 · 부위별 근육(표준 대비) · 좌우 균형, 체수분 · 세포외수분비(부종 · 염증 지표로 보통 0.36–0.39 표준), 단백질 · 무기질, 권장체중 · 체중/지방/근육 조절량을 서로 이어서 해석합니다.
 - 근육은 표준 이상인데 지방이 많은 경우처럼 '근육형 과체중'인지, 근육도 부족한지 구분해 말합니다.
 - 할 일은 한국 식단과 일상 운동(근력 주 3회 · 걷기 등)으로 구체적으로. 감량 속도는 주 0.5kg 안팎을 기준으로, 근육을 지키며 지방을 빼는 방향.
 - 이전 측정이 있으면 변화량과 기간을 짚고, 측정 조건(식사 · 수분 · 시간)에 따라 1kg 안팎은 흔들릴 수 있다는 점을 필요할 때만 말합니다.
 - 진단 · 처방 · 약 · 보충제 용량은 말하지 않습니다. 칭찬 · 응원 문구, 상투적인 말은 쓰지 않습니다.`;
   function ibLine(x, full) {
-    const rg = x.rg || {}, out = [];
-    CORE4.forEach(([k, l, u]) => { const v = ibv(x, k); if (v != null) out.push(`${l} ${v}${u}`); });
-    if (x.d) Object.keys(IBK).forEach(k => { const v = x.d[k]; if (v == null) return; if (!full && /^(m_|f_)/.test(k)) return; out.push(`${IBK[k].l} ${v}${IBK[k].u}${rg[k] ? `(표준 ${rg[k][0]}–${rg[k][1]})` : ''}`); });
+    const rg = x.rg || {}, jd = x.jd || {}, out = [];
+    const tag = k => { const s0 = stOf(ibv(x, k), rg[k], k, jd[k]), j = s0 ? stLabel(s0, jd[k]) : ''; return rg[k] || j ? `(${[rg[k] ? `표준 ${rg[k][0]}–${rg[k][1]}` : '', j ? '판정 ' + j : ''].filter(Boolean).join(', ')})` : ''; };
+    CORE4.forEach(([k, l, u]) => { const v = ibv(x, k); if (v != null) out.push(`${l} ${v}${u}${tag(k)}`); });
+    if (x.d) Object.keys(IBK).forEach(k => { const v = x.d[k]; if (v == null) return; if (!full && /^(m_|f_|mp_|fp_)/.test(k)) return; out.push(`${IBK[k].l} ${v}${IBK[k].u}${tag(k)}`); });
     return `${x.date}${x.type ? ` 체형 ${x.type}` : ''}${x.bal ? ` · ${x.bal}` : ''}: ` + out.join(' · ');
   }
   function ibInput(x) {
     const dt = diet(), p = dt.profile, g = GOALS[dt.goal] || GOALS.keep, P = plan(p, dt.goal), hl = st().life.health, T = D.today(), L = [];
     L.push(`# 사람\n${p ? `${p.sex === 'f' ? '여' : '남'} ${p.age}세 · 키 ${p.h}cm · 활동 ${(ACT.find(a => a[0] === +p.act) || ACT[0])[1]}` : '몸 정보 없음'}\n지금 식단 목표: ${g.l} (${g.d})${P ? ` · 권장 ${P.kcal}kcal · 단백질 ${P.p}g` : ''}`);
-    L.push('# 이번 측정\n' + ibLine(x, true));
+    const F = ibFlags(x);
+    L.push('# 이번 측정\n' + ibLine(x, true) + `\n판정 요약: 표준 이상(챙길 것) ${F.hi.map(y => `${y.l}(${y.j})`).join(', ') || '없음'} / 표준 이하 ${F.lo.map(y => `${y.l}(${y.j})`).join(', ') || '없음'} / 근육 쪽 표준 이상(강점) ${F.up.map(y => y.l).join(', ') || '없음'}`);
     const pv = ibList().filter(y => y.date < x.date).slice(-3).reverse();
     L.push('# 이전 측정\n' + (pv.length ? pv.map(y => '- ' + ibLine(y, false)).join('\n') : '없음 (첫 측정)'));
     const days = [...Array(14)].map((_, i) => D.addDays(x.date, -i)), ms = days.map(k => sum(meals(k))).filter(s0 => s0.kcal), exN = days.filter(k => { const h = hl[k] || {}; return h.ex || +h.exMin > 0; }).length;
@@ -862,5 +896,5 @@
     'dt-edit': el => mealSheet(el.dataset.id),
     'dt-clean': el => { const k = el.dataset.k, date = ui.date; commit(() => { const d = D.getDay(date); d.clean = Object.assign({}, d.clean || {}); if (d.clean[k]) delete d.clean[k]; else d.clean[k] = true; if (!Object.keys(d.clean).length) delete d.clean; }); }
   });
-  A.diet = { plan, GOALS, ACT, diet, ibList, ibLast, ibLine, ibView, meals, sum, md, ago };
+  A.diet = { plan, GOALS, ACT, diet, ibList, ibLast, ibLine, ibView, ibFlags, meals, sum, md, ago };
 })();
