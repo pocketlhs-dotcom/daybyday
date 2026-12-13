@@ -2390,10 +2390,13 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dtw-x{align-content:start;padding-top:2px;color:color-mix(in srgb,var(--color-text-off) 60%,transparent)}
 .dtw-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .dtw-x[aria-pressed=true]{color:var(--color-text-1)}
-.dtw-ex{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:-6px}
-.dtw-ex span{display:grid;place-items:center;height:14px}
-.dtw-ex b{font:600 11px/1 var(--font-num);letter-spacing:-.01em;color:var(--color-text-3)}
-.dtw-ex i{width:3px;height:3px;border-radius:50%;background:var(--color-text-4)}
+.dtw-ex{display:grid;gap:2px;margin:-4px 0 0;padding:0 2px;list-style:none}
+.dtw-ex button{display:flex;align-items:baseline;gap:6px;max-width:100%;min-height:22px;margin:0;padding:0;border:0;background:none;font:500 13px/1.4 var(--font-kr);color:var(--color-text-3);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dtw-ex b{flex:none;font-weight:600;color:var(--color-text-1)}
+.dtw-ex .dtw-ex-s{flex:none;color:var(--color-text-5)}
+.dtw-ex span:last-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dtw-ex i{font-style:normal;margin:0 5px;color:var(--color-text-5)}
+.dtw-ex button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .dtw-x:disabled{cursor:default;opacity:.45}
 .dtw-c[data-sel=true] .dtw-d span{color:color-mix(in srgb,var(--color-on-sel) 60%,transparent)}
 .dtw-c[data-sel=true] .dtw-d b{color:var(--color-on-sel)}

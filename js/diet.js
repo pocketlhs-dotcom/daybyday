@@ -80,11 +80,11 @@
         <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb}${esc(say)}">${DUMB}</button>
       </div>`; }).join('')}</div>${exRow(week)}`;
   }
-  // 적은 날 (v176): 칸 안이 아니라 주간 칸 바로 아래 한 줄에, 요일 칸에 맞춰 작게. 분 수, 종류만 적었으면 작은 점
+  // 적은 날 (v180): 주간 칸 바로 아래, 왼쪽 정렬 목록. '12월 7일 : 20분 • 유산소'. 누르면 그날 운동 시트
   function exRow(week) {
-    const xs = week.map(k => { const h = st().life.health[k] || {}; return { mn: +h.exMin || 0, ty: (h.exType || '').trim() }; });
-    if (!xs.some(x => x.mn || x.ty)) return '';
-    return `<div class="dtw-ex" aria-hidden="true">${xs.map(x => `<span>${x.mn ? `<b class="num">${x.mn}분</b>` : x.ty ? '<i></i>' : ''}</span>`).join('')}</div>`;
+    const xs = week.map(k => { const h = st().life.health[k] || {}; return { k, mn: +h.exMin || 0, ty: (h.exType || '').trim() }; }).filter(x => x.mn || x.ty);
+    if (!xs.length) return '';
+    return `<ul class="dtw-ex">${xs.map(x => `<li><button type="button" data-act="dt-ex" data-d="${x.k}"><b class="num">${md(x.k)}</b><span class="dtw-ex-s">:</span><span class="num">${[x.mn ? x.mn + '분' : '', esc(x.ty)].filter(Boolean).join('<i aria-hidden="true">•</i>')}</span></button></li>`).join('')}</ul>`;
   }
 
   function bar(v, max, cls = '') { const r = max ? Math.min(1, v / max) : 0; return `<span class="dt-bar ${cls}${max && v > max * 1.05 ? ' is-over' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`; }
