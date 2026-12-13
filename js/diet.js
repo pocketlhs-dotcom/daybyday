@@ -113,30 +113,15 @@
     const mx = Math.max(P ? P.kcal * 1.2 : 0, ...ks, 1), logged = ks.filter(Boolean);
     const week = `<section class="sec"><header><h2>최근 7일</h2>${logged.length ? `<span class="meta">평균 <b class="num">${n0(logged.reduce((a, b) => a + b, 0) / logged.length)}</b> kcal</span>` : ''}</header>
         <div class="kcard tight dt-week">${logged.length ? `<div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}` : `<div class="dt-wd">${last.map(k => `<span>${D.WEEKDAYS[D.parseD(k).getDay()]}</span>`).join('')}</div>`}</div></section>`;
-    const p = dt.profile;
-    const body = P ? `<section class="sec"><header><h2>내 기준</h2><button class="btn btn--line btn--sm" data-act="dt-prof">고치기</button></header>
-        <div class="kcard dt-base">
-          <div class="dt-nums"><div><span>기초대사량${P.src === 'mifflin' ? '' : `<i class="dt-src">${P.src === 'inbody' ? '인바디' : '체지방 반영'}</i>`}</span><b class="num">${n0(P.bmr)}</b></div><div><span>하루 소비량</span><b class="num">${n0(P.tdee)}</b></div><div><span>권장 칼로리</span><b class="num">${n0(P.kcal)}</b></div></div>
-          <p class="dt-who num">${p.sex === 'f' ? '여' : '남'} · ${p.age}세 · ${p.h}cm · ${p.w}kg · 활동 ${esc((ACT.find(a => a[0] === +p.act) || ACT[0])[1])}</p>
-          ${ibRow()}
-        </div></section>` : '';
     return `<div class="dt">${setup}${A.health ? A.health.card(date) : ''}${sumCard}${goalSeg}${aiCard(date)}
       <section class="sec dt-meals"><header><h2>${date === D.today() ? '오늘 식단' : '이날 식단'}</h2><span class="meta">${list.length ? `${list.length}개` : '끼니 옆 + 로 적어요'}</span></header>${SLOTS.map(slotHTML).join('')}</section>
-      ${clean}${week}${body}
+      ${clean}${week}
       <p class="dt-note">기초대사량은 인바디 측정값, 없으면 체지방률(Katch-McArdle)이나 Mifflin-St Jeor 공식으로 계산하고, 음식 칼로리는 일반적인 1인분 기준 추정치예요. 의료 조언이 아니니 질환 · 임신 · 약 복용 중이라면 전문가와 상의해 주세요.</p></div>`;
   }
 
   const md = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const ago = k => { const n = Math.round((D.parseD(D.today()) - D.parseD(k)) / 864e5); return n <= 0 ? '오늘' : n < 7 ? `${n}일 전` : n < 60 ? `${Math.round(n / 7)}주 전` : `${Math.round(n / 30)}달 전`; };
   const ibVals = x => [x.fat ? `체지방 ${x.fat}%` : '', x.smm ? `골격근 ${x.smm}kg` : '', x.bmr ? `기초 ${n0(x.bmr)}` : ''].filter(Boolean).join(' · ');
-  // 내 기준 카드 아래 한 줄: 가끔 넣는 것이라 작게. 마지막 측정일만 보여 줘요
-  function ibRow() {
-    const x = ibLast();
-    return `<button type="button" class="dt-ib" data-act="${x ? 'dt-ib-view' : 'dt-ib'}"${x ? ` data-id="${x.id}"` : ''}><span class="dt-ib-l">인바디</span>${x
-      ? `<span class="dt-ib-v num"><b>${md(x.date)}</b> <small>${ago(x.date)}</small> · ${esc([x.fat ? `체지방 ${x.fat}%` : '', x.smm ? `골격근 ${x.smm}kg` : '', !x.fat && !x.smm && x.w ? `${x.w}kg` : ''].filter(Boolean).join(' · ') || `기초 ${n0(x.bmr)}`)}</span>`
-      : `<span class="dt-ib-v dt-ib-e">결과를 넣으면 기초대사량을 맞춰요</span>`}${ICON.right ? ICON.right.replace('ico24', 'ico24 s16') : '›'}</button>`;
-  }
-
   /* ---------- 식단 AI 인사이트 (v154) ----------
      v176: 권장(actions) → '이렇게 해 보세요'(fixes: 언제 · 할 일 · 이유). 예전 기록의 actions 는 그대로 보여 줘요
      목표 설명 아래 · 오늘 식단 위. 누를 때만 그날 식단 + 최근 7일 + 운동 + 인바디 + 체중 흐름으로 분석 · 권장
@@ -188,7 +173,7 @@
     if (p && P) L.push(`몸: ${p.sex === 'f' ? '여' : '남'} ${p.age}세 · ${p.h}cm · ${p.w}kg · 활동 ${(ACT.find(a => a[0] === +p.act) || ACT[0])[1]}\n기초대사량 ${P.bmr} (${P.src === 'inbody' ? '인바디 측정' : P.src === 'katch' ? '체지방률로 계산' : 'Mifflin-St Jeor'}) · 하루 소비량 ${P.tdee} · 권장 ${P.kcal}kcal · 탄 ${P.c}g · 단 ${P.p}g · 지 ${P.f}g`);
     else L.push('몸 정보: 아직 없음 (권장량 계산 전)');
     const ib = ibList().slice(-4);
-    if (ib.length) L.push('# 인바디\n' + ib.map((x, i) => '- ' + ibLine(x, i === ib.length - 1)).join('\n') + (ib[ib.length - 1].ai ? `\n최근 측정 AI 해석: ${ib[ib.length - 1].ai.summary.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 400)}${ib[ib.length - 1].ai.diet ? ` / 식단 목표 제안: ${ib[ib.length - 1].ai.diet}` : ''}` : ''));
+    if (ib.length) L.push('# 인바디\n' + ib.map((x, i) => '- ' + ibLine(x, i === ib.length - 1)).join('\n') + `\n최근 측정은 ${Math.round((D.parseD(D.today()) - D.parseD(ib[ib.length - 1].date)) / 864e5)}일 전 (보통 8주에 한 번 재요. 측정 뒤 변화는 체중 흐름으로 보세요)` + (ib[ib.length - 1].ai ? `\n최근 측정 AI 해석: ${ib[ib.length - 1].ai.summary.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 400)}${ib[ib.length - 1].ai.diet ? ` / 식단 목표 제안: ${ib[ib.length - 1].ai.diet}` : ''}` : ''));
     const hc = A.health && A.health.coachLast(); if (hc) L.push(`# 건강 코칭 (${hc.date})\n${hc.headline}\n집중할 것: ${(hc.focus || []).map(y => y.t).join(' / ')}`);
     const ms = meals(date), t = sum(ms);
     L.push(`# 이날 식단 (합계 ${Math.round(t.kcal)}kcal · 탄 ${Math.round(t.c)} · 단 ${Math.round(t.p)} · 지 ${Math.round(t.f)}g)\n` + (ms.length ? SLOTS.map(([k, l]) => { const xs = ms.filter(m => m.slot === k); return xs.length ? `${l}: ` + xs.map(m => `${m.name} ${m.kcal === '' ? '?' : m.kcal}kcal (탄${m.c || 0} 단${m.p || 0} 지${m.f || 0})${m.parts && m.parts.length > 1 ? ' [' + m.parts.map(y => `${y.name} ${y.amount || ''} ${y.kcal}`).join(', ') + ']' : ''}`).join(' / ') : `${l}: 기록 없음`; }).join('\n') : '기록 없음'));
