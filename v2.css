@@ -2566,3 +2566,20 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .ask2-in.is-busy .ask2-go,.ask2-go:disabled{background:var(--color-line-2);color:var(--color-text-4);cursor:default}
 .ai-sec .ask2-hint{margin:-6px 0 0;font:500 12px/1.4 var(--font-kr);color:var(--color-text-5)}
 @media (prefers-reduced-motion:reduce){.ask2-wait .ai-ico{animation:none}}
+
+/* v185 · 내 음식 · 먹은 양 */
+.dt-q{display:flex;align-items:center;gap:6px;padding:0 var(--space-3) 12px;flex-wrap:wrap}
+.dt-q>span{font:600 12px var(--font-kr);color:var(--color-text-4);margin-right:4px}
+.dt-q button{min-width:36px;height:28px;padding:0 8px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:transparent;font:600 12px var(--font-num);color:var(--color-text-3);cursor:pointer}
+.dt-q button[aria-pressed=true]{border-color:var(--color-text-1);background:var(--color-text-1);color:var(--color-bg)}
+.dt-pr-n small i{font-style:normal;font-weight:700;color:var(--color-text-2)}
+.dt-pe-q{margin:-4px 0 0;font-size:12px;color:var(--color-text-4)}
+.dt-pe-q b{color:var(--color-text-2)}
+.dt-rh{display:flex;align-items:baseline;justify-content:space-between;padding:10px var(--space-3) 6px;border-bottom:1px solid var(--color-line-1);font:600 12px var(--font-kr);color:var(--color-text-4)}
+.dt-rh small{font:600 11px var(--font-num);color:var(--color-text-5)}
+.dt-rxh{flex-basis:100%;margin:2px 0 0;font-size:12px;color:var(--color-text-4);word-break:keep-all}
+.dt-rxh b{color:var(--color-text-2)}
+.dt-mh{display:inline-flex;align-items:center;gap:var(--space-3)}
+.dt-myf{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:transparent;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.dt-myf b{font:700 12px var(--font-num);color:var(--color-text-1)}
+.dt-fd .dt-note{margin:0}
