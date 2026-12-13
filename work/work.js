@@ -440,6 +440,7 @@
 
   function aside() {
     const p = P(), t = tk(p, S.sel.task);
+    document.body.classList.toggle('wk-has-task', !!t);
     if (!t) { $('#aside').innerHTML = `<div class="dt"><p style="color:var(--color-text-5);font-size:var(--fs-w-tool);padding-top:8px">업무를 고르면 여기서 자세히 보고 고쳐요.</p></div>`; return; }
     const w = t.after.map(i => tk(p, i)).filter(Boolean), nx = nexts(p, t), notes = p.ins.filter(n => n.task === t.id), sl = slack(p, t);
     const lk = x => `<button class="lk" type="button" data-act="task" data-id="${x.id}"><span class="st" data-s="${x.s}" aria-label="${ST[x.s]}"></span>${esc(x.title)}</button>`;

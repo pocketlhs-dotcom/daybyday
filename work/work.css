@@ -503,7 +503,16 @@ svg.spk{fill:currentColor;stroke:none}
   .lv-h{grid-template-columns:24px auto minmax(80px,1fr) 80px 40px 92px 36px 28px}.lv-h .meta:first-of-type{display:none}
 }
 .wk-small{display:none}
-@media (max-width:899px){
+/* 태블릿 · 좁은 창: 오른쪽 상세는 업무를 고를 때만 위에 덮어 열려요 */
+@media (max-width:1099px){
+  :root{--wk-side:200px;--wk-pad:24px;--wk-gl:220px}
+  .wk{grid-template-columns:var(--wk-side) minmax(0,1fr)}
+  .wk-search{display:none}
+  .wk-aside{position:fixed;top:var(--wk-top);right:0;bottom:0;z-index:20;width:min(380px,92vw);box-shadow:-12px 0 32px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s ease}
+  body.wk-has-task .wk-aside{transform:none}
+  .kpis{grid-template-columns:1fr 1fr}
+}
+@media (max-width:767px){
   .wk{display:none}
   body.kit{overflow:auto}
   .wk-small{display:grid;place-items:center;align-content:center;gap:12px;min-height:100vh;padding:24px;text-align:center;color:var(--color-text-3)}
@@ -833,3 +842,8 @@ body.wf-open{overflow:hidden}
 .wf-foot .dt-del{margin:0}
 [data-mode=dark] .wf-st[aria-pressed=true]{background:rgba(242,181,38,.14);color:#F2C45A}
 .wf-f .dt-sel{width:100%;height:36px;margin:0;padding:0 28px 0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background-position:right 10px center}
+/* 터치 기기: 마우스를 올려야 보이던 버튼을 늘 보이게 */
+@media (hover:none){
+  .sd-x{opacity:1}
+  .sd-pw .sd-p .n{visibility:hidden}
+}
