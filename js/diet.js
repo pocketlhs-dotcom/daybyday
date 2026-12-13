@@ -133,7 +133,7 @@
   }
 
   /* ---------- 식단 AI 인사이트 (v154) ----------
-     v175: 권장(actions) → '이렇게 해 보세요'(fixes: 언제 · 할 일 · 이유). 예전 기록의 actions 는 그대로 보여 줘요
+     v176: 권장(actions) → '이렇게 해 보세요'(fixes: 언제 · 할 일 · 이유). 예전 기록의 actions 는 그대로 보여 줘요
      목표 설명 아래 · 오늘 식단 위. 누를 때만 그날 식단 + 최근 7일 + 운동 + 인바디 + 체중 흐름으로 분석 · 권장
      저장: 그날 기록 day.dietAi → 동기화. 금액은 day.aiLog(kind 'diet'). 카드 · 시트 모양은 메모 AI 인사이트와 같아요 */
   const aiBusy = {};
@@ -150,7 +150,7 @@
   const DSCHEMA = { type: 'object', additionalProperties: false, required: ['preview', 'body', 'fixes', 'next', 'plan'], properties: {
     preview: { type: 'string', description: '카드 미리보기: 지금 가장 중요한 진단 한두 문장 (50–90자, 평서문, 기호 없음)' },
     body: { type: 'string', description: '분석: 목표 대비 오늘 · 최근 7일 식단, 탄단지 균형, 운동 · 체성분 흐름을 숫자로 짚는 2–3문단 (문단 사이 빈 줄). 가장 중요한 1–2곳만 **굵게**. 소제목 · 목록 기호 · 인사말 없음' },
-    fixes: { type: 'array', description: '이렇게 해 보세요 (v175): 분석에서 짚은 불균형(넘친 것 · 모자란 것)마다 어떻게 대처할지 3–4가지. 가장 급한 것부터', items: { type: 'object', additionalProperties: false, required: ['when', 'do', 'why'], properties: {
+    fixes: { type: 'array', description: '이렇게 해 보세요 (v176): 분석에서 짚은 불균형(넘친 것 · 모자란 것)마다 어떻게 대처할지 3–4가지. 가장 급한 것부터', items: { type: 'object', additionalProperties: false, required: ['when', 'do', 'why'], properties: {
       when: { type: 'string', enum: ['오늘 남은 끼니', '내일', '외식 때', '운동', '이번 주'], description: '언제 하는 일인지' },
       do: { type: 'string', description: '할 일 한 문장. 구체적인 음식 · 양 · 횟수를 넣어서 (예: 저녁은 닭가슴살 150g과 두부 반 모로 단백질 50g 채우기)' },
       why: { type: 'string', description: '왜 그렇게 하는지 한두 문장. 이 사람의 숫자와 몸의 원리(포만감 · 근육 유지 · 지방 1g=9kcal 등)를 이어서, 짧고 쉽게' } } } },
