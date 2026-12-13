@@ -133,6 +133,7 @@
   }
 
   /* ---------- 식단 AI 인사이트 (v154) ----------
+     v176: 권장(actions) → '이렇게 해 보세요'(fixes: 언제 · 할 일 · 이유). 예전 기록의 actions 는 그대로 보여 줘요
      목표 설명 아래 · 오늘 식단 위. 누를 때만 그날 식단 + 최근 7일 + 운동 + 인바디 + 체중 흐름으로 분석 · 권장
      저장: 그날 기록 day.dietAi → 동기화. 금액은 day.aiLog(kind 'diet'). 카드 · 시트 모양은 메모 AI 인사이트와 같아요 */
   const aiBusy = {};
@@ -146,10 +147,13 @@
       <p class="mai-core">${esc(String(x.preview || '').replace(/\*\*/g, ''))}</p></div></div>`;
   }
   const paintAi = date => { const w = document.querySelector(`.dt-aiw[data-dd="${date}"]`); if (w) w.outerHTML = aiCard(date) || ''; };
-  const DSCHEMA = { type: 'object', additionalProperties: false, required: ['preview', 'body', 'actions', 'next', 'plan'], properties: {
+  const DSCHEMA = { type: 'object', additionalProperties: false, required: ['preview', 'body', 'fixes', 'next', 'plan'], properties: {
     preview: { type: 'string', description: '카드 미리보기: 지금 가장 중요한 진단 한두 문장 (50–90자, 평서문, 기호 없음)' },
     body: { type: 'string', description: '분석: 목표 대비 오늘 · 최근 7일 식단, 탄단지 균형, 운동 · 체성분 흐름을 숫자로 짚는 2–3문단 (문단 사이 빈 줄). 가장 중요한 1–2곳만 **굵게**. 소제목 · 목록 기호 · 인사말 없음' },
-    actions: { type: 'array', items: { type: 'string' }, description: '바로 할 수 있는 권장 3가지. 각 한 문장, 구체적인 음식 · 양 · 때를 넣어서' },
+    fixes: { type: 'array', description: '이렇게 해 보세요 (v176): 분석에서 짚은 불균형(넘친 것 · 모자란 것)마다 어떻게 대처할지 3–4가지. 가장 급한 것부터', items: { type: 'object', additionalProperties: false, required: ['when', 'do', 'why'], properties: {
+      when: { type: 'string', enum: ['오늘 남은 끼니', '내일', '외식 때', '운동', '이번 주'], description: '언제 하는 일인지' },
+      do: { type: 'string', description: '할 일 한 문장. 구체적인 음식 · 양 · 횟수를 넣어서 (예: 저녁은 닭가슴살 150g과 두부 반 모로 단백질 50g 채우기)' },
+      why: { type: 'string', description: '왜 그렇게 하는지 한두 문장. 이 사람의 숫자와 몸의 원리(포만감 · 근육 유지 · 지방 1g=9kcal 등)를 이어서, 짧고 쉽게' } } } },
     next: { type: 'string', description: '오늘 남은 끼니(또는 내일 아침) 메뉴 제안 한두 문장. 남은 칼로리 · 단백질에 맞춰. 필요 없으면 빈 글' },
     plan: { type: 'array', description: '오늘 남은 끼니에 더할 권장량 (v161, 그래프로 그려요). 아직 기록이 없는 끼니만, 먹는 순서대로 1–3개. next · actions 의 제안과 같은 숫자. 지난 날이거나 더할 게 없으면 빈 배열', items: { type: 'object', additionalProperties: false, required: ['slot', 'food', 'kcal', 'p'], properties: {
       slot: { type: 'string', enum: ['b', 'l', 'd', 's'], description: 'b 아침 · l 점심 · d 저녁 · s 간식' },
@@ -161,7 +165,16 @@
 - 한국 식단(밥 · 국 · 찌개 · 외식 · 편의점)에서 바로 고를 수 있는 구체적인 음식과 양으로 권합니다.
 - 운동한 날과 안 한 날의 차이, 체중 · 체지방 · 골격근 변화가 있으면 연결해서 짚습니다.
 - 진단 · 처방 · 약 · 보충제 용량은 말하지 않습니다. 극단적인 굶기나 하루 1,200kcal 아래는 권하지 않습니다.
-- 칭찬이나 응원 문구, 상투적인 '꾸준함이 중요해요' 같은 말은 쓰지 않습니다.`;
+- 칭찬이나 응원 문구, 상투적인 '꾸준함이 중요해요' 같은 말은 쓰지 않습니다.
+불균형 대처 (fixes) 원칙. 상황에 맞는 것만 골라 이 사람의 숫자로 바꿔 쓰고, 언제나 이유를 붙입니다:
+- 하루 넘친 것은 그날로 끝내고 남은 끼니와 다음 날로 조절합니다. 다음 날 굶어서 맞추게 하지 않습니다(굶고 몰아 먹는 흐름이 더 해로움).
+- 지방이 넘친 날: 남은 끼니는 기름 적은 단백질(닭가슴살 · 계란 흰자 · 두부 · 흰살생선 · 그릭요거트)로, 지방은 더하지 않고 모자란 단백질을 채웁니다. 감량에서는 하루 총 칼로리와 단백질이 지방 g보다 중요하다는 점, 칼로리가 적자면 크게 걱정할 일은 아니라는 점을 숫자로 말합니다.
+- 단백질이 모자란 날: 남은 끼니에 몇 g을 무엇으로 채울지. 감량 중 단백질은 근육을 지키고 포만감을 준다는 이유를 붙입니다.
+- 외식 · 구이(갈비 · 삼겹살)가 원인이면: 양을 줄이고 밥 · 냉면 대신 쌈 채소, 고를 수 있으면 수육 · 회 · 샤브샤브처럼 지방 적은 메뉴.
+- 라면 · 면 · 떡처럼 칼로리에 비해 단백질이 적은 음식: 계란 · 두부를 더하고 국물은 남기기 같은 보완법.
+- 운동: 넘친 칼로리를 운동으로 '태워 갚기'는 효율이 낮다고 숫자로 보여 줍니다(예: 지방 30g ≈ 270kcal ≈ 빠르게 걷기 1시간). 운동은 감량 중 근육을 지키는 용도(주 3회 근력 + 걷기)로 권하고, 운동한 날은 단백질을 꼭 채우게 합니다. 운동 기록(종류 · 분)이 있으면 그 종류와 분을 짚습니다.
+- 하루가 아니라 일주일 평균으로 목표 근처면 충분하다는 기준을 '이번 주'로 알려 줍니다(기록이 있을 때).
+- next · plan 과 숫자가 어긋나지 않게 씁니다.`;
   function dietInput(date) {
     const dt = diet(), p = dt.profile, P = plan(p, dt.goal), g = GOALS[dt.goal] || GOALS.keep, hl = st().life.health, L = [];
     const now = date === D.today() ? D.fromMin(D.nowMin()) : '하루 끝';
@@ -175,6 +188,8 @@
     const cl = (st().days[date] || {}).clean; if (cl) L.push('클린 체크: ' + CLEAN.filter(([k]) => cl[k]).map(([, l]) => l).join(', '));
     const wk = [...Array(7)].map((_, i) => D.addDays(date, i - 7));
     L.push('# 앞선 7일\n' + wk.map(k => { const s0 = sum(meals(k)), h = hl[k] || {}; return `- ${k} ${s0.kcal ? `${Math.round(s0.kcal)}kcal 탄${Math.round(s0.c)} 단${Math.round(s0.p)} 지${Math.round(s0.f)}` : '식단 기록 없음'} · 운동 ${h.ex || +h.exMin > 0 ? (h.exMin ? h.exMin + '분' + (h.exType ? ' ' + h.exType : '') : '함') : '안 함'}${h.weight ? ` · 체중 ${h.weight}` : ''}`; }).join('\n'));
+    const wd = wk.concat(date).map(k => sum(meals(k))).filter(s0 => s0.kcal);
+    if (wd.length > 1) { const av = f => Math.round(wd.reduce((a, s0) => a + s0[f], 0) / wd.length); L.push(`8일 평균 (기록 ${wd.length}일): ${av('kcal')}kcal · 탄 ${av('c')} · 단 ${av('p')} · 지 ${av('f')}g`); }
     const ht = hl[date] || {}; L.push(`이날 운동: ${ht.ex || +ht.exMin > 0 ? (ht.exMin ? ht.exMin + '분 ' + (ht.exType || '') : '함') : '아직 안 함'}`);
     const ws = Object.keys(hl).filter(k => k <= date && k >= D.addDays(date, -60) && hl[k].weight).sort();
     if (ws.length > 1) L.push('# 체중 흐름 (60일)\n' + ws.slice(-10).map(k => `${k} ${hl[k].weight}kg`).join(' · '));
@@ -195,7 +210,7 @@
       const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), DSYS + '\n\n' + ai.KO_STYLE, dietInput(date), opt) : await ai.callClaude(key, ai.modelOf(c), DSYS + '\n\n' + ai.KO_STYLE, dietInput(date), false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new ai.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const tx = v => String(v || '').trim();
-      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, goal: diet().goal, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), actions: (o.actions || []).map(tx).filter(Boolean).slice(0, 4), next: tx(o.next),
+      const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, goal: diet().goal, preview: tx(o.preview).replace(/\*\*/g, ''), body: tx(o.body), fixes: (Array.isArray(o.fixes) ? o.fixes : []).map(y => y && { when: tx(y.when).slice(0, 12), do: tx(y.do), why: tx(y.why) }).filter(y => y && y.do).slice(0, 4), next: tx(o.next),
         plan: (Array.isArray(o.plan) ? o.plan : []).filter(y => y && SLOT[y.slot]).slice(0, 3).map(y => ({ slot: y.slot, food: tx(y.food).slice(0, 40), kcal: Math.max(0, Math.min(2000, Math.round(+y.kcal || 0))), p: Math.max(0, Math.min(150, Math.round(+y.p || 0))) })) };
       if (!res.body) throw new ai.AiErr('답이 비어 있었어요. 다시 해 주세요.');
       if (!res.preview) res.preview = res.body.replace(/\*\*/g, '').split(/\n+/)[0].slice(0, 90);
@@ -243,7 +258,8 @@
       <div class="ai-full">
         ${planChart(date, x)}
         <section class="ai-sec ai-today">${ai.secH('DIET INSIGHT', '분석')}<div class="ai-p">${ai.paras(x.body)}</div></section>
-        ${x.actions && x.actions.length ? `<section class="ai-sec">${ai.secH('WHAT TO DO', '권장')}<ol class="dt-acts-l">${x.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` : ''}
+        ${x.fixes && x.fixes.length ? `<section class="ai-sec">${ai.secH('HOW TO FIX', '이렇게 해 보세요')}<ol class="dt-fix">${x.fixes.map(y => `<li>${y.when ? `<span class="dt-fix-w">${esc(y.when)}</span>` : ''}<p class="dt-fix-d">${esc(y.do)}</p>${y.why ? `<p class="dt-fix-y"><b>왜</b>${esc(y.why)}</p>` : ''}</li>`).join('')}</ol></section>` : ''}
+        ${!(x.fixes && x.fixes.length) && x.actions && x.actions.length ? `<section class="ai-sec">${ai.secH('WHAT TO DO', '권장')}<ol class="dt-acts-l">${x.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` : ''}
         ${x.next ? `<section class="ai-sec ai-askq">${ai.secH('NEXT MEAL', '다음 끼니')}<p class="ai-q">${esc(x.next)}</p></section>` : ''}
         <p class="dt-note">기록과 일반 영양 기준으로 만든 참고 의견이에요. 의료 조언이 아니에요.</p>
         <div class="ai-foot num"><p>${esc(ai.PROV[x.provider] ? ai.PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${ai.costLine(x)}</div>
