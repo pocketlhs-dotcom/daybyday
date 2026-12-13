@@ -2172,6 +2172,12 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-aiw{margin-top:calc(var(--space-6) * -1 + var(--space-3))}
 .dt-acts-l{margin:0;padding-left:1.2em;display:grid;gap:var(--space-2);font-size:15px;line-height:1.55;color:var(--color-text-2)}
 .dt-acts-l li::marker{font:600 13px var(--font-num);color:var(--color-text-4)}
+.dt-fix{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-3)}
+.dt-fix li{display:grid;gap:6px;padding:var(--space-3) var(--space-4) 14px;border-radius:var(--dd-r-m);background:var(--color-surface)}
+.dt-fix-w{justify-self:start;padding:2px 6px;border-radius:3px;font:600 11.5px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 12%,transparent)}
+.ai-sec .dt-fix-d{font-size:15.5px;font-weight:600;line-height:1.6;color:var(--color-text-1)}
+.ai-sec .dt-fix-y{display:flex;gap:8px;font-size:14px;line-height:1.65;color:var(--color-text-3)}
+.dt-fix-y b{flex:none;font-weight:600;color:var(--color-text-4)}
 .dt-res[hidden]{display:none}
 .dt-pe{gap:var(--space-3)}
 .dt-pe-n label{gap:4px}
