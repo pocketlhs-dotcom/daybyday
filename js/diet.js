@@ -74,13 +74,17 @@
     const week = [...Array(7)].map((_, i) => D.addDays(D.weekStart(ui.date), i)), T = D.today();
     return `<div class="dtw" role="group" aria-label="이번 주">${week.map(k => {
       const on = exOn(k), dd = D.parseD(k), lb = `${dd.getMonth() + 1}월 ${dd.getDate()}일`, h = st().life.health[k] || {}, mn = +h.exMin || 0, ty = (h.exType || '').trim();
-      // 적은 날 (v174): 아이콘 아래 분 수, 종류만 적었으면 작은 점
-      const tag = mn ? `<small class="num">${mn}분</small>` : ty ? '<i class="dtw-xd" aria-hidden="true"></i>' : '';
       const say = on ? ` 운동 ${[ty, mn ? mn + '분' : ''].filter(Boolean).join(' ') || '함'}` : ' 운동 적기';
       return `<div class="dtw-c" data-sel="${k === ui.date}" data-today="${k === T}" data-has="${meals(k).length > 0}" data-ex="${on}">
         <button type="button" class="dtw-d" data-act="db-pick" data-cal="diet" data-d="${k}" aria-pressed="${k === ui.date}" aria-label="${lb}${meals(k).length ? ' · 식단 기록 있음' : ''}"><i class="dtw-dot" aria-hidden="true"></i><span>${D.WEEKDAYS[dd.getDay()]}</span><b class="num">${dd.getDate()}</b></button>
-        <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb}${esc(say)}">${DUMB}${tag}</button>
-      </div>`; }).join('')}</div>`;
+        <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb}${esc(say)}">${DUMB}</button>
+      </div>`; }).join('')}</div>${exRow(week)}`;
+  }
+  // 적은 날 (v176): 칸 안이 아니라 주간 칸 바로 아래 한 줄에, 요일 칸에 맞춰 작게. 분 수, 종류만 적었으면 작은 점
+  function exRow(week) {
+    const xs = week.map(k => { const h = st().life.health[k] || {}; return { mn: +h.exMin || 0, ty: (h.exType || '').trim() }; });
+    if (!xs.some(x => x.mn || x.ty)) return '';
+    return `<div class="dtw-ex" aria-hidden="true">${xs.map(x => `<span>${x.mn ? `<b class="num">${x.mn}분</b>` : x.ty ? '<i></i>' : ''}</span>`).join('')}</div>`;
   }
 
   function bar(v, max, cls = '') { const r = max ? Math.min(1, v / max) : 0; return `<span class="dt-bar ${cls}${max && v > max * 1.05 ? ' is-over' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`; }
