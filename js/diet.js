@@ -73,10 +73,13 @@
   function dtWeek() {
     const week = [...Array(7)].map((_, i) => D.addDays(D.weekStart(ui.date), i)), T = D.today();
     return `<div class="dtw" role="group" aria-label="이번 주">${week.map(k => {
-      const on = exOn(k), dd = D.parseD(k), lb = `${dd.getMonth() + 1}월 ${dd.getDate()}일`;
+      const on = exOn(k), dd = D.parseD(k), lb = `${dd.getMonth() + 1}월 ${dd.getDate()}일`, h = st().life.health[k] || {}, mn = +h.exMin || 0, ty = (h.exType || '').trim();
+      // 적은 날 (v174): 아이콘 아래 분 수, 종류만 적었으면 작은 점
+      const tag = mn ? `<small class="num">${mn}분</small>` : ty ? '<i class="dtw-xd" aria-hidden="true"></i>' : '';
+      const say = on ? ` 운동 ${[ty, mn ? mn + '분' : ''].filter(Boolean).join(' ') || '함'}` : ' 운동 적기';
       return `<div class="dtw-c" data-sel="${k === ui.date}" data-today="${k === T}" data-has="${meals(k).length > 0}" data-ex="${on}">
         <button type="button" class="dtw-d" data-act="db-pick" data-cal="diet" data-d="${k}" aria-pressed="${k === ui.date}" aria-label="${lb}${meals(k).length ? ' · 식단 기록 있음' : ''}"><i class="dtw-dot" aria-hidden="true"></i><span>${D.WEEKDAYS[dd.getDay()]}</span><b class="num">${dd.getDate()}</b></button>
-        <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb} 운동 ${on ? '함' : '안 함'}">${DUMB}</button>
+        <button type="button" class="dtw-x" data-act="dt-ex" data-d="${k}" aria-pressed="${on}" ${k > T ? 'disabled' : ''} aria-label="${lb}${esc(say)}">${DUMB}${tag}</button>
       </div>`; }).join('')}</div>`;
   }
 
@@ -260,6 +263,45 @@
       im.src = url;
     });
   }
+  // 운동 적기 (v174): 덤벨을 누르면 짧은 시트. 무슨 운동 · 얼마나(분)만. 비워 두고 저장하면 '운동함' 표시만
+  function exSheet(k) {
+    const hl = st().life.health, h0 = hl[k] || {}, on = exOn(k);
+    // 최근에 적은 종류 (가까운 날부터, 겹치지 않게 5개)
+    const recent = [...new Set(Object.keys(hl).filter(d => d !== k && d <= D.today()).sort().reverse().map(d => (hl[d].exType || '').trim()).filter(Boolean))].slice(0, 5);
+    const MINS = [20, 30, 45, 60, 90];
+    openSheet(`${sheetHead(`${md(k)} 운동`, '무엇을 얼마나 했는지 짧게 적어요')}
+      <form class="form dt-exf" id="dt-exf" autocomplete="off">
+        <div class="fld"><label for="ex-t">무슨 운동</label><input class="inp" id="ex-t" name="t" maxlength="60" value="${esc(h0.exType || '')}" placeholder="러닝 5km · 하체 웨이트">
+          ${recent.length ? `<div class="dt-exq" role="group" aria-label="최근 운동">${recent.map(t => `<button type="button" class="chip" data-ex-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div>
+        <div class="fld"><label for="ex-m">얼마나</label><div class="dt-exm"><input class="inp num" id="ex-m" name="m" type="number" inputmode="numeric" min="0" max="600" step="5" value="${+h0.exMin || ''}" placeholder="40"><span>분</span></div>
+          <div class="dt-exq" role="group" aria-label="빠른 시간">${MINS.map(m => `<button type="button" class="chip num" data-ex-m="${m}" aria-pressed="${+h0.exMin === m}">${m}분</button>`).join('')}</div></div>
+        <p class="dt-hint">비워 두고 저장하면 운동한 날로만 표시돼요.</p>
+        <div class="sh-foot">${on ? '<button type="button" class="btn btn--line" data-ex-off>운동 안 함</button>' : '<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>'}<button class="btn btn--primary">저장</button></div>
+      </form>`, el => {
+      const f = $('#dt-exf', el);
+      const syncM = () => el.querySelectorAll('[data-ex-m]').forEach(b => b.setAttribute('aria-pressed', String(+f.m.value === +b.dataset.exM)));
+      f.m.addEventListener('input', syncM);
+      el.addEventListener('click', e => {
+        const t = e.target.closest('[data-ex-t]'), m = e.target.closest('[data-ex-m]'), off = e.target.closest('[data-ex-off]');
+        if (t) { f.t.value = t.dataset.exT; return; }
+        if (m) { f.m.value = m.dataset.exM; syncM(); return; }
+        if (off) {
+          const s0 = snapshot(); closeSheet();
+          commit(s => { const h = Object.assign({}, s.life.health[k] || {}); delete h.ex; delete h.exType; h.exMin = 0; s.life.health[k] = h; });
+          toast(`${md(k)} 운동 표시를 뺐어요`, () => restore(s0));
+        }
+      });
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        const t = f.t.value.trim().slice(0, 60), m = Math.max(0, Math.min(600, Math.round(+f.m.value || 0)));
+        closeSheet();
+        commit(s => { const h = Object.assign({}, s.life.health[k] || {}); h.ex = true; h.exMin = m; if (t) h.exType = t; else delete h.exType; s.life.health[k] = h; });
+        toast(t || m ? `운동 기록 · ${[t, m ? m + '분' : ''].filter(Boolean).join(' ')}` : `${md(k)} 운동한 날로 표시했어요`);
+      });
+      return el;
+    });
+  }
+
   function ibSheet() {
     const x0 = ibLast(), pr = diet().profile || {}, ai = A.aiCore, aiOn = !!(ai && ai.cfg().on), T = D.today();
     const past = ibList().reverse().slice(0, 5);
@@ -622,11 +664,7 @@
     'dt-ib': () => ibSheet(),
     'dt-ai-run': el => { const d = el.dataset.date || ui.date; if (el.dataset.again) A.confirmBox('다시 분석할까요?', '지금까지의 기록으로 새로 분석해요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(수십 원) 쓰여요.', '재생성', () => runAi(d, true)); else runAi(d); },
     'dt-ai-open': el => openAi(el.dataset.date || ui.date),
-    'dt-ex': el => {
-      const k = el.dataset.d, s0 = snapshot(), h0 = st().life.health[k] || {}, mins = +h0.exMin || 0;
-      commit(s => { const h = Object.assign({}, s.life.health[k] || {}); if (h.ex || +h.exMin > 0) { delete h.ex; h.exMin = 0; } else h.ex = true; s.life.health[k] = h; });
-      if (mins) toast(`운동 ${mins}분 기록을 뺐어요`, () => restore(s0));
-    },
+    'dt-ex': el => exSheet(el.dataset.d),
     'dt-add': el => mealSheet(null, el.dataset.slot),
     'dt-edit': el => mealSheet(el.dataset.id),
     'dt-clean': el => { const k = el.dataset.k, date = ui.date; commit(() => { const d = D.getDay(date); d.clean = Object.assign({}, d.clean || {}); if (d.clean[k]) delete d.clean[k]; else d.clean[k] = true; if (!Object.keys(d.clean).length) delete d.clean; }); }
