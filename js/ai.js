@@ -969,9 +969,10 @@ ${KO_STYLE}`;
     openSheet(`${sheetHead(`${TABN[tab].ko} AI 인사이트`, `${dateLabel(date)} 회고 · ${hm(x.at)}에 만듦`)}
       <div class="ai-full">
         ${tabBody(tab, x)}
+        ${askBlock(`tab|${date}|${tab}`)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.ctx ? ` · <span class="nw">개인 컨텍스트 ${x.ctx.toLocaleString('ko-KR')}자 반영</span>` : ''}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot">${copyBtn('tab', date, tab)}<button type="button" class="btn btn--line" data-act="ai-tab-rerun" data-date="${date}" data-tab="${tab}">재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`, askMount);
   }
   function tabBody(tab, x) {
     const N = TABN[tab];
@@ -1103,9 +1104,10 @@ ${KO_STYLE}`;
       <div class="ai-full">
         <blockquote class="mai-quote">${esc(n.text)}</blockquote>
         ${memoBody(x)}
+        ${askBlock(`memo|${date}|${id}`)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-memo-copy" data-date="${date}" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-memo-run" data-date="${date}" data-id="${id}" data-again="1">깊게 다시 만들기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-memo-copy" data-date="${date}" data-id="${id}" aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-memo-run" data-date="${date}" data-id="${id}" data-again="1">깊게 다시 만들기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`, askMount);
   }
   async function runMemo(date, id, again, force) {
     const c = cfg(), key = getKey(c.provider), n = memoOf(date, id);
@@ -1226,9 +1228,10 @@ ${KO_STYLE}`;
       <div class="ai-full">
         <blockquote class="mai-quote eai-quote" data-q="${esc(e.q)}">${esc(e.text)}</blockquote>
         ${entBody(x)}
+        ${askBlock(`ent|${date}|${key}`)}
         <div class="ai-foot num"><p>${esc(PROV[x.provider] ? PROV[x.provider].co : '')} · ${esc(x.model || '')}${x.usage && x.usage.in ? ` · <span class="nw">읽은 양 ${x.usage.in.toLocaleString('ko-KR')}</span> · <span class="nw">쓴 양 ${x.usage.out.toLocaleString('ko-KR')} 토큰</span>` : ''}</p>${costLine(x)}</div>
       </div>
-      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-ent-copy" ${at} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-ent-re" ${at}>재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+      <div class="sh-foot"><button type="button" class="btn btn--line ai-copy" data-act="ai-ent-copy" ${at} aria-label="인사이트 전체 복사" title="전체 복사">${COPY_ICO}</button><button type="button" class="btn btn--line" data-act="ai-ent-re" ${at}>재생성</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`, askMount);
   }
   async function runEnt(date, key, force) {
     const c = cfg(), k0 = getKey(c.provider), bk = date + '|' + key;
@@ -1264,6 +1267,87 @@ ${KO_STYLE}`;
       delete entBusy[bk]; paintEnt(date, key);
       toast(er instanceof AiErr ? er.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
       if (!(er instanceof AiErr)) console.warn('회고 글 AI 인사이트', er);
+    }
+  }
+
+  /* ---------- 더 질문하기 (v184): 인사이트 시트에서 대화를 이어 가기 ----------
+     · 메모 · 회고 글 · 회고 전체 인사이트 시트의 '생각해 볼 질문' 아래, 금액 위. 궁금한 점이나 그 질문에 대한 내 생각을 적어 보내면
+       AI가 원래 글 · 인사이트 · 앞선 대화를 이어받아 답해요. 누를 때만 부르고, 주고받은 것은 그 인사이트(x.ask2)에 쌓여 동기화돼요
+     · 인사이트를 재생성하면 새 인사이트라 대화도 새로 시작돼요
+     · 비용: 앞선 대화는 최근 6번까지만 다시 보내요(길어질수록 읽는 양이 늘어서). 답마다 그 금액을 작게 · aiLog kind 'ask'
+     · 참조(ref): 'memo|날짜|메모id' · 'ent|날짜|칸' · 'tab|날짜|탭' */
+  const askBusy = {}, askDraft = {};
+  function askGet(ref) {
+    const [k, date, id] = ref.split('|'), d = st().days[date];
+    if (k === 'memo') { const n = memoOf(date, id); return n && n.ai ? { x: n.ai, ctx: memoText(date, id), tab: '' } : null; }
+    if (k === 'ent') { const e = entOf(date, id); return e && e.x ? { x: e.x, ctx: entText(date, id), tab: e.tab } : null; }
+    if (k === 'tab') { const x = d && d.tabIns && d.tabIns[id]; return x ? { x, ctx: `[${dateLabel(date)} ${TABN[id].ko} 회고]\n` + tabQA(date, id, 1500).map(([q, a]) => `- (${q}) ${a}`).join('\n') + '\n\n' + insightText('tab', date, id), tab: id } : null; }
+    return null;
+  }
+  function askSet(ref, fn) {   // commit 안에서: 그 인사이트를 찾아 고쳐요
+    const [k, date, id] = ref.split('|'), d = D.getDay(date);
+    if (k === 'memo') { const n = (d.notes || []).find(x => x.id === id); if (n && n.ai) fn(n.ai); }
+    else if (k === 'ent') { if (id.startsWith('L:')) { const j = d.journal || {}; Object.keys(TABN).forEach(t => { const it = (Array.isArray(j['log-' + t]) ? j['log-' + t] : []).find(x => x && x.id === id.slice(2)); if (it && it.ai) fn(it.ai); }); } else if (d.jIns && d.jIns[id]) fn(d.jIns[id]); }
+    else if (k === 'tab') { if (d.tabIns && d.tabIns[id]) fn(d.tabIns[id]); }
+  }
+  const ASK_SEND = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12.5V2M2.5 6.5 7 2l4.5 4.5"/></svg>';
+  function askBlock(ref) {
+    const g = askGet(ref); if (!g || !cfg().on) return '';
+    const list = Array.isArray(g.x.ask2) ? g.x.ask2 : [], on = askBusy[ref];
+    return `<section class="ai-sec ai-ask2" data-ref="${esc(ref)}">${secH('ASK MORE', '더 질문하기')}
+      ${list.map(m => `<div class="ask2-it"><p class="ask2-q">${esc(m.q)}</p><div class="ai-p ask2-a">${paras(m.a)}</div><p class="ask2-m num">${hm(m.at)}${m.usd != null ? ' · ' + won(m.usd) : ''}</p></div>`).join('')}
+      ${on ? `<div class="ask2-it"><p class="ask2-q">${esc(on.q)}</p><p class="ask2-wait" role="status">${SPARK}<span data-mai-since="${on.at}">생각 정리 중 · ${since(on.at)}</span></p></div>` : ''}
+      <div class="ask2-in${on ? ' is-busy' : ''}"><textarea class="ask2-ta" rows="1" data-ref="${esc(ref)}" placeholder="${list.length ? '이어서 물어보기' : '궁금한 점이나 위 질문에 대한 내 생각'}" aria-label="더 질문하기"${on ? ' disabled' : ''}>${esc(askDraft[ref] || '')}</textarea>
+        <button type="button" class="ask2-go" data-act="ai-ask2" data-ref="${esc(ref)}" aria-label="질문 보내기"${on ? ' disabled' : ''}>${ASK_SEND}</button></div>
+      <p class="ask2-hint">누를 때만 답해요 · 한 번에 수십 원${list.length >= 4 ? ' · 대화가 길어질수록 조금씩 늘어요' : ''}</p></section>`;
+  }
+  const askPaint = ref => { const w = document.querySelector(`.ai-ask2[data-ref="${CSS.escape(ref)}"]`); if (w) { w.outerHTML = askBlock(ref); const t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`); if (t) askGrow(t); } };
+  const askGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
+  document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.ask2-ta')) { askDraft[t.dataset.ref] = t.value; askGrow(t); } });
+  const askMount = sh => { sh._onClose = A.kbFit ? A.kbFit(sh) : null; };
+  const ASYS = tab => `당신은 'DAY BY DAY'에서 사용자의 글을 읽고 AI 인사이트를 전한 사유의 파트너예요. 사용자가 그 인사이트를 읽고 더 묻거나, 인사이트의 '생각해 볼 질문'에 자기 생각을 적었어요. 대화를 이어 답해요.
+사용자는 개혁주의 신학을 지향하는 그리스도인이에요.
+
+## 원칙
+- 지금 물은 것에 바로 답해요. 앞선 인사이트를 되풀이하거나 요약하지 말고, 그 위에서 한 걸음 더 나아가요.
+- 사용자가 자기 생각을 적었으면 그 생각의 타당한 점과 더 볼 점을 정직하게. 무조건 동의도, 문제 찾기식 비판도 하지 않아요.
+- 기록된 사실 · 이 사람의 해석 · 당신의 가설을 구분해요. 타인의 의도나 내면 동기를 확정하지 않아요.
+- 성경 구절은 장절과 내용 설명만, 본문을 따옴표로 인용하거나 지어내지 않아요.
+- 불필요한 과제나 의무를 주지 않아요. 모르면 모른다고 해요.
+${tab && TSYS_TAB[tab] ? '\n' + TSYS_TAB[tab].split('\n').filter(l => !/^섹션/.test(l)).join('\n') + '\n' : ''}
+## 출력
+- answer: 자연스럽게 이어지는 1–3개 문단(문단 사이 빈 줄), 권장 200–500자. 가장 중요한 한 구절만 **굵게**. 소제목 · 목록 기호 · 인사말 · 맺음말 없음. 짧게 물으면 짧게.
+
+${KO_STYLE}`;
+  const ASCHEMA = { type: 'object', additionalProperties: false, required: ['answer'], properties: { answer: STR('답 (문단 사이 빈 줄, 가장 중요한 구절 하나만 **굵게**)') } };
+  async function runAsk(ref, force) {
+    const c = cfg(), key = getKey(c.provider), t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`);
+    const q = String((t && t.value) || askDraft[ref] || '').trim();
+    if (!c.on) return askOn();
+    if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
+    if (askBusy[ref]) return;
+    if (!q) { if (t) t.focus(); return toast('물어볼 내용을 적어 주세요'); }
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 물어볼 수 있어요');
+    const g = askGet(ref); if (!g) return;
+    if (!force && Math.round(spentMonth() * fxOf()) >= capWon()) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${capWon().toLocaleString('ko-KR')}을 넘었어요. 그래도 이 질문 하나만 물어볼까요? (수십 원)`, '그래도 묻기', () => runAsk(ref, true));
+    askBusy[ref] = { q, at: Date.now() }; askDraft[ref] = ''; askPaint(ref);
+    try {
+      const prev = (Array.isArray(g.x.ask2) ? g.x.ask2 : []).slice(-6);
+      const P = ['# 원래 글과 AI 인사이트\n' + cut(plain(g.ctx), 6000)];
+      if (prev.length) P.push('# 앞선 대화\n' + prev.map(m => `사용자: ${cut(m.q, 800)}\nAI: ${cut(plain(m.a), 1200)}`).join('\n\n'));
+      P.push('# 지금 물은 것\n' + cut(q, 2000));
+      if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 4000));
+      const opt = { schema: ASCHEMA, effort: 'medium', max: 8000, ms: 180000, name: 'ask_more' };
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), ASYS(g.tab), P.join('\n\n'), opt) : await callClaude(key, modelOf(c), ASYS(g.tab), P.join('\n\n'), false, opt);
+      let o; try { o = JSON.parse(r.text); } catch (er) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
+      const a = String(o.answer || '').trim(); if (!a) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
+      delete askBusy[ref];
+      commit(() => { const u = logCost(D.getDay(D.today()), r, 'ask'); const m = { q, a, at: Date.now(), model: r.model, usd: u == null ? null : Math.round(u * 1e6) / 1e6 }; askSet(ref, x => { x.ask2 = (Array.isArray(x.ask2) ? x.ask2 : []).concat([m]).slice(-30); }); });
+      askPaint(ref);
+    } catch (er) {
+      delete askBusy[ref]; askDraft[ref] = q; askPaint(ref);
+      toast(er instanceof AiErr ? er.message : '답하지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
+      if (!(er instanceof AiErr)) console.warn('더 질문하기', er);
     }
   }
 
@@ -1759,6 +1843,7 @@ ${KO_STYLE}`;
     'ai-ent-run': el => runEnt(el.dataset.date, el.dataset.key),
     'ai-ent-re': el => confirmBox('다시 만들까요?', '이 글로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runEnt(el.dataset.date, el.dataset.key)),
     'ai-ent-open': el => openEnt(el.dataset.date, el.dataset.key),
+    'ai-ask2': el => runAsk(el.dataset.ref),
     'ai-ent-copy': async el => { const t = entText(el.dataset.date, el.dataset.key); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
@@ -1793,7 +1878,7 @@ ${KO_STYLE}`;
      그날 기록(day.aiLog)에 쌓인 '부를 때마다 계산한 추정 금액'을 모아 총액 · 이번 달(상한 대비) · 기능별 · 날짜별로 보여 줘요.
      · aiLog 가 생기기 전(v47 전) 브리핑은 브리핑에 남은 토큰으로 계산해서 넣어요(spentTotal 과 같은 규칙).
      · 금액이 없는 호출(ChatGPT · 단가표에 없는 모델)은 횟수만 세고 금액에선 빼요. 저장하지 않고 매번 기록에서 만들어요. */
-  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^entry$/, '회고 글 인사이트'], [/^prayer$/, '기도 응답 인사이트'], [/^meal$/, '식단 칼로리 추정'], [/^inbody$/, '인바디 결과지 읽기'], [/^ibai$/, '인바디 해석'], [/^health$/, '건강 코치'], [/^diet$/, '식단 AI 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기'], [/^pdf$/, '묵상 자료 분석'], [/^pdf-q$/, '묵상 자료 질문']];
+  const KIND_L = [[/^open$/, 'DAY OPEN'], [/^close$/, 'DAY CLOSE'], [/^night$/, '오늘의 분석'], [/^brief$/, 'AI 브리핑'], [/^q-/, '오늘의 질문'], [/^tab-/, '회고 인사이트'], [/^memo$/, '메모 인사이트'], [/^entry$/, '회고 글 인사이트'], [/^ask$/, '인사이트 더 질문하기'], [/^prayer$/, '기도 응답 인사이트'], [/^meal$/, '식단 칼로리 추정'], [/^inbody$/, '인바디 결과지 읽기'], [/^ibai$/, '인바디 해석'], [/^health$/, '건강 코치'], [/^diet$/, '식단 AI 인사이트'], [/^period$/, '리포트 종합 분석'], [/^todo$/, '할 일 정리'], [/^sched$/, '일정 캡처 읽기'], [/^pdf$/, '묵상 자료 분석'], [/^pdf-q$/, '묵상 자료 질문']];
   const kindL = k => { const m = KIND_L.find(x => x[0].test(String(k || ''))); return m ? m[1] : '기타'; };
   function costDays() {
     const days = st().days, out = [];
