@@ -2535,3 +2535,15 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .hl-hs span{flex:1;min-width:0;font-size:13px;line-height:1.45;color:var(--color-text-2);word-break:keep-all}
 .hl-hs button[aria-pressed=true] b,.hl-hs button[aria-pressed=true] span{color:var(--color-accent-text)}
 
+/* 인바디 텀 (v183) */
+.hl-due{font-weight:600;color:var(--color-warn-text)}
+.hl-ibn{margin:calc(-1 * var(--space-1)) 0 0;font-size:12px;line-height:1.5;color:var(--color-text-5);word-break:keep-all}
+.hl-ibn.is-due{color:var(--color-warn-text)}
+.hl-ibn b{font-weight:600;color:var(--color-text-2)}
+.hl-b{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:-4px;font:500 12px var(--font-kr);color:var(--color-text-4)}
+.hl-b b{font:600 12px var(--font-num);color:var(--color-text-2)}
+.hl-b>span+span::before{content:'';display:inline-block;width:1px;height:9px;margin-right:10px;background:var(--color-line-2);vertical-align:-1px}
+.hl-acc{color:var(--color-accent-text)!important}
+.hl-who{margin:-4px 0 0;font:500 12px var(--font-kr);color:var(--color-text-4)}
+.hl-sh .btn{align-self:center}
+.hl-sh:has(.btn){align-items:center}
