@@ -20,6 +20,7 @@
   const dueTxt = s => { const n = diff(s); return n === 0 ? '오늘' : n === 1 ? '내일' : n === -1 ? '어제' : n < 0 ? `${-n}일 지남` : `D-${n}`; };
   const ST = { wait: '대기', doing: '진행', block: '막힘', done: '완료' };
   const I = {
+    sideP: '<svg class="i s" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1"/><path d="M6 2.5v11"/></svg>',
     plus: '<svg class="i s" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>',
     dep: '<svg class="i s" viewBox="0 0 16 16"><path d="M3 3v5a2 2 0 0 0 2 2h8"/><path d="m10 7 3 3-3 3"/></svg>',
     rep: '<svg class="i s" viewBox="0 0 16 16"><path d="M12.5 6A5 5 0 0 0 3.6 4.6M3.5 10a5 5 0 0 0 8.9 1.4"/><path d="M3.5 2v3h3M12.5 14v-3h-3"/></svg>',
@@ -235,6 +236,11 @@
   }
   function dirOpen(on) { DR = on; drawer(); if (on) { const x = $('#wk-dr .dr-p .ib'); x && x.focus({ preventScroll: true }); } }
 
+  // 왼쪽 메뉴 접기 (v202): 접으면 아이콘 · 프로젝트 색 점만 남는 좁은 띠 · 이 기기에 기억
+  const SIDE = { off: (() => { try { return localStorage.getItem(KEY + '.side') === 'off'; } catch (e) { return false; } })() };
+  const sideApply = () => document.body.classList.toggle('wk-side-off', SIDE.off);
+  sideApply();
+  function sideFold() { SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
   function side() {
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
     const todayN = all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0).length;
@@ -242,13 +248,13 @@
     const blockN = all.filter(x => x.t.s === 'block').length;
     const insN = S.projects.reduce((a, p) => a + p.ins.length, 0);
     $('#side').innerHTML = `
-      <div class="sd-h">모아 보기</div>
+      <div class="sd-h"><span>모아 보기</span><button class="ib sd-fold" type="button" data-act="side-fold" aria-label="${SIDE.off ? '왼쪽 메뉴 펼치기' : '왼쪽 메뉴 접기'}" title="${SIDE.off ? '펼치기' : '접기'} ( [ )">${I.sideP}</button></div>
       ${[['today', I.today, '오늘 할 일', todayN], ['week', I.week, '이번 주 마감', weekN], ['block', I.block, '막힌 일', blockN], ['ins', I.bulb, '인사이트 전체', insN]].map(([k, ic, n, c]) =>
-        `<button class="sd-i" type="button" data-act="col" data-v="${k}" aria-current="${S.sel.col === k}">${ic}<span class="t">${n}</span><span class="n${k === 'block' && c ? ' bad' : ''}">${c}</span></button>`).join('')}
-      <div class="sd-h">프로젝트 <button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
+        `<button class="sd-i" type="button" data-act="col" data-v="${k}" aria-current="${S.sel.col === k}" title="${n} ${c}">${ic}<span class="t">${n}</span><span class="n${k === 'block' && c ? ' bad' : ''}">${c}</span></button>`).join('')}
+      <div class="sd-h"><span>프로젝트</span><button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
       ${S.projects.map(p => { const g = progress(p); return S.ui.pdel === p.id ? `<div class="sd-del"><p><b>‘${esc(p.title)}’</b>을(를) 지울까요?<small>업무 ${p.tasks.length}개 · 인사이트 ${p.ins.length}개도 함께 지워져요</small></p>
           <div><button class="btn btn--line btn--sm" type="button" data-act="pdel-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="pdel-go" data-id="${p.id}">지우기</button></div></div>` : `<div class="sd-pw">
-        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" aria-current="${!S.sel.col && p.id === S.sel.p}">
+        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" title="${esc(p.title)} ${g}%" aria-current="${!S.sel.col && p.id === S.sel.p}">
           <span class="pdot" style="background:${p.color}"></span><span class="t">${esc(p.title)}</span><span class="n">${g}%</span>
           <span class="pbar"><i style="width:${g}%"></i></span></button><button class="sd-x" type="button" data-act="pdel" data-id="${p.id}" aria-label="프로젝트 지우기" title="프로젝트 지우기">${I.x}</button></div>`; }).join('')}
       ${S.sample ? `<div class="sd-sample"><b>예시 프로젝트가 섞여 있어요</b><p>파우치 등 예시는 둘러보기용이에요. 예시만 지우고, 내가 만든 프로젝트는 그대로 둬요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우기</button></div>` : ''}`;
@@ -1539,6 +1545,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, p = P();
     if (a === 'proj') { S.sel.col = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
+    else if (a === 'side-fold') sideFold();
     else if (a === 'col') { S.sel.col = S.sel.col === b.dataset.v ? null : b.dataset.v; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-go') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = b.dataset.id; S.sel.view = 'flow'; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-ins') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = null; S.sel.view = 'ins'; render(); const v = $('.vtabs'); v && v.scrollIntoView({ block: 'start' }); }
@@ -1721,6 +1728,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const p = P(); p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: S.sel.task || null }); render(); toast('인사이트를 남겼어요');
   });
   // 찾기 (/ 로 바로): 적는 대로 모든 프로젝트의 업무 · 인사이트를 모아 보여요 · Esc 로 닫기
+  document.addEventListener('keydown', e => { if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); sideFold(); } });
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $('#wk-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } } });
   const qIn = $('#wk-q');
   if (qIn) {

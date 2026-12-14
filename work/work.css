@@ -52,7 +52,7 @@ h1,h2,h3,h4,p{margin:0}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 svg.i.s{width:14px;height:14px}
 svg.spk{fill:currentColor;stroke:none}
-.wk{display:grid;grid-template-columns:var(--wk-side) minmax(0,1fr) var(--wk-aside);grid-template-rows:var(--wk-top) minmax(0,1fr);height:100vh}
+.wk{display:grid;grid-template-columns:var(--wk-rail,var(--wk-side)) minmax(0,1fr) var(--wk-aside);grid-template-rows:var(--wk-top) minmax(0,1fr);height:100vh}
 .wk ::-webkit-scrollbar{width:10px;height:10px}
 .wk ::-webkit-scrollbar-thumb{background:var(--color-line-1);border:3px solid var(--color-bg);border-radius:6px}
 .wk ::-webkit-scrollbar-track{background:transparent}
@@ -490,7 +490,7 @@ svg.spk{fill:currentColor;stroke:none}
 /* 태블릿 · 좁은 창: 오른쪽 상세는 업무를 고를 때만 위에 덮어 열려요 */
 @media (max-width:1099px){
   :root{--wk-side:200px;--wk-pad:24px;--wk-gl:220px}
-  .wk{grid-template-columns:var(--wk-side) minmax(0,1fr)}
+  .wk{grid-template-columns:var(--wk-rail,var(--wk-side)) minmax(0,1fr)}
   .wk-search{display:none}
   .wk-aside{position:fixed;top:var(--wk-top);right:0;bottom:0;z-index:20;width:min(380px,92vw);box-shadow:-12px 0 32px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s ease}
   body.wk-has-task .wk-aside{transform:none}
@@ -1331,3 +1331,18 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .aid-btn.is-on:hover{background:#F2F5FA}
 [data-theme][data-mode=dark] .aid:hover{box-shadow:0 6px 18px rgba(0,0,0,.35)}
 [data-theme][data-mode=dark] .aid-sum:hover>span{color:#6FB2FF}
+
+/* v202: 왼쪽 메뉴 접기 · 접으면 아이콘과 프로젝트 색 점만 남는 56px 띠 (상단 로고 자리는 그대로) */
+.sd-h .sd-fold{color:var(--color-text-off)}
+.sd-h .sd-fold:hover{color:var(--color-text-1)}
+.sd-h .sd-fold svg.i{width:14px;height:14px}
+body.wk-side-off{--wk-rail:56px}
+body.wk-side-off .wk-side{padding:var(--space-6) var(--space-2);overflow-x:hidden}
+body.wk-side-off .sd-h{justify-content:center;padding:0}
+body.wk-side-off .sd-h>span{display:none}
+body.wk-side-off .sd-h:not(:first-child){height:1px;margin:var(--space-4) var(--space-2);background:var(--color-line-2)}
+body.wk-side-off .sd-h:not(:first-child) .ib{display:none}
+body.wk-side-off .sd-h .sd-fold{margin:0}
+body.wk-side-off .sd-i{justify-content:center;gap:0;padding:0}
+body.wk-side-off .sd-i .t,body.wk-side-off .sd-i .n,body.wk-side-off .sd-p .pbar,body.wk-side-off .sd-x,body.wk-side-off .sd-sample,body.wk-side-off .sd-del{display:none}
+body.wk-side-off .sd-p{display:flex;min-height:34px;padding:0}
