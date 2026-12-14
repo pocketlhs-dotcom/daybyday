@@ -1170,8 +1170,35 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .pb-goal .pj-g{gap:1px}
 .pb-goal .pj-g input{padding:0 3px}
 .pb-meta .dt-dates{display:block;white-space:nowrap}
+/* 연필 = 방향 드로어 열기 (v193) */
+.pb-pen{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-left:-2px;padding:0;border:0;border-radius:3px;background:none;color:#535353;cursor:pointer}
+.pb-pen:hover{background:rgba(255,255,255,.1);color:#fff}
+.pb-pen svg.pen{width:11px;height:11px;color:inherit}
+@container wmain (max-width:900px){ .pb-pen{width:20px;height:20px} .pb-pen svg.pen{width:10px;height:10px} }
+/* 방향 드로어: 오른쪽에서 밀려 나와요 · 업무 상세 패널 위에 덮임 */
+.wk-dr{position:fixed;inset:0;z-index:45;pointer-events:none}
+.wk-dr.is-on{pointer-events:auto}
+.dr-scrim{position:absolute;inset:0;background:rgba(10,10,12,.28);opacity:0;transition:opacity .2s var(--wk-ease)}
+.wk-dr.is-on .dr-scrim{opacity:1}
+.dr-p{position:absolute;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:min(520px,94vw);background:var(--color-bg);box-shadow:-16px 0 40px rgba(0,0,0,.14);transform:translateX(104%);transition:transform .24s var(--wk-ease)}
+.wk-dr.is-on .dr-p{transform:none}
+.dr-h{flex:none;display:flex;align-items:flex-start;gap:12px;padding:20px 20px 16px 28px;background:#000;color:#fff}
+.dr-ht{flex:1;min-width:0}
+.dr-ht small{display:block;font:500 11.5px/16px var(--font-kr);color:#8D8D8D;letter-spacing:.01em}
+.dr-ht h2{margin:4px 0 0;font:700 19px/26px var(--font-kr);letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-meta{display:flex;align-items:center;gap:10px;margin:6px 0 0;font:400 12.5px/18px var(--font-kr);color:#BDBDBD;white-space:nowrap}
+.dr-meta i{width:1px;height:10px;background:#414141}
+.dr-h .ib{flex:none;margin:-2px -4px 0 0;color:#8D8D8D}
+.dr-h .ib:hover{color:#fff;background:rgba(255,255,255,.1)}
+.dr-b{flex:1;min-height:0;overflow:auto;padding:24px 28px 40px}
+.dr-b .bf-wrap{grid-template-columns:minmax(0,1fr);gap:28px}
+.dr-b .bf-wrap+*{margin-top:28px}
+[data-theme][data-mode=dark] .dr-p{box-shadow:inset 1px 0 0 #2A2A30,-16px 0 40px rgba(0,0,0,.5)}
+[data-theme][data-mode=dark] .dr-h{box-shadow:inset 0 -1px 0 #2A2A30}
+@media (prefers-reduced-motion:reduce){ .dr-p,.dr-scrim{transition:none} }
+.dr-b .bf-ed textarea{field-sizing:content;min-height:44px;resize:none}
 
-/* v193: 찾기 칸 · 모아 보기 목록 (모든 프로젝트) */
+/* v194: 찾기 칸 · 모아 보기 목록 (모든 프로젝트) */
 .wk-search{cursor:text}
 .wk-search:focus-within{border-color:var(--color-line-hover)}
 .wk-search input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--color-text-1)}
