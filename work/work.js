@@ -231,7 +231,7 @@
   };
   const bandActs = fresh => [['cal', '기록 달력', 'data-act="lc-open"', 'pj-cal'], ['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); lcDrawer(); glModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); lcDrawer(); glModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -3386,54 +3386,49 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     render();
   }, true);
 
-  /* ---------- 지금 실행할 일 순서 고치기 (v223): 제목 옆 연필 → 모달에 열린 업무 전체 · 끌어서(또는 ↑↓) 순서 바꾸기 ----------
-     저장하면 p.order(업무 id 순서, 동기화)에 남고 Top 5 는 이 순서의 앞 5개. 순서에 없는 새 업무는 자동 순서대로 뒤에 붙어요.
-     '자동 순서로' 를 누르고 저장하면 p.order 를 지워 원래 계산(막힘 · 마감 · 뒤 일정)으로 돌아가요. 업무 내용은 바꾸지 않아요 */
-  const PO = { on: false, ids: null, drag: null };
-  function poBody(p) {
-    const all = openList(p), by = Object.fromEntries(all.map(x => [x.t.id, x])), ids = PO.ids.filter(id => by[id]), auto = PO.ids === null || PO.auto;
-    const rows = ids.map((id, i) => { const t = by[id].t;
+  /* ---------- 지금 실행할 일 순서 (v223 → v232): 따로 있던 순서 창을 Today 창의 'Top 5' 탭으로 합쳤어요 ----------
+     연필은 Top 5 탭, Today 막대는 Today 탭으로 열려요. 왼쪽은 단계별 열린 업무(지금 몇 번째인지), 오른쪽은 우선순위 순서.
+     끌거나 ↑↓ 로 옮기면 바로 p.order(동기화)에 저장 · 앞 5개가 '지금 실행할 일'. '자동 순서로'는 p.order 를 지워 원래 계산(막힘 · 마감 · 뒤 일정)으로 */
+  const PO = { drag: null, pick: null };
+  const PO_GRIP = '<svg class="i s" viewBox="0 0 16 16"><path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const PO_UP = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg>', PO_DN = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>';
+  const poAuto = p => openList(p, true).map(x => x.t.id);
+  function poSet(p, ids, msg) { const au = poAuto(p); if (ids.join() === au.join()) delete p.order; else p.order = ids.slice(); render(); if (msg) toast(msg); }
+  function poTop(p) {
+    const ids = openList(p).map(x => x.t.id), rk = Object.fromEntries(ids.map((id, i) => [id, i + 1])), mine = !!(p.order && p.order.length);
+    const left = groups(p).map(m => ({ m, ts: inG(p, m).filter(t => rk[t.id]).sort((a, b) => rk[a.id] - rk[b.id]) })).filter(x => x.ts.length);
+    const rows = ids.map((id, i) => { const t = tk(p, id);
       return `${i === 5 ? '<li class="po-cut" aria-hidden="true"><span>여기까지 Top 5</span></li>' : ''}<li class="po-r${i < 5 ? ' is-top' : ''}" draggable="true" data-id="${id}">
         <span class="po-g" aria-hidden="true">${PO_GRIP}</span><span class="po-n num">${i + 1}</span>
         <span class="po-t"><b>${esc(t.title)}</b><small>${esc(msName(p, t))}</small></span>
-        <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="po-d num${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span>
+        <span class="st" data-s="${t.s}">${ST[t.s]}</span>${glDue(t)}
         <span class="po-mv"><button type="button" class="ib" data-act="po-up" data-i="${i}" aria-label="${esc(t.title)} 위로" ${i ? '' : 'disabled'}>${PO_UP}</button><button type="button" class="ib" data-act="po-dn" data-i="${i}" aria-label="${esc(t.title)} 아래로" ${i < ids.length - 1 ? '' : 'disabled'}>${PO_DN}</button></span></li>`; }).join('');
-    return `<div class="rc-h">${I.pen}<b>지금 실행할 일 순서</b><span class="cap">${PO.auto ? '자동 순서' : '내가 정한 순서'} · 열린 업무 ${ids.length}개</span><button class="ib rc-x" type="button" data-act="po-x" aria-label="닫기">${I.x}</button></div>
-      <div class="rc-b po-b"><p class="po-hint">끌어서 옮기거나 ↑ ↓ 로 순서를 바꿔요. 위의 5개가 ‘지금 실행할 일’에 보여요. 업무 내용은 그대로예요.</p><ol class="po-l">${rows || '<li class="rc-empty">열린 업무가 없어요</li>'}</ol></div>
-      <div class="rc-f"><button class="btn btn--line btn--sm" type="button" data-act="po-auto" ${PO.auto ? 'disabled' : ''}>${AIC.re}자동 순서로</button><span class="rc-sp"></span>
-        <button class="btn btn--line btn--sm" type="button" data-act="po-x">닫기</button><button class="btn btn--primary btn--sm" type="button" data-act="po-save">순서 저장</button></div>`;
+    return `<div class="rc-b gl-b gl-two po-two">
+        <section class="gl-pane gl-all"><h4>단계별 업무<small>번호는 지금 순서 · 끌어서 오른쪽 자리에 놓기</small></h4>
+          ${left.map(({ m, ts }) => `<div class="gl-sg"><h5>${esc(m.title)}<small>${ts.length}</small></h5><ol class="gl-l">${ts.map(t => `<li class="gl-r po-pk${rk[t.id] <= 5 ? ' is-top' : ''}" draggable="true" data-id="${t.id}"><span class="po-rk num">${rk[t.id]}</span><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b></button>
+            ${glDue(t)}${rk[t.id] > 5 ? `<button type="button" class="btn btn--line btn--sm gl-mk" data-act="po-in" data-id="${t.id}">Top 5로</button>` : '<span class="po-in-on">Top 5</span>'}</li>`).join('')}</ol></div>`).join('') || '<p class="gl-empty">열린 업무가 없어요</p>'}</section>
+        <section class="gl-pane po-pane"><h4>우선순위<small>${mine ? '내가 정한 순서' : '자동 순서 · 막힘 · 마감 · 뒤 일정'}</small></h4>
+          <ol class="po-l">${rows || '<li class="gl-empty">열린 업무가 없어요</li>'}</ol>
+          <div class="po-ft"><p class="gl-note">끌거나 ↑ ↓ 로 옮기면 바로 저장돼요 · 위의 5개가 ‘지금 실행할 일’</p><button class="btn btn--line btn--sm" type="button" data-act="po-auto" ${mine ? '' : 'disabled'}>${AIC.re}자동 순서로</button></div></section></div>`;
   }
-  const PO_GRIP = '<svg class="i s" viewBox="0 0 16 16"><path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" stroke-width="2.2" stroke-linecap="round"/></svg>';
-  const PO_UP = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg>', PO_DN = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>';
-  function poModal() {
-    let d = $('#wk-po'); const p = P(), on = PO.on && p && !S.sel.col;
-    if (!on) { if (d) d.remove(); return; }
-    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
-    if (!d) { d = document.createElement('div'); d.id = 'wk-po'; d.className = 'wk-aim wk-rec wk-po'; document.body.append(d); }
-    modalSet(d, 'po-x', 'rc-p po-p', '', `지금 실행할 일 순서`, poBody(p));
-    d.querySelector('.rc-b').scrollTop = sc;
-  }
-  const poAuto = p => openList(p, true).map(x => x.t.id);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-act^="po-"]'); if (!b) return; e.stopPropagation();
-    const p = P(), a = b.dataset.act, i = +b.dataset.i;
-    if (a === 'po-open') { PO.on = true; PO.ids = openList(p).map(x => x.t.id); PO.auto = !(p.order && p.order.length); }
-    else if (a === 'po-x') PO.on = false;
-    else if (a === 'po-up' || a === 'po-dn') { const j = a === 'po-up' ? i - 1 : i + 1; if (j < 0 || j >= PO.ids.length) return; [PO.ids[i], PO.ids[j]] = [PO.ids[j], PO.ids[i]]; PO.auto = false; poModal(); const f = $(`#wk-po [data-act=${a}][data-i="${j}"]`); f && !f.disabled && f.focus(); return; }
-    else if (a === 'po-auto') { PO.ids = poAuto(p); PO.auto = true; poModal(); return; }
-    else if (a === 'po-save') { if (PO.auto) delete p.order; else p.order = PO.ids.slice(); PO.on = false; render(); toast(PO.auto ? '자동 순서로 되돌렸어요' : '지금 실행할 일 순서를 저장했어요'); return; }
-    render();
+    const p = P(), a = b.dataset.act, i = +b.dataset.i, ids = openList(p).map(x => x.t.id);
+    if (a === 'po-open') { GL.v = 'top'; render(); }
+    else if (a === 'po-up' || a === 'po-dn') { const j = a === 'po-up' ? i - 1 : i + 1; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; poSet(p, ids); const f = $(`#wk-gl [data-act=${a}][data-i="${j}"]`); f && !f.disabled && f.focus(); }
+    else if (a === 'po-in') { const id = b.dataset.id, r = ids.filter(x => x !== id); r.splice(Math.min(4, r.length), 0, id); poSet(p, r, `${tk(p, id).title} · Top 5에 넣었어요`); }
+    else if (a === 'po-auto') { delete p.order; render(); toast('자동 순서로 되돌렸어요'); }
   }, true);
-  // 끌어서 옮기기: 끄는 동안 목록 안에서 자리를 바로 옮겨 보여 주고, 놓으면 그 순서를 담아요
-  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-po .po-r'); if (!r) return; PO.drag = r; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
-  document.addEventListener('dragover', e => {
-    if (!PO.drag) return; const r = e.target.closest && e.target.closest('#wk-po .po-r'); e.preventDefault(); if (!r || r === PO.drag) return;
-    const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; r.parentNode.insertBefore(PO.drag, after ? r.nextSibling : r);
-  });
+  // 오른쪽 우선순위 안에서 끌어 옮기기 · 왼쪽에서 끌어 와 원하는 자리에 놓기 — 끄는 동안 자리를 바로 보여 주고, 놓으면 저장
+  const poOver = (e, el) => { const L = $('#wk-gl .po-l'); if (!L) return; const r = e.target.closest && e.target.closest('#wk-gl .po-r');
+    if (r && r !== el) { const bx = r.getBoundingClientRect(); L.insertBefore(el, e.clientY > bx.top + bx.height / 2 ? r.nextSibling : r); }
+    else if (!r && e.target.closest && e.target.closest('#wk-gl .po-pane') && L.lastElementChild !== el) { const rs = L.querySelectorAll('.po-r'), last = rs[rs.length - 1]; if (last && e.clientY > last.getBoundingClientRect().bottom) L.append(el); } };
+  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-gl .po-r'); if (!r) return; PO.drag = r; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
+  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-gl .po-pk'); if (!r) return; const src = $(`#wk-gl .po-r[data-id="${r.dataset.id}"]`); if (!src) return; PO.drag = src; PO.pick = r; src.classList.add('is-drag'); r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
+  document.addEventListener('dragover', e => { if (!PO.drag) return; if (e.target.closest && e.target.closest('#wk-gl .po-pane')) { e.preventDefault(); poOver(e, PO.drag); } });
   document.addEventListener('drop', e => { if (PO.drag) e.preventDefault(); });
-  document.addEventListener('dragend', () => { if (!PO.drag) return; const ids = [...document.querySelectorAll('#wk-po .po-r')].map(x => x.dataset.id); PO.drag = null;
-    if (ids.join() !== PO.ids.join()) { PO.ids = ids; PO.auto = false; } poModal(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PO.on && !DD.el) { PO.on = false; render(); } });
+  document.addEventListener('dragend', () => { if (!PO.drag) return; const p = P(), ids = [...document.querySelectorAll('#wk-gl .po-r')].map(x => x.dataset.id), was = openList(p).map(x => x.t.id), pk = PO.pick;
+    PO.drag = null; PO.pick = null; if (ids.join() !== was.join()) poSet(p, ids, pk ? `${tk(p, pk.dataset.id).title} · ${ids.indexOf(pk.dataset.id) + 1}번째로 옮겼어요` : ''); else render(); });
 
   /* ---------- 기록 달력 (v227): 띠의 달력 아이콘 → 오른쪽 서랍(방향 서랍과 같은 틀) ----------
      위: 한 달 달력 · 프로젝트 기간은 옅은 바탕 · 날마다 한 양을 점 진하기(0–4)로 · '오늘로' 정한 일을 그날 다 끝낸 날은 ✓
@@ -3571,7 +3566,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     // 왼쪽: 아직 오늘 몫이 아닌 열린 업무 전체를 단계별로 · ‘오늘로’ 누르거나 오른쪽으로 끌어다 담기
     const left = groups(p).map(m => ({ m, ts: inG(p, m).filter(t => t.s !== 'done' && !ts.includes(t)).sort((a, b) => a.due < b.due ? -1 : 1) })).filter(x => x.ts.length);
     const nL = left.reduce((k, x) => k + x.ts.length, 0);
-    return `<div class="rc-h"><b>Today</b><span class="cap">${n ? `오늘 끝낸 업무 ${d}/${n}` : '오늘로 정한 업무가 없어요'}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>
+    const top = GL.v === 'top', nO = openList(p).length;
+    const head = `<div class="rc-h gl-th"><div class="gl-tabs" role="tablist"><button type="button" role="tab" data-act="gl-open" data-v="top" aria-selected="${top}">Top 5</button><button type="button" role="tab" data-act="gl-open" data-v="tdy" aria-selected="${!top}">Today</button></div>
+      <span class="cap">${top ? `우선순위 · 열린 업무 ${nO}개` : n ? `오늘 끝낸 업무 ${d}/${n}` : '오늘로 정한 업무가 없어요'}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>`;
+    if (top) return head + poTop(p);
+    return `${head}
       <div class="rc-b gl-b gl-two">
         <section class="gl-pane gl-all"><h4>전체 업무<small>남은 ${nL}개 · 눌러서 또는 끌어서 오늘로</small></h4>
           ${left.map(({ m, ts: xs }) => `<div class="gl-sg"><h5>${esc(m.title)}<small>${xs.length}</small></h5><ol class="gl-l">${xs.map(t => `<li class="gl-r gl-pick" draggable="true" data-id="${t.id}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b></button>
@@ -3584,9 +3583,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function glModal() {
     let d = $('#wk-gl'); const p = P(), on = GL.v && p && !S.sel.col;
     if (!on) { if (d) d.remove(); return; }
-    const sc = d ? d.querySelector('.rc-b').scrollTop : 0, ps = d ? [...d.querySelectorAll('.gl-pane')].map(x => x.scrollTop) : [];
-    if (!d) { d = document.createElement('div'); d.id = 'wk-gl'; d.className = 'wk-aim wk-rec wk-gl'; document.body.append(d); }
-    modalSet(d, 'gl-x', 'rc-p gl-p' + (GL.v === 'tdy' ? ' gl-wide' : ''), p.id, `${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}`, glBody(p));
+    const same = d && d.dataset.v === GL.v, sc = same ? d.querySelector('.rc-b').scrollTop : 0, ps = same ? [...d.querySelectorAll('.gl-pane')].map(x => x.scrollTop) : [];
+    if (!d) { d = document.createElement('div'); d.id = 'wk-gl'; d.className = 'wk-aim wk-rec wk-gl'; document.body.append(d); } d.dataset.v = GL.v;
+    modalSet(d, 'gl-x', 'rc-p gl-p' + (GL.v !== 'fin' ? ' gl-wide' : ''), p.id, `${GL.v === 'fin' ? 'Finish 업무 목록' : GL.v === 'top' ? '지금 실행할 일 순서' : 'Today 업무 목록'}`, glBody(p));
     d.querySelector('.rc-b').scrollTop = sc; d.querySelectorAll('.gl-pane').forEach((x, i) => { x.scrollTop = ps[i] || 0; });
   }
   document.addEventListener('click', e => {
