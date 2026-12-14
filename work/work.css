@@ -2290,3 +2290,7 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .push-r.is-done .st,.push-r.is-done .due{color:var(--color-accent-text)}
 .push-r.is-done .due{font-weight:500;font-size:var(--fs-w-meta)}
 .ck-lk{padding:0;border:0;background:none;font:inherit;color:var(--color-accent-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* v234: Top 5 | Today 사이 가는 연회색 세로 막대 */
+.ck-tabs{gap:0}
+.ck-tabs button+button{margin-left:9px}
+.ck-tabs button+button::before{content:'';position:absolute;left:-5px;top:50%;width:1px;height:16px;transform:translateY(-45%);background:var(--color-line-1)}
