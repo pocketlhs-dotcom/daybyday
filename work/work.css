@@ -1438,3 +1438,15 @@ body.wk-side-off .sd-p{display:flex;min-height:34px;padding:0}
 @keyframes aimfade{from{opacity:0}}
 @keyframes aimup{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){ .aim-scrim,.aim-p{animation:none} }
+/* 전체 보기 모달 폭 (v204): 바깥 여백을 줄이고 판을 넓게, 흰 판 안팎 이중 여백 정리, 진단 문단 칸을 넓힘 */
+.wk-aim{padding:24px}
+.aim-p{width:min(1320px,100%)}
+.aim-p .aid{padding:20px 24px 24px}
+.aim-p .aid-h{top:-20px;margin:-20px -24px 0;padding:20px 24px 10px}
+.aim-p .aid-p{margin-top:18px;padding:28px 32px}
+.aim-p .aid-top{grid-template-columns:minmax(0,1fr) 360px;gap:48px}
+.aim-p .aid-pg{gap:24px}
+.aim-p .aid-g{gap:0 56px}
+.aim-p .aid-push .act,.aim-p .aid-rd{gap:10px}
+@media (max-width:1366px){ .aim-p .aid-top{grid-template-columns:minmax(0,1fr) 320px;gap:40px} }
+@media (max-width:1100px){ .aim-p .aid-top{grid-template-columns:1fr;gap:20px} .aim-p .aid-pg{max-width:480px} }
