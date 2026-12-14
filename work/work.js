@@ -824,9 +824,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     // 재생성 · 전체 보기 · 닫기: 가는 선 아이콘, 올리면 이름 (v203)
     const right = `<button class="aid-btn aid-ic${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir" aria-label="재생성" data-tip="재생성">${AIC.re}</button>${full ? `<button class="aid-btn aid-ic" type="button" data-act="aim-x" aria-label="닫기" data-tip="닫기">${AIC.x}</button>` : `<button class="aid-btn aid-ic is-on" type="button" data-act="dir-tg" aria-label="전체 보기" data-tip="전체 보기">${AIC.full}</button>`}`;
     const sumH = full ? `<div class="aid-sum"><span>${esc(R.summary)}</span></div>` : `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
-    // 접힌 카드 (v203): 핵심 판단 아래 진행 · 집중·시간 · 위험 · 방향 한 줄씩 — 나머지는 자세히(상세 분석)
-    const tm0 = R.time || {}, rows = ck && v2 ? [['진행', R.review], ['집중·시간', tm0.focus || ((R.push || [])[0] || {}).task], ['위험', (R.missing || [])[0]], ['방향', R.next]].filter(x => x[1]) : [];
-    const rowsH = rows.length ? `<dl class="aid-rows">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+    // 접힌 카드 (v206): 라벨 표 대신 줄글 — 진행 점검 → 지금 집중할 것 → 방향을 이어 붙여요(이미 받은 결과 그대로, 추가 호출 없음)
+    const tm0 = R.time || {}, p0 = (R.push || [])[0];
+    const prose = ck && v2 ? [R.review, tm0.focus || (p0 ? `지금은 '${p0.task}'에 집중하세요. ${p0.action || ''}` : ''), R.next].map(x => (x || '').trim()).filter(Boolean).join(' ') : '';
+    const rowsH = prose ? `<p class="aid-prose">${esc(prose)}</p>` : '';
     const moreH = ck ? `<button class="aid-more" type="button" data-act="dir-tg">상세 분석 보기${I.chR}</button>` : '';
     if (!on) return `<section class="aid">${head(meta, right)}${sumH}${rowsH}${moreH}${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
