@@ -840,7 +840,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   /* 대략 비용 (v224): 이 기기에서 같은 기능을 실제로 쓴 금액(최근 5번의 가운데값)이 있으면 그것, 없으면 보낼 기록 길이(글자 ÷ 1.3 = 입력 토큰)와
      기능별 답 길이(생각 포함)로 계산해요. 모델 · 환율은 설정 → AI 그대로 · 단가는 개인 버전과 같은 표(DAYAI). 단추에 '약 ₩40'처럼 작게 */
-  const AIOUT = { dir: 4000, report: 4500, kick: 3500, rec: 3000, ti: 2000, unblock: 1500, ask: 800, themes: 1500, desc: 1500 };
+  const AIOUT = { dir: 4000, report: 4500, kick: 3500, rec: 3000, ti: 2000, unblock: 1500, ask: 800, themes: 1500, desc: 1500, file: 1500 };
   const WC = {};
   function aiLen(kind, p, t) {
     if (kind === 'themes') return S.projects.reduce((n, q) => n + q.ins.reduce((m, x) => m + x.text.length + 12, 0), 0) + 400;
@@ -1418,11 +1418,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <div class="wf-row"><label class="wf-f"><span>업무</span>${opts(f.task, 'data-wf="task"')}</label>
             <button type="button" class="wf-st" data-act="wf-star" aria-pressed="${!!f.star}">${I.star}${f.star ? '중요' : '중요 표시'}</button></div>
           <label class="wf-f"><span>메모</span><textarea class="inp" data-wf="memo" rows="2" placeholder="메모">${esc(f.memo || '')}</textarea></label>
-          ${A ? `<div class="ai wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b>${f.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">다시 파악</button></div>
+          ${A ? `<div class="ai wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b>${f.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">다시 파악${wonTag('file', p)}</button></div>
               <p class="ai-guess">${esc(A.what)}</p>${A.fit ? `<div class="ai-mw"><b>브리프와</b><p>${esc(A.fit)}</p></div>` : ''}
               ${A.gap.length ? `<div class="ai-mw"><b>보완할 점</b><ul>${A.gap.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}${S.ui.aiNeed === 'file' ? aiNeed() : ''}${aiFoot(A)}</div>`
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
-              <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
+              <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악${wonTag('file', p)}</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
           ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>`
             : f.pack ? `<div class="wf-ub"><label class="wf-up">${fic('zip', 'is-xs')}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
                 <p>페이지 사본을 남기지 않던 때 올린 항목이라 대표 이미지만 있어요. 같은 zip을 올리면 이 항목에 붙어 작업판에 페이지가 뜨고, 지금까지의 AI 파악도 이해 노트로 이어져요.</p>
@@ -2047,7 +2047,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       <div class="up-box"><span class="up-lb">Task Upload</span>
         <label class="up-clip" title="파일 올리기 · zip · 이미지 · 글">${I.clip}<input type="file" multiple data-up-file hidden></label>
         <textarea class="up-in" rows="1" placeholder="zip · 캡처(⌘V)를 올리면 작업판이 열려요 · 글로 물어봐도 돼요" aria-label="Task Upload" spellcheck="false">${esc(UP.text)}</textarea>
-        <button type="button" class="up-go${busy(k) ? ' is-busy' : ''}" data-act="up-send" aria-label="보내기"${ready ? '' : ' disabled'}>${I.send}</button></div>
+        <button type="button" class="up-go${busy(k) ? ' is-busy' : ''}" data-act="up-send" aria-label="보내기${ready ? ((e => e.usd != null ? ` · 약 ${wonOf(e.usd)}` : '')(upEst(p))) : ''}" title="보내기${ready ? ((e => e.usd != null ? ` · 약 ${wonOf(e.usd)}` : '')(upEst(p))) : ''}"${ready ? '' : ' disabled'}>${I.send}</button></div>
       ${chips ? `<div class="up-att">${chips}</div>` : ''}${est}${S.ui.aiNeed === 'up' ? aiNeed() : ''}${talk}</section>`;
   }
   const upFocus = () => { const el = document.activeElement; return el && el.classList && el.classList.contains('up-in') ? [el.selectionStart, el.selectionEnd] : null; };
@@ -2587,11 +2587,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <form class="ub-kadd" data-form="ub-know"><input class="inp" name="t" maxlength="200" placeholder="AI가 알았으면 하는 것 · 예: 타깃은 프랜차이즈 본사 담당자" autocomplete="off"><button class="btn btn--line btn--sm">더하기</button></form>
           ${m.k === 'page' && (m.sec || []).length ? `<h5>구간</h5><ol class="ub-sl">${m.sec.map((x, i) => `<li><button type="button" data-act="ub-sec" data-i="${i}"><b><span class="num">${i + 1}</span>${esc(x.name)}</b>${x.gist ? `<small>${esc(x.gist)}</small>` : ''}</button></li>`).join('')}</ol>` : ''}</div>`
       : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
-      : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}</button></div>`;
+      : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}<small class="ai-won">${ubEst('read')}</small></button></div>`;
     const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small></div><label class="ub-drop" title="zip · 이미지 · PDF · MD를 고르거나 끌어다 놓으세요"><img src="fi/upload.svg" width="160" height="18" alt="File or Data Upload" draggable="false"><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label>
         <div class="ub-ml${ms.length > 1 ? ' is-multi' : ''}">${ms.map(x => { const sz = matSize(x), wh = matWhen(x); return `<div class="ub-mc${x.id === m.id ? ' is-on' : ''}"><button type="button" class="ub-mo" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}">${fic(x.k, 'is-mc')}<span class="ub-mt"><b>${esc(matFile(x))}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : sz || wh ? `${sz || matMeta(x)}${wh ? `<i></i>${wh}` : ''}` : matMeta(x)}</small></span></button><button type="button" class="ub-mx is-open" data-act="ub-mpop" data-id="${x.id}" title="새 창에서 열기" aria-label="${esc(x.name)} 새 창에서 열기">${MCI.open}</button><button type="button" class="ub-mx is-del" data-act="ub-mdel" data-id="${x.id}" title="자료 지우기" aria-label="${esc(x.name)} 지우기">${MCI.del}</button></div>`; }).join('')}</div></div>`;
     s.innerHTML = mats + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
-        <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
+        <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small class="ai-won">${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
       ${ubInH(m, selO, runAny)}`;
     const ML = s.querySelector('.ub-ml'), on = ML && ML.querySelector('.is-on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -2600,7 +2600,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   const ubInH = (m, selO, runAny) => `<div class="ub-in">${UB.caps.length ? `<div class="ub-caps">${UB.caps.map((c, i) => `<span class="ub-cap"><button type="button" class="ub-capt" data-act="ub-cap-ed" data-id="${c.id}" title="눌러서 표시 고치기"><img src="${c.src}" alt="캡처 ${i + 1}">${c.marks.length ? `<i class="num">${c.marks.length}</i>` : ''}</button><button type="button" class="ub-capx" data-act="ub-cap-x" data-id="${c.id}" aria-label="캡처 빼기">${I.x}</button></span>`).join('')}${UB.caps.length < 4 ? `<label class="ub-capa" title="캡처 더하기 · ⌘V">${I.plus}<input type="file" accept="image/*" data-ub-cap hidden></label>` : ''}<small>캡처 ${UB.caps.length}장 · 눌러서 고치기</small></div>` : selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
         <textarea class="ub-ta" rows="2" placeholder="${UB.caps.length ? '표시한 곳을 어떻게 하고 싶은지 · 예: 이 숫자를 더 눈에 띄게, 문장은 더 짧게' : selO ? '이 부분을 어떻게 하고 싶은지 · 예: 숫자를 더 크게, 톤은 차분하게, 이 문장을 더 짧게' : '왼쪽에서 구간을 누르거나 영역을 끌어 짚고 코멘트해 주세요 · 그냥 물어봐도 돼요'}" aria-label="코멘트">${esc(UB.text)}</textarea>
-        <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · ${UB.caps.length ? '캡처와 이해 노트를' : '짚은 곳과 이해 노트만'} AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기"${UB.text.trim() || UB.sel || UB.caps.length ? '' : ' disabled'}>${I.send}</button></div>
+        <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · ${UB.caps.length ? '캡처와 이해 노트를' : '짚은 곳과 이해 노트만'} AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기 · ${ubEst('ask')}" title="보내기 · ${ubEst('ask')}"${UB.text.trim() || UB.sel || UB.caps.length ? '' : ' disabled'}>${I.send}</button></div>
         ${S.ui.aiNeed === 'pin' ? aiNeed() : ''}</div>`;
   // 아래 입력칸만 다시 그려요 (짚기 · 펜 표시가 바뀔 때 대화 목록까지 다시 그리지 않게)
   function ubIn() {
