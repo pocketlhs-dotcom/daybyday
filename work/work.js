@@ -778,7 +778,7 @@
     toast(cur ? `v${nb.v}로 남겼어요 · 이전 판은 방향 기록에 있어요` : '브리프를 남겼어요 · 아래에서 AI 첫 분석을 받아 보세요');
   });
   /* ---------- 작업물: 캡처를 붙여넣어 모으고, AI가 하나씩 파악해 방향 점검 · 리포트에 보태요 ----------
-     저장: 작은 썸네일(약 0.005MB) + 미리보기(긴 변 1024px · 약 0.03–0.05MB). '중요'만 선명본(긴 변 1800px · 약 0.1–0.3MB).
+     저장: 작은 썸네일(약 0.005MB) + 미리보기(긴 변 1440px · v187부터, 확대해 볼 때 글자가 읽히게 · 약 0.03–0.08MB). '중요'만 선명본(긴 변 2400px · 약 0.1–0.4MB).
      파일 원본은 남기지 않아요. 이미지는 users/<uid>/workfiles/<id> 에(실시간 동기화와 분리 · 열어 볼 때만 받아요), 이 기기 IndexedDB 에도 캐시.
      목록 정보(제목 · 업무 · 중요 · 메모 · AI 정리)는 프로젝트 데이터(p.files)에 들어가 다른 기기와 함께 맞춰져요 */
   const FS = { mem: new Map(), db: null, err: null, draft: null, view: null, busy: false };
@@ -787,7 +787,7 @@
   const fcol = () => SYNC.user && window.DBDFire && DBDFire.files ? DBDFire.files(SYNC.user.uid) : null;
   async function fget(k) {
     if (FS.mem.has(k)) return FS.mem.get(k);
-    if (k.startsWith('demo')) { const v = demoImg(k); FS.mem.set(k, v); return v; }
+    if (k.startsWith('demo')) { if (k.endsWith('-mk')) return null; const v = demoImg(k); FS.mem.set(k, v); return v; }
     let v = await idbDo('readonly', s => s.get(k));
     if (!v && fcol()) { try { v = await fcol().get(k); if (v) idbDo('readwrite', s => s.put(v, k)); } catch (e) { } }
     if (v) FS.mem.set(k, v); return v || null;
@@ -803,7 +803,7 @@
     if (!fcol()) return; let n = 0;
     for (const p of S.projects) for (const f of p.files || []) if (!f.cloud && !f.demo) {
       const a = await idbDo('readonly', s => s.get(f.id)), b = await idbDo('readonly', s => s.get(f.id + '-img'));
-      if (a && b && await fput(f.id, a) && await fput(f.id + '-img', b)) { f.cloud = true; n++; } else break;
+      if (a && b && await fput(f.id, a) && await fput(f.id + '-img', b)) { const c = await idbDo('readonly', s => s.get(f.id + '-mk')); if (c) await fput(f.id + '-mk', c); f.cloud = true; n++; } else break;
     }
     if (n) render();
   }
@@ -822,9 +822,9 @@
     if (!blob || !/^image\//.test(blob.type)) return;
     let im; try { im = await loadImg(blob); } catch (e) { toast('이미지를 읽지 못했어요'); return; }
     const p = P(), now = new Date();
-    FS.draft = { pid: p.id, w: im.naturalWidth, h: im.naturalHeight, mini: enc(im, 320, .6), prev: enc(im, 1024, .72), full: enc(im, 1800, .82), task: S.sel.task || '',
+    FS.draft = { pid: p.id, w: im.naturalWidth, h: im.naturalHeight, mini: enc(im, 320, .6), prev: enc(im, 1440, .72), full: enc(im, 2400, .82), task: S.sel.task || '',
       title: `캡처 ${md(iso(now))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, star: false, memo: '' };
-    for (let q = .76; kbOf(FS.draft.full) > 700 && q > .4; q -= .08) FS.draft.full = enc(im, 1600, q);   // Firestore 문서 1MB 안
+    for (let q = .76; kbOf(FS.draft.full) > 700 && q > .4; q -= .08) FS.draft.full = enc(im, 2000, q);   // Firestore 문서 1MB 안
     modal();
   }
   async function saveDraft(withAI) {
@@ -841,16 +841,17 @@
   }
   async function fileAI(p, f, sharp) {
     const r = sharp ? { img: sharp } : await fget(f.id + '-img'); if (!r || !r.img) { toast('이미지를 아직 받지 못했어요'); return; }
-    const t = tk(p, f.task);
-    runAI('file', { id: f.id }, ctxOf(p) + `\n\n[올린 작업물] ${f.title} · ${mdw(f.at)} ${f.tm}${t ? ` · 업무: ${t.title}` : ''}${f.memo ? ` · 메모: ${f.memo}` : ''}\n\n첨부한 이미지는 이 프로젝트의 중간 작업물이에요. 무엇인지 파악하고, 브리프의 목표 · 방향성 · 가설과 맞는지, 보완할 점을 짚어 주세요.`,
-      x => { f.ai = { at: x.at, model: x.model, usd: x.usd, ...x.r }; }, r.img);
+    if (VW.id === f.id) vwSave(true);
+    const mk = await withMarks(f, r.img), t = tk(p, f.task);
+    runAI('file', { id: f.id }, ctxOf(p) + `\n\n[올린 작업물] ${f.title} · ${mdw(f.at)} ${f.tm}${t ? ` · 업무: ${t.title}` : ''}${f.memo ? ` · 메모: ${f.memo}` : ''}\n\n첨부한 이미지는 이 프로젝트의 중간 작업물이에요. 무엇인지 파악하고, 브리프의 목표 · 방향성 · 가설과 맞는지, 보완할 점을 짚어 주세요.${mk.note}`,
+      x => { f.ai = { at: x.at, model: x.model, usd: x.usd, ...x.r }; }, mk.img);
   }
   // 예시 데이터용 그림 (SVG)
   function demoImg(k) {
     const id = k.replace(/-img$/, ''), big = k.endsWith('-img');
     const svg = id === 'demo1'
-      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><rect width="640" height="400" fill="#f4f1ec"/><rect x="0" y="0" width="640" height="36" fill="#fff"/><rect x="24" y="13" width="70" height="10" rx="2" fill="#222"/><rect x="40" y="80" width="250" height="22" rx="3" fill="#1d1d1f"/><rect x="40" y="112" width="200" height="22" rx="3" fill="#1d1d1f"/><rect x="40" y="152" width="220" height="9" rx="2" fill="#8a8680"/><rect x="40" y="168" width="180" height="9" rx="2" fill="#8a8680"/><rect x="40" y="206" width="120" height="34" rx="4" fill="#4f46e5"/><rect x="340" y="60" width="260" height="290" rx="6" fill="#d9cfc2"/><rect x="390" y="150" width="160" height="110" rx="10" fill="#8f7a64"/><rect x="420" y="128" width="100" height="40" rx="8" fill="#b19c84"/><rect x="40" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/><rect x="132" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/><rect x="224" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/></svg>`
-      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><rect width="640" height="640" fill="#efe9e1"/><rect x="150" y="180" width="340" height="240" rx="26" fill="#8f7a64"/><rect x="220" y="140" width="200" height="80" rx="16" fill="#b19c84"/><path d="M250 300h140" stroke="#efe9e1" stroke-width="10" stroke-linecap="round"/><rect x="60" y="480" width="360" height="34" rx="4" fill="#1d1d1f"/><rect x="60" y="526" width="240" height="18" rx="3" fill="#6b655e"/><rect x="460" y="486" width="120" height="40" rx="20" fill="#fff"/><rect x="60" y="60" width="150" height="26" rx="13" fill="#fff"/></svg>`;
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="#f4f1ec"/><rect x="0" y="0" width="640" height="36" fill="#fff"/><rect x="24" y="13" width="70" height="10" rx="2" fill="#222"/><rect x="40" y="80" width="250" height="22" rx="3" fill="#1d1d1f"/><rect x="40" y="112" width="200" height="22" rx="3" fill="#1d1d1f"/><rect x="40" y="152" width="220" height="9" rx="2" fill="#8a8680"/><rect x="40" y="168" width="180" height="9" rx="2" fill="#8a8680"/><rect x="40" y="206" width="120" height="34" rx="4" fill="#4f46e5"/><rect x="340" y="60" width="260" height="290" rx="6" fill="#d9cfc2"/><rect x="390" y="150" width="160" height="110" rx="10" fill="#8f7a64"/><rect x="420" y="128" width="100" height="40" rx="8" fill="#b19c84"/><rect x="40" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/><rect x="132" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/><rect x="224" y="290" width="80" height="50" rx="4" fill="#e6e0d7"/></svg>`
+      : `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><rect width="640" height="640" fill="#efe9e1"/><rect x="150" y="180" width="340" height="240" rx="26" fill="#8f7a64"/><rect x="220" y="140" width="200" height="80" rx="16" fill="#b19c84"/><path d="M250 300h140" stroke="#efe9e1" stroke-width="10" stroke-linecap="round"/><rect x="60" y="480" width="360" height="34" rx="4" fill="#1d1d1f"/><rect x="60" y="526" width="240" height="18" rx="3" fill="#6b655e"/><rect x="460" y="486" width="120" height="40" rx="20" fill="#fff"/><rect x="60" y="60" width="150" height="26" rx="13" fill="#fff"/></svg>`;
     const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return big ? { v: 1, img: u } : { v: 1, mini: u };
   }
@@ -866,11 +867,11 @@
     const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(f => (byDay[f.at] = byDay[f.at] || []).push(f));
     const card = f => { const t = tk(p, f.task); return `<button type="button" class="wf-c" data-act="wf-open" data-id="${f.id}">
         <span class="wf-th"><img data-fid="${f.id}" alt="">${f.star ? `<em class="wf-star" title="중요 · 선명본 보관">${I.star}</em>` : ''}</span>
-        <span class="wf-m"><b>${esc(f.title)}</b><small>${f.tm}${t ? ` · ${esc(t.title)}` : ''}</small>
+        <span class="wf-m"><b>${esc(f.title)}</b><small>${f.tm}${t ? ` · ${esc(t.title)}` : ''}${f.mk ? ' · 펜 표시' : ''}</small>
         <span class="wf-l${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}${esc(f.ai.line)}` : f.memo ? esc(f.memo) : 'AI 파악 전'}</span></span></button>`; };
     setTimeout(hydrate, 0);
     return `<div class="wf-drop" data-drop="1">
-        <div class="wf-drop-t">${I.img}<div><b>⌘V로 캡처를 붙여넣거나, 여기로 끌어다 놓아요</b><small>자동으로 줄여서 남겨요 · 보통 한 장 0.05MB 안팎, 중요로 고르면 선명본 0.1–0.3MB</small></div></div>
+        <div class="wf-drop-t">${I.img}<div><b>⌘V로 캡처를 붙여넣거나, 여기로 끌어다 놓아요</b><small>자동으로 줄여서 남겨요 · 보통 한 장 0.05MB 안팎, 중요로 고르면 선명본 0.1–0.4MB</small></div></div>
         <label class="btn btn--line btn--sm wf-pick">파일 고르기<input type="file" accept="image/*" data-wf-file hidden></label></div>
       <div class="wf-bar"><div class="seg fl-seg" role="group" aria-label="보기">${[['all', `전체 ${all.length}`], ['star', `중요 ${all.filter(f => f.star).length}`], ['task', '고른 업무']].map(([v, n]) => `<button type="button" data-act="wf-fv" data-v="${v}" aria-pressed="${fv === v}">${n}</button>`).join('')}</div>
         <span class="wf-use">${FS.err === 'permission-denied' ? '<b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b> · ' : !SYNC.user ? '로그인 전이라 이 기기에만 있어요 · ' : ''}이 프로젝트 ${all.length}개 · 약 ${mbTxt(kb)}</span></div>
@@ -887,6 +888,7 @@
   // 올리기 창 · 크게 보기 창
   function modal() {
     let m = $('#wf-modal'); const d = FS.draft, p = P(), f = FS.view && fileOf(p, FS.view);
+    if (VW.id && (d || !f || f.id !== VW.id)) vwClose();
     if (!d && !f) { if (m) m.remove(); document.body.classList.remove('wf-open'); return; }
     if (!m) { m = document.createElement('div'); m.id = 'wf-modal'; m.className = 'wf-modal'; document.body.append(m); }
     document.body.classList.add('wf-open');
@@ -901,10 +903,9 @@
           <div class="wf-acts"><button class="btn btn--line btn--sm" type="button" data-act="wf-save">올리기</button><button class="btn btn--primary btn--sm" type="button" data-act="wf-save-ai">${I.spark}올리고 AI로 파악</button></div>
           <p class="wf-note">${d.w}×${d.h} 캡처를 줄여서 남겨요. 원본은 저장하지 않아요.</p></div></div>`;
     } else {
-      const A = f.ai, k = 'file' + f.id;
-      m.innerHTML = `<div class="wf-box" role="dialog" aria-label="작업물 보기"><div class="wf-img wf-big"><img data-fid="${f.id}-img" alt=""></div>
-        <div class="wf-side"><div class="wf-h"><input class="wf-title" data-wf="title" value="${esc(f.title)}" maxlength="60" aria-label="제목"><button class="ib" type="button" data-act="wf-close" aria-label="닫기">${I.x}</button></div>
-          <p class="wf-meta">${mdw(f.at)} ${f.tm} · ${f.star ? '선명본' : '미리보기'} ${mbTxt(f.kb || 0)}${f.cloud || f.demo ? '' : ' · 이 기기에만'}</p>
+      const A = f.ai, k = 'file' + f.id, box = m.querySelector(`.wf-box[data-view="${f.id}"]`);
+      const side = `<div class="wf-h"><input class="wf-title" data-wf="title" value="${esc(f.title)}" maxlength="60" aria-label="제목"><button class="ib" type="button" data-act="wf-close" aria-label="닫기">${I.x}</button></div>
+          <p class="wf-meta">${mdw(f.at)} ${f.tm} · ${f.star ? '선명본' : '미리보기'} ${mbTxt(f.kb || 0)}${f.cloud || f.demo ? '' : ' · 이 기기에만'}${f.mk ? ` · 펜 표시 ${f.mk}` : ''}</p>
           <div class="wf-row"><label class="wf-f"><span>업무</span>${opts(f.task, 'data-wf="task"')}</label>
             <button type="button" class="wf-st" data-act="wf-star" aria-pressed="${!!f.star}">${I.star}${f.star ? '중요' : '중요 표시'}</button></div>
           <label class="wf-f"><span>메모</span><textarea class="inp" data-wf="memo" rows="2" placeholder="메모">${esc(f.memo || '')}</textarea></label>
@@ -914,8 +915,10 @@
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
           <div class="wf-foot">${S.ui.wfDel === f.id ? `<span>지울까요? 되돌릴 수 없어요</span><button class="btn btn--line btn--sm" type="button" data-act="wf-del-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="wf-del-go">지우기</button>`
-            : `<button type="button" class="dt-del" data-act="wf-del">작업물 지우기</button>`}</div></div></div>`;
-      setTimeout(hydrate, 0);
+            : `<button type="button" class="dt-del" data-act="wf-del">작업물 지우기</button>`}</div>`;
+      if (box) { box.querySelector('.wf-side').innerHTML = side; return; }   // 보기 창은 그대로 두고 오른쪽만 (확대 · 펜 상태 유지)
+      m.innerHTML = `<div class="wf-box${VW.wide ? ' is-wide' : ''}" role="dialog" aria-label="작업물 보기" data-view="${f.id}">${vwHTML(f)}<div class="wf-side">${side}</div></div>`;
+      vwOpen(f); setTimeout(hydrate, 0);
     }
   }
   function fileAct(a, b, p) {
@@ -926,13 +929,14 @@
     else if (a === 'wf-task') { S.sel.view = 'files'; S.sel.fv = 'task'; render(); }
     else if (a === 'wf-star') {
       const f = fileOf(p, FS.view); f.star = !f.star; render(); modal();
-      if (!f.star && !f.demo) fget(f.id + '-img').then(async r => { if (r && r.sharp && r.img) { const im = new Image(); im.src = r.img; await im.decode().catch(() => { }); const s = enc(im, 1024, .72); await fput(f.id + '-img', { v: 1, img: s, sharp: false }); const m = await fget(f.id); f.kb = (m && m.mini ? kbOf(m.mini) : 8) + kbOf(s); render(); modal(); } });
+      if (!f.star && !f.demo) fget(f.id + '-img').then(async r => { if (r && r.sharp && r.img) { const im = new Image(); im.src = r.img; await im.decode().catch(() => { }); const s = enc(im, 1440, .72); await fput(f.id + '-img', { v: 1, img: s, sharp: false }); const m = await fget(f.id); f.kb = (m && m.mini ? kbOf(m.mini) : 8) + kbOf(s); render(); modal(); } });
       toast(f.star ? '중요로 표시했어요 · 선명본은 올릴 때 중요로 골라야 남아요' : '중요를 풀었어요 · 선명본이 있으면 미리보기로 줄여 용량을 아껴요');
     }
     else if (a === 'wf-ai') { const f = fileOf(p, FS.view); if (f.demo) { toast('예시 작업물이에요 · 내 캡처를 붙여넣어 보세요'); return true; } fileAI(p, f); }
+    else if (vwAct(a, b)) { }
     else if (a === 'wf-del') { S.ui.wfDel = FS.view; modal(); }
     else if (a === 'wf-del-no') { S.ui.wfDel = null; modal(); }
-    else if (a === 'wf-del-go') { const f = fileOf(p, FS.view); p.files = p.files.filter(x => x !== f); if (!f.demo) { fdel(f.id); fdel(f.id + '-img'); } FS.view = null; S.ui.wfDel = null; modal(); render(); toast('작업물을 지웠어요'); }
+    else if (a === 'wf-del-go') { const f = fileOf(p, FS.view); p.files = p.files.filter(x => x !== f); if (!f.demo) { fdel(f.id); fdel(f.id + '-img'); fdel(f.id + '-mk'); } FS.mem.delete(f.id + '-mk'); VW.dirty = false; FS.view = null; S.ui.wfDel = null; modal(); render(); toast('작업물을 지웠어요'); }
     else return false;
     return true;
   }
@@ -951,6 +955,236 @@
   document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('on'); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) takeImage(f); else toast('지금은 이미지(캡처)만 올릴 수 있어요'); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && (FS.draft || FS.view)) { FS.draft = null; FS.view = null; modal(); } });
   document.addEventListener('mousedown', e => { if (e.target.id === 'wf-modal') { FS.draft = null; FS.view = null; modal(); } });
+  /* ---------- 작업물 크게 보기: 확대 · 이동 · 펜 표시 (v187) ----------
+     확대: 휠 · 트랙패드 핀치 · 두 손가락 · 두 번 눌러 2.5배 / 이동: 끌기(펜일 땐 스페이스를 누른 채, 아이패드는 손가락)
+     펜 표시는 그림을 다시 굽지 않고 선 좌표만 따로 남겨요: workfiles/<id>-mk { v:1, s:[{ c, w, p:'x,y x,y …' }] } · 보통 몇 KB
+     좌표는 그림 너비를 10000으로 둔 정수라 미리보기 · 선명본 어느 쪽에도 그대로 맞아요. 목록 정보(p.files)에는 선 개수(mk)만 */
+  const PEN = { r: ['#E5484D', '빨강'], b: ['#2F6FEB', '파랑'], k: ['#111113', '검정'], y: ['#FFD43B', '형광펜'] };
+  const U = 10000, VT = 20, VB = 68;   // 좌표 단위 · 위/아래 여백(아래는 도구 막대 자리)
+  const VW = { id: null, el: null, z: 1, x: 0, y: 0, fit: 1, atFit: true, W: 0, H: 0, tool: 'hand', c: 'r', s: [], un: [], re: [], pens: false, space: false, dirty: false, t: 0, wide: false, tap: null };
+  const VI = {
+    hand: '<svg class="i" viewBox="0 0 16 16"><path d="M8 1.8v12.4M1.8 8h12.4M6.2 3.6 8 1.8l1.8 1.8M6.2 12.4 8 14.2l1.8-1.8M3.6 6.2 1.8 8l1.8 1.8M12.4 6.2 14.2 8l-1.8 1.8"/></svg>',
+    pen: '<svg class="i" viewBox="0 0 16 16"><path d="M10.6 2.4 13.6 5.4 5.4 13.6H2.4v-3Z"/><path d="m8.8 4.2 3 3"/></svg>',
+    erase: '<svg class="i" viewBox="0 0 16 16"><path d="M7 13.6h6.6"/><path d="m9.4 2.6 4 4-6.9 7H4.4L2.4 11.6Z"/><path d="m5.9 6.1 4 4"/></svg>',
+    undo: '<svg class="i" viewBox="0 0 16 16"><path d="M5.4 2.8 2.4 5.8l3 3"/><path d="M2.4 5.8h7.1a3.9 3.9 0 0 1 0 7.8H6.6"/></svg>',
+    clear: '<svg class="i" viewBox="0 0 16 16"><path d="M2.4 4.4h11.2M6.2 4.4V2.4h3.6v2M3.9 4.4l.7 9.2h6.8l.7-9.2"/></svg>',
+    out: '<svg class="i" viewBox="0 0 16 16"><path d="M3.4 8h9.2"/></svg>',
+    in: '<svg class="i" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg>',
+    wide: '<svg class="i" viewBox="0 0 16 16"><path d="M9.6 2.4h4v4M6.4 13.6h-4v-4M13.6 2.4 9.2 6.8M2.4 13.6l4.4-4.4"/></svg>',
+    narrow: '<svg class="i" viewBox="0 0 16 16"><path d="M13.6 6.4h-4v-4M2.4 9.6h4v4M9.6 6.4l4-4M6.4 9.6l-4 4"/></svg>'
+  };
+  const mkParse = p => String(p || '').split(' ').flatMap(xy => xy.split(',').map(Number)).filter(n => !isNaN(n));
+  const mkSer = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(Math.round(a[i]) + ',' + Math.round(a[i + 1])); return o.join(' '); };
+  function pathD(a) {   // 점 사이를 부드럽게 (중간점 이차 곡선)
+    const r = n => Math.round(n);
+    if (a.length < 4) return `M${r(a[0])} ${r(a[1])}l0 0`;
+    let d = `M${r(a[0])} ${r(a[1])}`;
+    for (let i = 2; i < a.length - 2; i += 2) d += `Q${r(a[i])} ${r(a[i + 1])} ${r((a[i] + a[i + 2]) / 2)} ${r((a[i + 1] + a[i + 3]) / 2)}`;
+    return d + `L${r(a[a.length - 2])} ${r(a[a.length - 1])}`;
+  }
+  function rdp(a, eps) {   // 선을 줄여 저장 용량을 아껴요 (모양은 그대로)
+    const n = a.length / 2; if (n <= 2) return a;
+    const keep = new Uint8Array(n), st = [[0, n - 1]]; keep[0] = keep[n - 1] = 1;
+    while (st.length) {
+      const [i, j] = st.pop(), ax = a[2 * i], ay = a[2 * i + 1], dx = a[2 * j] - ax, dy = a[2 * j + 1] - ay, L = Math.hypot(dx, dy); let mx = 0, k = -1;
+      for (let m = i + 1; m < j; m++) { const px = a[2 * m] - ax, py = a[2 * m + 1] - ay, d = L < 1 ? Math.hypot(px, py) : Math.abs(dy * px - dx * py) / L; if (d > mx) { mx = d; k = m; } }
+      if (k > 0 && mx > eps) { keep[k] = 1; st.push([i, k], [k, j]); }
+    }
+    const o = []; for (let m = 0; m < n; m++) if (keep[m]) o.push(a[2 * m], a[2 * m + 1]); return o;
+  }
+  const inkAttr = s => `d="${pathD(s.a)}" stroke="${PEN[s.c][0]}" stroke-width="${s.w}"${s.c === 'y' ? ' class="hl"' : ''}`;
+  function vwHTML(f) {
+    const tb = (act, ic, tip, x = '') => `<button type="button" class="wf-tb" data-act="${act}" ${x} title="${tip}" aria-label="${tip.replace(/ \(.*\)$/, '')}">${ic}</button>`;
+    return `<div class="wf-img wf-big wf-vw" data-tool="hand"><div class="wf-stage"><div class="wf-pane"><img data-fid="${f.id}-img" alt="" draggable="false"><svg class="wf-ink" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg></div></div>
+      <div class="wf-tools" role="toolbar" aria-label="보기 도구">
+        ${tb('vw-tool', VI.hand, '이동 (H)', 'data-t="hand"')}${tb('vw-tool', VI.pen, '펜 (P)', 'data-t="pen"')}${tb('vw-tool', VI.erase, '지우개 (E) · 선을 문질러 지워요', 'data-t="erase"')}
+        <span class="wf-pens">${Object.keys(PEN).map(c => `<button type="button" class="wf-sw${c === 'y' ? ' hl' : ''}" data-act="vw-c" data-c="${c}" style="--c:${PEN[c][0]}" title="${PEN[c][1]}" aria-label="${PEN[c][1]}"></button>`).join('')}</span>
+        <i class="wf-sep"></i>${tb('vw-undo', VI.undo, '되돌리기 (⌘Z)')}${tb('vw-clear', VI.clear, '펜 표시 모두 지우기')}
+        <i class="wf-sep"></i>${tb('vw-out', VI.out, '축소 (−)')}<button type="button" class="wf-zt num" data-act="vw-fit" title="화면에 맞추기 (0)">100%</button>${tb('vw-in', VI.in, '확대 (+)')}
+        <i class="wf-sep"></i>${tb('vw-wide', VI.wide, '크게 보기 (F)')}
+      </div></div>`;
+  }
+  const vwRect = () => VW.el.querySelector('.wf-stage').getBoundingClientRect();
+  function vwBar() {
+    const el = VW.el; if (!el) return;
+    el.dataset.tool = VW.space ? 'hand' : VW.tool;
+    el.querySelectorAll('[data-act=vw-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === VW.tool));
+    el.querySelectorAll('[data-act=vw-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === VW.c));
+    el.querySelector('.wf-pens').hidden = VW.tool !== 'pen';
+    el.querySelector('[data-act=vw-undo]').disabled = !VW.un.length;
+    el.querySelector('[data-act=vw-clear]').disabled = !VW.s.length;
+    el.querySelector('.wf-zt').textContent = Math.round(VW.z / VW.fit * 100) + '%';
+    const w = el.querySelector('[data-act=vw-wide]'); w.innerHTML = VW.wide ? VI.narrow : VI.wide; w.title = VW.wide ? '작게 보기 (F)' : '크게 보기 (F)';
+  }
+  function vwApply(anim) {
+    const pn = VW.el && VW.el.querySelector('.wf-pane'); if (!pn) return;
+    pn.classList.toggle('anim', !!anim); pn.style.transform = `translate(${VW.x}px,${VW.y}px) scale(${VW.z})`; vwBar();
+  }
+  function vwClamp() {
+    const r = vwRect(), w = VW.W * VW.z, h = VW.H * VW.z, m = 48, ah = r.height - VT - VB;
+    VW.x = w <= r.width - 2 * m ? (r.width - w) / 2 : Math.min(m, Math.max(r.width - w - m, VW.x));
+    VW.y = h <= ah ? VT + (ah - h) / 2 : Math.min(VT + m, Math.max(r.height - VB - h - m, VW.y));
+  }
+  function vwFit(anim) {
+    if (!VW.W) return; const r = vwRect();
+    VW.fit = Math.max(.05, Math.min((r.width - 56) / VW.W, (r.height - VT - VB) / VW.H)); VW.z = VW.fit; VW.atFit = true; vwClamp(); vwApply(anim);
+  }
+  function vwZoom(nz, cx, cy, anim) {
+    if (!VW.W) return; const r = vwRect(); if (cx == null) { cx = r.width / 2; cy = (r.height - VB + VT) / 2; }
+    nz = Math.min(Math.max(VW.fit * 8, 3), Math.max(VW.fit * .5, nz));
+    VW.x = cx - (cx - VW.x) * nz / VW.z; VW.y = cy - (cy - VW.y) * nz / VW.z; VW.z = nz; VW.atFit = Math.abs(nz - VW.fit) < 1e-3; vwClamp(); vwApply(anim);
+  }
+  function vwInk() { const g = VW.el && VW.el.querySelector('.wf-ink'); if (g) g.innerHTML = VW.s.map(s => `<path ${inkAttr(s)}/>`).join(''); vwBar(); }
+  const vwSnap = () => { VW.un.push(VW.s.slice()); if (VW.un.length > 100) VW.un.shift(); VW.re = []; };
+  const vwChanged = () => { VW.dirty = true; vwInk(); vwSave(); };
+  function vwUndo() { if (!VW.un.length) return; VW.re.push(VW.s); VW.s = VW.un.pop(); vwChanged(); }
+  function vwRedo() { if (!VW.re.length) return; VW.un.push(VW.s); VW.s = VW.re.pop(); vwChanged(); }
+  function vwSave(now) {
+    clearTimeout(VW.t); if (!VW.dirty || !VW.id) return;
+    if (!now) { VW.t = setTimeout(() => vwSave(true), 700); return; }
+    VW.dirty = false; const id = VW.id, f = S.projects.flatMap(p => p.files || []).find(x => x.id === id); if (!f) return;
+    const s = VW.s.map(x => ({ c: x.c, w: x.w, p: mkSer(x.a) }));
+    if (f.demo) FS.mem.set(id + '-mk', { v: 1, s });   // 예시는 이 화면에서만
+    else { f.mk = s.length; if (s.length) fput(id + '-mk', { v: 1, s }); else fdel(id + '-mk'); }
+    render();
+  }
+  function vwClose() { vwSave(true); VW.id = null; VW.el = null; VW.wide = false; VW.space = false; }
+  function vwWide() { VW.wide = !VW.wide; const b = VW.el && VW.el.closest('.wf-box'); if (b) b.classList.toggle('is-wide', VW.wide); vwBar(); }
+  // 화면 좌표 → 그림 좌표(너비 10000)
+  const toU = (e, r) => { const k = U / VW.W / VW.z; return [(e.clientX - r.left - VW.x) * k, (e.clientY - r.top - VW.y) * k]; };
+  function vwEraseAt(e, r, g) {
+    const [px, py] = toU(e, r), tol = 9 * U / VW.W / VW.z;
+    for (let i = VW.s.length - 1; i >= 0; i--) {
+      const a = VW.s[i].a, lim = VW.s[i].w / 2 + tol; let hit = false;
+      for (let j = 0; j < a.length && !hit; j += 2) {
+        const ax = a[j], ay = a[j + 1], bx = a[j + 2] ?? ax, by = a[j + 3] ?? ay, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0;
+        hit = Math.hypot(px - ax - t * dx, py - ay - t * dy) <= lim;
+      }
+      if (hit) { if (!g.snap) { vwSnap(); g.snap = true; } VW.s = VW.s.filter((_, k) => k !== i); vwChanged(); return; }
+    }
+  }
+  function vwOpen(f) {
+    const el = $('#wf-modal .wf-vw'); if (!el) return;
+    Object.assign(VW, { id: f.id, el, s: [], un: [], re: [], dirty: false, W: 0, H: 0, tool: 'hand', space: false, tap: null });
+    const st = el.querySelector('.wf-stage'), pn = el.querySelector('.wf-pane'), im = pn.querySelector('img'), ink = pn.querySelector('.wf-ink');
+    const ready = () => {
+      if (VW.el !== el || !im.naturalWidth) return;
+      VW.W = im.naturalWidth; VW.H = im.naturalHeight; pn.style.width = VW.W + 'px'; pn.style.height = VW.H + 'px';
+      ink.setAttribute('viewBox', `0 0 ${U} ${Math.round(U * VW.H / VW.W)}`); vwFit(false); el.classList.add('is-ready');
+    };
+    im.addEventListener('load', ready);
+    if (f.mk || FS.mem.has(f.id + '-mk')) fget(f.id + '-mk').then(v => { if (VW.el !== el || VW.s.length || VW.un.length) return; VW.s = (v && v.s || []).map(x => ({ c: PEN[x.c] ? x.c : 'r', w: +x.w || 20, a: mkParse(x.p) })).filter(x => x.a.length >= 2); vwInk(); });
+    new ResizeObserver(() => { if (VW.el === el && VW.W) { if (VW.atFit) vwFit(false); else { vwClamp(); vwApply(false); } } }).observe(st);
+    const pts = new Map(); let g = null;
+    const pinch = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    st.addEventListener('gesturestart', e => e.preventDefault());   // 사파리: 페이지 자체가 확대되지 않게
+    st.addEventListener('pointerdown', e => {
+      if (!VW.W || (e.button !== 0 && e.button !== 1)) return;
+      e.preventDefault(); st.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.pointerType === 'pen') VW.pens = true;
+      const r = vwRect();
+      if (pts.size === 2) {   // 두 손가락: 그리던 선은 버리고 확대 · 이동
+        if (g && g.k === 'draw') g.path.remove();
+        const q = pinch(); g = { k: 'pinch', q, z: VW.z, x: VW.x, y: VW.y, r }; return;
+      }
+      if (pts.size > 2) return;
+      let tool = VW.tool;
+      if (e.pointerType === 'pen' && tool === 'hand') { tool = VW.tool = 'pen'; vwBar(); }   // 애플 펜슬은 대면 바로 펜
+      if (e.button === 1 || VW.space || (e.pointerType === 'touch' && VW.pens && tool !== 'hand')) tool = 'hand';
+      if (tool === 'pen') {
+        const big = VW.c === 'y', w = Math.max(4, Math.round((big ? 16 : 2.6) * U / VW.W / VW.z)), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        g = { k: 'draw', a: toU(e, r), c: VW.c, w, path, r }; path.setAttribute('stroke', PEN[VW.c][0]); path.setAttribute('stroke-width', w); if (big) path.setAttribute('class', 'hl');
+        path.setAttribute('d', pathD(g.a)); ink.append(path);
+      } else if (tool === 'erase') { g = { k: 'erase', r }; vwEraseAt(e, r, g); }
+      else { g = { k: 'pan', sx: e.clientX, sy: e.clientY, x: VW.x, y: VW.y, t: Date.now(), moved: false }; el.classList.add('is-grab'); }
+    });
+    st.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (g.k === 'pinch' && pts.size >= 2) {
+        const q = pinch(), nz = Math.min(Math.max(VW.fit * 8, 3), Math.max(VW.fit * .5, g.z * q.d / g.q.d)), lx = g.q.x - g.r.left, ly = g.q.y - g.r.top;
+        VW.z = nz; VW.x = q.x - g.r.left - (lx - g.x) * nz / g.z; VW.y = q.y - g.r.top - (ly - g.y) * nz / g.z; VW.atFit = false; vwApply(false);
+      } else if (g.k === 'pan') {
+        const dx = e.clientX - g.sx, dy = e.clientY - g.sy; if (Math.abs(dx) + Math.abs(dy) > 4) g.moved = true;
+        VW.x = g.x + dx; VW.y = g.y + dy; VW.atFit = false; vwApply(false);
+      } else if (g.k === 'draw') {
+        const min = .8 * U / VW.W / VW.z;
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const ev of evs.length ? evs : [e]) {
+          const [x, y] = toU(ev, g.r), a = g.a; if (Math.hypot(x - a[a.length - 2], y - a[a.length - 1]) >= min) a.push(x, y);
+        }
+        g.path.setAttribute('d', pathD(g.a));
+      } else if (g.k === 'erase') vwEraseAt(e, g.r, g);
+    });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (!g) return;
+      if (g.k === 'pinch') { if (pts.size === 0) { vwClamp(); vwApply(true); g = null; } return; }
+      if (g.k === 'draw') {
+        g.path.remove(); if (e.type === 'pointercancel') { g = null; return; }
+        vwSnap(); VW.s = VW.s.concat({ c: g.c, w: g.w, a: rdp(g.a, .6 * U / VW.W / VW.z) }); vwChanged();
+      } else if (g.k === 'pan') {
+        el.classList.remove('is-grab');
+        if (!g.moved && Date.now() - g.t < 300) {   // 두 번 누르면 2.5배 ↔ 맞춤
+          const T = VW.tap, now = Date.now();
+          if (T && now - T.t < 320 && Math.hypot(e.clientX - T.x, e.clientY - T.y) < 24) { VW.tap = null; const r = vwRect(); if (VW.z > VW.fit * 1.05) vwFit(true); else vwZoom(VW.fit * 2.5, e.clientX - r.left, e.clientY - r.top, true); }
+          else VW.tap = { t: now, x: e.clientX, y: e.clientY };
+        } else { vwClamp(); vwApply(true); }
+      }
+      g = null;
+    };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', e => {
+      if (!VW.W) return; e.preventDefault(); const r = vwRect(), cx = e.clientX - r.left, cy = e.clientY - r.top, dy = e.deltaMode ? e.deltaY * 16 : e.deltaY;
+      if (e.ctrlKey || e.metaKey) vwZoom(VW.z * Math.exp(-dy * .01), cx, cy);           // 트랙패드 핀치 · ⌘+휠
+      else if (VW.z > VW.fit * 1.01 && (Math.abs(e.deltaX) > 0 || Math.abs(dy) < 40)) { VW.x -= e.deltaX; VW.y -= dy; VW.atFit = false; vwClamp(); vwApply(false); }   // 확대한 상태의 두 손가락 스크롤 = 이동
+      else vwZoom(VW.z * Math.exp(-dy * .002), cx, cy);                                     // 마우스 휠 = 확대 · 축소
+    }, { passive: false });
+    vwBar();
+  }
+  function vwAct(a, b) {
+    if (!a.startsWith('vw-') || !VW.el) return false;
+    if (a === 'vw-tool') VW.tool = b.dataset.t;
+    else if (a === 'vw-c') { VW.c = b.dataset.c; VW.tool = 'pen'; }
+    else if (a === 'vw-undo') vwUndo();
+    else if (a === 'vw-clear') { if (VW.s.length) { vwSnap(); VW.s = []; vwChanged(); toast('펜 표시를 모두 지웠어요 · 되돌리기(⌘Z)로 살릴 수 있어요'); } }
+    else if (a === 'vw-in') vwZoom(VW.z * 1.4, null, null, true);
+    else if (a === 'vw-out') vwZoom(VW.z / 1.4, null, null, true);
+    else if (a === 'vw-fit') vwFit(true);
+    else if (a === 'vw-wide') vwWide();
+    vwBar(); return true;
+  }
+  document.addEventListener('keydown', e => {
+    if (!VW.el || FS.draft || !document.body.contains(VW.el)) return;
+    if (e.key === 'Escape') { if (VW.wide && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); vwWide(); } return; }
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || e.altKey) return;
+    const k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey;
+    if (mod && k === 'z') e.shiftKey ? vwRedo() : vwUndo();
+    else if (mod && k === 'y') vwRedo();
+    else if (mod) return;
+    else if (k === 'h' || k === 'v') VW.tool = 'hand';
+    else if (k === 'p' || k === 'b') VW.tool = 'pen';
+    else if (k === 'e') VW.tool = 'erase';
+    else if (k === '=' || k === '+') vwZoom(VW.z * 1.4, null, null, true);
+    else if (k === '-' || k === '_') vwZoom(VW.z / 1.4, null, null, true);
+    else if (k === '0') vwFit(true);
+    else if (k === 'f') vwWide();
+    else if (k === ' ') { if (!e.repeat) { VW.space = true; } }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation(); vwBar();
+  }, true);
+  document.addEventListener('keyup', e => { if (e.key === ' ' && VW.space) { VW.space = false; vwBar(); } });
+  // AI에 보낼 때: 펜 표시를 그림 위에 얹어서 · 짚은 곳을 중심으로 보게
+  async function withMarks(f, img) {
+    const m = (f.mk || FS.mem.has(f.id + '-mk')) ? await fget(f.id + '-mk') : null;
+    if (!m || !m.s || !m.s.length) return { img, note: '' };
+    try {
+      const im = new Image(); im.src = img; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.scale(c.width / U, c.width / U); x.lineCap = x.lineJoin = 'round';
+      m.s.forEach(s => { x.globalAlpha = s.c === 'y' ? .45 : 1; x.globalCompositeOperation = s.c === 'y' ? 'multiply' : 'source-over'; x.strokeStyle = (PEN[s.c] || PEN.r)[0]; x.lineWidth = s.w; x.stroke(new Path2D(pathD(mkParse(s.p)))); });
+      return { img: c.toDataURL('image/jpeg', .86), note: '\n\n그림 위의 펜 표시(빨강 · 파랑 · 검정 선, 노란 형광펜)는 내가 짚어 둔 부분이에요. 표시한 곳을 중심으로 봐 주세요.' };
+    } catch (e) { return { img, note: '' }; }
+  }
   function filesCtx(p, all) {
     const fs = (p.files || []).filter(f => !f.demo || S.sample); if (!fs.length) return '';
     return '\n[작업물]' + (all ? fs : fs.slice(0, 20)).slice().reverse().map(f => { const t = tk(p, f.task);
