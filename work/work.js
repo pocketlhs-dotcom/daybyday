@@ -245,7 +245,7 @@
   const SIDE = { off: (() => { try { return localStorage.getItem(KEY + '.side2') !== 'on'; } catch (e) { return true; } })() };
   const sideApply = () => document.body.classList.toggle('wk-side-off', SIDE.off);
   sideApply();
-  // 접힌 메뉴의 이름표 (v211): 메뉴 칸이 넘침을 잘라서 ::after 대신 화면에 뜨는 이름표 하나를 아이콘 오른쪽에 바로 띄워요
+  // 접힌 메뉴의 이름표 (v213): 메뉴 칸이 넘침을 잘라서 ::after 대신 화면에 뜨는 이름표 하나를 아이콘 오른쪽에 바로 띄워요
   const RT = document.createElement('div'); RT.className = 'wk-rtip'; RT.setAttribute('role', 'tooltip'); document.body.append(RT);
   const rtHide = () => RT.classList.remove('is-on');
   function rtShow(el) {
