@@ -238,7 +238,7 @@
       <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
       <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></span>${fresh ? '' : '<i class="pm-d d3"></i>'}
       ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
-      <span class="pm-sp"></span><span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
+      <span class="pm-sp"></span><span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
     </div></div>`;
   }
   const SYNCMINI = { on: false };
@@ -263,7 +263,7 @@
           <em>Today</em><i class="tdy"><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></div>
         <dl class="pb-meta"><dt>기간</dt><dd class="dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label> ~ <label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
-        <div class="pb-acts">${fresh ? '' : `<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
+        <div class="pb-acts">${fresh ? '' : `<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
       </div>
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
