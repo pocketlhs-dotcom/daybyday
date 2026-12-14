@@ -223,7 +223,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); aiModal(); save(); if (FS.view || FS.draft) modal(); }
+  function render() { side(); main(); aside(); drawer(); aiModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -345,6 +345,7 @@
     const p = P(), g = progress(p), plan = progress(p, true), gap = g - plan;
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     const uf = upFocus();
+    if (S.sel.view === 'files') S.sel.view = 'flow';   // v207: 작업물은 따로 페이지로 (예전 탭 상태는 흐름으로)
     $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
         <div class="pb-id"><div class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><button class="pb-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></div>
@@ -356,7 +357,7 @@
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
         <div class="pb-acts">${bandActs(fresh)}</div>
       </div>
-      ${upBar(p)}
+      ${S.sel.pg === 'files' ? wpView(p) : `
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${stageStrip(p)}
       <div class="ck-grid">
@@ -376,8 +377,8 @@
           ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['files', '작업물', (p.files || []).length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
-        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : S.sel.view === 'files' ? filesView(p) : flow(p)}</div>
-      </section>`}`;
+        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : flow(p)}</div>
+      </section>`}`}`;
     miniCheck(); upRefocus(uf); ckFit();
   }
   // 나란히 놓인 '지금 실행할 일'과 AI insight 끝선 맞추기 (v209): 왼쪽 칸 높이에 맞춰 줄글이 보일 줄 수를 정하고 넘치면 '…'. 위아래로 쌓이면 CSS의 6줄 그대로
@@ -733,7 +734,25 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       sections: { type: 'array', description: '새 zip · 글 자료를 올렸을 때만: 구간마다 이름과 한 줄 요지 (나중에 캡처로 구간을 고도화할 때 맥락이 돼요). 아니면 빈 배열', items: obj(['name', 'gist'], { name: STR('구간 이름 (자료에 있는 그대로)'), gist: STR('이 구간이 하는 일 · 핵심 메시지 한 줄') }) },
       todo: { type: 'array', description: '이 대화에서 나온, 업무로 옮길 만한 다음 행동 0–3개', items: obj(['title', 'why'], { title: STR('업무 제목으로 바로 쓸 짧은 행동 (20자 안팎)'), why: STR('왜 · 어디까지 한 문장') }) },
       ins: { type: 'array', description: '인사이트로 남길 만한 배움 · 판단 0–2개 (없으면 빈 배열)', items: STR('한 문장') },
-      mem: STR('프로젝트 기억 노트에 남길 한 줄: 이번 대화에서 정한 결론 · 결정 · 자료의 핵심 (없으면 빈 문자열)') })
+      mem: STR('프로젝트 기억 노트에 남길 한 줄: 이번 대화에서 정한 결론 · 결정 · 자료의 핵심 (없으면 빈 문자열)') }),
+    // 작업판 (v210): 짚은 곳 이야기 · 자료 위 핀 · 이해 노트
+    pin: obj(['reply', 'pins', 'know', 'todo', 'ins', 'mem'], {
+      reply: STR("답 글. 짧은 문단과 '- ' 목록, 바로 쓸 문구는 '> '로 시작하는 줄, 핀은 [1] [2]처럼 번호로 이어 줘요"),
+      pins: { type: 'array', description: '자료 위에 짚을 지점 0–5개', items: obj(['n', 'k', 'x', 'y', 'note'], {
+        n: { type: 'integer', description: '핀 번호 (1부터, 답 글의 [n]과 같게)' },
+        k: STR('페이지면 요소 번호 그대로 (예: k12), 캡처면 빈 문자열'),
+        x: { type: 'number', description: '캡처면 가로 위치 0–1 (전체 이미지 왼쪽 기준), 페이지면 -1' },
+        y: { type: 'number', description: '캡처면 세로 위치 0–1 (전체 이미지 위 기준), 페이지면 -1' },
+        note: STR('이 지점에 대한 짧은 지적 · 제안 한 줄') }) },
+      know: { type: 'array', description: '이번 대화로 새로 이해한 것 0–3줄 (이해 노트에 이미 있는 것 제외)', items: STR('한 줄') },
+      todo: { type: 'array', description: '업무로 옮길 만한 다음 행동 0–2개', items: obj(['title', 'why'], { title: STR('업무 제목 (20자 안팎)'), why: STR('왜 · 어디까지 한 문장') }) },
+      ins: { type: 'array', description: '인사이트로 남길 만한 배움 0–1개', items: STR('한 문장') },
+      mem: STR('프로젝트 기억 노트에 남길 결론 · 결정 한 줄 (없으면 빈 문자열)') }),
+    read: obj(['reply', 'sections', 'know', 'file'], {
+      reply: STR('2–3문장: 무엇으로 이해했는지 한 문장 + 어디부터 볼지 묻는 말. 총평 · 장단점 나열 금지'),
+      sections: { type: 'array', description: '구간마다 이름과 한 줄 요지', items: obj(['name', 'gist'], { name: STR('구간 이름 (자료에 있는 그대로)'), gist: STR('이 구간이 하는 일 · 핵심 메시지 한 줄') }) },
+      know: { type: 'array', description: '이 자료에 대한 이해 3–6줄 (평가 말고 무엇 · 누구에게 · 핵심 메시지 · 구조 · 눈에 띄는 숫자)', items: STR('한 줄') },
+      file: obj(['what', 'fit', 'gap', 'line'], { what: STR('무엇인지 한두 문장'), fit: STR('브리프와 맞는 점 · 어긋나는 점 한 문장 (모르면 빈 문자열)'), gap: { type: 'array', description: '빈 배열이어도 돼요', items: STR('한 문장') }, line: STR('작업물 목록 한 줄 요약 (30자 안팎)') }) })
   };
   const SYS = '너는 혼자 회사를 운영하는 사람 곁의 실무 코치야. 프로젝트 기록(목표 · 단계 · 업무 · 선후 관계 · 막힘 · 인사이트)을 읽고, 진척을 실제로 밀어 주는 구체적인 다음 행동을 제안해. 일반론 말고 이 기록에 있는 이름 · 날짜 · 사람을 써. 한국어 존댓말(해요체), 짧고 분명하게. 기록에 없는 사실은 지어내지 말고 짐작이면 짐작이라고 말해.';
   function ctxOf(p, t) {
@@ -784,7 +803,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   const aiJSON = t => { try { return JSON.parse(t); } catch (e) { throw new Error('AI 답을 읽지 못했어요. 다시 눌러 주세요.'); } };
   // 걸리는 시간: 이 기기에서 실제로 걸린 시간(최근 5번)의 범위, 기록이 없으면 대략
-  const AIT = { up: [30, 90], dir: [30, 90], kick: [20, 60], report: [30, 90], file: [15, 45], unblock: [15, 45], ask: [10, 30] };
+  const AIT = { pin: [20, 60], read: [20, 60], up: [30, 90], dir: [30, 90], kick: [20, 60], report: [30, 90], file: [15, 45], unblock: [15, 45], ask: [10, 30] };
   function aiEta(kind) {
     const xs = aiLog().filter(x => x.kind === kind && x.ms > 0).slice(-5).map(x => Math.round(x.ms / 1000));
     if (xs.length >= 2) { const lo = Math.min(...xs), hi = Math.max(...xs); return lo === hi ? `약 ${lo}초` : `약 ${lo}–${hi}초`; }
@@ -910,6 +929,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (briefAct(a, b, p)) { }
     else if (fileAct(a, b, p)) { }
     else if (upAct(a, b, p)) { }
+    else if (ubAct(a, b, p)) { }
     else if (a === 'ai-mk') {
       const i = +b.dataset.i, o = t.ai.r.options[i], n = { id: 't' + Date.now(), ms: t.ms, title: o.title, s: 'doing', start: iso(T0), due: at(o.size === '하루 이상' ? 2 : 0), after: [], notes: [], check: [] };
       p.tasks.splice(p.tasks.indexOf(t), 0, n); t.after = t.after.concat(n.id); t.ai.made = Object.assign({}, t.ai.made, { [i]: n.id }); render(); toast(`‘${o.title}’ 업무를 만들고, 막힌 업무 앞에 걸었어요`);
@@ -1220,7 +1240,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const now = new Date(), id = 'f' + now.getTime().toString(36), big = st && st.checked ? d.full : d.prev;
     const meta = { id, at: iso(now), tm: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, title: (f && f.value.trim()) || d.title, task: t ? t.value : d.task, star: !!(st && st.checked), memo: m ? m.value.trim() : '', w: d.w, h: d.h, kb: kbOf(d.mini) + kbOf(big), cloud: false };
     FS.draft = null; FS.view = null; modal();
-    p.files = [meta].concat(p.files || []); S.sel.view = 'files'; render();
+    p.files = [meta].concat(p.files || []); wpOpen(meta.id);
     const ok1 = await fput(id, { v: 1, mini: d.mini }), ok2 = await fput(id + '-img', { v: 1, img: big, sharp: meta.star });
     meta.cloud = ok1 && ok2; render();
     toast(meta.cloud ? `작업물을 남겼어요 · ${mbTxt(meta.kb)}` : SYNC.user ? '이 기기에 남겼어요 · 클라우드 저장은 권한을 확인해야 해요' : '이 기기에 남겼어요 · 로그인하면 클라우드로 올라가요');
@@ -1244,7 +1264,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function hydrate() {
     document.querySelectorAll('img[data-fid]:not([src])').forEach(im => {
-      const k = im.dataset.fid; fget(k).then(v => { if (v) im.src = v.mini || v.img; else im.closest('.wf-th, .wf-big') && im.closest('.wf-th, .wf-big').classList.add('miss'); });
+      const k = im.dataset.fid; fget(k).then(v => { if (v) im.src = v.mini || v.img; else im.closest('.wf-th, .wf-big, .wp-im') && im.closest('.wf-th, .wf-big, .wp-im').classList.add('miss'); });
     });
   }
   const fileOf = (p, id) => (p.files || []).find(f => f.id === id);
@@ -1264,6 +1284,45 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         <span class="wf-use">${FS.err === 'permission-denied' ? '<b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b> · ' : !SYNC.user ? '로그인 전이라 이 기기에만 있어요 · ' : ''}이 프로젝트 ${all.length}개 · 약 ${mbTxt(kb)}</span></div>
       ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wf-day"><h4>${mdw(d)}<small>${byDay[d].length}</small></h4><div class="wf-g">${byDay[d].map(card).join('')}</div></div>`).join('')
         : `<p class="wf-empty">${fv === 'task' ? '고른 업무에 붙은 작업물이 없어요. 업무를 고른 채로 붙여넣으면 그 업무에 붙어요.' : fv === 'star' ? '중요로 표시한 작업물이 없어요.' : '아직 작업물이 없어요. 랜딩 시안 · 광고 소재 · 성과 화면을 캡처해 붙여넣어 보세요.'}</p>`}`;
+  }
+  /* ---------- 작업물 페이지 (v207): 프로젝트 헤더 아래를 통째로 넓은 갤러리로 ----------
+     헤더의 '작업물' · 탭의 '작업물' · Task Upload 의 '작업물에 저장됨 · 보기'로 열어요. 날짜별로 이미지를 크게 훑고,
+     누르면 지금의 보기 창(확대 · 펜 표시 · AI 파악 · 업무 연결). Task Upload 로 올린 것은 '대화로'로 돌아가요 */
+  function wpOpen(id, fv) {
+    S.sel.pg = 'files'; S.sel.col = null; S.sel.fv = fv || 'all'; S.ui.wpHl = id || null; render();
+    const c = id && $(`.wp-c[data-id="${id}"]`);
+    if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); else $('#main').scrollTo({ top: 0, behavior: 'smooth' });
+    if (id) setTimeout(() => { S.ui.wpHl = null; const x = $(`.wp-c[data-id="${id}"]`); x && x.classList.remove('is-hl'); }, 2000);
+  }
+  // 작업물을 올린 Task Upload 대화로: 페이지를 닫고 대화를 펼쳐 그 차례를 보여 줘요
+  function upGo(p, tid) {
+    const U = p.up || { turns: [] }, last = U.turns[U.turns.length - 1];
+    const t = U.turns.find(x => x.id === tid); if (t && t.mat && matOf(p, t.mat)) { ubOpen(t.mat, tid); return; }
+    S.sel.pg = 'files'; S.ui.upOpen = true; S.ui.upT = last && last.id === tid ? null : tid; render();
+    const el = $('#up'); el && el.scrollIntoView({ block: 'center', behavior: 'smooth' });   // v210: Task Upload 는 작업물 페이지 위에
+  }
+  function wpView(p) {
+    const all = p.files || [], fv = ['all', 'star', 'up', 'task'].includes(S.sel.fv) ? S.sel.fv : 'all', U = p.up || { turns: [] };
+    const list = all.filter(f => fv === 'star' ? f.star : fv === 'up' ? f.up || f.mat : fv === 'task' ? f.task && tk(p, f.task) : true);
+    const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(f => (byDay[f.at] = byDay[f.at] || []).push(f));
+    const card = f => { const t = f.task && tk(p, f.task), mt = f.mat && matOf(p, f.mat), conv = mt || (f.up && U.turns.some(x => x.id === f.up)), nT = mt ? U.turns.filter(x => x.mat === mt.id).length : 0;
+      return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
+        <button type="button" class="wp-im${f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}" aria-label="${esc(f.title)} 작업판 열기"` : `data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"`}><img data-fid="${f.id}-img" alt="">
+          <span class="wp-tags">${f.pack ? `<em>${I.zip}zip</em>` : ''}${f.mat || f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
+        <div class="wp-m"><button type="button" class="wp-t" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}"` : `data-act="wf-open" data-id="${f.id}"`}>${esc(f.title)}</button>
+          <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
+          <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
+          ${t || conv ? `<div class="wp-ln">${t ? `<button type="button" data-act="task" data-id="${t.id}" title="업무 보기">${I.dep}<span>${esc(t.title)}</span></button>` : ''}${mt ? `<button type="button" data-act="ub-open" data-id="${mt.id}">${I.spark}<span>작업판${nT ? ` · 대화 ${nT}` : ''}</span></button><button type="button" data-act="wf-open" data-id="${f.id}"><span>크게 보기</span></button>` : conv ? `<button type="button" data-act="wp-up" data-id="${f.id}">${I.spark}<span>대화로</span></button>` : ''}</div>` : ''}</div></article>`; };
+    setTimeout(hydrate, 0);
+    const F = [['all', '전체', all.length], ['star', '중요', all.filter(f => f.star).length], ['up', 'Task Upload', all.filter(f => f.up || f.mat).length], ['task', '업무', all.filter(f => f.task && tk(p, f.task)).length]];
+    return `<section class="wp">
+      <div class="wp-h"><button type="button" class="wp-back" data-act="wp-back">${I.lt}<span>프로젝트</span></button><h2>작업물</h2>
+        <span class="wp-use">${all.length}개 · 약 ${mbTxt(kb)}${FS.err === 'permission-denied' ? ' · <b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b>' : !SYNC.user ? ' · 로그인 전이라 이 기기에만 있어요' : ''}</span>
+        <div class="wp-r"><div class="seg fl-seg" role="group" aria-label="거르기">${F.map(([v, n, c]) => `<button type="button" data-act="wp-fv" data-v="${v}" aria-pressed="${fv === v}">${n}<small class="num">${c}</small></button>`).join('')}</div></div></div>
+      ${upBar(p)}
+      ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wp-day"><h4>${mdw(d)}<small class="num">${byDay[d].length}</small></h4><div class="wp-g">${byDay[d].map(card).join('')}</div></div>`).join('')
+        : `<p class="wp-empty">${fv === 'all' ? '아직 작업물이 없어요. 랜딩 시안 · 광고 소재 · 성과 화면을 캡처해 붙여넣거나, Task Upload로 결과물을 올려 보세요.' : '여기에 해당하는 작업물이 없어요.'}</p>`}
+    </section>`;
   }
   // 업무 상세 안: 그 업무의 작업물 썸네일
   function taskFiles(p, t) {
@@ -1297,10 +1356,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
             <button type="button" class="wf-st" data-act="wf-star" aria-pressed="${!!f.star}">${I.star}${f.star ? '중요' : '중요 표시'}</button></div>
           <label class="wf-f"><span>메모</span><textarea class="inp" data-wf="memo" rows="2" placeholder="메모">${esc(f.memo || '')}</textarea></label>
           ${A ? `<div class="ai wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b>${f.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">다시 파악</button></div>
-              <p class="ai-guess">${esc(A.what)}</p><div class="ai-mw"><b>브리프와</b><p>${esc(A.fit)}</p></div>
+              <p class="ai-guess">${esc(A.what)}</p>${A.fit ? `<div class="ai-mw"><b>브리프와</b><p>${esc(A.fit)}</p></div>` : ''}
               ${A.gap.length ? `<div class="ai-mw"><b>보완할 점</b><ul>${A.gap.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}${S.ui.aiNeed === 'file' ? aiNeed() : ''}${aiFoot(A)}</div>`
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
+          ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>` : f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}Task Upload 대화로 가기${I.chR}</button>` : ''}
           <div class="wf-foot">${S.ui.wfDel === f.id ? `<span>지울까요? 되돌릴 수 없어요</span><button class="btn btn--line btn--sm" type="button" data-act="wf-del-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="wf-del-go">지우기</button>`
             : `<button type="button" class="dt-del" data-act="wf-del">작업물 지우기</button>`}</div>`;
       if (box) { box.querySelector('.wf-side').innerHTML = side; return; }   // 보기 창은 그대로 두고 오른쪽만 (확대 · 펜 상태 유지)
@@ -1312,8 +1372,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (a === 'wf-open') { FS.view = b.dataset.id; S.ui.wfDel = null; modal(); }
     else if (a === 'wf-close') { FS.draft = null; FS.view = null; modal(); }
     else if (a === 'wf-save' || a === 'wf-save-ai') saveDraft(a === 'wf-save-ai');
+    else if (a === 'wf-up') { const f = fileOf(p, FS.view); FS.view = null; modal(); if (f.mat && matOf(p, f.mat)) ubOpen(f.mat); else upGo(p, f.up); }
+    else if (a === 'wp-back') { S.sel.pg = null; render(); $('#main').scrollTo({ top: 0 }); }
+    else if (a === 'wp-fv') { S.sel.fv = b.dataset.v; render(); }
+    else if (a === 'wp-up') { const f = fileOf(p, b.dataset.id); upGo(p, f.up); }
     else if (a === 'wf-fv') { S.sel.fv = b.dataset.v; render(); }
-    else if (a === 'wf-task') { S.sel.view = 'files'; S.sel.fv = 'task'; render(); }
+    else if (a === 'wf-task') wpOpen(null, 'task');
     else if (a === 'wf-star') {
       const f = fileOf(p, FS.view); f.star = !f.star; render(); modal();
       if (!f.star && !f.demo) fget(f.id + '-img').then(async r => { if (r && r.sharp && r.img) { const im = new Image(); im.src = r.img; await im.decode().catch(() => { }); const s = enc(im, 1440, .72); await fput(f.id + '-img', { v: 1, img: s, sharp: false }); const m = await fget(f.id); f.kb = (m && m.mini ? kbOf(m.mini) : 8) + kbOf(s); render(); modal(); } });
@@ -1336,7 +1400,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('paste', e => {
     if (e.target.closest && e.target.closest('#up')) return;   // Task Upload 입력창에 붙인 것은 그쪽에서 받아요
     const it = [...(e.clipboardData && e.clipboardData.items || [])].find(x => x.kind === 'file' && /^image\//.test(x.type)); if (!it) return;
-    e.preventDefault(); if (FS.draft) return; takeImage(it.getAsFile());
+    e.preventDefault(); if (FS.draft) return;
+    if (S.ui.board) { toast('새 캡처는 작업판을 닫고 작업물 페이지 위 입력창에 올려 주세요'); return; }
+    if (S.sel.pg === 'files' && !S.ui.board) { upTake([it.getAsFile()]); const i = $('.up-in'); i && i.focus({ preventScroll: true }); return; }   // v210: 작업물 페이지에선 Task Upload 로
+    takeImage(it.getAsFile());
   });
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('on'); } });
   document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) z.classList.remove('on'); });
@@ -1668,6 +1735,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const htmls = z.list.filter(x => /\.html?$/i.test(x.name)), txts = z.list.filter(x => TXT_EXT.test(x.name) && !/\.html?$/i.test(x.name)), imgs = z.list.filter(x => IMG_EXT.test(x.name));
     if (!htmls.length && !txts.length && !imgs.length) throw new Error('zip 안에 읽을 수 있는 글 · 이미지가 없어요');
     const top = htmls.find(x => /(^|\/)index\.html?$/i.test(x.name)) || htmls.slice().sort((p, q) => q.us - p.us)[0];
+    if (top) try { a.view = await pageView(z, top); } catch (e) { console.warn('보기용 사본을 만들지 못했어요', e); }
     let sec = [], title = '';
     for (const h of [top].concat(htmls.filter(x => x !== top)).filter(Boolean).slice(0, 5)) {
       const r = htmlRead(td.decode(await z.read(h)), h.name.includes('/') ? h.name.slice(0, h.name.lastIndexOf('/') + 1) : '');
@@ -1695,7 +1763,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   async function stImg(a, f) {
     const im = await imgOf(f); if (!im) throw new Error('이미지를 읽지 못했어요');
     const now = new Date(), nm = f.name && !/^image\.\w+$/i.test(f.name) ? f.name.replace(/\.\w+$/, '') : `캡처 ${md(iso(now))} ${hm(now)}`;
-    Object.assign(a, { k: 'img', name: nm.slice(0, 60), w: im.naturalWidth, h: im.naturalHeight, mini: enc(im, 320, .6), prev: enc(im, 1440, .72), imgs: tiles(im) });
+    Object.assign(a, { k: 'img', name: nm.slice(0, 60), w: im.naturalWidth, h: im.naturalHeight, mini: enc(im, 320, .6), prev: enc(im, 1440, .72), imgs: tiles(im), full: enc(im, 2000, .82) });
+    for (let q = .74; kbOf(a.full) > 700 && q > .4; q -= .08) a.full = enc(im, 1800, q);   // 작업판에서 영역을 크게 잘라 보낼 선명본 (Firestore 문서 1MB 안)
   }
   function stText(a, name, txt, html) {
     const r = html ? htmlRead(txt, '') : { title: '', sec: [{ id: '', name: name, text: txt.slice(0, 60000) }] };
@@ -1751,10 +1820,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const p = P(), q = UP.text.trim(), A = UP.att.filter(a => a.st === 'ok'), k = 'up' + p.id;
     if (UP.att.some(a => a.st === 'busy')) { toast('파일을 아직 읽는 중이에요'); return; }
     if (!q && !A.length) { const i = $('.up-in'); i && i.focus(); return; }
-    if (!aiReady()) { S.ui.aiNeed = 'up'; render(); return; }
-    if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
+    const toBoard = A.some(a => (a.k === 'pack' && a.view) || a.k === 'img');   // 자료는 키가 없어도 먼저 작업판에 올려 둬요
+    if (!toBoard && !aiReady()) { S.ui.aiNeed = 'up'; render(); return; }
+    if (!toBoard && S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
     const U = upOf(p), now = new Date(), tid = 'u' + now.getTime().toString(36);
-    const turn = { id: tid, at: iso(now), tm: hm(now), q: q.slice(0, 4000), att: [] };
+    const turn = { id: tid, at: iso(now), tm: hm(now), q: q.slice(0, 4000), att: [] }, mats = [];
     for (const a of A) {
       const id = tid + a.id, m = { k: a.k, name: a.name, id };
       if (a.sec) { m.chars = a.chars; m.sec = a.sec.map(s => ({ id: s.id, name: s.name })); if (a.k === 'pack') { m.nFile = a.nFile; m.nImg = a.nImg; }
@@ -1764,8 +1834,23 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         if (a.k === 'pack') f.pack = { files: a.nFile, imgs: a.nImg, chars: a.chars };
         p.files = [f].concat(p.files || []); m.fid = id;
         Promise.all([fput(id, { v: 1, mini: a.mini }), fput(id + '-img', { v: 1, img: a.prev, sharp: false })]).then(r => { f.cloud = r.every(Boolean); save(); });
+        // v210: 페이지(zip) · 캡처는 작업판 자료로 (사본은 기본 클라우드 · 작업판 위에서 바꿔요)
+        if ((a.k === 'pack' && a.view) || a.k === 'img') {
+          const mt = { id: 'm' + id, k: a.k === 'pack' ? 'page' : 'img', name: a.name, at: turn.at, tm: turn.tm, fid: id, keep: 'cloud', sec: [], know: [] };
+          if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
+            mput(mt, mt.id + '-html', { v: 1, html: v.html }); mput(mt, mt.id + '-ktxt', { v: 1, sec: v.sec.map(x => ({ name: x.name, id: x.id, lines: x.lines })) }); v.imgs.forEach((d, i) => mput(mt, `${mt.id}-im${i}`, { v: 1, img: d })); }
+          else { mt.w = a.w; mt.h = a.h; mput(mt, mt.id + '-full', { v: 1, img: a.full || a.prev }); }
+          f.mat = mt.id; f.up = ''; U.mats = (U.mats || []).concat(mt); mats.push(mt);
+        }
       }
       turn.att.push(m);
+    }
+    if (mats.length) {   // 작업판을 열고, AI는 먼저 자료를 짧게 읽어 이해 노트를 만들어요 (총평 없이)
+      UP.text = ''; UP.att = []; S.ui.aiNeed = null; UB.text = q; render();
+      ubOpen(mats[0].id);
+      if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); } else if (S.ui.busy) toast('AI가 다른 답을 만드는 중이에요 · 끝나면 ‘자료 읽기’를 눌러 주세요'); else ubAsk('read');
+      if (mats.length > 1) toast(`자료 ${mats.length}개를 올렸어요 · 나머지는 작업물 목록에서 열어 읽어 주세요`);
+      return;
     }
     U.turns.push(turn); if (U.turns.length > 40) U.turns = U.turns.slice(-40);
     UP.text = ''; UP.att = []; S.ui.upOpen = true; S.ui.upT = null; S.ui.aiNeed = null;
@@ -1814,6 +1899,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
           ${A.ins.map((x, i) => `<div class="up-nx"><span class="up-nk is-ins">인사이트</span><p>${esc(x)}</p>${made['i' + i] ? '<em>인사이트로 남김</em>' : `<button type="button" class="ai-mk" data-act="up-ins" data-t="${t.id}" data-i="${i}">${I.ins}인사이트로</button>`}</div>`).join('')}</div>` : ''}
         ${A.mem ? `<p class="up-mem">${I.spark}<span>기억 노트에 남겼어요 · ${esc(A.mem)}</span></p>` : ''}
+        ${(() => { const fm = t.att.find(m => m.fid && fileOf(p, m.fid)); return fm ? `<p class="up-saved">${I.img}<span>작업물에 저장됨</span><button type="button" data-act="up-file" data-id="${fm.fid}">보기${I.chR}</button></p>` : ''; })()}
         <div class="ai-f"><span>${mdw(A.at)} · ${esc(A.model)}${A.usd != null ? ' · 약 ' + wonOf(A.usd) : ''}</span></div>`
       : run ? `<p class="ai-run"><i></i>확인하는 중 · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta('up')}</p>`
       : `<p class="ai-err">${esc(err || '답을 받지 못했어요')}</p><div class="up-re">${UP.retry && UP.retry.tid === t.id ? `<button type="button" class="aid-btn is-on" data-act="up-retry">다시 보내기</button>` : ''}<button type="button" class="aid-btn" data-act="up-drop" data-t="${t.id}">이 대화 지우기</button></div>`;
@@ -1821,10 +1907,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       <div class="up-a"><span class="up-who is-ai">${I.spark}</span><div class="up-ab">${body}</div></div></article>`;
   }
   function upBar(p) {
-    const U = p.up || { turns: [], mem: [] }, k = 'up' + p.id, A = UP.att, ready = A.some(a => a.st === 'ok') || UP.text.trim(), n = U.turns.length;
+    const U0 = p.up || { turns: [], mem: [] }, U = { turns: U0.turns.filter(t => !t.mat), mem: U0.mem || [] }, k = 'up' + p.id, A = UP.att, ready = A.some(a => a.st === 'ok') || UP.text.trim(), n = U.turns.length;
     const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : `<i>${attIc(a.k)}</i>`}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
     let est = '';
-    if (ready && !busy(k)) { const e = upEst(p); est = `<p class="up-est">${e.usd != null ? `약 ${wonOf(e.usd)}` : ''} · ${aiEta('up')} · ${A.length ? '올린 자료와 ' : ''}프로젝트 기록이 AI 회사로 보내져요${A.length ? ' · 원본 파일은 남기지 않아요' : ''}</p>`; }
+    if (ready && !busy(k)) { const e = upEst(p); const bd = A.some(a => (a.k === 'pack' && a.view) || a.k === 'img');
+      est = `<p class="up-est">${bd ? `올리면 작업판이 열리고 AI가 먼저 구조를 짧게 읽어요 · ${e.usd != null ? `약 ${wonOf(e.usd)} · ` : ''}${aiEta('read')} · 보기용 사본은 작업판에서 고를 수 있어요` : `${e.usd != null ? `약 ${wonOf(e.usd)}` : ''} · ${aiEta('up')} · ${A.length ? '올린 자료와 ' : ''}프로젝트 기록이 AI 회사로 보내져요`}</p>`; }
     let talk = '';
     if (n) {
       const last = U.turns[n - 1], open = S.ui.upOpen;
@@ -1842,7 +1929,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return `<section class="up${UP.drop ? ' on' : ''}" id="up" data-updrop="1">
       <div class="up-box"><span class="up-lb">Task Upload</span>
         <label class="up-clip" title="파일 올리기 · zip · 이미지 · 글">${I.clip}<input type="file" multiple data-up-file hidden></label>
-        <textarea class="up-in" rows="1" placeholder="자료를 올리거나 이어서 말해 주세요 · zip · 캡처 ⌘V · 글" aria-label="Task Upload" spellcheck="false">${esc(UP.text)}</textarea>
+        <textarea class="up-in" rows="1" placeholder="zip · 캡처(⌘V)를 올리면 작업판이 열려요 · 글로 물어봐도 돼요" aria-label="Task Upload" spellcheck="false">${esc(UP.text)}</textarea>
         <button type="button" class="up-go${busy(k) ? ' is-busy' : ''}" data-act="up-send" aria-label="보내기"${ready ? '' : ' disabled'}>${I.send}</button></div>
       ${chips ? `<div class="up-att">${chips}</div>` : ''}${est}${S.ui.aiNeed === 'up' ? aiNeed() : ''}${talk}</section>`;
   }
@@ -1856,6 +1943,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'up-x') { UP.att = UP.att.filter(x => x.id !== +b.dataset.i); upDraw(); }
     else if (a === 'up-tg') { S.ui.upOpen = !S.ui.upOpen; upDraw(); }
     else if (a === 'up-t') { S.ui.upT = S.ui.upT === b.dataset.id ? null : b.dataset.id; upDraw(); }
+    else if (a === 'up-file') {   // 작업물 탭으로 내려가 그 카드를 잠깐 짚어 줘요 (대화는 그대로)
+      wpOpen(b.dataset.id);
+    }
     else if (a === 'up-mem') { S.ui.upMem = !S.ui.upMem; upDraw(); }
     else if (a === 'up-mem-x') { U.mem = U.mem.filter(m => m.id !== b.dataset.id); render(); toast('기억 노트에서 지웠어요'); }
     else if (a === 'up-retry' && UP.retry) { const r = UP.retry; S.ui.aiErr = null; upRun(p.id, r.tid, r.user, r.imgs); }
@@ -1893,6 +1983,403 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-updrop]'); if (z && hasFiles(e)) { e.preventDefault(); if (!z.classList.contains('on')) z.classList.add('on'); } });
   document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-updrop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('on'); });
   document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('[data-updrop]'); if (!z || !hasFiles(e)) return; e.preventDefault(); z.classList.remove('on'); upTake([...e.dataTransfer.files]); });
+
+  /* ---------- 작업판 (v210): 작업물 페이지에서 자료를 띄워 놓고, 짚어서 이야기하며 고도화 ----------
+     흐름: 작업물 페이지 위 한 줄 입력으로 zip · 캡처를 올리면 → 작업판이 열려요(왼쪽 자료 · 오른쪽 대화).
+       AI는 올릴 때 구조만 짧게 읽어 '이해 노트'를 만들고(긴 총평 없음), 사용자가 구간을 누르거나 영역을 끌어 짚고 코멘트하면
+       그 부분만 보내 이야기해요. AI가 짚는 지점은 자료 위 번호 표시(핀)로 붙고 대화 속 [1] [2]와 이어져요.
+     페이지(zip의 HTML): 스크립트 · 이벤트 속성을 모두 빼고, 이 zip 안의 CSS · 이미지만 안에 넣은 사본을 sandbox iframe(스크립트 없음)에 띄워요.
+       요소마다 data-k 번호를 붙여 두어 AI가 [k12]처럼 정확한 위치를 짚어요. 화면 위 투명한 판(ub-ov)이 고르기 · 스크롤을 맡아요.
+     캡처: 이미지 위에서 영역을 끌면 그 부분을 크게 잘라 함께 보내요. 핀은 이미지 안의 비율(x · y)로.
+     사본(자료마다 고름 · 언제든 바꿈): 클라우드(기본, workfiles/<id>-html · -im<n> · -ktxt · -full) / 이 기기만(IndexedDB) / 남기지 않기(창을 닫으면 사라짐)
+     데이터: p.up.mats = [{ id, k:'page'|'img', name, at, tm, fid, keep, nv, io, sec:[{name,gist,first}], know:[{id,at,text,by}] }] · 대화는 p.up.turns 에 mat 으로 묶어요 */
+  const UB = { mid: null, W: 1280, sc: 1, sy: 0, max: 0, hv: 0, doc: null, sel: null, hov: null, drag: null, text: '', load: 0, tab: 'talk', stick: true };
+  const matOf = (p, id) => ((p && p.up && p.up.mats) || []).find(m => m.id === id);
+  const KEEP = { cloud: ['클라우드', '어느 기기에서나 페이지를 띄워 짚을 수 있어요'], local: ['이 기기만', '다른 기기에서는 대표 이미지와 글만 보여요'], none: ['남기지 않기', '창을 닫으면 사본이 사라져요 · 다시 짚으려면 캡처를 올려 주세요'] };
+  if (S && S.ui) S.ui.board = null;   // 새로 열 때 작업판은 닫힌 채로
+  /* 사본 저장: 자료마다 고른 곳에 */
+  async function mput(m, k, v) {
+    FS.mem.set(k, v); if (m.keep === 'none') return;
+    if (m.keep === 'local') { await idbDo('readwrite', s => s.put(v, k)); return; }
+    await fput(k, v);
+  }
+  const mkeys = m => [m.id + '-html', m.id + '-ktxt', m.id + '-full'].concat(Array.from({ length: m.nv || 0 }, (_, i) => `${m.id}-im${i}`));
+  async function setKeep(p, m, to) {
+    const from = m.keep || 'cloud'; if (from === to || !KEEP[to]) return;
+    const ks = mkeys(m), vals = await Promise.all(ks.map(k => fget(k)));   // 지금 있는 사본을 먼저 모아 두고 옮겨요
+    m.keep = to; render();
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i], v = vals[i]; if (!v) continue;
+      if (to === 'cloud') { await fput(k, v); continue; }
+      const c = fcol(); if (c) try { await c.del(k); } catch (e) { }
+      if (to === 'local') await idbDo('readwrite', s => s.put(v, k)); else await idbDo('readwrite', s => s.delete(k));
+    }
+    toast(`사본: ${KEEP[to][0]} · ${KEEP[to][1]}`);
+  }
+  /* zip 의 HTML → 보기용 사본: 위험한 것은 빼고, 이 zip 안의 CSS · 이미지만 넣고, 요소마다 번호(data-k) */
+  const dirOf = n => n.includes('/') ? n.slice(0, n.lastIndexOf('/') + 1) : '';
+  const resolve = (base, src) => { if (!src || /^(data:|[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src.trim())) return null; const out = []; (base + src.trim().split(/[?#]/)[0]).split('/').forEach(x => x === '..' ? out.pop() : x && x !== '.' && out.push(x)); try { return decodeURIComponent(out.join('/')); } catch (e) { return out.join('/'); } };
+  async function pageView(z, top) {
+    const td = new TextDecoder(), base = dirOf(top.name), names = new Map(z.list.map(x => [x.name, x])), refs = [];
+    const ref = (b, src) => { const p = resolve(b, src || ''); if (!p || !names.has(p) || !IMG_EXT.test(p)) return null; let i = refs.indexOf(p); if (i < 0) { if (refs.length >= 40) return null; refs.push(p); i = refs.length - 1; } return 'dbd:' + i; };
+    const cssFix = (css, b) => String(css || '').replace(/@import[^;]*;/gi, '').replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, (s, q, u) => { const r = ref(b, u); return r ? `url(${r})` : /^\s*(data:|https:)/i.test(u) ? s : 'none'; }).replace(/expression\s*\(/gi, '(');
+    const doc = new DOMParser().parseFromString(td.decode(await z.read(top)), 'text/html');
+    doc.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,base,portal,meta[http-equiv]').forEach(x => x.remove());
+    doc.querySelectorAll('*').forEach(el => [...el.attributes].forEach(a => { if (/^on/i.test(a.name) || (/^(href|src|action|formaction|xlink:href|data|poster)$/i.test(a.name) && /^\s*(javascript|vbscript):/i.test(a.value))) el.removeAttribute(a.name); }));
+    doc.querySelectorAll('style').forEach(s => { s.textContent = cssFix(s.textContent, base); });
+    for (const l of [...doc.querySelectorAll('link')]) {
+      const rel = (l.getAttribute('rel') || '').toLowerCase(), href = l.getAttribute('href') || '';
+      if (rel.includes('stylesheet')) { const p = resolve(base, href), x = p && names.get(p); if (x) { const st = doc.createElement('style'); st.textContent = cssFix(td.decode(await z.read(x)), dirOf(p)); l.replaceWith(st); continue; } if (/^https:\/\//i.test(href)) continue; }   // 바깥 https 글꼴 · CSS 는 그대로
+      if (rel.includes('preconnect')) continue; l.remove();
+    }
+    doc.querySelectorAll('[style]').forEach(el => el.setAttribute('style', cssFix(el.getAttribute('style'), base)));
+    doc.querySelectorAll('img[src],source[src],video[poster],input[src]').forEach(el => { const at = el.hasAttribute('src') ? 'src' : 'poster', v = el.getAttribute(at), r = ref(base, v); if (r) el.setAttribute(at, r); else if (!/^\s*(data:image|https:)/i.test(v || '')) el.removeAttribute(at); });
+    doc.querySelectorAll('[srcset]').forEach(el => el.setAttribute('srcset', el.getAttribute('srcset').split(',').map(s => { const [u, d] = s.trim().split(/\s+/); const r = ref(base, u); return r ? r + (d ? ' ' + d : '') : null; }).filter(Boolean).join(', ')));
+    doc.querySelectorAll('[loading]').forEach(i => i.removeAttribute('loading'));
+    // 요소 번호: 글이 바로 들어 있는 요소 · 이미지마다 (안쪽 꾸밈 요소는 바깥 번호에 포함)
+    let k = 0; const key = el => { el.setAttribute('data-k', 'k' + (++k)); };
+    const hasText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
+    const walk = el => { for (const c of [...el.children]) { if (k >= 3000) return; const tg = c.tagName.toUpperCase(); if (/^(STYLE|TEMPLATE|HEAD|LINK|META|TITLE|BR)$/.test(tg)) continue;
+      if (/^(IMG|SVG|VIDEO|PICTURE|CANVAS)$/.test(tg)) { key(c); continue; }
+      if (hasText(c)) { key(c); c.querySelectorAll('img,svg,picture').forEach(key); continue; }
+      walk(c); } };
+    if (doc.body) walk(doc.body);
+    const line = el => { const tg = el.tagName.toLowerCase(), kk = el.getAttribute('data-k');
+      if (/^(img|svg|video|picture|canvas)$/.test(tg)) { const im = tg === 'img' ? el : el.querySelector('img'), n = /^dbd:(\d+)/.exec(im && im.getAttribute('src') || ''); return `[${kk}] 이미지${n ? ` ${+n[1] + 1}` : ''}${im && (im.getAttribute('alt') || '').trim() ? ` · ${im.getAttribute('alt').trim()}` : ''}`; }
+      const t = el.textContent.replace(/\s+/g, ' ').trim(); return t ? `[${kk}] ${tg} · ${t.slice(0, 400)}` : null; };
+    let secs = [...doc.querySelectorAll('section')].filter(s => !s.parentElement.closest('section') && s.querySelector('[data-k]'));
+    const out = [];
+    if (!secs.length && doc.body) secs = [doc.body];
+    secs.forEach((s, i) => { const h = s.querySelector('h1,h2,h3'), f = s.querySelector('[data-k]'); if (s !== doc.body) s.setAttribute('data-sec', i);
+      out.push({ id: s.id || '', name: ((h && h.textContent.replace(/\s+/g, ' ').trim()) || s.getAttribute('aria-label') || s.id || `구간 ${i + 1}`).slice(0, 60), first: f ? f.getAttribute('data-k') : '', lines: [...s.querySelectorAll('[data-k]')].map(line).filter(Boolean) }); });
+    if (secs[0] !== doc.body) { const rest = [...doc.querySelectorAll('[data-k]')].filter(e => !secs.some(s => s.contains(e))); if (rest.length) out.push({ id: '', name: '그 밖 (머리말 · 메뉴 · 바닥)', first: rest[0].getAttribute('data-k'), lines: rest.map(line).filter(Boolean) }); }
+    const io = []; doc.querySelectorAll('img[src^="dbd:"]').forEach(im => { const n = +im.getAttribute('src').slice(4), kk = (im.closest('[data-k]') || im).getAttribute('data-k'); if (!io.some(x => x.n === n)) io.push({ n, k: kk }); });
+    const html = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
+    if (new Blob([html]).size > 900000) return null;   // Firestore 문서 1MB 안
+    const imgs = [];
+    for (const p of refs) { let d = ''; try { const x = names.get(p); if (x.us < 25 * 1048576) { const ext = (p.split('.').pop() || '').toLowerCase(), im = await imgOf(new Blob([await z.read(x)], { type: MIME[ext] || 'image/*' })); if (im) { d = enc(im, 1400, .76); for (let q = .68; kbOf(d) > 700 && q > .4; q -= .08) d = enc(im, 1200, q); } } } catch (e) { } imgs.push(d); }
+    return { html, imgs, sec: out, io: io.slice(0, 12), nk: k };
+  }
+  const secLines = (sec, max) => { let s = ''; (sec || []).forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.lines.join('\n')}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
+  const ctxLite = p => { const um = (p.up && p.up.mem) || [];
+    return [`오늘: ${mdw(iso(T0))}`, `프로젝트: ${p.title}${p.goal ? ` · 목표 ${p.goal}` : ''} · 기간 ${mdw(p.start)} – ${mdw(p.end)} · 진척도 ${progress(p)}%`, briefCtx(p), um.length ? '\n[프로젝트 기억 노트]\n' + um.slice(-12).map(m => `- ${m.text}`).join('\n') : ''].join('\n'); };
+  const knowCtx = m => `\n[이 자료 · ${m.name} · ${m.k === 'page' ? '상세페이지(HTML)' : `캡처 ${m.w}×${m.h}`}]` + ((m.know || []).length ? '\n[이해 노트 · 지금까지 이 자료에 대해 이해한 것]\n' + m.know.map(x => `- ${x.text}`).join('\n') : '\n[이해 노트] 아직 없음')
+    + ((m.sec || []).length && m.k === 'page' ? '\n[구간]\n' + m.sec.map((s, i) => `${i + 1}. ${s.name}${s.gist ? ' · ' + s.gist : ''}${s.first ? ` (첫 요소 ${s.first})` : ''}`).join('\n') : '');
+  const PINQ = `[작업판 · 자료를 함께 보며 짚은 곳을 고도화해요]
+- 사용자가 짚은 곳(고른 요소 · 영역)과 코멘트에 집중해요. 자료 전체 총평은 하지 마요.
+- 짚은 곳의 문제를 짧게 짚고, 고친 안(바로 쓸 카피 · 구성 · 시각 제안)을 구체적으로 줘요. 앞뒤 구간과 이어지는지도 봐요. 사용자의 방향 코멘트가 애매하면 선택지를 2–3개 주고 물어요.
+- 지적이나 제안이 자료의 특정 위치에 해당하면 pins 로 짚어요. 페이지는 [k번호]를 k에 그대로(x · y는 -1), 캡처는 k를 빈 문자열로 두고 x · y(0–1, 왼쪽 위 기준, '전체 이미지' 기준). 답 글에서는 [1] [2]처럼 핀 번호를 적어 이어 줘요. 핀은 0–5개, 중요한 것만.
+- know: 이번 대화로 새로 알게 된 이 자료의 목적 · 타깃 · 사용자의 의도 · 정한 방향 0–3줄. 이해 노트에 이미 있는 것은 되풀이하지 마요.
+- 페이지는 화면을 직접 보지 못해요. 구조 · 글 · 스타일 값 · 첨부 이미지로 판단하고, 시각적인 판단은 짐작이라고 말해요.`;
+  const FULLQ = `[작업판 · 전체 훑어보기]
+사용자가 이 자료 전체를 훑어봐 달라고 했어요. 길게 나열하지 말고, 목표에 가장 영향이 큰 지점 3–5개만 골라 pins 로 짚고(페이지는 k, 캡처는 x · y), 답 글에서는 [1] [2]로 이어서 각 지점의 문제와 고친 안을 짧게 줘요. 마지막에 어디부터 함께 다듬을지 한 문장으로 물어요. know 는 새로 이해한 것 0–3줄.`;
+  const READQ = `[작업판 · 처음 읽기]
+사용자가 이 자료를 올렸어요. 지금은 평가하지 말고 이해만 해요.
+- sections: 구간마다 이름(자료에 있는 그대로)과 한 줄 요지. 캡처면 화면에 보이는 영역 단위로 2–6개.
+- know: 이 자료가 무엇이고 누구에게 무엇을 말하려는지, 핵심 메시지 · 구조 · 눈에 띄는 숫자 같은 이해 3–6줄 (평가 말고 사실과 짐작을 구분해서).
+- reply: 2–3문장. 무엇으로 이해했는지 한 문장, 그리고 "어디부터 볼까요?"처럼 사용자가 짚을 곳을 묻는 말. 사용자가 함께 적은 말이 있으면 그에 맞춰 짧게 답해요. 총평 · 장단점 나열은 하지 마요.
+- file: 작업물 목록용 요약 (what · line, fit · gap은 빈 값이어도 돼요).`;
+  /* 보내기 */
+  function ubSelOut(m, sel) {
+    if (!sel) return null;
+    if (sel.r) { const [x, y, w, h] = sel.r; return { r: sel.r.map(v => Math.round(v * 1000) / 1000), label: `영역 · 가로 ${Math.round(x * 100)}–${Math.round((x + w) * 100)}% · 세로 ${Math.round(y * 100)}–${Math.round((y + h) * 100)}%` }; }
+    const ks = sel.ks.slice(0, 60), d = UB.doc, first = d && d.querySelector(`[data-k="${ks[0]}"]`);
+    const t = first ? (first.tagName === 'IMG' || first.querySelector('img') && !first.textContent.trim() ? '이미지' : first.textContent.replace(/\s+/g, ' ').trim().slice(0, 24)) : ks[0];
+    return { ks, label: sel.sec != null && m.sec[sel.sec] ? `구간 · ${m.sec[sel.sec].name}` : `‘${t}’${ks.length > 1 ? ` 외 ${ks.length - 1}개` : ''}` };
+  }
+  // 고른 요소의 스타일 값 (AI가 화면을 직접 못 보니 글자 크기 · 굵기 · 색을 함께)
+  function ubStyle(el) {
+    try { const w = el.ownerDocument.defaultView, cs = w.getComputedStyle(el); let bg = 'transparent', x = el;
+      while (x && x.nodeType === 1) { const b = w.getComputedStyle(x).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) { bg = b; break; } x = x.parentElement; }
+      const r = el.getBoundingClientRect();
+      return `글자 ${Math.round(parseFloat(cs.fontSize))}px · 굵기 ${cs.fontWeight} · 색 ${cs.color} · 배경 ${bg} · 크기 ${Math.round(r.width)}×${Math.round(r.height)}`; } catch (e) { return ''; }
+  }
+  async function ubPrompt(p, m, t, sel, kind) {
+    const L = [ctxLite(p), knowCtx(m)], imgs = [], notes = [];
+    const past = upOf(p).turns.filter(x => x.mat === m.id && x !== t && x.a && x.kind !== 'read').slice(-6);
+    if (past.length) { L.push('\n[이 자료로 나눈 대화 · 오래된 순]'); past.forEach(x => L.push(`나: ${x.q || '(짚기만 함)'}${x.sel ? ` [짚은 곳: ${x.sel.label}${x.sel.ks ? ' · ' + x.sel.ks.slice(0, 8).join(' ') : ''}]` : ''}\nAI: ${x.a.reply.replace(/\s+/g, ' ').slice(0, 500)}${(x.a.pins || []).length ? ` (핀: ${x.a.pins.map(q => `[${q.n}] ${q.k || ''} ${q.note}`).join(' / ')})` : ''}`)); }
+    if (m.k === 'page') {
+      const kt = await fget(m.id + '-ktxt'), secs = (kt && kt.sec) || [];
+      const pickImgs = async ns => { for (const x of ns) { if (imgs.length >= 8) break; const v = await fget(`${m.id}-im${x.n}`); if (v && v.img) { imgs.push(v.img); notes.push(`첨부 ${imgs.length}: 이미지 ${x.n + 1} (요소 [${x.k}])`); } } };
+      if (kind === 'read' || kind === 'full') { L.push('\n[자료 전체 · [k번호]는 요소 번호]' + secLines(secs, 24000)); await pickImgs((m.io || []).slice(0, kind === 'read' ? 8 : 6)); }
+      else if (sel && sel.ks) {
+        const ks = new Set(sel.ks), lines = [], sti = new Set();
+        secs.forEach((s, i) => s.lines.forEach(l => { const k = (/^\[(k\d+)\]/.exec(l) || [])[1]; if (ks.has(k)) { lines.push(l); sti.add(i); } }));
+        L.push('\n[짚은 곳 · 사용자가 고른 요소]');
+        lines.slice(0, 60).forEach(l => { const k = /^\[(k\d+)\]/.exec(l)[1], el = UB.doc && UB.doc.querySelector(`[data-k="${k}"]`), st = el ? ubStyle(el) : ''; L.push(l + (st ? `\n   (${st})` : '')); });
+        [...sti].slice(0, 2).forEach(i => L.push(`\n[짚은 곳이 있는 구간 전체 · ${secs[i].name}]` + secLines([secs[i]], 5000)));
+        const ns = []; UB.doc && sel.ks.forEach(k => { const el = UB.doc.querySelector(`[data-k="${k}"]`), im = el && (el.tagName === 'IMG' ? el : el.querySelector('img[src^="data:"]')); if (!im) return; const x = (m.io || []).find(q => q.k === k); if (x) ns.push(x); });
+        await pickImgs(ns.slice(0, 4));
+      } else L.push('\n[자료 전체 · 참고용]' + secLines(secs, 10000));
+    } else {
+      const v = (await fget(m.id + '-full')) || (await fget(m.fid + '-img'));
+      if (v && v.img) {
+        const im = new Image(); im.src = v.img; await im.decode().catch(() => { });
+        if (sel && sel.r && im.naturalWidth) {
+          imgs.push(enc(im, 1024, .8)); notes.push('첨부 1: 전체 이미지 (핀 x · y 는 이 이미지 기준)');
+          const [x, y, w, h] = sel.r, W = im.naturalWidth, H = im.naturalHeight, sw = Math.max(1, w * W), sh = Math.max(1, h * H), s = Math.min(2, 1568 / Math.max(sw, sh)), c = document.createElement('canvas');
+          c.width = Math.round(sw * s); c.height = Math.round(sh * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, x * W, y * H, sw, sh, 0, 0, c.width, c.height);
+          imgs.push(c.toDataURL('image/jpeg', .86)); notes.push(`첨부 2: 짚은 영역을 크게 (전체 기준 가로 ${Math.round(x * 100)}–${Math.round((x + w) * 100)}%, 세로 ${Math.round(y * 100)}–${Math.round((y + h) * 100)}%)`);
+        } else if (im.naturalWidth) { tiles(im).forEach((x, i, a) => { imgs.push(x.d); notes.push(`첨부 ${imgs.length}: 전체 이미지${a.length > 1 ? ` (긴 캡처를 위에서부터 자른 ${i + 1}/${a.length} · 핀은 자르기 전 전체 기준)` : ''}`); }); }
+      }
+    }
+    L.push('\n[이번에 사용자가 한 말]\n' + (t.q || (kind === 'read' ? '(자료만 올림)' : kind === 'full' ? '전체를 훑어봐 주세요' : '(코멘트 없이 짚기만 함 · 짚은 곳을 보고 고칠 점을 제안해 주세요)')) + (t.sel ? `\n짚은 곳: ${t.sel.label}` : ''));
+    if (notes.length) L.push('\n[첨부 이미지]\n' + notes.join('\n'));
+    L.push('\n' + (kind === 'read' ? READQ : kind === 'full' ? FULLQ : PINQ));
+    return { user: L.join('\n'), imgs };
+  }
+  async function ubAsk(kind) {
+    const p = P(), m = matOf(p, UB.mid); if (!m) return;
+    const q = UB.text.trim(), sel = kind === 'ask' ? UB.sel : null;
+    if (kind === 'ask' && !q && !sel) { toast('왼쪽에서 구간을 누르거나 영역을 끌어 짚고, 코멘트를 적어 주세요'); const i = $('.ub-ta'); i && i.focus(); return; }
+    if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); return; }
+    if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
+    const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, kind };
+    if (sel) t.sel = ubSelOut(m, sel);
+    const U = upOf(p); U.turns.push(t); if (U.turns.length > 120) U.turns = U.turns.slice(-120);
+    if (kind !== 'read' || q) UB.text = '';
+    UB.sel = null; UB.tab = 'talk'; UB.stick = true; S.ui.ubTurn = t.id; S.ui.aiNeed = null;
+    const { user, imgs } = await ubPrompt(p, m, t, sel, kind);
+    UP.retry = { tid: t.id, user, imgs, kind: kind === 'read' ? 'read' : 'pin' };
+    ubRun(p.id, m.id, t.id, user, imgs, UP.retry.kind);
+  }
+  function ubRun(pid, mid, tid, user, imgs, kind) {
+    runAI(kind, { id: mid }, user, x => {
+      const p = S.projects.find(q => q.id === pid), m = matOf(p, mid), t = p && upOf(p).turns.find(z => z.id === tid); if (!t || !m) return;
+      const r = x.r || {}, F = r.file || {};
+      const pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' ? q.k : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
+      t.a = { at: x.at, model: x.model, usd: x.usd, reply: String(r.reply || ''), pins, todo: (r.todo || []).slice(0, 3), ins: (r.ins || []).slice(0, 2), mem: r.mem || '' };
+      const kn = (r.know || []).map(s => String(s).trim()).filter(s => s && !(m.know || []).some(y => y.text === s)).slice(0, 6);
+      if (kn.length) { m.know = (m.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai' }))).slice(-40); t.a.know = kn.length; }
+      if ((r.sections || []).length) {   // 페이지는 실제 구간(순서 · 첫 요소)을 그대로 두고 요지만 붙여요 · 캡처는 AI가 본 영역 그대로
+        const rs = r.sections.slice(0, 20).map(s => ({ name: String(s.name || '').slice(0, 60), gist: String(s.gist || '').slice(0, 120) }));
+        if (m.k === 'page' && (m.sec || []).length) m.sec.forEach((s, i) => { const hit = rs.find(x => x.name && (s.name.includes(x.name) || x.name.includes(s.name))) || (rs.length === m.sec.length ? rs[i] : null); if (hit) s.gist = hit.gist; });
+        else m.sec = rs.map(x => ({ name: x.name, gist: x.gist, first: '' }));
+      }
+      if (r.mem) { const U = upOf(p); U.mem = U.mem.concat({ id: 'm' + Date.now().toString(36), at: x.at, text: r.mem }).slice(-30); }
+      const f = m.fid && fileOf(p, m.fid); if (f && F.what && (kind === 'read' || !f.ai)) f.ai = { at: x.at, model: x.model, what: F.what, fit: F.fit || '', gap: F.gap || [], line: F.line || F.what.slice(0, 30) };
+      if (UP.retry && UP.retry.tid === tid) UP.retry = null;
+      S.ui.ubTurn = tid; UB.stick = true;
+    }, imgs.length ? imgs : null);
+  }
+  function ubEst(kind) {
+    const p = P(), m = matOf(p, UB.mid); if (!m) return '';
+    const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', model = (c.model || '').trim() || DEFM[pv];
+    let ch = ctxLite(p).length + knowCtx(m).length + 1400, tk = 0;
+    upOf(p).turns.filter(x => x.mat === m.id && x.a).slice(-6).forEach(x => { ch += (x.q || '').length + Math.min(500, x.a.reply.length) + 120; });
+    if (m.k === 'page') { if (kind === 'full') { ch += 24000; tk += 6 * 1600; } else if (UB.sel) ch += 5000 + UB.sel.ks.length * 160; else ch += 10000; }
+    else tk += kind === 'full' || !UB.sel ? 1600 : 2400;
+    const usd = window.DAYAI ? DAYAI.usdOf(model, { in: Math.round(ch / 1.3) + tk, out: 2500 }) : null;
+    return usd != null ? '약 ' + wonOf(usd) : '';
+  }
+  /* 작업판 화면 */
+  function ubOpen(mid, tid) {
+    const p = P(), m = matOf(p, mid); if (!m) { toast('자료를 찾지 못했어요'); return; }
+    S.ui.board = mid; UB.mid = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true;
+    S.ui.ubTurn = tid || ((upOf(p).turns.filter(t => t.mat === mid && t.a && (t.a.pins || []).length).pop() || {}).id || null);
+    ubBuild();
+  }
+  function ubClose() { S.ui.board = null; UB.mid = null; UB.doc = null; UB.load++; const el = $('#ub'); if (el) el.remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); render(); }
+  function ubSync() {
+    if (!S.ui.board) { if ($('#ub')) { $('#ub').remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); } return; }
+    if (!$('#ub') || UB.mid !== S.ui.board) { if (UB.mid !== S.ui.board) { UB.mid = S.ui.board; } ubBuild(); return; }
+    ubHead(); ubSide(); ubMarks();
+  }
+  function ubHead() {
+    const p = P(), m = matOf(p, UB.mid), h = $('#ub .ub-h'); if (!m || !h) return;
+    const n = upOf(p).turns.filter(t => t.mat === m.id).length, keep = m.keep || 'cloud';
+    h.innerHTML = `<span class="ub-ic">${m.k === 'page' ? I.zip : I.img}</span><b>${esc(m.name)}</b><span class="ub-meta num">${mdw(m.at)} ${m.tm}${m.k === 'page' ? ` · 구간 ${(m.sec || []).length}` : ` · ${m.w}×${m.h}`} · 대화 ${n}</span>
+      <div class="ub-hr">${m.k === 'page' ? `<div class="seg fl-seg ub-dev" role="group" aria-label="화면 폭">${[[1280, 'PC'], [390, '모바일']].map(([w, t]) => `<button type="button" data-act="ub-dev" data-v="${w}" aria-pressed="${UB.W === w}">${t}</button>`).join('')}</div>` : ''}
+        <label class="ub-keep" title="${esc(KEEP[keep][1])}"><span>사본</span><select data-ub="keep">${Object.entries(KEEP).map(([k, v]) => `<option value="${k}"${k === keep ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>${I.chD}</label>
+        <button type="button" class="ib" data-act="ub-x" aria-label="작업판 닫기">${I.x}</button></div>`;
+  }
+  function ubBuild() {
+    const p = P(), m = matOf(p, UB.mid); if (!m) { S.ui.board = null; return; }
+    let el = $('#ub'); if (!el) { el = document.createElement('div'); el.id = 'ub'; el.className = 'ub'; document.body.append(el); }
+    document.body.classList.add('wf-open');
+    el.innerHTML = `<div class="ub-box" role="dialog" aria-label="작업판 · ${esc(m.name)}"><div class="ub-h"></div>
+      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : ''}<div class="ub-pane${m.k === 'img' ? ' is-img' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
+        <p class="ub-tip">${m.k === 'page' ? '요소를 누르면 짚고(여러 개 가능), 끌면 영역 안 요소를 한꺼번에 짚어요 · 휠로 위아래' : '이미지 위를 끌어 영역을 짚어요 · 누르면 그 주변을 짚어요'}</p></div>
+        <aside class="ub-s"></aside></div></div>`;
+    ubHead(); ubSide(); ubLoad(m);
+  }
+  async function ubLoad(m) {
+    const tok = ++UB.load, st = $('#ub .ub-stage'); if (!st) return;
+    if (m.k === 'page') {
+      const h = await fget(m.id + '-html'); if (tok !== UB.load) return;
+      if (!h || !h.html) { const keep = m.keep || 'cloud'; st.innerHTML = `<div class="ub-miss">${m.fid ? `<img data-fid="${m.fid}-img" alt="">` : ''}<p>${keep === 'none' ? '사본을 남기지 않은 자료라 페이지를 띄울 수 없어요. 짚고 싶은 부분을 캡처해 올려 주세요.' : keep === 'local' ? '이 자료의 사본은 올린 기기에만 있어요. 그 기기에서 열거나, 짚을 부분을 캡처해 올려 주세요.' : '페이지 사본을 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.'}</p></div>`; setTimeout(hydrate, 0); return; }
+      const ims = await Promise.all(Array.from({ length: m.nv || 0 }, (_, i) => fget(`${m.id}-im${i}`))); if (tok !== UB.load) return;
+      const html = h.html.replace(/dbd:(\d+)/g, (s, n) => (ims[+n] && ims[+n].img) || 'data:,');
+      st.innerHTML = `<iframe class="ub-fr" sandbox="allow-same-origin" referrerpolicy="no-referrer" tabindex="-1" title="${esc(m.name)}"></iframe><div class="ub-ov" data-ubov="1"></div><i class="ub-sb"><s></s></i>`;
+      const fr = st.querySelector('iframe');
+      fr.addEventListener('load', () => { if (tok !== UB.load) return; UB.doc = fr.contentDocument; ubFit(); ubSecs(); setTimeout(() => { if (tok === UB.load) ubFit(); }, 600); });
+      ubFit(); fr.srcdoc = html;
+    } else {
+      const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (tok !== UB.load) return;
+      if (!v || !v.img) { st.innerHTML = '<div class="ub-miss"><p>이미지를 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.</p></div>'; return; }
+      st.innerHTML = `<div class="ub-imw"><img src="${v.img}" alt=""><div class="ub-ov" data-ubov="1"></div></div>`;
+      UB.doc = null; ubMarks();
+    }
+  }
+  function ubSecs() {
+    const p = P(), m = matOf(p, UB.mid), el = $('#ub .ub-secs'); if (!m || !el) return;
+    const on = UB.sel && UB.sel.sec;
+    el.innerHTML = (m.sec || []).map((s, i) => `<button type="button" data-act="ub-sec" data-i="${i}" aria-pressed="${on === i}" title="${esc(s.gist || s.name)}"><span class="num">${i + 1}</span>${esc(s.name)}</button>`).join('');
+  }
+  function ubFit() {
+    const pane = $('#ub .ub-pane'), st = $('#ub .ub-stage'), fr = $('#ub .ub-fr'); if (!pane || !st || !fr) return;
+    const pw = pane.clientWidth - 32, ph = pane.clientHeight, W = UB.W, sc = Math.min(1, pw / W), hv = Math.round(ph / sc);
+    UB.sc = sc; UB.hv = hv;
+    Object.assign(fr.style, { width: W + 'px', height: hv + 'px', transform: `scale(${sc})` });
+    st.style.width = Math.round(W * sc) + 'px'; st.style.height = ph + 'px';
+    const d = UB.doc; UB.max = d && d.documentElement ? Math.max(0, d.documentElement.scrollHeight - hv) : 0;
+    ubScroll(UB.sy);
+  }
+  function ubScroll(y) {
+    const d = UB.doc; if (d && d.documentElement) UB.max = Math.max(0, d.documentElement.scrollHeight - UB.hv);
+    UB.sy = Math.max(0, Math.min(UB.max, y)); const fr = $('#ub .ub-fr'); try { fr && fr.contentWindow && fr.contentWindow.scrollTo(0, UB.sy); } catch (e) { }
+    const sb = $('#ub .ub-sb s'); if (sb) { const tot = UB.max + UB.hv, hgt = Math.max(8, UB.hv / tot * 100); sb.style.height = hgt + '%'; sb.style.top = (UB.max ? UB.sy / UB.max * (100 - hgt) : 0) + '%'; sb.parentElement.style.opacity = UB.max ? '' : '0'; }
+    ubMarks();
+  }
+  const ubEl = k => UB.doc && UB.doc.querySelector(`[data-k="${k}"]`);
+  function ubTo(el) { if (!el || !UB.doc) return; const r = el.getBoundingClientRect(); ubScroll(UB.sy + r.top - UB.hv * 0.28); }
+  // 판 위 표시: 올린 요소 테두리 · 고른 것 · 끄는 영역 · 핀
+  function ubMarks() {
+    const ov = $('#ub .ub-ov'); if (!ov) return;
+    const p = P(), m = matOf(p, UB.mid); if (!m) return;
+    const t = S.ui.ubTurn && upOf(p).turns.find(x => x.id === S.ui.ubTurn), pins = (t && t.a && t.a.pins) || [];
+    let h = '';
+    if (m.k === 'page') {
+      const sc = UB.sc, box = (r, c) => `<i class="${c}" style="left:${r.left * sc}px;top:${r.top * sc}px;width:${r.width * sc}px;height:${r.height * sc}px"></i>`;
+      if (UB.hov && !UB.drag) { const e = ubEl(UB.hov); if (e) h += box(e.getBoundingClientRect(), 'ub-hov'); }
+      if (UB.sel && UB.sel.ks) UB.sel.ks.forEach(k => { const e = ubEl(k); if (e) h += box(e.getBoundingClientRect(), 'ub-sel'); });
+      pins.forEach(q => { const e = ubEl(q.k); if (!e) return; const r = e.getBoundingClientRect(); if (r.bottom < 0 || r.top > UB.hv) return;
+        h += `<i class="ub-pbox" style="left:${r.left * sc}px;top:${r.top * sc}px;width:${r.width * sc}px;height:${r.height * sc}px"></i><button type="button" class="ub-pin" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}" style="left:${Math.max(10, r.left * sc)}px;top:${Math.max(10, r.top * sc)}px" title="${esc(q.note)}">${q.n}</button>`; });
+    } else {
+      const pc = v => (v * 100).toFixed(3) + '%';
+      if (UB.sel && UB.sel.r) { const [x, y, w, hh] = UB.sel.r; h += `<i class="ub-sel" style="left:${pc(x)};top:${pc(y)};width:${pc(w)};height:${pc(hh)}"></i>`; }
+      pins.forEach(q => { h += `<button type="button" class="ub-pin" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}" style="left:${pc(q.x)};top:${pc(q.y)}" title="${esc(q.note)}">${q.n}</button>`; });
+    }
+    if (UB.drag && UB.drag.on) { const d = UB.drag, x = Math.min(d.x0, d.x), y = Math.min(d.y0, d.y); h += `<i class="ub-rect" style="left:${x}px;top:${y}px;width:${Math.abs(d.x - d.x0)}px;height:${Math.abs(d.y - d.y0)}px"></i>`; }
+    ov.innerHTML = h;
+  }
+  const PN = n => `<span class="ub-pn">${n}</span>`;
+  function ubMd(s, tid) { return upMd(s).replace(/\[(\d)\]/g, (x, n) => `<button type="button" class="ub-pn" data-act="ub-pin" data-t="${tid}" data-n="${n}">${n}</button>`); }
+  function ubTurnH(p, m, t, last) {
+    const run = last && !t.a && (busy('pin' + m.id) || busy('read' + m.id)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
+    const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
+    const me = t.kind === 'read' ? `<div class="ub-me"><span class="ub-tag">${I.up}올림</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
+      : `<div class="ub-me">${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
+    const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
+        ${(A.pins || []).length ? `<ol class="ub-pins">${A.pins.map(q => `<li><button type="button" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}">${PN(q.n)}<span>${esc(q.note)}</span></button></li>`).join('')}</ol>` : ''}
+        ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
+          ${A.ins.map((x, i) => `<div class="up-nx"><span class="up-nk is-ins">인사이트</span><p>${esc(x)}</p>${made['i' + i] ? '<em>인사이트로 남김</em>' : `<button type="button" class="ai-mk" data-act="up-ins" data-t="${t.id}" data-i="${i}">${I.ins}인사이트로</button>`}</div>`).join('')}</div>` : ''}
+        ${A.know ? `<button type="button" class="ub-kn" data-act="ub-tab" data-v="know">${I.spark}이해 노트에 ${A.know}줄 더했어요</button>` : ''}
+        <div class="ai-f"><span>${mdw(A.at)} ${t.tm} · ${esc(A.model)}${A.usd != null ? ' · 약 ' + wonOf(A.usd) : ''}</span></div>`
+      : run ? `<p class="ai-run"><i></i>${t.kind === 'read' ? '자료를 읽는 중' : '보는 중'} · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(t.kind === 'read' ? 'read' : 'pin')}</p>`
+      : `<p class="ai-err">${esc(err || '답을 받지 못했어요')}</p><div class="up-re">${UP.retry && UP.retry.tid === t.id ? '<button type="button" class="aid-btn is-on" data-act="ub-retry">다시 보내기</button>' : ''}<button type="button" class="aid-btn" data-act="up-drop" data-t="${t.id}">이 대화 지우기</button></div>`;
+    return `<article class="ub-t${on ? ' is-on' : ''}" data-t="${t.id}">${me}<div class="ub-ai" ${A && (A.pins || []).length ? `data-act="ub-turn" data-t="${t.id}"` : ''}><span class="up-who is-ai">${I.spark}</span><div class="up-ab">${body}</div></div></article>`;
+  }
+  function ubSide() {
+    const s = $('#ub .ub-s'), p = P(), m = matOf(p, UB.mid); if (!s || !m) return;
+    const f = ubFocus(), list = s.querySelector('.ub-list'), keepY = list && !UB.stick ? list.scrollTop : null;
+    const ts = upOf(p).turns.filter(t => t.mat === m.id), last = ts[ts.length - 1], runAny = busy('pin' + m.id) || busy('read' + m.id);
+    const selO = UB.sel ? ubSelOut(m, UB.sel) : null;
+    const body = UB.tab === 'know'
+      ? `<div class="ub-know"><p class="cap">AI가 이 자료에 대해 이해한 것이에요. 대화할 때마다 함께 보내고, 틀린 줄은 지우거나 직접 더할 수 있어요.</p>
+          ${(m.know || []).length ? `<ul>${m.know.map(x => `<li><span>${esc(x.text)}</span><button type="button" class="up-x" data-act="ub-know-x" data-id="${x.id}" aria-label="지우기">${I.x}</button></li>`).join('')}</ul>` : '<p class="up-none">아직 이해한 것이 없어요. 자료를 읽거나 대화하면 쌓여요.</p>'}
+          <form class="ub-kadd" data-form="ub-know"><input class="inp" name="t" maxlength="200" placeholder="AI가 알았으면 하는 것 · 예: 타깃은 프랜차이즈 본사 담당자" autocomplete="off"><button class="btn btn--line btn--sm">더하기</button></form>
+          ${m.k === 'page' && (m.sec || []).length ? `<h5>구간</h5><ol class="ub-sl">${m.sec.map((x, i) => `<li><button type="button" data-act="ub-sec" data-i="${i}"><b><span class="num">${i + 1}</span>${esc(x.name)}</b>${x.gist ? `<small>${esc(x.gist)}</small>` : ''}</button></li>`).join('')}</ol>` : ''}</div>`
+      : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
+      : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}</button></div>`;
+    s.innerHTML = `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${(m.know || []).length}</small></button>
+        <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
+      <div class="ub-list">${body}</div>
+      <div class="ub-in">${selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
+        <textarea class="ub-ta" rows="2" placeholder="${selO ? '이 부분을 어떻게 하고 싶은지 · 예: 숫자를 더 크게, 톤은 차분하게, 이 문장을 더 짧게' : '왼쪽에서 구간을 누르거나 영역을 끌어 짚고 코멘트해 주세요 · 그냥 물어봐도 돼요'}" aria-label="코멘트">${esc(UB.text)}</textarea>
+        <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · 짚은 곳과 이해 노트만 AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기"${UB.text.trim() || UB.sel ? '' : ' disabled'}>${I.send}</button></div>
+        ${S.ui.aiNeed === 'pin' ? aiNeed() : ''}</div>`;
+    const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
+    ubRefocus(f); setTimeout(hydrate, 0);
+  }
+  const ubFocus = () => { const el = document.activeElement; return el && el.classList && el.classList.contains('ub-ta') ? [el.selectionStart, el.selectionEnd] : null; };
+  function ubRefocus(f) { const el = $('.ub-ta'); if (!f || !el) return; el.focus({ preventScroll: true }); try { el.setSelectionRange(f[0], f[1]); } catch (e) { } }
+  function ubPinGo(tid, n) {
+    const p = P(), m = matOf(p, UB.mid), t = upOf(p).turns.find(x => x.id === tid); if (!t || !t.a) return;
+    S.ui.ubTurn = tid; const q = (t.a.pins || []).find(x => String(x.n) === String(n));
+    if (q && m.k === 'page') ubTo(ubEl(q.k));
+    else if (q) { const w = $('#ub .ub-pane'), im = $('#ub .ub-imw img'); if (w && im) w.scrollTo({ top: Math.max(0, q.y * im.clientHeight - w.clientHeight * .35), behavior: 'smooth' }); }
+    ubSide(); ubMarks();
+    setTimeout(() => { const b = $(`#ub .ub-ov .ub-pin[data-n="${n}"]`); if (b) { b.classList.add('is-hl'); setTimeout(() => b.classList.remove('is-hl'), 1400); } const r = $(`#ub .ub-t[data-t="${tid}"]`); if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+  }
+  function ubAct(a, b, p) {
+    const m = matOf(p, UB.mid);
+    if (a === 'ub-open') ubOpen(b.dataset.id);
+    else if (a === 'ub-x') ubClose();
+    else if (!m && /^ub-/.test(a)) return true;
+    else if (a === 'ub-send') ubAsk('ask');
+    else if (a === 'ub-full') ubAsk('full');
+    else if (a === 'ub-read') ubAsk('read');
+    else if (a === 'ub-retry' && UP.retry) { const r = UP.retry; S.ui.aiErr = null; ubRun(p.id, m.id, r.tid, r.user, r.imgs, r.kind); }
+    else if (a === 'ub-tab') { UB.tab = b.dataset.v; UB.stick = UB.tab === 'talk'; ubSide(); }
+    else if (a === 'ub-unsel') { UB.sel = null; ubSecs(); ubSide(); ubMarks(); }
+    else if (a === 'ub-dev') { UB.W = +b.dataset.v; UB.sy = 0; ubHead(); setTimeout(ubFit, 0); setTimeout(ubFit, 400); }
+    else if (a === 'ub-sec') {
+      const i = +b.dataset.i, s = m.sec[i], sec = UB.doc && (UB.doc.querySelector(`[data-sec="${i}"]`) || (s && s.first && ubEl(s.first) && ubEl(s.first).closest('section')));
+      if (sec) { UB.sel = { sec: i, ks: [...sec.querySelectorAll('[data-k]')].slice(0, 60).map(e => e.getAttribute('data-k')) }; ubTo(sec); UB.tab = 'talk'; ubSecs(); ubSide(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true }); }
+      else if (s && s.first && ubEl(s.first)) ubTo(ubEl(s.first));
+    }
+    else if (a === 'ub-pin') ubPinGo(b.dataset.t, b.dataset.n);
+    else if (a === 'ub-turn') { if (S.ui.ubTurn !== b.dataset.t) { S.ui.ubTurn = b.dataset.t; ubSide(); ubMarks(); } }
+    else if (a === 'ub-resel') {
+      const t = upOf(p).turns.find(x => x.id === b.dataset.t); if (!t || !t.sel) return true;
+      UB.sel = t.sel.ks ? { ks: t.sel.ks.slice() } : { r: t.sel.r.slice() }; S.ui.ubTurn = t.id;
+      if (t.sel.ks) ubTo(ubEl(t.sel.ks[0])); ubSecs(); ubSide(); ubMarks();
+    }
+    else if (a === 'ub-know-x') { m.know = (m.know || []).filter(x => x.id !== b.dataset.id); render(); }
+    else return false;
+    return true;
+  }
+  /* 판 위에서: 누르기 = 요소(또는 그 주변) 짚기 · 끌기 = 영역 · 휠 = 위아래 */
+  const ovPt = (e, ov) => { const r = ov.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+  // 겹친 꾸밈 요소(배경 · 그림자 판)에 가려도 그 아래 가장 안쪽의 번호 붙은 요소를 골라요
+  function ubPick(x, y) { if (!UB.doc) return null; try { const es = UB.doc.elementsFromPoint(x / UB.sc, y / UB.sc), e = es.find(n => n.hasAttribute && n.hasAttribute('data-k')) || (es[0] && es[0].closest('[data-k]')); return e ? e.getAttribute('data-k') : null; } catch (er) { return null; } }
+  document.addEventListener('pointerdown', e => {
+    const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || e.button !== 0 || e.target.closest('.ub-pin')) return;
+    const q = ovPt(e, ov); UB.drag = { x0: q.x, y0: q.y, x: q.x, y: q.y, on: false, ov }; try { ov.setPointerCapture(e.pointerId); } catch (er) { } e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (UB.drag) { const q = ovPt(e, UB.drag.ov); UB.drag.x = q.x; UB.drag.y = q.y; if (!UB.drag.on && Math.hypot(q.x - UB.drag.x0, q.y - UB.drag.y0) > 6) UB.drag.on = true; if (UB.drag.on) ubMarks(); return; }
+    const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc) { if (UB.hov) { UB.hov = null; ubMarks(); } return; }
+    const q = ovPt(e, ov), k = ubPick(q.x, q.y); if (k !== UB.hov) { UB.hov = k; ubMarks(); }
+  });
+  document.addEventListener('pointerup', e => {
+    const d = UB.drag; if (!d) return; UB.drag = null;
+    const p = P(), m = matOf(p, UB.mid); if (!m) return;
+    if (m.k === 'page') {
+      if (d.on) {
+        const x0 = Math.min(d.x0, d.x) / UB.sc, x1 = Math.max(d.x0, d.x) / UB.sc, y0 = Math.min(d.y0, d.y) / UB.sc, y1 = Math.max(d.y0, d.y) / UB.sc;
+        const ks = [...UB.doc.querySelectorAll('[data-k]')].filter(el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1; }).slice(0, 60).map(el => el.getAttribute('data-k'));
+        UB.sel = ks.length ? { ks } : UB.sel; if (!ks.length) toast('끈 영역 안에 짚을 요소가 없어요');
+      } else {
+        const k = ubPick(d.x0, d.y0); if (k) { const cur = UB.sel && UB.sel.ks && UB.sel.sec == null ? UB.sel.ks : [], has = cur.includes(k), ks = has ? cur.filter(x => x !== k) : cur.concat(k); UB.sel = ks.length ? { ks: ks.slice(-60) } : null; }
+      }
+    } else {
+      const w = d.ov.clientWidth || 1, h = d.ov.clientHeight || 1;
+      if (d.on) { const x = Math.min(d.x0, d.x) / w, y = Math.min(d.y0, d.y) / h; UB.sel = { r: [x, y, Math.abs(d.x - d.x0) / w, Math.abs(d.y - d.y0) / h].map(v => Math.max(0, Math.min(1, v))) }; }
+      else { const bw = Math.min(.5, 360 / w), bh = Math.min(.5, 200 / h), x = Math.max(0, Math.min(1 - bw, d.x0 / w - bw / 2)), y = Math.max(0, Math.min(1 - bh, d.y0 / h - bh / 2)); UB.sel = { r: [x, y, bw, bh] }; }
+    }
+    UB.tab = 'talk'; ubSecs(); ubSide(); ubMarks(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
+  });
+  document.addEventListener('wheel', e => { const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc || !$('#ub .ub-fr')) return; e.preventDefault(); UB.hov = null; ubScroll(UB.sy + e.deltaY / UB.sc); }, { passive: false });
+  document.addEventListener('input', e => { if (!e.target.classList || !e.target.classList.contains('ub-ta')) return; const had = !!UB.text.trim(); UB.text = e.target.value; if (had !== !!UB.text.trim()) { const g = $('#ub [data-act=ub-send]'); if (g) g.disabled = !UB.text.trim() && !UB.sel; } });
+  document.addEventListener('keydown', e => {
+    if (e.target.classList && e.target.classList.contains('ub-ta') && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ubAsk('ask'); return; }
+    if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft) { if (UB.sel) { UB.sel = null; ubSecs(); ubSide(); ubMarks(); } else ubClose(); }
+  });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=keep]')) { const p = P(), m = matOf(p, UB.mid); if (m) setKeep(p, m, e.target.value); } });
+  document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; m.know = (m.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
+  window.addEventListener('resize', () => { if (S.ui.board) { ubFit(); ubMarks(); } });
 
   /* ---------- 저장: 이 기기(localStorage) + 클라우드(Firestore users/<uid>/docs/work) ----------
      개인 버전과 같은 Google 로그인 · 같은 Firebase 를 쓰고, 문서만 'work' 하나로 따로 둬요 (보안 규칙은 그대로: 본인 uid 경로만).
@@ -1959,12 +2446,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, p = P();
-    if (a === 'proj') { S.sel.col = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
+    if (a === 'proj') { S.sel.col = null; S.sel.pg = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
     else if (a === 'side-fold') sideFold();
     else if (a === 'col') { S.sel.col = S.sel.col === b.dataset.v ? null : b.dataset.v; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-go') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = b.dataset.id; S.sel.view = 'flow'; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-ins') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = null; S.sel.view = 'ins'; render(); const v = $('.vtabs'); v && v.scrollIntoView({ block: 'start' }); }
     else if (a === 'task') { S.sel.task = b.dataset.id; render(); }
+    else if (a === 'tab' && b.dataset.v === 'files') wpOpen();
     else if (a === 'tab') { S.sel.view = b.dataset.v; render(); if (b.classList.contains('pj-wf')) { const v = $('.vtabs') || $('.st-v'); v && v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } if (b.dataset.v === 'ins') setTimeout(() => { const i = $('.ins-add .inp'); i && i.focus(); }, 0); }
     else if (a === 'close') { S.sel.task = null; render(); }
     else if (a === 'dir-open') dirOpen(true);
