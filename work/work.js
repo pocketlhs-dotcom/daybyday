@@ -374,15 +374,7 @@
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${stageStrip(p)}
       <div class="ck-grid">
-        <section class="sec ck-do"><div class="sec-h"><h2>지금 실행할 일</h2><span class="cap">${p.order && p.order.length ? 'Top 5 · 내가 정한 순서' : 'Top 5 · 막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저'}</span><button class="po-ed" type="button" data-act="po-open" aria-label="순서 고치기" title="순서 고치기">${I.pen}</button></div>
-        ${pl.length ? `<div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
-          // 단계 이름은 위 단계 줄에 있어서, 막힘 · 여유 · 기다림처럼 이유가 있을 때만 한 줄 더
-          const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}`
-            : x.sl ? `${esc(x.sl.by.title)}(${md(x.sl.by.start)}부터) 앞 단계 · ${x.sl.days <= 0 ? '<em>여유 없음</em>' : `여유 ${x.sl.days}일`}`
-            : w.length ? `${esc(w[0].title)} 끝나야 시작` : '';
-          return `<button class="push-r" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
-            <span class="k${t.s === 'block' ? ' bad' : ''}">${i + 1}</span><span class="tt"><b>${esc(t.title)}</b>${why ? `<small>${why}</small>` : ''}</span>
-            ${tdBtn(t)}<span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div>` : '<p class="ck-none">지금 실행할 열린 업무가 없어요</p>'}</section>
+        <section class="sec ck-do">${ckDo(p, pl)}</section>
         <div class="ck-ai">${aiDir(p, true)}</div>
       </div>
       <section class="sec">
@@ -394,6 +386,31 @@
       </section>`}`}`;
     miniCheck(); upRefocus(uf); ckFit();
   }
+  /* 지금 실행할 일 (v233): 제목 자리에 Top 5 | Today 탭 — 창 안 탭과 같은 기울임 글씨. Top 5 는 우선순위 앞 5개, Today 는 오늘 몫(안 끝낸 것 먼저 · 끝낸 건 파랑 + 시각)
+     연필은 지금 탭 그대로 창을 열어요. 고른 탭은 S.sel.ck 에 남아요 */
+  function ckDo(p, pl) {
+    const td = S.sel.ck === 'tdy', { n, d } = tdOf(p), mine = !!(p.order && p.order.length);
+    const head = `<div class="sec-h ck-h"><div class="gl-tabs ck-tabs" role="tablist" aria-label="지금 실행할 일"><button type="button" role="tab" data-act="ck-tab" data-v="top" aria-selected="${!td}">Top 5</button><button type="button" role="tab" data-act="ck-tab" data-v="tdy" aria-selected="${td}">Today${n ? `<small class="num">${d}/${n}</small>` : ''}</button></div>
+      <span class="cap">${td ? (n ? `오늘 몫 ${n}개 · 끝낸 ${d}개` : '오늘 끝낼 몫') : mine ? '내가 정한 순서' : '막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저'}</span><button class="po-ed" type="button" data-act="gl-open" data-v="${td ? 'tdy' : 'top'}" aria-label="${td ? 'Today 고치기' : '순서 고치기'}" title="${td ? 'Today 고치기' : '순서 고치기'}">${I.pen}</button></div>`;
+    if (td) {
+      const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), L = tdSort(p, ts.filter(t => t.s !== 'done')).concat(ts.filter(t => t.s === 'done'));
+      return head + (L.length ? `<div class="push">${L.map((t, i) => { const dn = t.s === 'done';
+        return `<button class="push-r${dn ? ' is-done' : ''}" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
+          <span class="k${t.s === 'block' ? ' bad' : ''}">${dn ? CK_OK : i + 1}</span><span class="tt"><b>${esc(t.title)}</b><small>${esc(msName(p, t))}</small></span>
+          <span></span><span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${!dn && diff(t.due) <= 1 ? ' hot' : ''}">${dn ? doneTxt(t).replace(/^\S+ /, '').replace(' 완료', '') : dueTxt(t.due)}</span></button>`; }).join('')}</div>`
+        : `<p class="ck-none">오늘로 정한 업무가 없어요 · <button type="button" class="ck-lk" data-act="gl-open" data-v="tdy">Today에서 고르기</button></p>`);
+    }
+    return head + (pl.length ? `<div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
+          // 단계 이름은 위 단계 줄에 있어서, 막힘 · 여유 · 기다림처럼 이유가 있을 때만 한 줄 더
+          const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}`
+            : x.sl ? `${esc(x.sl.by.title)}(${md(x.sl.by.start)}부터) 앞 단계 · ${x.sl.days <= 0 ? '<em>여유 없음</em>' : `여유 ${x.sl.days}일`}`
+            : w.length ? `${esc(w[0].title)} 끝나야 시작` : '';
+          return `<button class="push-r" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
+            <span class="k${t.s === 'block' ? ' bad' : ''}">${i + 1}</span><span class="tt"><b>${esc(t.title)}</b>${why ? `<small>${why}</small>` : ''}</span>
+            ${tdBtn(t)}<span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div>` : '<p class="ck-none">지금 실행할 열린 업무가 없어요</p>');
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="ck-tab"]'); if (!b) return; e.stopPropagation(); S.sel.ck = b.dataset.v; render(); }, true);
+  const CK_OK = '<svg class="i s" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>';
   // 나란히 놓인 '지금 실행할 일'과 AI insight 끝선 맞추기 (v209): 왼쪽 칸 높이에 맞춰 줄글이 보일 줄 수를 정하고 넘치면 '…'. 위아래로 쌓이면 CSS의 6줄 그대로
   let CKRO = null;
   function ckFit() {

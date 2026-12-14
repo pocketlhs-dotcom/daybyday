@@ -2276,3 +2276,17 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .po-pane .po-r .gl-d{margin-left:0}
 .po-ft{display:flex;align-items:center;gap:12px;margin-top:14px}
 .po-ft .gl-note{flex:1;margin:0}
+
+/* v233: '지금 실행할 일' 제목 자리에 Top 5 | Today 탭 — 창 안 탭과 같은 기울임 글씨 · 고른 쪽만 진하게(밑줄 없이) */
+.ck-h{gap:14px}
+.ck-tabs{height:auto;gap:4px}
+.ck-tabs button{height:30px;padding:0 6px;font-size:20px}
+.ck-tabs button:first-child{margin-left:-6px}
+.ck-tabs button[aria-selected=true]::after{display:none}
+.ck-tabs small{margin-left:5px;font:600 11.5px var(--font-kr);letter-spacing:0;color:inherit;opacity:.7}
+.push-r.is-done .k{color:var(--color-accent-text)}
+.push-r.is-done .k svg.i{width:12px;height:12px;stroke-width:1.8}
+.push-r.is-done .tt b{color:var(--color-accent-text);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--color-accent) 45%,transparent)}
+.push-r.is-done .st,.push-r.is-done .due{color:var(--color-accent-text)}
+.push-r.is-done .due{font-weight:500;font-size:var(--fs-w-meta)}
+.ck-lk{padding:0;border:0;background:none;font:inherit;color:var(--color-accent-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
