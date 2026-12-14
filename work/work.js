@@ -204,7 +204,22 @@
   const blockedDays = t => t.block ? -diff(t.block.since) : 0;
 
   /* ---------- 그리기 ---------- */
-  function render() { side(); main(); aside(); save(); if (FS.view || FS.draft) modal(); }
+  function render() { side(); main(); aside(); drawer(); save(); if (FS.view || FS.draft) modal(); }
+  // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
+  let DR = false;
+  function drawer() {
+    let d = $('#wk-dr'); const p = P();
+    if (!d) { d = document.createElement('div'); d.id = 'wk-dr'; d.className = 'wk-dr'; d.innerHTML = '<div class="dr-scrim" data-act="dir-close"></div><section class="dr-p" role="dialog" aria-modal="true" aria-label="프로젝트 방향"></section>'; document.body.append(d); }
+    d.classList.toggle('is-on', DR && !!p); document.body.classList.toggle('wk-dr-open', DR && !!p);
+    if (!DR || !p) return;
+    const pn = d.querySelector('.dr-p'), bd = pn.querySelector('.dr-b'), top = bd ? bd.scrollTop : 0, b = brief(p), left = diff(p.end);
+    pn.innerHTML = `<header class="dr-h"><div class="dr-ht"><small>프로젝트 방향${b ? ` · v${b.v}` : ''}</small><h2>${esc(p.title)}</h2>
+        <p class="dr-meta"><span>기간 ${mdw(p.start)} ~ ${mdw(p.end)}</span><i></i><span>${left >= 0 ? `마감까지 ${left}일` : `마감 ${-left}일 지남`}</span></p></div>
+        <button class="ib" type="button" data-act="dir-close" aria-label="닫기">${I.x}</button></header>
+      <div class="dr-b">${briefView(p)}</div>`;
+    pn.querySelector('.dr-b').scrollTop = top;
+  }
+  function dirOpen(on) { DR = on; drawer(); if (on) { const x = $('#wk-dr .dr-p .ib'); x && x.focus({ preventScroll: true }); } }
 
   function side() {
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
@@ -256,7 +271,7 @@
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
-        <div class="pb-id"><label class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false">${I.pen}</label>
+        <div class="pb-id"><div class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><button class="pb-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></div>
           <div class="pb-goal"><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
         <div class="pb-gauge" title="Finish = 지금 진척도 · Today = 오늘까지 계획한 진척도">
           <em>Finish</em><i class="fin"><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small>
@@ -849,7 +864,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       ${S.ui.aiNeed === 'themes' ? aiNeed() : ''}`;
   }
   function briefAct(a, b, p) {
-    if (a === 'bf-edit') { S.ui.bEdit = true; render(); const f = $('[data-form=brief] [name=dir]'); f && f.focus(); }
+    if (a === 'bf-edit') { S.ui.bEdit = true; render(); const f = $((DR ? '#wk-dr ' : '') + '[data-form=brief] [name=dir]'); f && f.focus(); }
     else if (a === 'bf-cancel') { S.ui.bEdit = false; render(); }
     else if (a === 'rep') { S.ui.rep = +b.dataset.i; render(); }
     else if (a === 'ai-kick') runAI('kick', { id: p.id }, ctxOf(p) + '\n\n이 프로젝트를 이제 시작하려고 해요. 브리프를 읽고 첫 분석을 해 주세요. 이미 있는 업무와 겹치지 않게 단계 3–5개와 단계마다 업무 2–5개를 제안해 주세요.', x => { p.kick = x; });
@@ -1059,7 +1074,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('on'); } });
   document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) z.classList.remove('on'); });
   document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('on'); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) takeImage(f); else toast('지금은 이미지(캡처)만 올릴 수 있어요'); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (FS.draft || FS.view)) { FS.draft = null; FS.view = null; modal(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (FS.draft || FS.view)) { FS.draft = null; FS.view = null; modal(); } else if (e.key === 'Escape' && DR) dirOpen(false); });
   document.addEventListener('mousedown', e => { if (e.target.id === 'wf-modal') { FS.draft = null; FS.view = null; modal(); } });
   /* ---------- 작업물 크게 보기: 확대 · 이동 · 펜 표시 (v187) ----------
      확대: 휠 · 트랙패드 핀치 · 두 손가락 · 두 번 눌러 2.5배 / 이동: 끌기(펜일 땐 스페이스를 누른 채, 아이패드는 손가락)
@@ -1372,6 +1387,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'task') { S.sel.task = b.dataset.id; render(); }
     else if (a === 'tab') { S.sel.view = b.dataset.v; render(); if (b.classList.contains('pj-wf')) { const v = $('.vtabs') || $('.st-v'); v && v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } if (b.dataset.v === 'ins') setTimeout(() => { const i = $('.ins-add .inp'); i && i.focus(); }, 0); }
     else if (a === 'close') { S.sel.task = null; render(); }
+    else if (a === 'dir-open') dirOpen(true);
+    else if (a === 'dir-close') dirOpen(false);
     else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; t.log = (t.log || []).filter(l => !(l.d === iso(T0) && l.s !== 'add')).concat(t.s === 'wait' ? [] : [{ d: iso(T0), s: t.s }]); if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
     else if (a === 'ck') { const t = tk(p, S.sel.task); t.check[+b.dataset.i][1] = b.checked ? 1 : 0; render(); }
     else if (a === 'mk') {
