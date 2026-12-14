@@ -443,9 +443,11 @@
             <span class="dep">${t.s !== 'done' && w.length ? `${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}` : t.s === 'block' && t.block ? `<em>${esc(t.block.why)}</em>` : ''}</span>
             <span class="ni">${ni ? `${I.ins}${ni}` : ''}</span>
             <span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? esc(t.repeat) : `${md(t.start)} – ${md(t.due)}`}</span>
-            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span></button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
+            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span>${xBtn(t)}</button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
       </section>`; }).join('')}</div>`;
   }
+  // 카드 · 목록 줄 안의 지우기 X: 올렸을 때만 보여요 (카드가 단추라 안쪽은 span role=button)
+  const xBtn = t => `<span class="tk-x" role="button" tabindex="-1" data-act="task-x" data-id="${t.id}" aria-label="${esc(t.title)} 지우기" title="지우기">${I.x}</span>`;
   function card(p, t) {
     const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
     return `<button class="tk" type="button" draggable="true" data-dragtask="${t.id}" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
@@ -453,7 +455,7 @@
       ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc((t.block || {}).why || "")}</span>` : ''}
       <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
         ${t.s !== 'done' && w.length ? `<span class="dep">${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}</span>` : ''}
-        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span></button>`;
+        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span>${xBtn(t)}</button>`;
   }
 
   /* 일정: 날짜 눈금(달 · 월요일) · 주말 옅게 · 단계 띠 · 업무 막대(옆에 날짜) · 오늘 선 · 뒤 업무 시작일 눈금 */
@@ -1961,10 +1963,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const t = { id: 't' + Date.now(), ms: g || null, title: '새 업무', s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
       p.tasks.push(t); S.sel.task = t.id; render(); const ta = $('.dt-title'); if (ta) { ta.focus(); ta.select(); }
     }
-    else if (a === 'task-del') {
-      const t = tk(p, S.sel.task), i = p.tasks.indexOf(t); p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== t.id); });
-      S.undo = { t, i }; S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`);
-    }
+    else if (a === 'task-del' || a === 'task-x') delTask(p, a === 'task-x' ? b.dataset.id : S.sel.task);
     else if (a === 'pdel') { S.ui.pdel = b.dataset.id; render(); }
     else if (a === 'pdel-no') { S.ui.pdel = null; render(); }
     else if (a === 'pdel-go') {
@@ -1975,7 +1974,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       render(); toastUndo(`‘${q.title}’ 프로젝트를 지웠어요`, 'undo-p');
     }
     else if (a === 'undo-p' && S.undoP) { const u = S.undoP; if (u.ph && !u.ph.tasks.length && !u.ph.briefs) S.projects = S.projects.filter(x => x !== u.ph); S.projects.splice(Math.min(u.i, S.projects.length), 0, u.q); S.sel.p = u.q.id; S.undoP = null; render(); }
-    else if (a === 'undo' && S.undo) { const u = S.undo; p.tasks.splice(u.i, 0, u.t); S.sel.task = u.t.id; S.undo = null; render(); }
+    else if (a === 'undo') { const u = UNDO.get(b.dataset.id); if (!u) return; UNDO.delete(b.dataset.id); const q = S.projects.find(x => x.id === u.pid); if (!q || tk(q, u.t.id)) return;
+      q.tasks.splice(Math.min(u.i, q.tasks.length), 0, u.t); u.refs.forEach(id => { const x = tk(q, id); if (x && !x.after.includes(u.t.id)) x.after.push(u.t.id); });
+      if (S.sel.p === q.id && !S.sel.col) S.sel.task = u.t.id; render(); b.closest('.toast') && b.closest('.toast').remove(); }
     else if (a === 'dep-x') { const t = tk(p, S.sel.task); t.after = t.after.filter(x => x !== b.dataset.id); render(); }
     else if (a === 'ck-x') { const t = tk(p, S.sel.task); t.check.splice(+b.dataset.i, 1); render(); }
     else if (!aiAct(a, b, p)) msAct(a, b, p, e);
@@ -2042,7 +2043,15 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const f = e.target.closest('[data-form=ck-add]'); if (!f) return; e.preventDefault();
     const v = f.t.value.trim(); if (!v) return; const t = tk(P(), S.sel.task); t.check.push([v, 0]); render(); const n = $('.cl-add input'); n && n.focus();
   });
-  function toastUndo(m, act = 'undo') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="${act}">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 7000); }
+  // 업무 지우기 (v206): 상세의 '업무 지우기' · 카드/목록 줄의 X 둘 다 여기로 · 확인 창 없이 바로, 토스트마다 그 업무를 되돌려요
+  const UNDO = new Map();
+  function delTask(p, id) {
+    const t = tk(p, id); if (!t) return; const i = p.tasks.indexOf(t), refs = p.tasks.filter(x => x.after.includes(id)).map(x => x.id);
+    p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== id); });
+    UNDO.set(id, { pid: p.id, t, i, refs }); setTimeout(() => UNDO.delete(id), 8000);
+    if (S.sel.task === id) S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`, 'undo', id);
+  }
+  function toastUndo(m, act = 'undo', id = '') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="${act}" data-id="${esc(id)}">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 7000); }
   document.addEventListener('change', e => {
     const w = e.target.closest('[data-msw]'), sel = e.target.closest('[data-chg=ms]'), p = P();
     if (w) { const g = msOf(p, w.dataset.msw), v = Math.max(0, Math.min(100, Math.round(+w.value || 0))); g.w = v; g.wm = true; render(); toast(`‘${g.title}’ 비중을 ${v}%로 정했어요 · 나머지 단계는 자동`); }
@@ -2100,6 +2109,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const p = P(); p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: S.sel.task || null }); render(); toast('인사이트를 남겼어요');
   });
   // 찾기 (/ 로 바로): 적는 대로 모든 프로젝트의 업무 · 인사이트를 모아 보여요 · Esc 로 닫기
+  document.addEventListener('keydown', e => { const c = document.activeElement; if ((e.key === 'Delete' || e.key === 'Backspace') && c && c.matches && c.matches('.tk,.lv-r')) { e.preventDefault(); delTask(P(), c.dataset.id); } });
   document.addEventListener('keydown', e => { if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); sideFold(); } });
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $('#wk-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } } });
   const qIn = $('#wk-q');

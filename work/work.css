@@ -301,7 +301,7 @@ svg.spk{fill:currentColor;stroke:none}
 .lv-h .meta{font-size:var(--fs-w-meta);color:var(--color-text-5);white-space:nowrap}
 .lv-g .ms-body{display:block;min-height:0;padding:0 0 var(--space-3) 36px;border-radius:0}
 .lv-g .ms-empty{margin:4px 0 0}
-.lv-r{display:grid;grid-template-columns:64px minmax(0,1.4fr) minmax(0,1fr) 36px 104px 64px;align-items:center;gap:var(--space-3);width:100%;min-height:42px;padding:0 var(--space-2);border:0;border-top:1px solid var(--color-line-3);background:none;text-align:left;cursor:pointer}
+.lv-r{display:grid;grid-template-columns:64px minmax(0,1.4fr) minmax(0,1fr) 36px 104px 64px 22px;align-items:center;gap:var(--space-3);width:100%;min-height:42px;padding:0 var(--space-2);border:0;border-top:1px solid var(--color-line-3);background:none;text-align:left;cursor:pointer}
 .lv-r:hover{background:var(--color-row-hover)}
 .lv-r[aria-current=true]{background:var(--color-surface)}
 .lv-r>b{font:600 var(--fs-w-table) var(--font-kr);color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1549,3 +1549,13 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .aim-p .aid-push .act,.aim-p .aid-rd{gap:10px}
 @media (max-width:1366px){ .aim-p .aid-top{grid-template-columns:minmax(0,1fr) 320px;gap:40px} }
 @media (max-width:1100px){ .aim-p .aid-top{grid-template-columns:1fr;gap:20px} .aim-p .aid-pg{max-width:480px} }
+
+/* v206: 업무 바로 지우기 · 카드/목록 줄에 올리면 작은 X (확인 창 없이 지우고, 토스트에서 되돌리기) */
+.tk{position:relative}
+.tk-x{display:grid;place-items:center;width:22px;height:22px;border-radius:var(--dd-r-s);color:var(--color-text-off);opacity:0;transition:opacity .12s,color .12s,background .12s}
+.tk-x svg.i{width:12px;height:12px}
+.tk-x:hover{color:var(--wk-block);background:var(--color-surface)}
+.tk .tk-x{position:absolute;right:9px;bottom:8px}
+.tk:hover .tk-x,.tk:focus-visible .tk-x,.lv-r:hover .tk-x,.lv-r:focus-visible .tk-x{opacity:1}
+.tk:hover .l2 .ni{margin-right:26px}
+@media (hover:none){ .tk-x{opacity:1} }
