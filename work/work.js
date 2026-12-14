@@ -2836,5 +2836,59 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let pref = q; try { pref = pref || localStorage.getItem(KEY + '.mode'); if (!pref) pref = (JSON.parse(localStorage.getItem('daybyday.v1') || '{}').settings || {}).theme; } catch (e) { }
     setMode(pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   })();
+  /* ---------- 선택 상자 (v217): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
+     화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.
+     ↑ ↓ · Enter · Esc · 바깥 누르기로 닫기 · 아래 자리가 모자라면 위로 · 터치 기기는 기본 목록 그대로 */
+  const DD = { el: null, sel: null, i: -1, items: [] };
+  const ddTouch = () => window.matchMedia && matchMedia('(pointer:coarse)').matches;
+  const ddOk = s => s && s.tagName === 'SELECT' && !s.multiple && !s.disabled && s.size <= 1 && !ddTouch();
+  // 목록에 보일 항목: 숨김 · 안내용 빈 항목('어느 단계에 넣을까요', '+ 더하기')은 빼요
+  const ddOpts = s => [...s.options].filter(o => !o.hidden && !(o.value === '' && (o.disabled || s.classList.contains('dt-add'))));
+  function ddClose() { if (DD.el) DD.el.remove(); DD.el = null; DD.sel = null; DD.i = -1; DD.items = []; }
+  function ddMark() { DD.items.forEach((b, j) => b.classList.toggle('is-act', j === DD.i)); const b = DD.items[DD.i], el = DD.el; if (b && el) { if (b.offsetTop < el.scrollTop) el.scrollTop = b.offsetTop - 4; else if (b.offsetTop + b.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = b.offsetTop + b.offsetHeight - el.clientHeight + 4; } }
+  function ddPick(j) {
+    const s = DD.sel, o = s && ddOpts(s)[j]; if (!o || o.disabled) return;
+    ddClose(); s.focus({ preventScroll: true });
+    if (s.value !== o.value || s.selectedIndex !== o.index) { s.selectedIndex = o.index; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  function ddOpen(s) {
+    ddClose(); const opts = ddOpts(s); if (!opts.length) return;
+    const el = document.createElement('div'); el.className = 'wk-dd'; el.setAttribute('role', 'listbox');
+    el.innerHTML = opts.map((o, j) => `<button type="button" role="option" tabindex="-1" data-j="${j}" aria-selected="${o.selected && !o.disabled}"${o.disabled ? ' disabled' : ''}>${o.selected && !o.disabled ? '<svg class="i s" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>' : ''}<span>${esc(o.textContent.trim())}</span></button>`).join('');
+    document.body.append(el); DD.el = el; DD.sel = s; DD.at = Date.now(); DD.items = [...el.children];
+    const r = s.closest('label.kd-to, label.ub-keep') ? s.closest('label').getBoundingClientRect() : s.getBoundingClientRect();
+    el.style.minWidth = Math.max(160, Math.round(r.width)) + 'px';
+    const h = el.offsetHeight, w = el.offsetWidth, below = innerHeight - r.bottom - 8, up = h > below && r.top - 8 > below;
+    el.style.maxHeight = Math.max(120, Math.min(320, up ? r.top - 12 : below - 4)) + 'px';
+    el.style.top = Math.round(up ? Math.max(8, r.top - 4 - Math.min(h, el.offsetHeight)) : r.bottom + 4) + 'px';
+    el.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))) + 'px';
+    if (up) el.classList.add('is-up');
+    DD.i = Math.max(0, opts.findIndex(o => o.selected && !o.disabled)); if (opts[DD.i] && opts[DD.i].disabled) DD.i = opts.findIndex(o => !o.disabled); ddMark();
+  }
+  document.addEventListener('mousedown', e => {
+    if (DD.el && DD.el.contains(e.target)) { e.preventDefault(); return; }
+    const s = e.target.closest && e.target.closest('select');
+    if (ddOk(s)) { e.preventDefault(); if (DD.sel === s) { ddClose(); return; } s.focus({ preventScroll: true }); ddOpen(s); return; }
+    if (DD.el) ddClose();
+  }, true);
+  document.addEventListener('click', e => { if (!DD.el) return; const b = e.target.closest && e.target.closest('.wk-dd [data-j]'); if (b) { e.preventDefault(); e.stopPropagation(); ddPick(+b.dataset.j); } }, true);
+  document.addEventListener('mousemove', e => { if (!DD.el) return; const b = e.target.closest && e.target.closest('.wk-dd [data-j]'); if (b && !b.disabled && +b.dataset.j !== DD.i) { DD.i = +b.dataset.j; DD.items.forEach((x, j) => x.classList.toggle('is-act', j === DD.i)); } });
+  document.addEventListener('keydown', e => {
+    const s = document.activeElement;
+    if (!DD.el) { if (ddOk(s) && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); e.stopPropagation(); ddOpen(s); } return; }
+    const mv = d => { let j = DD.i; do { j += d; } while (DD.items[j] && DD.items[j].disabled); if (DD.items[j]) { DD.i = j; ddMark(); } };
+    if (e.key === 'ArrowDown') mv(1); else if (e.key === 'ArrowUp') mv(-1);
+    else if (e.key === 'Home') { DD.i = -1; mv(1); } else if (e.key === 'End') { DD.i = DD.items.length; mv(-1); }
+    else if (e.key === 'Enter' || e.key === ' ') ddPick(DD.i);
+    else if (e.key === 'Escape') ddClose();
+    else if (e.key === 'Tab') { ddClose(); return; }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  document.addEventListener('scroll', e => { if (DD.el && !DD.el.contains(e.target) && Date.now() - DD.at > 250) ddClose(); }, true);
+  window.addEventListener('resize', ddClose); window.addEventListener('blur', ddClose);
+  // 다시 그려져 상자가 사라지면 목록도 닫아요
+  new MutationObserver(() => { if (DD.sel && !DD.sel.isConnected) ddClose(); }).observe(document.body, { childList: true, subtree: true });
+
   render();
 })();
