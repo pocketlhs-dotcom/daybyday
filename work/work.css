@@ -1250,3 +1250,13 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .bf-dl{grid-template-columns:56px minmax(0,1fr);margin-top:12px}
 .bf-dl dt,.bf-dl dd{padding:10px 0}
 .dr-b .bf-ed textarea{min-height:36px}
+
+/* v198: 모아 보기 · 찾기를 프로젝트별 묶음으로 */
+.cv-g+.cv-g{margin-top:var(--space-6)}
+.cv-gh{display:flex;align-items:center;gap:8px;height:28px}
+.cv-gh .pdot{flex:none;width:6px;height:6px;border-radius:1px}
+.cv-gh b{font:600 var(--fs-w-tool)/1 var(--font-kr);color:var(--color-text-2);white-space:nowrap}
+.cv-gh .num{font:500 var(--fs-w-meta)/1 var(--font-kr);color:var(--color-text-off);font-variant-numeric:tabular-nums}
+.cv-gh .cv-ln{flex:1;height:1px;margin-left:6px;background:var(--color-line-2)}
+.cv-g .push{border-top:0}
+.push-r.cv-r{grid-template-columns:minmax(0,1fr) auto 56px;padding-left:14px;min-height:54px}
