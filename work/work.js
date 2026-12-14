@@ -259,7 +259,7 @@
   function sideFold() { rtHide(); SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side2', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
   function side() {
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
-    const todayN = all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0).length;
+    const todayN = all.filter(x => isTd(x.t) || (x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0)).length;
     const weekN = all.filter(x => x.t.s !== 'done' && diff(x.t.due) >= 0 && diff(x.t.due) <= 6).length;
     const blockN = all.filter(x => x.t.s === 'block').length;
     const insN = S.projects.reduce((a, p) => a + p.ins.length, 0);
@@ -276,13 +276,18 @@
       ${S.sample ? `<div class="sd-sample"><b>예시 프로젝트가 섞여 있어요</b><p>파우치 등 예시는 둘러보기용이에요. 예시만 지우고, 내가 만든 프로젝트는 그대로 둬요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우기</button></div>` : ''}`;
   }
 
+  // Today 게이지: 오늘로 정한 업무 중 끝낸 수 (끝낸 수/정한 수). 정한 게 없으면 빈 막대 + '–'
+  function tdGauge(p, c) {
+    const { n, d } = tdOf(p), w = n ? Math.round(d / n * 100) : 0;
+    return `<i${c ? ` class="${c}"` : ''}><s style="width:${w}%"></s></i>${n ? `<b class="num">${d}</b><small>/${n}</small>` : '<b class="num td-none" title="업무에서 ‘오늘’을 눌러 정해요">–</b><small></small>'}`;
+  }
   // 스크롤해 위 띠가 가려지면 한 줄 띠가 위에 붙어요 (v189): 이름 | Finish | Today | AI 한 줄 | 단추
   function miniBar(p, g, plan, fresh) {
     const a = p.ai, R = a && a.r, on = SYNCMINI.on ? ' is-on' : '';
     return `<div class="pj-mini-w"><div class="pj-mini${on}" aria-hidden="${!SYNCMINI.on}">
       <span class="pm-t"><button class="pm-tn" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b></button><button class="pm-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></span><i class="pm-d"></i>
       <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
-      <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></span>${fresh ? '' : '<i class="pm-d d3"></i>'}
+      <span class="pm-r tdy" title="오늘로 정한 업무 중 끝낸 수"><em>Today</em>${tdGauge(p)}</span>${fresh ? '' : '<i class="pm-d d3"></i>'}
       ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
       <span class="pm-sp"></span><span class="pm-acts">${bandActs(fresh)}</span>
     </div></div>`;
@@ -295,15 +300,15 @@
     SYNCMINI.on = on; bar.classList.toggle('is-on', on); bar.setAttribute('aria-hidden', String(!on));
   }
   /* ---------- 모아 보기 · 찾기: 모든 프로젝트에서 모아 한 목록으로 (누르면 그 프로젝트 · 업무로) ---------- */
-  const COL = { today: ['오늘 할 일', '시작했고 마감이 지나지 않은 업무'], week: ['이번 주 마감', '오늘부터 7일 안에 마감'], block: ['막힌 일', '막힘으로 표시한 업무'], ins: ['인사이트 전체', '최근에 남긴 순'], q: ['찾기', '업무 · 인사이트 · 메모에서'] };
+  const COL = { today: ['오늘 할 일', '오늘로 정한 업무 먼저 · 시작했고 마감이 지나지 않은 업무'], week: ['이번 주 마감', '오늘부터 7일 안에 마감'], block: ['막힌 일', '막힘으로 표시한 업무'], ins: ['인사이트 전체', '최근에 남긴 순'], q: ['찾기', '업무 · 인사이트 · 메모에서'] };
   function colView() {
     const k = S.sel.col, [ttl, cap] = COL[k], q = (S.ui.q || '').trim().toLowerCase(), has = v => String(v || '').toLowerCase().includes(q);
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
-    const ts = k === 'today' ? all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0)
+    const ts = k === 'today' ? all.filter(x => isTd(x.t) || (x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0))
       : k === 'week' ? all.filter(x => x.t.s !== 'done' && diff(x.t.due) >= 0 && diff(x.t.due) <= 6)
       : k === 'block' ? all.filter(x => x.t.s === 'block')
       : k === 'q' && q ? all.filter(x => has(x.t.title) || (x.t.block && has(x.t.block.why)) || x.t.check.some(c => has(c[0])) || x.t.notes.some(n => has(n.text || n))) : [];
-    ts.sort((a, b) => (a.t.s === 'block' ? 0 : 1) - (b.t.s === 'block' ? 0 : 1) || diff(a.t.due) - diff(b.t.due));
+    ts.sort((a, b) => (k === 'today' ? (isTd(a.t) ? 0 : 1) - (isTd(b.t) ? 0 : 1) : 0) || (a.t.s === 'block' ? 0 : 1) - (b.t.s === 'block' ? 0 : 1) || diff(a.t.due) - diff(b.t.due));
     const ins = k === 'ins' || (k === 'q' && q) ? S.projects.flatMap(p => p.ins.filter(n => k === 'ins' || has(n.text)).map(n => ({ p, n }))).sort((a, b) => a.n.date < b.n.date ? 1 : -1) : [];
     // v198: 프로젝트별로 묶어요 · 머리줄(색 점 · 이름 · 건수 · 선) 아래 그 프로젝트 업무 · 가장 급한 업무가 있는 프로젝트부터
     const byP = xs => { const m = new Map(); xs.forEach(x => { if (!m.has(x.p)) m.set(x.p, []); m.get(x.p).push(x); }); return [...m]; };
@@ -311,7 +316,7 @@
       <div class="push">${rs.map(row).join('')}</div></div>`).join('');
     const tRow = ({ p, t }) => `<button class="push-r cv-r" type="button" data-act="col-go" data-p="${p.id}" data-id="${t.id}">
       <span class="tt"><b>${esc(t.title)}</b><small>${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}` : esc(msName(p, t))}</small></span>
-      <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
+      ${tdBtn(t)}<span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
     const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">
       <span class="tt"><b>${esc(n.text)}</b>${t ? `<small>${esc(t.title)}</small>` : ''}</span><span></span><span class="due">${md(n.date)}</span></button>`; };
     const n = ts.length + ins.length;
@@ -350,9 +355,9 @@
       <div class="pj-band">
         <div class="pb-id"><div class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><button class="pb-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></div>
           <div class="pb-goal"><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
-        <div class="pb-gauge" title="Finish = 지금 진척도 · Today = 오늘까지 계획한 진척도">
+        <div class="pb-gauge" title="Finish = 지금 진척도 (계획상 오늘까지 ${plan}%) · Today = 오늘로 정한 업무 중 끝낸 수">
           <em>Finish</em><i class="fin"><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small>
-          <em>Today</em><i class="tdy"><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></div>
+          <em>Today</em>${tdGauge(p, 'tdy')}</div>
         <dl class="pb-meta"><dt>기간</dt><dd class="dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label> ~ <label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
         <div class="pb-acts">${bandActs(fresh)}</div>
@@ -369,7 +374,7 @@
             : w.length ? `${esc(w[0].title)} 끝나야 시작` : '';
           return `<button class="push-r" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
             <span class="k${t.s === 'block' ? ' bad' : ''}">${i + 1}</span><span class="tt"><b>${esc(t.title)}</b>${why ? `<small>${why}</small>` : ''}</span>
-            <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div>` : '<p class="ck-none">지금 실행할 열린 업무가 없어요</p>'}</section>
+            ${tdBtn(t)}<span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div>` : '<p class="ck-none">지금 실행할 열린 업무가 없어요</p>'}</section>
         <div class="ck-ai">${aiDir(p, true)}</div>
       </div>
       <section class="sec">
@@ -479,10 +484,14 @@
             <span class="dep">${t.s !== 'done' && w.length ? `${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}` : t.s === 'block' && t.block ? `<em>${esc(t.block.why)}</em>` : ''}</span>
             <span class="ni">${ni ? `${I.ins}${ni}` : ''}</span>
             <span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? esc(t.repeat) : `${md(t.start)} – ${md(t.due)}`}</span>
-            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span>${xBtn(t)}</button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
+            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span>${tdBtn(t)}${xBtn(t)}</button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
       </section>`; }).join('')}</div>`;
   }
   // 카드 · 목록 줄 안의 지우기 X: 올렸을 때만 보여요 (카드가 단추라 안쪽은 span role=button)
+  // 오늘로 정하기 (v217): 업무마다 '오늘' 날짜를 붙여 두면 그날 Today 게이지에 모여요. 날짜가 바뀌면 저절로 풀려요(못 끝낸 업무도 다음 날엔 다시 고르기)
+  const isTd = t => !!t && t.today === iso(T0);
+  const tdOf = p => { const ts = p.tasks.filter(isTd); return { n: ts.length, d: ts.filter(t => t.s === 'done').length }; };
+  const tdBtn = t => `<span class="td-tg${isTd(t) ? ' on' : ''}" role="button" tabindex="-1" data-act="today" data-id="${t.id}" aria-pressed="${isTd(t)}" aria-label="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}" title="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}">${I.today}<span>오늘</span></span>`;
   const xBtn = t => `<span class="tk-x" role="button" tabindex="-1" data-act="task-x" data-id="${t.id}" aria-label="${esc(t.title)} 지우기" title="지우기">${I.x}</span>`;
   function card(p, t) {
     const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
@@ -492,7 +501,7 @@
       ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc((t.block || {}).why || "")}</span>` : ''}
       <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
         ${t.s !== 'done' && w.length ? `<span class="dep">${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}</span>` : ''}
-        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span>${xBtn(t)}</button>`;
+        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span>${tdBtn(t)}${xBtn(t)}</button>`;
   }
 
   /* 일정: 날짜 눈금(달 · 월요일) · 주말 옅게 · 단계 띠 · 업무 막대(옆에 날짜) · 오늘 선 · 뒤 업무 시작일 눈금 */
@@ -598,7 +607,8 @@
       <div class="dt-crumb"><span>${esc(p.title)}</span><span>›</span><span>${esc(msName(p, t))}</span><button class="ib" type="button" data-act="close" aria-label="닫기">${I.x}</button></div>
       <textarea class="dt-title" data-ed="title" rows="1" maxlength="60" aria-label="업무 제목" spellcheck="false">${esc(t.title)}</textarea>
       <textarea class="dt-desc" data-ed="desc" rows="1" maxlength="2000" placeholder="설명 추가" aria-label="업무 설명">${esc(t.desc || '')}</textarea>
-      <div class="dt-seg" role="group" aria-label="상태">${Object.keys(ST).map(k => `<button type="button" data-act="st" data-s="${k}" aria-pressed="${t.s === k}">${ST[k]}</button>`).join('')}</div>
+      <div class="dt-sr"><div class="dt-seg" role="group" aria-label="상태">${Object.keys(ST).map(k => `<button type="button" data-act="st" data-s="${k}" aria-pressed="${t.s === k}">${ST[k]}</button>`).join('')}</div>
+        <button class="dt-td${isTd(t) ? ' on' : ''}" type="button" data-act="today" data-id="${t.id}" aria-pressed="${isTd(t)}">${I.today}${isTd(t) ? '오늘 할 일' : '오늘로'}</button></div>
       ${t.s === 'block' && t.block ? `<label class="dt-block"><b>${blockedDays(t)}일째</b><input data-ed="why" value="${esc(t.block.why)}" placeholder="왜 막혔는지 · 누구를 기다리는지" aria-label="막힌 이유"></label>` : ''}
       ${t.s === 'block' || t.ai ? aiUnblock(p, t) : ''}
       <dl class="props">
@@ -2626,6 +2636,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'close') { S.sel.task = null; render(); }
     else if (a === 'dir-open') dirOpen(true);
     else if (a === 'dir-close') dirOpen(false);
+    else if (a === 'today') { e.stopPropagation(); const pp = b.closest('[data-p]') ? S.projects.find(x => x.id === b.closest('[data-p]').dataset.p) : p, t = pp && tk(pp, b.dataset.id); if (!t) return; const on = !isTd(t); if (on) t.today = iso(T0); else delete t.today; render(); toast(`${t.title} · ${on ? '오늘 할 일로 정했어요' : '오늘에서 뺐어요'} · Today ${tdOf(pp).d}/${tdOf(pp).n}`); }
     else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; t.log = (t.log || []).filter(l => !(l.d === iso(T0) && l.s !== 'add')).concat(t.s === 'wait' ? [] : [{ d: iso(T0), s: t.s }]); if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
     else if (a === 'ck') { const t = tk(p, S.sel.task); t.check[+b.dataset.i][1] = b.checked ? 1 : 0; render(); }
     else if (a === 'mk') {

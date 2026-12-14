@@ -1739,10 +1739,38 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 /* v212 · Finish · Today 막대 높이 통일 (사용자 디렉션): 두 막대의 중간 높이로 같게. 붙는 띠는 이미 둘 다 7px */
 .pb-gauge i.fin,.pb-gauge i.tdy{height:8px;border-radius:4px}
 @container wmain (max-width:900px){ .pb-gauge i.fin,.pb-gauge i.tdy{height:6px;border-radius:3px} }
+/* v214 · '지금 실행할 일' 오른쪽 마감 표시가 줄 끝(호버 배경 끝)에 붙지 않게 오른쪽 안쪽 여백 8 → 16 (사용자 디렉션) */
+.push-r{padding-right:var(--space-4)}
 
 /* v213: 접힌 왼쪽 메뉴 이름표 · 검은 띠 단추 이름표와 같은 모양, 아이콘 오른쪽에 바로 */
 .wk-rtip{position:fixed;z-index:60;padding:5px 8px;border-radius:3px;background:#111;box-shadow:inset 0 0 0 1px #2E2E33,0 6px 16px rgba(0,0,0,.18);font:500 11.5px/14px var(--font-kr);letter-spacing:-.01em;color:#fff;white-space:nowrap;opacity:0;transform:translate(-3px,-50%);pointer-events:none;transition:opacity .12s var(--wk-ease),transform .12s var(--wk-ease)}
 .wk-rtip.is-on{opacity:1;transform:translate(0,-50%)}
+/* v217 · 오늘로 정하기: 업무 줄 · 카드의 작은 '오늘' 표. 켜면 검은 표로 늘 보이고, 꺼져 있으면 올렸을 때만 옅게 */
+.td-tg{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:20px;padding:0 6px 0 5px;border:1px solid var(--color-line-2);border-radius:2px;background:var(--color-bg);font:600 11px/1 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-4);white-space:nowrap;opacity:0;cursor:pointer;transition:opacity .12s,color .12s,border-color .12s,background .12s}
+.td-tg svg.i{width:10px;height:10px;stroke-width:1.6}
+.td-tg:hover{color:var(--color-text-1);border-color:var(--color-text-4)}
+.td-tg.on{opacity:1;border-color:#111;background:#111;color:#fff}
+.td-tg.on:hover{background:#333;border-color:#333;color:#fff}
+.tk:hover .td-tg,.tk:focus-visible .td-tg,.lv-r:hover .td-tg,.lv-r:focus-visible .td-tg,.push-r:hover .td-tg,.push-r:focus-visible .td-tg{opacity:1}
+@media (hover:none){ .td-tg{opacity:1} }
+[data-theme][data-mode=dark] .td-tg.on{border-color:#fff;background:#fff;color:#111}
+.tk .td-tg{position:absolute;right:35px;bottom:9px}
+.tk:has(.td-tg.on) .l2{padding-right:96px}
+.push-r{grid-template-columns:24px minmax(0,1fr) auto auto 56px}
+.push-r.cv-r{grid-template-columns:minmax(0,1fr) auto auto 56px}
+.push-r .td-tg{justify-self:end}
+.lv-r{grid-template-columns:64px minmax(0,1.4fr) minmax(0,1fr) 36px 104px 64px 50px 22px}
+.lv-r .td-tg{justify-self:end}
+.dt-sr{display:flex;align-items:stretch;gap:var(--space-2);margin-top:var(--space-4)}
+.dt-sr .dt-seg{flex:1 1 auto;margin-top:0}
+.dt-td{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0 12px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-l);background:var(--color-bg);font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-3);white-space:nowrap;cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+.dt-td svg.i{width:12px;height:12px}
+.dt-td:hover{border-color:var(--color-text-4);color:var(--color-text-1)}
+.dt-td.on{border-color:#111;background:#111;color:#fff}
+[data-theme][data-mode=dark] .dt-td.on{border-color:#fff;background:#fff;color:#111}
+.pb-gauge b.td-none,.pm-r b.td-none{color:#5E5E66}
+.tk .td-tg.on{right:9px}
+.tk:hover .td-tg,.tk:focus-visible .td-tg{right:35px}
 
 /* v215 작업판 · 캡처 붙이고 펜으로 표시 */
 .ub-capb{display:inline-flex;flex:none;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 12px var(--font-kr);color:var(--color-text-2);cursor:pointer}
