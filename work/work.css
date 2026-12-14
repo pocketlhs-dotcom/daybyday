@@ -1836,3 +1836,48 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .wk-dd button svg.i{position:absolute;left:9px;top:50%;width:12px;height:12px;margin-top:-6px;color:var(--color-text-1);stroke-width:1.8}
 .wk-dd button:disabled{color:var(--color-text-off);cursor:default;background:none}
 [data-theme][data-mode=dark] .wk-dd{border-color:var(--color-line-2)}
+
+/* v220: AI 업무 추천 · 흐름 막대의 단추 + 모달 (AI insight 모달과 같은 틀, 흰 바탕 · 얇은 선) */
+.fl-rec svg.i{width:12px;height:12px;color:var(--color-accent)}
+.fl-bar .fl-rec+.btn{margin-left:calc(8px - var(--space-4))}
+.wk-rec{z-index:47}
+.rc-p{position:relative;display:flex;flex-direction:column;width:min(760px,100%);max-height:100%;border:1px solid var(--color-line-2);border-radius:9px;background:var(--color-bg);box-shadow:0 24px 60px rgba(0,0,0,.22);animation:aimup .22s var(--wk-ease)}
+.rc-h{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 16px 0 24px;border-bottom:1px solid var(--color-line-3)}
+.rc-h svg.i{width:13px;height:13px;color:var(--color-accent)}
+.rc-h b{font:700 16px/1 var(--font-kr);letter-spacing:-.02em;color:var(--color-text-1)}
+.rc-h .cap{font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.rc-x{margin-left:auto}
+.rc-b{flex:1;min-height:0;overflow:auto;padding:20px 24px 24px}
+.rc-intro p{font-size:var(--fs-w-table);line-height:1.65;color:var(--color-text-2)}
+.rc-intro b{font-weight:600;color:var(--color-text-1)}
+.rc-meta{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px 16px;margin:18px 0 0;padding:16px 0 0;border-top:1px solid var(--color-line-3);font-size:var(--fs-w-tool);line-height:1.55}
+.rc-meta dt{color:var(--color-text-5)}
+.rc-meta dd{margin:0;color:var(--color-text-2)}
+.rc-note{margin-top:16px !important;font-size:var(--fs-w-meta) !important;color:var(--color-text-5) !important}
+.rc-read{margin-bottom:14px;font-size:var(--fs-w-table);line-height:1.6;color:var(--color-text-2)}
+.rc-l{display:grid;margin:0;padding:0;list-style:none;border-top:1px solid var(--color-line-2)}
+.rc-r{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;gap:14px;padding:14px 0;border-bottom:1px solid var(--color-line-3)}
+.rc-r:not(.on) .rc-t{color:var(--color-text-4)}
+.rc-r.added{opacity:.55}
+.rc-ck{display:grid;place-items:center;height:30px}
+.rc-ck input{width:15px;height:15px;margin:0;accent-color:var(--color-text-1);cursor:pointer}
+.rc-m{display:grid;gap:2px;min-width:0}
+.rc-t,.rc-d{width:100%;margin-left:-6px;padding:0 6px;border:1px solid transparent;border-radius:var(--dd-r-m);background:none;outline:0;text-overflow:ellipsis}
+.rc-t{height:30px;font:600 var(--fs-w-table) var(--font-kr);letter-spacing:-.015em;color:var(--color-text-1)}
+.rc-d{height:26px;font:400 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4)}
+.rc-d::placeholder{color:var(--color-text-off)}
+.rc-t:hover:not(:disabled),.rc-d:hover:not(:disabled){border-color:var(--color-line-2)}
+.rc-t:focus,.rc-d:focus{border-color:var(--color-line-1);background:var(--color-bg);color:var(--color-text-2)}
+.rc-why{margin-top:2px;font-size:var(--fs-w-meta);line-height:1.55;color:var(--color-text-5)}
+.rc-dup{margin-top:4px;font-size:var(--fs-w-meta);color:var(--wk-block)}
+.rc-o{display:grid;justify-items:end;gap:6px;padding-top:1px}
+.rc-o .dt-sel{max-width:200px}
+.rc-due{margin:0;font-size:var(--fs-w-meta);color:var(--color-text-4)}
+.rc-ok{font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4);line-height:30px}
+.rc-empty{padding:20px 0;font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.rc-f{flex:none;display:flex;align-items:center;gap:8px;padding:14px 16px 14px 24px;border-top:1px solid var(--color-line-3)}
+.rc-f svg.i{width:12px;height:12px}
+.rc-sp{flex:1}
+.rc-n{margin-right:4px;font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.rc-b .ai-run,.rc-b .ai-err{margin-top:16px}
+[data-theme][data-mode=dark] .rc-p{border-color:var(--color-line-2);box-shadow:0 24px 60px rgba(0,0,0,.55)}

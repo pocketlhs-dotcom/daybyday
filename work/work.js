@@ -223,7 +223,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); aiModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -419,7 +419,8 @@
       <div class="seg fl-seg" role="group" aria-label="보기">${[['board', '칸'], ['list', '목록']].map(([v, n]) => `<button type="button" data-act="lay" data-v="${v}" aria-pressed="${S.sel.lay === v}">${n}</button>`).join('')}</div>
       <label class="fl-fold"><input type="checkbox" data-act="fold" ${S.sel.fold ? 'checked' : ''}><span>다 된 단계 접기</span></label>
       ${W.over ? '<span class="fl-warn">직접 정한 비중이 100%를 넘어요</span>' : ''}
-      <button class="btn btn--line btn--sm fl-add" type="button" data-act="ms-add">${I.plus}단계 추가</button></div>`;
+      <button class="btn btn--line btn--sm fl-add fl-rec" type="button" data-act="rec-open">${I.spark}AI 업무 추천</button>
+      <button class="btn btn--line btn--sm" type="button" data-act="ms-add">${I.plus}단계 추가</button></div>`;
     const strip = many && S.sel.lay === 'board' ? `<div class="mstrip" role="list">${gs.map((g, i) => { const pc = msPct(p, g); return `<button type="button" role="listitem" data-act="ms-go" data-g="${g.id}" class="${pc === 100 ? 'done' : ''}">
       <span class="no">${g.none ? '–' : noOf(p, g)}</span><span class="t">${esc(g.title)}</span><span class="pc num">${pc}%</span></button>${i < gs.length - 1 ? '<i aria-hidden="true"></i>' : ''}`; }).join('')}</div>` : '';
     return bar + strip + (S.sel.lay === 'list' ? listView(p, gs, W) : board(p, gs, W));
@@ -715,6 +716,16 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       ask: { type: 'array', description: '브리프에서 빠져 먼저 정하면 좋은 것 1–3개 (질문 형태)', items: STR('한 문장') },
       risks: { type: 'array', description: '위험 요소 1–3개', items: STR('한 문장') },
       stages: { type: 'array', description: '추천 단계 3–5개 (순서대로)', items: obj(['title', 'from', 'to', 'tasks'], { title: STR('단계 이름 (짧게, 날짜는 넣지 말고 from · to에)'), from: STR('단계 시작 날짜 M/D (예: 12/14)'), to: STR('단계 끝 날짜 M/D (예: 12/16)'), tasks: { type: 'array', description: '업무 2–5개', items: obj(['title', 'desc'], { title: STR('업무 제목 (20자 안팎)'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎)') }) } }) } }),
+    // v220: 쌓인 기록을 훑고 새로 할 업무 추천 (기존 업무는 그대로, 추가 제안만)
+    rec: obj(['read', 'items'], {
+      read: STR('지금까지 기록을 훑어 본 지금 상태 한두 문장 (무엇이 진행됐고, 무엇이 비어 있는지)'),
+      items: { type: 'array', description: '새로 할 업무 3–7개. 이미 있는 업무와 같은 일은 내지 말 것', items: obj(['title', 'desc', 'why', 'stage', 'due', 'dup'], {
+        title: STR('업무 제목으로 바로 쓸 짧은 행동 (20자 안팎)'),
+        desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎)'),
+        why: STR('왜 지금 이 업무가 필요한지 기록에 근거한 한 문장'),
+        stage: STR('넣을 단계 id (받은 단계 목록의 id 그대로, 맞는 단계가 없으면 빈 문자열)'),
+        due: STR('권장 마감 M/D (프로젝트 기간 안, 단계 기간에 맞게)'),
+        dup: STR('이미 있는 업무와 많이 겹치면 그 업무 제목 그대로, 아니면 빈 문자열') }) } }),
     // v207: 설명 없는 업무에 설명 채우기
     desc: obj(['items'], { items: { type: 'array', description: '받은 업무마다 하나씩', items: obj(['id', 'desc'], { id: STR('받은 업무 id 그대로'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎). 브리프 · 단계 · 앞뒤 업무에 맞게 구체적으로') }) } }),
     report: obj(['start', 'turns', 'now', 'lessons', 'carry'], {
@@ -813,7 +824,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   const aiJSON = t => { try { return JSON.parse(t); } catch (e) { throw new Error('AI 답을 읽지 못했어요. 다시 눌러 주세요.'); } };
   // 걸리는 시간: 이 기기에서 실제로 걸린 시간(최근 5번)의 범위, 기록이 없으면 대략
-  const AIT = { pin: [20, 60], read: [20, 60], up: [30, 90], dir: [30, 90], kick: [20, 60], report: [30, 90], file: [15, 45], unblock: [15, 45], ask: [10, 30] };
+  const AIT = { rec: [30, 90], pin: [20, 60], read: [20, 60], up: [30, 90], dir: [30, 90], kick: [20, 60], report: [30, 90], file: [15, 45], unblock: [15, 45], ask: [10, 30] };
   function aiEta(kind) {
     const xs = aiLog().filter(x => x.kind === kind && x.ms > 0).slice(-5).map(x => Math.round(x.ms / 1000));
     if (xs.length >= 2) { const lo = Math.min(...xs), hi = Math.max(...xs); return lo === hi ? `약 ${lo}초` : `약 ${lo}–${hi}초`; }
@@ -838,7 +849,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const aiNeed = () => `<div class="ai-need">개인 버전 <a href="../#prefs">설정 → AI</a>에 키를 넣으면 같은 키로 여기서도 써요. 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요.</div>`;
   const busy = k => S.ui.busy === k;
   // 진행 중이면 흐른 시간 · 보통 걸리는 시간, 실패했으면 이유를 카드 안에 남겨요
-  const aiState = (kind, k) => busy(k) ? `<p class="ai-run"><i></i>점검하는 중 · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(kind)}</p>`
+  const aiState = (kind, k) => busy(k) ? `<p class="ai-run"><i></i>${kind === 'rec' ? '기록을 훑어보는 중' : '점검하는 중'} · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(kind)}</p>`
     : S.ui.aiErr && S.ui.aiErr.kind === kind ? `<p class="ai-err">${esc(S.ui.aiErr.m)}</p>` : '';
   // 막힌 업무 상세: 풀 방법 2–3개 · 추천 · 기다리며 할 일 · 이어서 묻기
   function aiUnblock(p, t) {
@@ -2866,6 +2877,86 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let pref = q; try { pref = pref || localStorage.getItem(KEY + '.mode'); if (!pref) pref = (JSON.parse(localStorage.getItem('daybyday.v1') || '{}').settings || {}).theme; } catch (e) { }
     setMode(pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   })();
+  /* ---------- AI 업무 추천 (v220): 쌓인 업무 · 작업물 · 기록을 훑고 새 업무를 추천 → 모달에서 단계 · 마감 고르고 고른 것만 추가 ----------
+     기존 업무는 지우거나 바꾸지 않아요(추가 제안만). 답은 p.rec 에 남기고(기기 간 동기화), 고치는 중인 안은 S.ui.rec (이 기기 화면 상태) */
+  const REC = { on: false };
+  const recK = p => 'rec' + p.id;
+  function recInit(p) {
+    const R = p.rec && p.rec.r; if (!R) { S.ui.rec = null; return; }
+    const ref = iso(T0), ids = new Set(p.ms.map(m => m.id));
+    S.ui.rec = { pid: p.id, at: p.rec.at, ed: (R.items || []).map(x => {
+      const q = String(x.due || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/), m = ids.has(x.stage) ? x.stage : '';
+      const g = m ? p.ms.find(y => y.id === m) : null, sp = g ? span(inG(p, g)) : null;
+      let due = q ? mdIso(q[1], q[2], ref) : ''; if (!due || due < ref) due = sp && sp[1] >= ref ? sp[1] : addD(ref, 7);
+      const dup = (x.dup || '').trim() && p.tasks.find(t => t.title.trim() === x.dup.trim()) ? x.dup.trim() : (x.dup || '').trim();
+      return { on: !dup, title: x.title || '', desc: x.desc || '', why: x.why || '', ms: m, due, dup, added: false };
+    }) };
+  }
+  const recEd = p => { if (p.rec && (!S.ui.rec || S.ui.rec.pid !== p.id || S.ui.rec.at !== p.rec.at)) recInit(p); return S.ui.rec && S.ui.rec.pid === p.id ? S.ui.rec : null; };
+  function recBody(p) {
+    const k = recK(p), a = p.rec, ed = a && recEd(p), run = busy(k);
+    const what = '업무(제목 · 설명 · 할 일 · 상태 · 기간) · 단계 · 인사이트 · 방향(브리프) · AI 점검 · 작업물 기록 · Task Upload 기억 노트';
+    const intro = `<div class="rc-intro"><p>지금까지 쌓인 업무와 작업물, 기록을 훑어보고 <b>새로 할 업무</b>를 추천해요. 있는 업무는 지우거나 바꾸지 않고, 고른 것만 단계에 더해요.</p>
+      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('rec')}</dd><dt>예상 비용</dt><dd>한 번에 수십 원 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
+      <p class="rc-note">이 기록이 AI 회사(설정 → AI에서 고른 곳)로 보내져요.</p></div>`;
+    const ms = [{ id: '', title: '단계 없음' }].concat(p.ms);
+    const rows = ed ? ed.ed.map((x, i) => `<li class="rc-r${x.on ? ' on' : ''}${x.added ? ' added' : ''}">
+        <label class="rc-ck"><input type="checkbox" data-rc="on" data-i="${i}" ${x.on ? 'checked' : ''} ${x.added ? 'disabled' : ''} aria-label="${esc(x.title)} 고르기"></label>
+        <div class="rc-m"><input class="rc-t" data-rc="title" data-i="${i}" value="${esc(x.title)}" aria-label="업무 이름" ${x.added ? 'disabled' : ''}>
+          <input class="rc-d" data-rc="desc" data-i="${i}" value="${esc(x.desc)}" placeholder="설명 추가" aria-label="업무 설명" ${x.added ? 'disabled' : ''}>
+          ${x.why ? `<p class="rc-why">${esc(x.why)}</p>` : ''}${x.dup ? `<p class="rc-dup">비슷한 업무가 있어요 · ${esc(x.dup)}</p>` : ''}</div>
+        <div class="rc-o">${x.added ? '<span class="rc-ok">추가함</span>' : `<select class="dt-sel" data-rc="ms" data-i="${i}" aria-label="넣을 단계">${ms.map(m => `<option value="${m.id}" ${m.id === x.ms ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}</select>
+          <label class="dpick rc-due"><span>${mdw(x.due)} 마감</span><input type="date" data-rc="due" data-i="${i}" value="${x.due}" aria-label="마감"></label>`}</div></li>`).join('') : '';
+    const n = ed ? ed.ed.filter(x => x.on && !x.added && x.title.trim()).length : 0;
+    const res = ed ? `${a.r.read ? `<p class="rc-read">${esc(a.r.read)}</p>` : ''}<ol class="rc-l">${rows || '<li class="rc-empty">추천할 새 업무가 없대요. 지금 업무로 충분해 보여요.</li>'}</ol>` : '';
+    return `<div class="rc-h">${I.spark}<b>AI 업무 추천</b>${a ? `<span class="cap">${mdw(a.at)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}</span>` : ''}<button class="ib rc-x" type="button" data-act="rec-x" aria-label="닫기">${I.x}</button></div>
+      <div class="rc-b">${a ? res : intro}${aiState('rec', k)}${S.ui.aiNeed === 'rec' ? aiNeed() : ''}</div>
+      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run">${I.spark}다시 추천받기</button>` : ''}<span class="rc-sp"></span>
+        ${a ? `<span class="rc-n num">${n}개 고름</span><button class="btn btn--line btn--sm" type="button" data-act="rec-x">닫기</button><button class="btn btn--primary btn--sm" type="button" data-act="rec-add" ${n ? '' : 'disabled'}>고른 업무 추가</button>`
+          : `<button class="btn btn--line btn--sm" type="button" data-act="rec-x">닫기</button><button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run" ${run ? 'disabled' : ''}>${I.spark}추천 받기</button>`}</div>`;
+  }
+  function recModal() {
+    let d = $('#wk-rec'); const p = P(), on = REC.on && p && !S.sel.col;
+    if (!on) { if (d) d.remove(); return; }
+    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-rec'; d.className = 'wk-aim wk-rec'; document.body.append(d); }
+    d.innerHTML = `<div class="aim-scrim" data-act="rec-x"></div><div class="rc-p" role="dialog" aria-modal="true" aria-label="AI 업무 추천">${recBody(p)}</div>`;
+    d.querySelector('.rc-b').scrollTop = sc;
+  }
+  function recRun(p) {
+    const ms = p.ms.map(m => { const sp = span(inG(p, m)); return `- id ${m.id}: ${m.title}${sp ? ` (${md(sp[0])}–${md(sp[1])})` : ''}`; }).join('\n') || '(단계 없음)';
+    runAI('rec', { id: p.id }, ctxOf(p) + topCtx(p) + `\n\n[단계 목록 · stage 에는 이 id 를 그대로]\n${ms}\n\n지금까지 쌓인 업무 · 작업물 · 인사이트 · 방향 기록 · AI 점검을 전반적으로 훑어보고, 목표와 방향에 비춰 앞으로 새로 해야 할 업무를 추천해 주세요. 이미 있는 업무와 같은 일은 빼고, 비슷하면 dup 에 그 업무 제목을 적어 주세요. 있는 업무를 고치거나 지우자는 제안은 하지 말고, 새로 더할 업무만요. 각 업무는 맞는 단계와 마감(M/D)을 골라 주세요.`, x => { p.rec = x; S.ui.rec = null; });
+  }
+  function recAdd(p) {
+    const ed = recEd(p); if (!ed) return; let n = 0; const now = Date.now(), last = [];
+    ed.ed.forEach((x, i) => { if (!x.on || x.added || !x.title.trim()) return;
+      const g = x.ms && p.ms.find(m => m.id === x.ms), sp = g ? span(inG(p, g)) : null, due = x.due || addD(iso(T0), 7);
+      let start = sp && sp[0] > iso(T0) ? sp[0] : iso(T0); if (start > due) start = due;
+      const t = Object.assign({ id: 't' + now + 'r' + i, ms: g ? g.id : null, title: x.title.replace(/\s+/g, ' ').trim(), s: 'wait', start, due, after: [], notes: [], check: [], log: [] }, x.desc.trim() ? { desc: x.desc.trim() } : {});
+      p.tasks.push(t); x.added = true; x.on = false; n++; last.push(t.id); });
+    if (!n) return; if (S.sel.lay !== 'list') S.sel.view = 'flow'; render(); toast(`업무 ${n}개를 단계에 더했어요 · 있던 업무는 그대로예요`);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (!/^rec-/.test(a)) return;
+    const p = P(); e.stopPropagation();
+    if (a === 'rec-open') { REC.on = true; S.ui.aiNeed = null; render(); }
+    else if (a === 'rec-x') { REC.on = false; render(); }
+    else if (a === 'rec-run') { if (!busy(recK(p))) recRun(p); }
+    else if (a === 'rec-add') recAdd(p);
+  }, true);
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.rc) return; const p = P(), ed = recEd(p); if (!ed) return; const x = ed.ed[+el.dataset.i]; if (!x) return;
+    const w = el.dataset.rc;
+    if (w === 'on') x.on = el.checked;
+    else if (w === 'title') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) x.title = v; else el.value = x.title; return; }
+    else if (w === 'desc') { x.desc = el.value.replace(/\s+/g, ' ').trim(); return; }
+    else if (w === 'ms') x.ms = el.value;
+    else if (w === 'due' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) x.due = el.value;
+    recModal(); const n = $('#wk-rec .rc-n'); n && n;
+    const f = $('#wk-rec .rc-f [data-act=rec-add]'); if (f) f.disabled = !ed.ed.some(y => y.on && !y.added && y.title.trim());
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && REC.on && !DD.el) { REC.on = false; render(); } else if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-rec .rc-t,#wk-rec .rc-d')) { e.preventDefault(); e.target.blur(); } });
+
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.
      ↑ ↓ · Enter · Esc · 바깥 누르기로 닫기 · 아래 자리가 모자라면 위로 · 터치 기기는 기본 목록 그대로 */
