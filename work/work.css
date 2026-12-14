@@ -1585,3 +1585,7 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 /* v212 · Finish · Today 막대 높이 통일 (사용자 디렉션): 두 막대의 중간 높이로 같게. 붙는 띠는 이미 둘 다 7px */
 .pb-gauge i.fin,.pb-gauge i.tdy{height:8px;border-radius:4px}
 @container wmain (max-width:900px){ .pb-gauge i.fin,.pb-gauge i.tdy{height:6px;border-radius:3px} }
+
+/* v213: 접힌 왼쪽 메뉴 이름표 · 검은 띠 단추 이름표와 같은 모양, 아이콘 오른쪽에 바로 */
+.wk-rtip{position:fixed;z-index:60;padding:5px 8px;border-radius:3px;background:#111;box-shadow:inset 0 0 0 1px #2E2E33,0 6px 16px rgba(0,0,0,.18);font:500 11.5px/14px var(--font-kr);letter-spacing:-.01em;color:#fff;white-space:nowrap;opacity:0;transform:translate(-3px,-50%);pointer-events:none;transition:opacity .12s var(--wk-ease),transform .12s var(--wk-ease)}
+.wk-rtip.is-on{opacity:1;transform:translate(0,-50%)}
