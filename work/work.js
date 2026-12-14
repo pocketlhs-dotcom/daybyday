@@ -186,11 +186,12 @@
     const lim = nx.reduce((a, x) => Math.min(a, diff(x.start)), Infinity);
     return { days: lim - diff(t.due), by: nx.sort((a, b) => diff(a.start) - diff(b.start))[0] };
   }
-  // 지금 밀어야 할 것: 막힘 → 마감 가까운 순, 뒤 업무를 붙잡고 있는 것 먼저
+  // 우선순위 Top 5 (v186): 막힘 → 마감 가까운 순, 뒤 업무를 붙잡고 있는 것 먼저 · 최대 5개
   function pushList(p) {
-    return p.tasks.filter(t => t.s !== 'done' && !t.repeat && diff(t.start) <= 2)
-      .map(t => ({ t, sl: slack(p, t), score: (t.s === 'block' ? -100 : 0) + diff(t.due) * 2 - nexts(p, t).length }))
-      .sort((a, b) => a.score - b.score).slice(0, 4);
+    // 곧 시작할(2일 안) 일을 먼저 채우고, 5개가 안 되면 그다음 시작할 일로 채워요
+    return p.tasks.filter(t => t.s !== 'done' && !t.repeat)
+      .map(t => ({ t, sl: slack(p, t), later: diff(t.start) > 2, score: (t.s === 'block' ? -100 : 0) + diff(t.due) * 2 - nexts(p, t).length }))
+      .sort((a, b) => a.later - b.later || a.score - b.score).slice(0, 5);
   }
   const blockedDays = t => t.block ? -diff(t.block.since) : 0;
 
@@ -243,7 +244,7 @@
         <div class="kpi"><span>지난 7일 마감</span><b class="num">${wkDone}<small>/ ${wk.length}</small></b><p>그중 끝낸 업무</p></div>
       </div>
       ${aiDir(p)}
-      ${pl.length ? `<section class="sec"><div class="sec-h"><h2>지금 밀어야 할 것</h2><span class="cap">막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
+      ${pl.length ? `<section class="sec"><div class="sec-h"><h2>우선순위 Top 5</h2><span class="cap">막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
       <div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
         const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}`
           : x.sl ? `${esc(x.sl.by.title)}(${md(x.sl.by.start)}부터) 앞 단계 · ${x.sl.days <= 0 ? '<em>여유 없음</em>' : `여유 ${x.sl.days}일`}`
