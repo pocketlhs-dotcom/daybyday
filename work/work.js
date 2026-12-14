@@ -245,7 +245,18 @@
   const SIDE = { off: (() => { try { return localStorage.getItem(KEY + '.side2') !== 'on'; } catch (e) { return true; } })() };
   const sideApply = () => document.body.classList.toggle('wk-side-off', SIDE.off);
   sideApply();
-  function sideFold() { SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side2', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
+  // 접힌 메뉴의 이름표 (v211): 메뉴 칸이 넘침을 잘라서 ::after 대신 화면에 뜨는 이름표 하나를 아이콘 오른쪽에 바로 띄워요
+  const RT = document.createElement('div'); RT.className = 'wk-rtip'; RT.setAttribute('role', 'tooltip'); document.body.append(RT);
+  const rtHide = () => RT.classList.remove('is-on');
+  function rtShow(el) {
+    if (!SIDE.off || !el || !el.dataset.rtip) return rtHide();
+    const r = el.getBoundingClientRect(); RT.textContent = el.dataset.rtip;
+    RT.style.left = Math.round(r.right + 8) + 'px'; RT.style.top = Math.round(r.top + r.height / 2) + 'px'; RT.classList.add('is-on');
+  }
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('#side [data-rtip]'); if (el) rtShow(el); else if (RT.classList.contains('is-on')) rtHide(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('#side [data-rtip]'); if (el && el.matches(':focus-visible')) rtShow(el); else rtHide(); });
+  document.addEventListener('scroll', rtHide, true);
+  function sideFold() { rtHide(); SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side2', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
   function side() {
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
     const todayN = all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0).length;
@@ -253,13 +264,13 @@
     const blockN = all.filter(x => x.t.s === 'block').length;
     const insN = S.projects.reduce((a, p) => a + p.ins.length, 0);
     $('#side').innerHTML = `
-      <div class="sd-h"><span>모아 보기</span><button class="ib sd-fold" type="button" data-act="side-fold" aria-label="${SIDE.off ? '왼쪽 메뉴 펼치기' : '왼쪽 메뉴 접기'}" title="${SIDE.off ? '펼치기' : '접기'} ( [ )">${I.sideP}</button></div>
+      <div class="sd-h"><span>모아 보기</span><button class="ib sd-fold" type="button" data-act="side-fold" aria-label="${SIDE.off ? '왼쪽 메뉴 펼치기' : '왼쪽 메뉴 접기'}" data-rtip="${SIDE.off ? '메뉴 펼치기' : '메뉴 접기'} · [">${I.sideP}</button></div>
       ${[['today', I.today, '오늘 할 일', todayN], ['week', I.week, '이번 주 마감', weekN], ['block', I.block, '막힌 일', blockN], ['ins', I.bulb, '인사이트 전체', insN]].map(([k, ic, n, c]) =>
-        `<button class="sd-i" type="button" data-act="col" data-v="${k}" aria-current="${S.sel.col === k}" title="${n} ${c}">${ic}<span class="t">${n}</span><span class="n${k === 'block' && c ? ' bad' : ''}">${c}</span></button>`).join('')}
+        `<button class="sd-i" type="button" data-act="col" data-v="${k}" aria-current="${S.sel.col === k}" data-rtip="${n} · ${c}">${ic}<span class="t">${n}</span><span class="n${k === 'block' && c ? ' bad' : ''}">${c}</span></button>`).join('')}
       <div class="sd-h"><span>프로젝트</span><button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
       ${S.projects.map(p => { const g = progress(p); return S.ui.pdel === p.id ? `<div class="sd-del"><p><b>‘${esc(p.title)}’</b>을(를) 지울까요?<small>업무 ${p.tasks.length}개 · 인사이트 ${p.ins.length}개도 함께 지워져요</small></p>
           <div><button class="btn btn--line btn--sm" type="button" data-act="pdel-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="pdel-go" data-id="${p.id}">지우기</button></div></div>` : `<div class="sd-pw">
-        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" title="${esc(p.title)} ${g}%" aria-current="${!S.sel.col && p.id === S.sel.p}">
+        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" data-rtip="${esc(p.title)} · ${g}%" aria-current="${!S.sel.col && p.id === S.sel.p}">
           <span class="pdot" style="background:${p.color}"></span><span class="t">${esc(p.title)}</span><span class="n">${g}%</span>
           <span class="pbar"><i style="width:${g}%"></i></span></button><button class="sd-x" type="button" data-act="pdel" data-id="${p.id}" aria-label="프로젝트 지우기" title="프로젝트 지우기">${I.x}</button></div>`; }).join('')}
       ${S.sample ? `<div class="sd-sample"><b>예시 프로젝트가 섞여 있어요</b><p>파우치 등 예시는 둘러보기용이에요. 예시만 지우고, 내가 만든 프로젝트는 그대로 둬요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우기</button></div>` : ''}`;
