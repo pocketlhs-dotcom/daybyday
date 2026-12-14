@@ -2050,6 +2050,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   /* zip 의 HTML → 보기용 사본: 위험한 것은 빼고, 이 zip 안의 CSS · 이미지만 넣고, 요소마다 번호(data-k) */
   const dirOf = n => n.includes('/') ? n.slice(0, n.lastIndexOf('/') + 1) : '';
   const resolve = (base, src) => { if (!src || /^(data:|[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src.trim())) return null; const out = []; (base + src.trim().split(/[?#]/)[0]).split('/').forEach(x => x === '..' ? out.pop() : x && x !== '.' && out.push(x)); try { return decodeURIComponent(out.join('/')); } catch (e) { return out.join('/'); } };
+  const hText = h => { const c = h.cloneNode(true); c.querySelectorAll('br').forEach(b => b.replaceWith(' ')); return c.textContent.replace(/\s+/g, ' ').trim(); };   // 제목 속 <br> 은 띄어쓰기로
   async function pageView(z, top) {
     const td = new TextDecoder(), base = dirOf(top.name), names = new Map(z.list.map(x => [x.name, x])), refs = [];
     const ref = (b, src) => { const p = resolve(b, src || ''); if (!p || !names.has(p) || !IMG_EXT.test(p)) return null; let i = refs.indexOf(p); if (i < 0) { if (refs.length >= 40) return null; refs.push(p); i = refs.length - 1; } return 'dbd:' + i; };
@@ -2082,7 +2083,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const out = [];
     if (!secs.length && doc.body) secs = [doc.body];
     secs.forEach((s, i) => { const h = s.querySelector('h1,h2,h3'), f = s.querySelector('[data-k]'); if (s !== doc.body) s.setAttribute('data-sec', i);
-      out.push({ id: s.id || '', name: ((h && h.textContent.replace(/\s+/g, ' ').trim()) || s.getAttribute('aria-label') || s.id || `구간 ${i + 1}`).slice(0, 60), first: f ? f.getAttribute('data-k') : '', lines: [...s.querySelectorAll('[data-k]')].map(line).filter(Boolean) }); });
+      out.push({ id: s.id || '', name: ((h && hText(h)) || s.getAttribute('aria-label') || s.id || `구간 ${i + 1}`).slice(0, 60), first: f ? f.getAttribute('data-k') : '', lines: [...s.querySelectorAll('[data-k]')].map(line).filter(Boolean) }); });
     if (secs[0] !== doc.body) { const rest = [...doc.querySelectorAll('[data-k]')].filter(e => !secs.some(s => s.contains(e))); if (rest.length) out.push({ id: '', name: '그 밖 (머리말 · 메뉴 · 바닥)', first: rest[0].getAttribute('data-k'), lines: rest.map(line).filter(Boolean) }); }
     const io = []; doc.querySelectorAll('img[src^="dbd:"]').forEach(im => { const n = +im.getAttribute('src').slice(4), kk = (im.closest('[data-k]') || im).getAttribute('data-k'); if (!io.some(x => x.n === n)) io.push({ n, k: kk }); });
     const html = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
@@ -2261,7 +2262,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const html = h.html.replace(/dbd:(\d+)/g, (s, n) => (ims[+n] && ims[+n].img) || 'data:,');
       st.innerHTML = `<iframe class="ub-fr" sandbox="allow-same-origin" referrerpolicy="no-referrer" tabindex="-1" title="${esc(m.name)}"></iframe><div class="ub-ov" data-ubov="1"></div><i class="ub-sb"><s></s></i>`;
       const fr = st.querySelector('iframe');
-      fr.addEventListener('load', () => { if (tok !== UB.load) return; UB.doc = fr.contentDocument; ubFit(); ubSecs(); setTimeout(() => { if (tok === UB.load) ubFit(); }, 600); });
+      fr.addEventListener('load', () => { if (tok !== UB.load) return; UB.doc = fr.contentDocument; ubTame(UB.doc, m); ubFit(); ubSecs(); setTimeout(() => { if (tok === UB.load) ubFit(); }, 600); });
       ubFit(); fr.srcdoc = html;
     } else {
       const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (tok !== UB.load) return;
@@ -2270,10 +2271,24 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       UB.doc = null; ubMarks();
     }
   }
+  // 판에 띄운 사본을 가볍게: 흐림 효과 · 애니메이션 · 전환을 끄고(끝 모습으로), 따라붙는 머리글은 제자리에
+  //   (스크립트가 없어 머리글이 본문 위를 계속 덮고, 흐림 · 무한 애니메이션이 스크롤마다 다시 그려져 버벅였어요)
+  function ubTame(d, m) {
+    try {
+      const st = d.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition:none!important;animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;scroll-behavior:auto!important;caret-color:transparent}';
+      (d.head || d.documentElement).append(st);
+      const w = d.defaultView; d.querySelectorAll('body *').forEach(el => { if (w.getComputedStyle(el).position === 'sticky') el.style.position = 'relative'; });
+      d.querySelectorAll('video').forEach(v => { v.removeAttribute('autoplay'); try { v.pause(); } catch (e) { } });
+      // 예전에 만든 구간 이름의 붙은 글자(제목 속 줄바꿈)를 바로잡아요
+      let ch = false; (m.sec || []).forEach((x, i) => { const sec = d.querySelector(`[data-sec="${i}"]`), h = sec && sec.querySelector('h1,h2,h3'), n = h && hText(h).slice(0, 60); if (n && n !== x.name && n.replace(/\s/g, '') === x.name.replace(/\s/g, '')) { x.name = n; ch = true; } });
+      if (ch) save();
+    } catch (e) { }
+  }
+  const visOk = el => { try { if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }); const cs = el.ownerDocument.defaultView.getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0; } catch (e) { return true; } };
   function ubSecs() {
     const p = P(), m = matOf(p, UB.mid), el = $('#ub .ub-secs'); if (!m || !el) return;
     const on = UB.sel && UB.sel.sec;
-    el.innerHTML = (m.sec || []).map((s, i) => `<button type="button" data-act="ub-sec" data-i="${i}" aria-pressed="${on === i}" title="${esc(s.gist || s.name)}"><span class="num">${i + 1}</span>${esc(s.name)}</button>`).join('');
+    el.innerHTML = (m.sec || []).map((s, i) => `<button type="button" data-act="ub-sec" data-i="${i}" aria-pressed="${on === i}" title="${esc(s.gist || s.name)}"><span class="num">${i + 1}</span><span class="ub-sn">${esc(s.name)}</span></button>`).join('');
   }
   function ubFit() {
     const pane = $('#ub .ub-pane'), st = $('#ub .ub-stage'), fr = $('#ub .ub-fr'); if (!pane || !st || !fr) return;
@@ -2285,7 +2300,6 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     ubScroll(UB.sy);
   }
   function ubScroll(y) {
-    const d = UB.doc; if (d && d.documentElement) UB.max = Math.max(0, d.documentElement.scrollHeight - UB.hv);
     UB.sy = Math.max(0, Math.min(UB.max, y)); const fr = $('#ub .ub-fr'); try { fr && fr.contentWindow && fr.contentWindow.scrollTo(0, UB.sy); } catch (e) { }
     const sb = $('#ub .ub-sb s'); if (sb) { const tot = UB.max + UB.hv, hgt = Math.max(8, UB.hv / tot * 100); sb.style.height = hgt + '%'; sb.style.top = (UB.max ? UB.sy / UB.max * (100 - hgt) : 0) + '%'; sb.parentElement.style.opacity = UB.max ? '' : '0'; }
     ubMarks();
@@ -2310,7 +2324,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       pins.forEach(q => { h += `<button type="button" class="ub-pin" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}" style="left:${pc(q.x)};top:${pc(q.y)}" title="${esc(q.note)}">${q.n}</button>`; });
     }
     if (UB.drag && UB.drag.on) { const d = UB.drag, x = Math.min(d.x0, d.x), y = Math.min(d.y0, d.y); h += `<i class="ub-rect" style="left:${x}px;top:${y}px;width:${Math.abs(d.x - d.x0)}px;height:${Math.abs(d.y - d.y0)}px"></i>`; }
-    ov.innerHTML = h;
+    if (ov.__h !== h) { ov.innerHTML = h; ov.__h = h; }
   }
   const PN = n => `<span class="ub-pn">${n}</span>`;
   function ubMd(s, tid) { return upMd(s).replace(/\[(\d)\]/g, (x, n) => `<button type="button" class="ub-pn" data-act="ub-pin" data-t="${tid}" data-n="${n}">${n}</button>`); }
@@ -2344,12 +2358,18 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     s.innerHTML = `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${(m.know || []).length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
-      <div class="ub-in">${UB.lay === 'ed' && UB.ed ? `<div class="ub-cur"><span>캡처</span><b>${UB.ed.marks.length ? `펜 · 네모 표시 ${UB.ed.marks.length}개` : '표시 없이 화면 전체'}</b><button type="button" class="up-x" data-act="ub-ed-x" aria-label="캡처 빼기">${I.x}</button></div>` : selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
+      ${ubInH(m, selO, runAny)}`;
+    const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
+    ubRefocus(f); setTimeout(hydrate, 0);
+  }
+  const ubInH = (m, selO, runAny) => `<div class="ub-in">${UB.lay === 'ed' && UB.ed ? `<div class="ub-cur"><span>캡처</span><b>${UB.ed.marks.length ? `펜 · 네모 표시 ${UB.ed.marks.length}개` : '표시 없이 화면 전체'}</b><button type="button" class="up-x" data-act="ub-ed-x" aria-label="캡처 빼기">${I.x}</button></div>` : selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
         <textarea class="ub-ta" rows="2" placeholder="${UB.lay === 'ed' && UB.ed ? '표시한 곳을 어떻게 하고 싶은지 · 예: 이 숫자를 더 눈에 띄게, 문장은 더 짧게' : selO ? '이 부분을 어떻게 하고 싶은지 · 예: 숫자를 더 크게, 톤은 차분하게, 이 문장을 더 짧게' : '왼쪽에서 구간을 누르거나 영역을 끌어 짚고 코멘트해 주세요 · 그냥 물어봐도 돼요'}" aria-label="코멘트">${esc(UB.text)}</textarea>
         <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · ${UB.lay === 'ed' && UB.ed ? '캡처와 이해 노트를' : '짚은 곳과 이해 노트만'} AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기"${UB.text.trim() || UB.sel || (UB.lay === 'ed' && UB.ed) ? '' : ' disabled'}>${I.send}</button></div>
         ${S.ui.aiNeed === 'pin' ? aiNeed() : ''}</div>`;
-    const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
-    ubRefocus(f); setTimeout(hydrate, 0);
+  // 아래 입력칸만 다시 그려요 (짚기 · 펜 표시가 바뀔 때 대화 목록까지 다시 그리지 않게)
+  function ubIn() {
+    const el = $('#ub .ub-in'), p = P(), m = matOf(p, UB.mid); if (!el || !m || UB.tab !== 'talk') { ubSide(); return; }
+    const f = ubFocus(), runAny = busy('pin' + m.id) || busy('read' + m.id); el.outerHTML = ubInH(m, UB.sel ? ubSelOut(m, UB.sel) : null, runAny); ubRefocus(f);
   }
   const ubFocus = () => { const el = document.activeElement; return el && el.classList && el.classList.contains('ub-ta') ? [el.selectionStart, el.selectionEnd] : null; };
   function ubRefocus(f) { const el = $('.ub-ta'); if (!f || !el) return; el.focus({ preventScroll: true }); try { el.setSelectionRange(f[0], f[1]); } catch (e) { } }
@@ -2374,7 +2394,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'ub-read') ubAsk('read');
     else if (a === 'ub-retry' && UP.retry) { const r = UP.retry; S.ui.aiErr = null; ubRun(p.id, m.id, r.tid, r.user, r.imgs, r.kind); }
     else if (a === 'ub-tab') { UB.tab = b.dataset.v; UB.stick = UB.tab === 'talk'; ubSide(); }
-    else if (a === 'ub-unsel') { UB.sel = null; ubSecs(); ubSide(); ubMarks(); }
+    else if (a === 'ub-unsel') { UB.sel = null; ubSecs(); ubIn(); ubMarks(); }
     else if (a === 'ub-dev') { UB.W = +b.dataset.v; UB.sy = 0; ubHead(); setTimeout(ubFit, 0); setTimeout(ubFit, 400); }
     else if (a === 'ub-sec') {
       const i = +b.dataset.i, s = m.sec[i], sec = UB.doc && (UB.doc.querySelector(`[data-sec="${i}"]`) || (s && s.first && ubEl(s.first) && ubEl(s.first).closest('section')));
@@ -2386,8 +2406,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'ub-live') { UB.lay = null; ubLay(); ubSide(); }
     else if (a === 'ub-ed-x') { UB.ed = null; UB.lay = null; ubLay(); ubSide(); }
     else if (a === 'ub-tool') { if (UB.ed) { UB.ed.tool = b.dataset.v; ubLay(); } }
-    else if (a === 'ub-undo') { if (UB.ed && UB.ed.marks.length) { UB.ed.marks.pop(); ubLayDraw(); ubSide(); } }
-    else if (a === 'ub-clear') { if (UB.ed) { UB.ed.marks = []; ubLayDraw(); ubSide(); } }
+    else if (a === 'ub-undo') { if (UB.ed && UB.ed.marks.length) { UB.ed.marks.pop(); ubLayDraw(); ubIn(); } }
+    else if (a === 'ub-clear') { if (UB.ed) { UB.ed.marks = []; ubLayDraw(); ubIn(); } }
     else if (a === 'ub-pen') { (async () => { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (v && v.img) ubEdit(v.img); else toast('이미지를 아직 받지 못했어요'); })(); }
     else if (a === 'ub-turn') { if (S.ui.ubTurn !== b.dataset.t) { S.ui.ubTurn = b.dataset.t; ubSide(); ubMarks(); } }
     else if (a === 'ub-resel') {
@@ -2402,7 +2422,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   /* 판 위에서: 누르기 = 요소(또는 그 주변) 짚기 · 끌기 = 영역 · 휠 = 위아래 */
   const ovPt = (e, ov) => { const r = ov.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
   // 겹친 꾸밈 요소(배경 · 그림자 판)에 가려도 그 아래 가장 안쪽의 번호 붙은 요소를 골라요
-  function ubPick(x, y) { if (!UB.doc) return null; try { const es = UB.doc.elementsFromPoint(x / UB.sc, y / UB.sc), e = es.find(n => n.hasAttribute && n.hasAttribute('data-k')) || (es[0] && es[0].closest('[data-k]')); return e ? e.getAttribute('data-k') : null; } catch (er) { return null; } }
+  function ubPick(x, y) { if (!UB.doc) return null; try { const es = UB.doc.elementsFromPoint(x / UB.sc, y / UB.sc), e = es.find(n => n.hasAttribute && n.hasAttribute('data-k') && visOk(n)) || (es[0] && es[0].closest('[data-k]')); return e ? e.getAttribute('data-k') : null; } catch (er) { return null; } }
   document.addEventListener('pointerdown', e => {
     const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || e.button !== 0 || e.target.closest('.ub-pin')) return;
     const q = ovPt(e, ov); UB.drag = { x0: q.x, y0: q.y, x: q.x, y: q.y, on: false, ov }; try { ov.setPointerCapture(e.pointerId); } catch (er) { } e.preventDefault();
@@ -2410,7 +2430,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('pointermove', e => {
     if (UB.drag) { const q = ovPt(e, UB.drag.ov); UB.drag.x = q.x; UB.drag.y = q.y; if (!UB.drag.on && Math.hypot(q.x - UB.drag.x0, q.y - UB.drag.y0) > 6) UB.drag.on = true; if (UB.drag.on) ubMarks(); return; }
     const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc) { if (UB.hov) { UB.hov = null; ubMarks(); } return; }
-    const q = ovPt(e, ov), k = ubPick(q.x, q.y); if (k !== UB.hov) { UB.hov = k; ubMarks(); }
+    UB.pm = ovPt(e, ov); if (UB.pmr) return;   // 한 화면 그릴 때 한 번만 골라요
+    UB.pmr = requestAnimationFrame(() => { UB.pmr = 0; const q = UB.pm; if (!q || !UB.doc) return; const k = ubPick(q.x, q.y); if (k !== UB.hov) { UB.hov = k; ubMarks(); } });
   });
   document.addEventListener('pointerup', e => {
     const d = UB.drag; if (!d) return; UB.drag = null;
@@ -2418,7 +2439,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (m.k === 'page') {
       if (d.on) {
         const x0 = Math.min(d.x0, d.x) / UB.sc, x1 = Math.max(d.x0, d.x) / UB.sc, y0 = Math.min(d.y0, d.y) / UB.sc, y1 = Math.max(d.y0, d.y) / UB.sc;
-        const ks = [...UB.doc.querySelectorAll('[data-k]')].filter(el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1; }).slice(0, 60).map(el => el.getAttribute('data-k'));
+        const ks = [...UB.doc.querySelectorAll('[data-k]')].filter(el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height || !visOk(el)) return false; const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1; }).slice(0, 60).map(el => el.getAttribute('data-k'));
         UB.sel = ks.length ? { ks } : UB.sel; if (!ks.length) toast('끈 영역 안에 짚을 요소가 없어요');
       } else {
         const k = ubPick(d.x0, d.y0); if (k) { const cur = UB.sel && UB.sel.ks && UB.sel.sec == null ? UB.sel.ks : [], has = cur.includes(k), ks = has ? cur.filter(x => x !== k) : cur.concat(k); UB.sel = ks.length ? { ks: ks.slice(-60) } : null; }
@@ -2428,9 +2449,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       if (d.on) { const x = Math.min(d.x0, d.x) / w, y = Math.min(d.y0, d.y) / h; UB.sel = { r: [x, y, Math.abs(d.x - d.x0) / w, Math.abs(d.y - d.y0) / h].map(v => Math.max(0, Math.min(1, v))) }; }
       else { const bw = Math.min(.5, 360 / w), bh = Math.min(.5, 200 / h), x = Math.max(0, Math.min(1 - bw, d.x0 / w - bw / 2)), y = Math.max(0, Math.min(1 - bh, d.y0 / h - bh / 2)); UB.sel = { r: [x, y, bw, bh] }; }
     }
-    UB.tab = 'talk'; ubSecs(); ubSide(); ubMarks(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
+    if (UB.tab !== 'talk') { UB.tab = 'talk'; ubSide(); } else ubIn();
+    ubSecs(); ubMarks(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
   });
-  document.addEventListener('wheel', e => { const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc || !$('#ub .ub-fr')) return; e.preventDefault(); UB.hov = null; ubScroll(UB.sy + e.deltaY / UB.sc); }, { passive: false });
+  document.addEventListener('wheel', e => { const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc || !$('#ub .ub-fr')) return; e.preventDefault(); UB.hov = null; UB.wq = (UB.wq || 0) + (e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY) / UB.sc;
+    if (!UB.wr) UB.wr = requestAnimationFrame(() => { UB.wr = 0; const d = UB.wq; UB.wq = 0; ubScroll(UB.sy + d); });   // 휠 여러 번을 한 화면에 한 번만
+  }, { passive: false });
   document.addEventListener('input', e => { if (!e.target.classList || !e.target.classList.contains('ub-ta')) return; const had = !!UB.text.trim(); UB.text = e.target.value; if (had !== !!UB.text.trim()) { const g = $('#ub [data-act=ub-send]'); if (g) g.disabled = !UB.text.trim() && !UB.sel && !(UB.lay === 'ed' && UB.ed); } });
   document.addEventListener('keydown', e => {
     if (e.target.classList && e.target.classList.contains('ub-ta') && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ubAsk('ask'); return; }
@@ -2450,7 +2474,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (!im || !im.naturalWidth) { toast('이미지를 읽지 못했어요'); return; }
     const W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, 1400 / W, 9000 / H), c = document.createElement('canvas');
     c.width = Math.round(W * s); c.height = Math.round(H * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
-    UB.ed = { src: c.toDataURL('image/png'), w: c.width, h: c.height, marks: [], tool: 'pen', cur: null };
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));   // 큰 캡처를 글자(data URL)로 들고 다니지 않게
+    if (UB.ed && UB.ed.src && UB.ed.src.startsWith('blob:')) URL.revokeObjectURL(UB.ed.src);
+    UB.ed = { src: blob ? URL.createObjectURL(blob) : c.toDataURL('image/png'), w: c.width, h: c.height, marks: [], tool: 'pen', cur: null };
     UB.lay = 'ed'; UB.sel = null; UB.tab = 'talk'; ubSecs(); ubLay(); ubSide(); ubMarks();
     const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
   }
@@ -2460,7 +2486,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return all.map(k => k.t === 'box' ? (() => { const x = Math.min(k.x0, k.x), y = Math.min(k.y0, k.y); return `<rect x="${x}" y="${y}" width="${Math.abs(k.x - k.x0)}" height="${Math.abs(k.y - k.y0)}" rx="${w}" fill="rgba(229,72,77,.08)" stroke="${RED}" stroke-width="${w}"/>`; })()
       : `<path d="${pathD(k.p)}" fill="none" stroke="${RED}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   }
-  function ubLayDraw() { const sv = $('#ub .ub-lw svg'); if (sv && UB.ed) sv.innerHTML = markSvg(UB.ed); const c = $('#ub .ub-lbar .ub-ln'); if (c && UB.ed) c.textContent = UB.ed.marks.length ? `표시 ${UB.ed.marks.length}` : '표시 없음'; }
+  // 끝난 표시는 바뀔 때만 다시 그리고, 긋는 중인 선 하나만 매 화면 고쳐요
+  function ubLayDraw(cur) {
+    const sv = $('#ub .ub-lw svg'), ed = UB.ed; if (!sv || !ed) return;
+    if (!cur || !sv.querySelector('g.cur')) { sv.innerHTML = markSvg({ ...ed, cur: null }) + '<g class="cur"></g>'; const c = $('#ub .ub-lbar .ub-ln'); if (c) c.textContent = ed.marks.length ? `표시 ${ed.marks.length}` : '표시 없음'; }
+    sv.querySelector('g.cur').innerHTML = ed.cur ? markSvg({ w: ed.w, marks: [], cur: ed.cur }) : '';
+  }
   async function ubBake(ed) {
     const im = new Image(); im.src = ed.src; await im.decode().catch(() => { });
     const c = document.createElement('canvas'); c.width = ed.w; c.height = ed.h; const g = c.getContext('2d');
@@ -2505,13 +2536,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('pointermove', e => {
     const ed = UB.ed; if (!ed || !ed.cur) return; const [x, y] = edPt(e, ed.ov);
     if (ed.cur.t === 'box') { ed.cur.x = x; ed.cur.y = y; } else { const a = ed.cur.p; if (Math.hypot(x - a[a.length - 2], y - a[a.length - 1]) < 2) return; a.push(x, y); }
-    ubLayDraw();
+    if (!UB.dr) UB.dr = requestAnimationFrame(() => { UB.dr = 0; ubLayDraw(true); });
   });
   document.addEventListener('pointerup', () => {
     const ed = UB.ed; if (!ed || !ed.cur) return; const k = ed.cur; ed.cur = null; ed.ov = null;
     const ok = k.t === 'box' ? Math.abs(k.x - k.x0) > 6 && Math.abs(k.y - k.y0) > 6 : k.p.length >= 4;
     if (ok) { if (k.t === 'pen' && k.p.length > 8) k.p = rdp(k.p, .8); ed.marks.push(k); }
-    ubLayDraw(); ubSide(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
+    ubLayDraw(); ubIn(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
   });
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-cap]')) { const f = e.target.files[0]; e.target.value = ''; if (f) ubEdit(f); } });
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#ub .ub-v'); if (z && hasFiles(e)) { e.preventDefault(); z.classList.add('is-drop'); } });
