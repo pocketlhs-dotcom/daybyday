@@ -1,5 +1,5 @@
-/* DAY BY DAY · WORK (업무 버전 ver2) · 시안 v0.1
-   보면서 다듬기 위한 첫 화면입니다. 데이터는 이 브라우저에만 저장되고(daybyday.work.v0), Day by Day 기록과 섞이지 않습니다.
+/* DAY BY DAY · WORK (업무 버전 ver2)
+   데이터는 이 기기(daybyday.work.v1)에 바로 저장되고, 로그인하면 클라우드(users/<uid>/docs/work)로 다른 기기와 맞춰요. Day by Day 기록과 섞이지 않습니다.
    구조: 프로젝트 → 단계(마일스톤, 비중) → 업무(상태 · 기간 · 선행 업무 · 체크리스트 · 인사이트)
    진척도 = 단계마다 (완료 업무 / 업무 수) × 단계 비중 의 합 · 계획 = 오늘까지 끝났어야 할 업무로 같은 계산 */
 (() => {
@@ -138,7 +138,7 @@
       ]
     };
   }
-  // 다른 프로젝트는 목록 · 진척도만 보이는 자리 (시안)
+  // 예시 데이터의 다른 프로젝트: 목록 · 진척도만 보이는 자리
   function mini(id, title, color, r, blocked) {
     const tasks = Array.from({ length: 10 }, (_, i) => ({ id: id + 't' + i, ms: id + 'm1', title: '업무 ' + (i + 1), s: i < Math.round(r * 10) ? 'done' : i === 9 && blocked ? 'block' : 'wait', start: at(i - 3), due: at(i), after: [], notes: [], check: [] }));
     return { id, title, area: '회사', color, goal: '', start: at(-10), end: at(30), ms: [{ id: id + 'm1', title: '진행' }], tasks, ins: [], mini: true };
@@ -148,7 +148,13 @@
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (!S || !S.projects) S = sample();
   // v0.1 저장본: 비중이 숫자로 박혀 있던 단계는 '직접 정함'으로 옮김
-  function fix() { if (S.sample && !S.projects.some(p => p.briefs && p.files)) S = sample();   // 예전 예시 데이터 → 브리프가 들어간 새 예시
+  // 예시 프로젝트(p1–p4)인데 내가 손대지 않은 것만 '예시'로 봐요. 내가 만든 업무 · 인사이트 · 작업물(id에 시각) · 내 AI 점검 · 이름 바꿈이 있으면 내 것
+  const DEMO = { p1: '파우치 활성화', p2: '텀블러 신제품 런칭', p3: '스마트스토어 리뉴얼', p4: 'B2B 납품 제안' };
+  const mine = x => /\d{10,}/.test(x && x.id || '');
+  const isDemo = p => DEMO[p.id] === p.title && !p.tasks.some(mine) && !p.ins.some(mine) && !(p.files || []).some(mine) && !(p.briefs || []).some(mine) && !(p.checks || []).some(c => c && !c.demo);
+  function fix() { if (S.sample && S.projects.every(isDemo) && !S.projects.some(p => p.briefs && p.files)) S = sample();   // 예전 예시 데이터 → 브리프가 들어간 새 예시 (내 것이 하나도 없을 때만)
+    if (S.sample && !S.projects.some(isDemo)) S.sample = false;   // 예시를 다 지웠으면 예시 안내도 끄기
+    S.sel.col = null; S.ui && (S.ui.q = '');
     S.ui = { open: {}, lc: {} }; S.projects.forEach(p => { if (!p.checks) p.checks = p.ai && !p.ai.demo ? [p.ai] : []; }); S.sel.lay = S.sel.lay || 'board'; if (S.sel.fold == null) S.sel.fold = true;
     S.projects.forEach(p => p.ms.forEach(m => { if (m.w != null && m.wm == null) m.wm = true; })); }
   fix();
@@ -214,20 +220,15 @@
     const insN = S.projects.reduce((a, p) => a + p.ins.length, 0);
     $('#side').innerHTML = `
       <div class="sd-h">모아 보기</div>
-      <button class="sd-i" type="button" data-act="soon">${I.today}<span class="t">오늘 할 일</span><span class="n">${todayN}</span></button>
-      <button class="sd-i" type="button" data-act="soon">${I.week}<span class="t">이번 주 마감</span><span class="n">${weekN}</span></button>
-      <button class="sd-i" type="button" data-act="soon">${I.block}<span class="t">막힌 일</span><span class="n${blockN ? ' bad' : ''}">${blockN}</span></button>
-      <button class="sd-i" type="button" data-act="soon">${I.bulb}<span class="t">인사이트 전체</span><span class="n">${insN}</span></button>
+      ${[['today', I.today, '오늘 할 일', todayN], ['week', I.week, '이번 주 마감', weekN], ['block', I.block, '막힌 일', blockN], ['ins', I.bulb, '인사이트 전체', insN]].map(([k, ic, n, c]) =>
+        `<button class="sd-i" type="button" data-act="col" data-v="${k}" aria-current="${S.sel.col === k}">${ic}<span class="t">${n}</span><span class="n${k === 'block' && c ? ' bad' : ''}">${c}</span></button>`).join('')}
       <div class="sd-h">프로젝트 <button class="ib" type="button" data-act="proj-add" aria-label="프로젝트 추가">${I.plus}</button></div>
       ${S.projects.map(p => { const g = progress(p); return S.ui.pdel === p.id ? `<div class="sd-del"><p><b>‘${esc(p.title)}’</b>을(를) 지울까요?<small>업무 ${p.tasks.length}개 · 인사이트 ${p.ins.length}개도 함께 지워져요</small></p>
           <div><button class="btn btn--line btn--sm" type="button" data-act="pdel-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="pdel-go" data-id="${p.id}">지우기</button></div></div>` : `<div class="sd-pw">
-        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" aria-current="${p.id === S.sel.p}">
+        <button class="sd-i sd-p" type="button" data-act="proj" data-id="${p.id}" aria-current="${!S.sel.col && p.id === S.sel.p}">
           <span class="pdot" style="background:${p.color}"></span><span class="t">${esc(p.title)}</span><span class="n">${g}%</span>
           <span class="pbar"><i style="width:${g}%"></i></span></button><button class="sd-x" type="button" data-act="pdel" data-id="${p.id}" aria-label="프로젝트 지우기" title="프로젝트 지우기">${I.x}</button></div>`; }).join('')}
-      <div class="sd-h">돌아보기</div>
-      <button class="sd-i" type="button" data-act="soon">${I.review}<span class="t">주간 리뷰</span><span class="sd-soon">다음 단계</span></button>
-      <button class="sd-i" type="button" data-act="soon">${I.tmpl}<span class="t">업무 절차 틀</span><span class="sd-soon">다음 단계</span></button>
-      ${S.sample ? `<div class="sd-sample"><b>지금은 예시 데이터예요</b><p>파우치 예시로 둘러본 뒤, 비우고 내 프로젝트로 시작해요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우고 시작</button></div>` : ''}`;
+      ${S.sample ? `<div class="sd-sample"><b>예시 프로젝트가 섞여 있어요</b><p>파우치 등 예시는 둘러보기용이에요. 예시만 지우고, 내가 만든 프로젝트는 그대로 둬요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우기</button></div>` : ''}`;
   }
 
   // 스크롤해 위 띠가 가려지면 한 줄 띠가 위에 붙어요 (v189): 이름 | Finish | Today | AI 한 줄 | 단추
@@ -248,7 +249,31 @@
     if (on === SYNCMINI.on && bar.classList.contains('is-on') === on) return;
     SYNCMINI.on = on; bar.classList.toggle('is-on', on); bar.setAttribute('aria-hidden', String(!on));
   }
+  /* ---------- 모아 보기 · 찾기: 모든 프로젝트에서 모아 한 목록으로 (누르면 그 프로젝트 · 업무로) ---------- */
+  const COL = { today: ['오늘 할 일', '시작했고 마감이 지나지 않은 업무'], week: ['이번 주 마감', '오늘부터 7일 안에 마감'], block: ['막힌 일', '막힘으로 표시한 업무'], ins: ['인사이트 전체', '최근에 남긴 순'], q: ['찾기', '업무 · 인사이트 · 메모에서'] };
+  function colView() {
+    const k = S.sel.col, [ttl, cap] = COL[k], q = (S.ui.q || '').trim().toLowerCase(), has = v => String(v || '').toLowerCase().includes(q);
+    const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
+    const ts = k === 'today' ? all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0)
+      : k === 'week' ? all.filter(x => x.t.s !== 'done' && diff(x.t.due) >= 0 && diff(x.t.due) <= 6)
+      : k === 'block' ? all.filter(x => x.t.s === 'block')
+      : k === 'q' && q ? all.filter(x => has(x.t.title) || (x.t.block && has(x.t.block.why)) || x.t.check.some(c => has(c[0])) || x.t.notes.some(n => has(n.text || n))) : [];
+    ts.sort((a, b) => (a.t.s === 'block' ? 0 : 1) - (b.t.s === 'block' ? 0 : 1) || diff(a.t.due) - diff(b.t.due));
+    const ins = k === 'ins' || (k === 'q' && q) ? S.projects.flatMap(p => p.ins.filter(n => k === 'ins' || has(n.text)).map(n => ({ p, n }))).sort((a, b) => a.n.date < b.n.date ? 1 : -1) : [];
+    const dot = p => `<span class="k"><i class="pdot" style="background:${p.color}"></i></span>`;
+    const tRow = ({ p, t }) => `<button class="push-r" type="button" data-act="col-go" data-p="${p.id}" data-id="${t.id}">${dot(p)}
+      <span class="tt"><b>${esc(t.title)}</b><small>${esc(p.title)} · ${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}` : esc(msName(p, t))}</small></span>
+      <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
+    const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">${dot(p)}
+      <span class="tt"><b>${esc(n.text)}</b><small>${esc(p.title)}${t ? ` · ${esc(t.title)}` : ''}</small></span><span></span><span class="due">${md(n.date)}</span></button>`; };
+    const n = ts.length + ins.length;
+    const body = k === 'q' && !q ? '<p class="wf-empty">찾을 말을 적어 주세요 · 업무 이름 · 할 일 · 막힌 이유 · 인사이트에서 찾아요</p>'
+      : !n ? `<p class="wf-empty">${k === 'q' ? `‘${esc(S.ui.q.trim())}’이(가) 들어간 업무 · 인사이트가 없어요` : k === 'block' ? '막힌 일이 없어요' : k === 'ins' ? '아직 남긴 인사이트가 없어요' : '해당하는 업무가 없어요'}</p>`
+      : `${ts.length ? `<div class="push">${ts.map(tRow).join('')}</div>` : ''}${ins.length ? `${k === 'q' && ts.length ? '<div class="sec-h cv-sub"><h2>인사이트</h2></div>' : ''}<div class="push">${ins.map(nRow).join('')}</div>` : ''}`;
+    return `<section class="sec cv"><div class="sec-h"><h2>${k === 'q' && q ? `‘${esc(S.ui.q.trim())}’ 찾기` : ttl}</h2><span class="cap">${cap}${n ? ` · ${n}건` : ''} · 모든 프로젝트</span></div>${body}</section>`;
+  }
   function main() {
+    if (S.sel.col && COL[S.sel.col]) { $('#main').innerHTML = colView(); return; }
     const p = P(), g = progress(p), plan = progress(p, true), gap = g - plan;
     const open = p.tasks.filter(t => t.s !== 'done' && !t.repeat).sort((a, b) => diff(a.due) - diff(b.due));
     const nd = open[0], blocks = p.tasks.filter(t => t.s === 'block');
@@ -473,7 +498,6 @@
     if (!t) { $('#aside').innerHTML = `<div class="dt"><p style="color:var(--color-text-5);font-size:var(--fs-w-tool);padding-top:8px">업무를 고르면 여기서 자세히 보고 고쳐요.</p></div>`; return; }
     const w = t.after.map(i => tk(p, i)).filter(Boolean), nx = nexts(p, t), notes = p.ins.filter(n => n.task === t.id), sl = slack(p, t);
     const lk = x => `<button class="lk" type="button" data-act="task" data-id="${x.id}"><span class="st" data-s="${x.s}" aria-label="${ST[x.s]}"></span>${esc(x.title)}</button>`;
-    const on = !!S.link[t.id];
     $('#aside').innerHTML = `<div class="dt">
       <div class="dt-crumb"><span>${esc(p.title)}</span><span>›</span><span>${esc(msName(p, t))}</span><button class="ib" type="button" data-act="close" aria-label="닫기">${I.x}</button></div>
       <textarea class="dt-title" data-ed="title" rows="1" maxlength="60" aria-label="업무 제목" spellcheck="false">${esc(t.title)}</textarea>
@@ -497,9 +521,6 @@
           <form class="note-add" data-form="ins"><input class="inp" name="t" placeholder="떠오른 것 적기" autocomplete="off"><button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
       ${taskFiles(p, t)}
       <div class="dt-foot">
-        <div class="link-db"><div><b>Day by Day 오늘 일정으로</b><small>켜면 개인 버전 플래너에 내려가고, 완료하면 여기로 올라와요</small></div>
-          <button class="sw-t tg" type="button" role="switch" data-act="link" aria-checked="${on}" aria-label="Day by Day 오늘 일정으로 보내기"></button></div>
-        <p class="hint">연동은 다음 단계예요. 지금은 표시만 바뀌어요.</p>
         <button type="button" class="dt-del" data-act="task-del">업무 지우기</button>
       </div></div>`;
     const ta = $('.dt-title'); if (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
@@ -1368,7 +1389,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, p = P();
-    if (a === 'proj') { S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); if (P().mini) toast('시안에선 파우치 활성화만 자세히 채워 두었어요'); }
+    if (a === 'proj') { S.sel.col = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
+    else if (a === 'col') { S.sel.col = S.sel.col === b.dataset.v ? null : b.dataset.v; render(); $('#main').scrollTo({ top: 0 }); }
+    else if (a === 'col-go') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = b.dataset.id; S.sel.view = 'flow'; render(); $('#main').scrollTo({ top: 0 }); }
+    else if (a === 'col-ins') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = null; S.sel.view = 'ins'; render(); const v = $('.vtabs'); v && v.scrollIntoView({ block: 'start' }); }
     else if (a === 'task') { S.sel.task = b.dataset.id; render(); }
     else if (a === 'tab') { S.sel.view = b.dataset.v; render(); if (b.classList.contains('pj-wf')) { const v = $('.vtabs') || $('.st-v'); v && v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } if (b.dataset.v === 'ins') setTimeout(() => { const i = $('.ins-add .inp'); i && i.focus(); }, 0); }
     else if (a === 'close') { S.sel.task = null; render(); }
@@ -1379,22 +1403,25 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const t = { id: 't' + Date.now(), ms, title: n.text.split(/[.。→]/)[0].slice(0, 28), s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
       p.tasks.push(t); n.made = t.id; S.sel.task = t.id; render(); toast('인사이트를 새 업무로 만들었어요 · 제목과 기간을 다듬어 주세요');
     }
-    else if (a === 'link') { S.link[S.sel.task] = !S.link[S.sel.task]; render(); toast(S.link[S.sel.task] ? '오늘 일정으로 보낼 업무로 표시했어요 (시안)' : '표시를 껐어요'); }
     else if (a === 'mode') { const d = document.body.dataset.mode === 'dark'; setMode(!d); try { localStorage.setItem(KEY + '.mode', d ? 'light' : 'dark'); } catch (e) { } }
-    else if (a === 'soon') toast('시안이라 아직 자리만 있어요');
     else if (a === 'cal') { S.sel.cal = +b.dataset.v; render(); }
     else if (a === 'cal-today') { S.sel.calAt = null; render(); }
     else if (a === 'cal-mv') { const span = S.sel.cal || 7, c = S.sel.calAt ? pd(S.sel.calAt) : new Date(T0); if (span === 30) c.setMonth(c.getMonth() + +b.dataset.d, 1); else c.setDate(c.getDate() + span * b.dataset.d); S.sel.calAt = iso(c); render(); }
     else if (a === 'cal-day') { S.sel.cal = 7; S.sel.calAt = b.dataset.d; render(); }
     else if (a === 'proj-add') {
       const np = { id: 'p' + Date.now(), title: '새 프로젝트', area: '회사', color: ['var(--pt-1)', 'var(--pt-3)', 'var(--pt-5)', 'var(--color-accent)'][S.projects.length % 4], goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
-      S.projects.push(np); S.sel.p = np.id; S.sel.task = null; S.sel.view = 'brief'; render(); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+      S.projects.push(np); S.sel.col = null; S.sel.p = np.id; S.sel.task = null; S.sel.view = 'brief'; render(); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
     }
-    else if (a === 'clear-sample') {
-      const np = { id: 'p' + Date.now(), title: '첫 프로젝트', area: '회사', color: 'var(--color-accent)', goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] };
-      S.projects = [np]; S.link = {}; S.sample = false; S.sel = { p: np.id, task: null, view: 'brief', lay: 'board', fold: true }; S.ui = { open: {}, lc: {} }; render();
-      toast('예시를 지웠어요 · 이름을 적고 아래 브리프부터 채워 보세요'); const i = $('.pj-title'); if (i) { i.focus(); i.select(); }
+    else if (a === 'clear-sample') {   // 손대지 않은 예시 프로젝트만 지워요 (내가 만든 것 · 손댄 것은 그대로) · 되돌리기 가능
+      S.undoS = { projects: S.projects.slice(), link: S.link, sample: S.sample, sel: Object.assign({}, S.sel) };
+      const kept = S.projects.filter(q => !isDemo(q)), gone = S.projects.length - kept.length;
+      S.projects = kept; S.sample = false; S.sel.col = null;
+      let np = null; if (!S.projects.length) S.projects.push(np = { id: 'p' + Date.now(), title: '첫 프로젝트', area: '회사', color: 'var(--color-accent)', goal: '', start: iso(T0), end: at(30), ms: [], tasks: [], ins: [] });
+      if (!P() || !S.projects.some(q => q.id === S.sel.p)) { S.sel.p = S.projects[0].id; S.sel.task = null; S.sel.view = np ? 'brief' : 'flow'; }
+      render(); toastUndo(np ? '예시를 지웠어요 · 이름을 적고 브리프부터 채워 보세요' : `예시 ${gone}개를 지웠어요 · 내 프로젝트 ${kept.length}개는 그대로예요`, 'undo-s');
+      if (np) { const i = $('.pj-title'); if (i) { i.focus(); i.select(); } }
     }
+    else if (a === 'undo-s' && S.undoS) { const u = S.undoS; S.projects = u.projects; S.link = u.link; S.sample = u.sample; S.sel = u.sel; S.undoS = null; render(); }
     else if (a === 'sync') { if (SYNC.st === 'signin' && window.DBDFire) window.DBDFire.signIn().catch(() => toast('로그인하지 못했어요')); else if (SYNC.st !== 'cloud') cloudSave(true); }
     else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
     else if (a === 'mini-top') { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const t = $('.pj-band .pj-title'); t && t.focus({ preventScroll: true }); }, 350); }
@@ -1541,7 +1568,14 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const v = f.t.value.trim(); if (!v) return;
     const p = P(); p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: S.sel.task || null }); render(); toast('인사이트를 남겼어요');
   });
-  document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); toast('찾기는 다음 단계예요'); } });
+  // 찾기 (/ 로 바로): 적는 대로 모든 프로젝트의 업무 · 인사이트를 모아 보여요 · Esc 로 닫기
+  document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $('#wk-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } } });
+  const qIn = $('#wk-q');
+  if (qIn) {
+    qIn.addEventListener('input', () => { S.ui.q = qIn.value; if (qIn.value.trim()) { S.sel.col = 'q'; main(); side(); } else if (S.sel.col === 'q') { S.sel.col = null; render(); } });
+    qIn.addEventListener('focus', () => { if (qIn.value.trim() && S.sel.col !== 'q') { S.sel.col = 'q'; render(); } });
+    qIn.addEventListener('keydown', e => { if (e.key === 'Escape') { qIn.value = ''; S.ui.q = ''; if (S.sel.col === 'q') S.sel.col = null; render(); qIn.blur(); } });
+  }
 
   /* ---------- 화면 밝기: ?mode= → 이 화면에서 고른 값 → Day by Day 설정 → 기기 ---------- */
   function setMode(dark) { document.body.dataset.mode = dark ? 'dark' : 'light'; const m = $('meta[name=theme-color]'); if (m) m.content = dark ? '#121214' : '#ffffff'; }
@@ -1550,6 +1584,5 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let pref = q; try { pref = pref || localStorage.getItem(KEY + '.mode'); if (!pref) pref = (JSON.parse(localStorage.getItem('daybyday.v1') || '{}').settings || {}).theme; } catch (e) { }
     setMode(pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   })();
-  if (new URLSearchParams(location.search).has('reset')) { S = sample(); fix(); }
   render();
 })();
