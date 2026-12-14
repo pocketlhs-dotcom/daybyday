@@ -616,6 +616,35 @@ window.A = (function () {
     }
     showVerseImage(url);
   }
+  // 마음 얼굴 (v221): 한 캐릭터의 표정 세트. 기기마다 모양이 다른 시스템 이모지 대신 직접 그린 SVG.
+  // 얼굴 · 눈 · 입은 --mf-ink / --mf-bg 를 따라요(고르지 않은 칸은 회색, 고른 칸과 요약 줄은 마음 색). 저장값은 이름 그대로.
+  const MF_EYE = { dot: '<circle class="d" cx="12" cy="15" r="1.6"/><circle class="d" cx="20" cy="15" r="1.6"/>',
+    up: '<circle class="d" cx="12.6" cy="13.6" r="1.6"/><circle class="d" cx="20.6" cy="13.6" r="1.6"/>',
+    happy: '<path d="M10.4 15.6q1.6-2.2 3.2 0M18.4 15.6q1.6-2.2 3.2 0"/>',
+    calm: '<path d="M10.4 14.6q1.6 1.6 3.2 0M18.4 14.6q1.6 1.6 3.2 0"/>',
+    flat: '<path d="M10.4 15.2h3.4M18.2 15.2h3.4"/>' };
+  const MF_MOUTH = { smile: '<path d="M12.6 20q3.4 2.8 6.8 0"/>', soft: '<path d="M13.6 20.2q2.4 1.8 4.8 0"/>',
+    open: '<path class="d" d="M11.8 19.2h8.4q-.4 4.6-4.2 4.6t-4.2-4.6z"/>', flat: '<path d="M13.2 20.8h5.6"/>',
+    o: '<ellipse class="d" cx="16" cy="21" rx="1.7" ry="2"/>', frown: '<path d="M12.8 22.2q3.2-2.6 6.4 0"/>',
+    wave: '<path d="M11.8 21.2q1.05-1.2 2.1 0t2.1 0 2.1 0 2.1 0"/>', sigh: '<path d="M13.6 21.4q2.4-1.4 4.8 0"/>' };
+  const MF_CHEEK = '<ellipse class="c" cx="9" cy="19" rx="1.9" ry="1.1"/><ellipse class="c" cx="23" cy="19" rx="1.9" ry="1.1"/>';
+  const MOOD_FACE = {
+    평안: { t: 'calm', e: 'calm', m: 'soft' },
+    감사: { t: 'thanks', e: 'happy', m: 'smile', x: MF_CHEEK },
+    기쁨: { t: 'joy', e: 'happy', m: 'open' },
+    설렘: { t: 'flutter', e: 'dot', m: 'smile', x: MF_CHEEK + '<path class="k d" d="M26.6 9.2q-2.9-1.9-2.9-3.7a1.5 1.5 0 0 1 2.9-.6 1.5 1.5 0 0 1 2.9.6q0 1.8-2.9 3.7z"/>' },
+    소망: { t: 'hope', e: 'up', m: 'soft', x: '<path class="k d" d="M26.5 2.6q.5 2.4 2.9 2.9-2.4.5-2.9 2.9-.5-2.4-2.9-2.9 2.4-.5 2.9-2.9z"/>' },
+    보통: { t: 'plain', e: 'dot', m: 'flat' },
+    분주: { t: 'busy', e: 'dot', m: 'o', x: '<path class="k" d="M26.4 4.6q-2.2 3-2.2 4.3a2.2 2.2 0 0 0 4.4 0q0-1.3-2.2-4.3z"/>' },
+    지침: { t: 'tired', e: 'flat', m: 'sigh', x: '<path d="M10.9 17.6q1.2.9 2.4 0M18.7 17.6q1.2.9 2.4 0" class="t"/>' },
+    불안: { t: 'uneasy', e: 'dot', m: 'wave', x: '<path d="M9.8 11.6l3.4-1.5M22.2 11.6l-3.4-1.5"/>' },
+    슬픔: { t: 'sad', e: 'dot', m: 'frown', x: '<path d="M10 12.4l2.8-1.4M22 12.4l-2.8-1.4"/><path class="k w" d="M10.4 18q-1.4 2.1-1.4 3a1.4 1.4 0 0 0 2.8 0q0-.9-1.4-3z"/>' },
+    무거움: { t: 'heavy', e: 'flat', m: 'frown', x: '<path class="t" d="M12 6.6v2.6M16 6v2.6M20 6.6v2.6"/>' },
+  };
+  function moodFace(m, cls = '') {
+    const f = MOOD_FACE[m] || MOOD_FACE['보통'];
+    return `<svg class="mf ${cls}" data-t="${f.t}" viewBox="0 0 32 32" aria-hidden="true"><circle class="mf-f" cx="16" cy="16.5" r="12.5"/>${MF_EYE[f.e]}${MF_MOUTH[f.m]}${f.x || ''}</svg>`;
+  }
   // 마음과 컨디션: 둘 다 고르면 한 줄 요약으로 접혀요(요약 줄이나 '수정'을 누르면 다시 펼침, 펼친 동안은 '완료'로 접기).
   // 하나라도 비어 있으면 칩이 그대로 보여요. (전엔 제목 오른쪽에 컨디션 이름만 떠서, 3의 이름 '보통'이 마음 칩 '보통'으로 읽혔어요)
   function moodCard(day, ofDay = '오늘의 ') {
@@ -623,10 +652,10 @@ window.A = (function () {
     const T = homeDate(), full = !!(day.mood && day.condition), editing = ui.moodEdit === T;
     const head = `<header><h2 id="h-mood">${ofDay}마음과 컨디션</h2>${full && editing ? '<button class="link" data-act="mood-done">완료</button>' : ''}</header>`;
     if (full && !editing) return `<section class="sec" aria-labelledby="h-mood">${head}
-      <button class="mood-sum" data-act="mood-edit" aria-label="마음 ${esc(day.mood)}, 컨디션 ${day.condition} ${cond[day.condition]}. 수정"><b>${esc(day.mood)}</b><i aria-hidden="true"></i><span>컨디션 <em>${day.condition}</em><small>${cond[day.condition]}</small></span><span class="mood-ed" aria-hidden="true">수정</span></button>
+      <button class="mood-sum" data-act="mood-edit" aria-label="마음 ${esc(day.mood)}, 컨디션 ${day.condition} ${cond[day.condition]}. 수정">${moodFace(day.mood, 'on')}<b>${esc(day.mood)}</b><i aria-hidden="true"></i><span>컨디션 <em>${day.condition}</em><small>${cond[day.condition]}</small></span><span class="mood-ed" aria-hidden="true">수정</span></button>
     </section>`;
     return `<section class="sec" aria-labelledby="h-mood">${head}
-      <div class="chips" role="group" aria-label="마음 상태">${D.MOODS.map(m => `<button class="chip" aria-pressed="${day.mood === m}" data-act="mood" data-m="${m}">${m}</button>`).join('')}</div>
+      <div class="moodf" role="group" aria-label="마음 상태">${D.MOODS.map(m => `<button class="moodf-it" aria-pressed="${day.mood === m}" data-act="mood" data-m="${m}">${moodFace(m)}<span>${m}</span></button>`).join('')}</div>
       <div class="row"><span class="lbl" style="min-width:56px">컨디션</span><div class="seg" role="group" aria-label="컨디션">${[1, 2, 3, 4, 5].map(n => `<button aria-pressed="${day.condition === n}" data-act="cond" data-n="${n}" aria-label="${n} ${cond[n]}">${n}</button>`).join('')}</div></div>
     </section>`;
   }

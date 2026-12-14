@@ -2583,3 +2583,31 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-myf{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s);background:transparent;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
 .dt-myf b{font:700 12px var(--font-num);color:var(--color-text-1)}
 .dt-fd .dt-note{margin:0}
+
+/* ---------- 마음 얼굴 (v221) · 한 캐릭터의 표정 11개 (core.js moodFace)
+   고르지 않은 칸은 회색 선화, 고른 칸 · 요약 줄만 마음 색. 칸 바탕은 고를 때만 깔아 답답하지 않게 ---------- */
+[data-theme]{
+  --mf-calm:var(--pt-1); --mf-thanks:var(--pt-3); --mf-joy:var(--pt-4); --mf-flutter:var(--pt-5); --mf-hope:var(--pt-2);
+  --mf-plain:var(--color-text-4); --mf-busy:var(--cat-meet); --mf-tired:var(--color-text-4);
+  --mf-uneasy:var(--pt-6); --mf-sad:var(--cat-rest); --mf-heavy:var(--color-text-3);
+}
+.mf{--mf-ink:var(--color-text-4);--mf-bg:var(--color-surface-strong);display:block;width:30px;height:30px;flex:none;overflow:visible;fill:none;stroke:var(--mf-ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mf .mf-f{fill:var(--mf-bg);stroke-width:1.5}
+.mf .d{fill:var(--mf-ink);stroke:none}
+.mf .c{fill:var(--mf-ink);stroke:none;opacity:.28}
+.mf .t{stroke-width:1.3;opacity:.6}
+.mf .k{stroke-width:1.4}
+.mf .w{fill:color-mix(in srgb,var(--mf-ink) 30%,transparent);stroke-width:1.2}
+.mf[data-t=calm]{--mf-c:var(--mf-calm)} .mf[data-t=thanks]{--mf-c:var(--mf-thanks)} .mf[data-t=joy]{--mf-c:var(--mf-joy)}
+.mf[data-t=flutter]{--mf-c:var(--mf-flutter)} .mf[data-t=hope]{--mf-c:var(--mf-hope)} .mf[data-t=plain]{--mf-c:var(--mf-plain)}
+.mf[data-t=busy]{--mf-c:var(--mf-busy)} .mf[data-t=tired]{--mf-c:var(--mf-tired)} .mf[data-t=uneasy]{--mf-c:var(--mf-uneasy)}
+.mf[data-t=sad]{--mf-c:var(--mf-sad)} .mf[data-t=heavy]{--mf-c:var(--mf-heavy)}
+.mf.on,[aria-pressed=true]>.mf{--mf-ink:var(--mf-c);--mf-bg:color-mix(in srgb,var(--mf-c) 16%,var(--color-bg))}
+.moodf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-1) 0;margin:0 calc(var(--space-1) * -1)}
+.moodf-it{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:var(--space-2) 0 7px;border:0;border-radius:var(--r-ctl);background:transparent;font:600 12px/1.2 var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-4);cursor:pointer;transition:transform var(--dur-f) var(--ease),background var(--dur-f),color var(--dur-f)}
+.moodf-it:active{transform:scale(var(--press-scale))}
+.moodf-it span{white-space:nowrap}
+.moodf-it[aria-pressed=true]{background:var(--color-surface);color:var(--color-text-1);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--color-sel)}
+@media (hover:hover){.moodf-it:hover{background:var(--color-row-hover)}.moodf-it[aria-pressed=true]:hover{background:var(--color-surface)}}
+.moodf+.row{margin-top:var(--space-3)}
+.mood-sum .mf{width:26px;height:26px;margin-right:calc(var(--space-1) * -1)}
