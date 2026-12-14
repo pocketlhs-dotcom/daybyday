@@ -227,13 +227,31 @@
       ${S.sample ? `<div class="sd-sample"><b>지금은 예시 데이터예요</b><p>파우치 예시로 둘러본 뒤, 비우고 내 프로젝트로 시작해요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우고 시작</button></div>` : ''}`;
   }
 
+  // 스크롤해 위 띠가 가려지면 한 줄 띠가 위에 붙어요 (v189): 이름 | Finish | Today | AI 한 줄 | 단추
+  function miniBar(p, g, plan, fresh) {
+    const a = p.ai, R = a && a.r, on = SYNCMINI.on ? ' is-on' : '';
+    return `<div class="pj-mini-w"><div class="pj-mini${on}" aria-hidden="${!SYNCMINI.on}">
+      <button class="pm-t" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b><svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8 13.2 5.5 6 12.7 2.8 13.2 3.3 10Z"/></svg></button>
+      <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}<small>%</small></b></span>
+      <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}<small>%</small></b></span>
+      ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}<svg class="i s" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg></button>`}
+      <span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
+    </div></div>`;
+  }
+  const SYNCMINI = { on: false };
+  function miniCheck() {
+    const m = $('#main'), band = $('.pj-band'), bar = $('.pj-mini'); if (!m || !bar) return;
+    const on = !!band && band.getBoundingClientRect().bottom < m.getBoundingClientRect().top + 8;
+    if (on === SYNCMINI.on && bar.classList.contains('is-on') === on) return;
+    SYNCMINI.on = on; bar.classList.toggle('is-on', on); bar.setAttribute('aria-hidden', String(!on));
+  }
   function main() {
     const p = P(), g = progress(p), plan = progress(p, true), gap = g - plan;
     const open = p.tasks.filter(t => t.s !== 'done' && !t.repeat).sort((a, b) => diff(a.due) - diff(b.due));
     const nd = open[0], blocks = p.tasks.filter(t => t.s === 'block');
     const wk = p.tasks.filter(t => diff(t.due) >= -6 && diff(t.due) <= 0), wkDone = wk.filter(t => t.s === 'done').length;
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
-    $('#main').innerHTML = `
+    $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
         <div class="pb-id"><label class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8 13.2 5.5 6 12.7 2.8 13.2 3.3 10Z"/></svg></label>
           <div class="pb-goal"><span class="pb-area">${esc(p.area)}</span><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
@@ -242,7 +260,7 @@
           <div class="pb-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}<small>%</small></b></div></div>
         <dl class="pb-meta"><dt>기간</dt><dd class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>~</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
           <dt>마감까지</dt><dd class="num">${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
-        <div class="pb-acts"><button class="pb-btn" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="pb-btn" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
+        <div class="pb-acts"><button class="pb-btn pj-wf" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="pb-btn" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
       </div>
       ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
         <div class="kpi"><span>다음 마감</span><b>${nd ? dueTxt(nd.due) : '없음'}</b><p>${nd ? esc(nd.title) : '열린 업무가 없어요'}</p></div>
@@ -264,6 +282,7 @@
         </div>
         <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : S.sel.view === 'files' ? filesView(p) : flow(p)}</div>
       </section>`}`;
+    miniCheck();
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
 
@@ -1374,6 +1393,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     else if (a === 'sync') { if (SYNC.st === 'signin' && window.DBDFire) window.DBDFire.signIn().catch(() => toast('로그인하지 못했어요')); else if (SYNC.st !== 'cloud') cloudSave(true); }
     else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
+    else if (a === 'mini-top') { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const t = $('.pj-band .pj-title'); t && t.focus({ preventScroll: true }); }, 350); }
+    else if (a === 'mini-ai') { S.ui.dirOpen = true; render(); const c = $('.aid'); c && c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
     else if (a === 'task-add') {
       const g = b.dataset.g != null ? b.dataset.g : (p.ms[0] || NONE).id;
       const t = { id: 't' + Date.now(), ms: g || null, title: '새 업무', s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
@@ -1438,6 +1459,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   });
   document.addEventListener('focusout', e => { const n = e.target.closest && e.target.closest('[data-msname]'); if (n && S.ui.edit) setTimeout(() => { if (S.ui.edit === n.dataset.msname) nameDone(n, true); }, 0); });
   // 상세에서 고치기: 제목 · 기간 · 막힌 이유 · 할 일 · 먼저 끝낼 일
+  $('#main').addEventListener('scroll', miniCheck, { passive: true });
   document.addEventListener('click', e => { const d = e.target.closest('.dpick input'); if (d && d.showPicker) try { d.showPicker(); } catch (er) { } });
   document.addEventListener('input', e => { if (e.target.matches('.dt-title')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });
   document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why],[data-pj]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
