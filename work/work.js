@@ -670,7 +670,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       ask: { type: 'array', description: '브리프에서 빠져 먼저 정하면 좋은 것 1–3개 (질문 형태)', items: STR('한 문장') },
       risks: { type: 'array', description: '위험 요소 1–3개', items: STR('한 문장') },
       stages: { type: 'array', description: '추천 단계 3–5개 (순서대로)', items: obj(['title', 'from', 'to', 'tasks'], { title: STR('단계 이름 (짧게, 날짜는 넣지 말고 from · to에)'), from: STR('단계 시작 날짜 M/D (예: 12/14)'), to: STR('단계 끝 날짜 M/D (예: 12/16)'), tasks: { type: 'array', description: '업무 2–5개', items: obj(['title', 'desc'], { title: STR('업무 제목 (20자 안팎)'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎)') }) } }) } }),
-    // v206: 설명 없는 업무에 설명 채우기
+    // v207: 설명 없는 업무에 설명 채우기
     desc: obj(['items'], { items: { type: 'array', description: '받은 업무마다 하나씩', items: obj(['id', 'desc'], { id: STR('받은 업무 id 그대로'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎). 브리프 · 단계 · 앞뒤 업무에 맞게 구체적으로') }) } }),
     report: obj(['start', 'turns', 'now', 'lessons', 'carry'], {
       start: STR('처음 어떻게 출발했는지 한두 문장'),
@@ -830,9 +830,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     // 재생성 · 전체 보기 · 닫기: 가는 선 아이콘, 올리면 이름 (v203)
     const right = `<button class="aid-btn aid-ic${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir" aria-label="재생성" data-tip="재생성">${AIC.re}</button>${full ? `<button class="aid-btn aid-ic" type="button" data-act="aim-x" aria-label="닫기" data-tip="닫기">${AIC.x}</button>` : `<button class="aid-btn aid-ic is-on" type="button" data-act="dir-tg" aria-label="전체 보기" data-tip="전체 보기">${AIC.full}</button>`}`;
     const sumH = full ? `<div class="aid-sum"><span>${esc(R.summary)}</span></div>` : `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
-    // 접힌 카드 (v203): 핵심 판단 아래 진행 · 집중·시간 · 위험 · 방향 한 줄씩 — 나머지는 자세히(상세 분석)
-    const tm0 = R.time || {}, rows = ck && v2 ? [['진행', R.review], ['집중·시간', tm0.focus || ((R.push || [])[0] || {}).task], ['위험', (R.missing || [])[0]], ['방향', R.next]].filter(x => x[1]) : [];
-    const rowsH = rows.length ? `<dl class="aid-rows">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+    // 접힌 카드 (v206): 라벨 표 대신 줄글 — 진행 점검 → 지금 집중할 것 → 방향을 이어 붙여요(이미 받은 결과 그대로, 추가 호출 없음)
+    const tm0 = R.time || {}, p0 = (R.push || [])[0];
+    const prose = ck && v2 ? [R.review, tm0.focus || (p0 ? `지금은 '${p0.task}'에 집중하세요. ${p0.action || ''}` : ''), R.next].map(x => (x || '').trim()).filter(Boolean).join(' ') : '';
+    const rowsH = prose ? `<p class="aid-prose">${esc(prose)}</p>` : '';
     const moreH = ck ? `<button class="aid-more" type="button" data-act="dir-tg">상세 분석 보기${I.chR}</button>` : '';
     if (!on) return `<section class="aid">${head(meta, right)}${sumH}${rowsH}${moreH}${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
@@ -962,7 +963,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (m < r.getMonth() + 1 - 6) y++; else if (m > r.getMonth() + 1 + 6) y--;
     return iso(new Date(y, m - 1, d));
   }
-  // 추천 업무: 예전 답은 제목 글자만, v206부터 { title, desc }
+  // 추천 업무: 예전 답은 제목 글자만, v207부터 { title, desc }
   const ktT = x => typeof x === 'string' ? x : (x && x.title) || '', ktD = x => typeof x === 'string' ? '' : (x && x.desc) || '';
   function kdInit(p) {
     const R = p.kick.r, ref = p.start && p.start > iso(T0) ? p.start : iso(T0);
@@ -2051,9 +2052,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const f = e.target.closest('[data-form=ck-add]'); if (!f) return; e.preventDefault();
     const v = f.t.value.trim(); if (!v) return; const t = tk(P(), S.sel.task); t.check.push([v, 0]); render(); const n = $('.cl-add input'); n && n.focus();
   });
-  // 업무 지우기 (v206): 상세의 '업무 지우기' · 카드/목록 줄의 X 둘 다 여기로 · 확인 창 없이 바로, 토스트마다 그 업무를 되돌려요
+  // 업무 지우기 (v207): 상세의 '업무 지우기' · 카드/목록 줄의 X 둘 다 여기로 · 확인 창 없이 바로, 토스트마다 그 업무를 되돌려요
   const UNDO = new Map();
-  // 설명 없는 업무에 AI로 설명 채우기 (v206): 한 단계씩 · 이미 쓴 설명은 건드리지 않아요 · 기록이 AI 회사로 가고 한 번에 수십 원
+  // 설명 없는 업무에 AI로 설명 채우기 (v207): 한 단계씩 · 이미 쓴 설명은 건드리지 않아요 · 기록이 AI 회사로 가고 한 번에 수십 원
   function descFill(p, g) {
     const ts = inG(p, g).filter(t => !t.desc); if (!ts.length) return;
     if (!aiReady()) { toast('개인 버전 설정 → AI에 키를 넣으면 써요 · 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요'); return; }
