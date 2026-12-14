@@ -2847,7 +2847,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let pref = q; try { pref = pref || localStorage.getItem(KEY + '.mode'); if (!pref) pref = (JSON.parse(localStorage.getItem('daybyday.v1') || '{}').settings || {}).theme; } catch (e) { }
     setMode(pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   })();
-  /* ---------- 선택 상자 (v217): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
+  /* ---------- 선택 상자 (v218): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.
      ↑ ↓ · Enter · Esc · 바깥 누르기로 닫기 · 아래 자리가 모자라면 위로 · 터치 기기는 기본 목록 그대로 */
   const DD = { el: null, sel: null, i: -1, items: [] };

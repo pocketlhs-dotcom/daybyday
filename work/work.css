@@ -1808,7 +1808,7 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-secs button .num{flex:none}
 .ub-secs .ub-sn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 
-/* v217: 선택 상자 목록 · 흰 바탕 얇은 선, 작은 모서리, 고른 항목은 굵게 + 작은 체크 (파란 채움 없음), 올리면 옅은 회색 */
+/* v218: 선택 상자 목록 · 흰 바탕 얇은 선, 작은 모서리, 고른 항목은 굵게 + 작은 체크 (파란 채움 없음), 올리면 옅은 회색 */
 .wk-dd{position:fixed;z-index:90;display:grid;align-content:start;padding:4px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);box-shadow:var(--sh-pop);animation:wkdd .1s var(--wk-ease)}
 .wk-dd.is-up{animation-name:wkddu}
 @keyframes wkdd{from{opacity:0;transform:translateY(-3px)}}
