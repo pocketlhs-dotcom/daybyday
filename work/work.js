@@ -916,6 +916,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     x: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/></svg>'
   };
   // 전체 보기 모달 (v203): 카드는 요약만, 전체 분석은 넓은 판에서 읽기 좋게
+  // 모달 다시 그리기 (v228): 판은 처음 한 번만 만들고 그 뒤로는 안쪽만 바꿔요 — 매번 새 판을 만들면 열림 애니메이션이 다시 돌아 깜빡였어요
+  function modalSet(d, act, cls, pid, label, html) {
+    let pn = d.querySelector('.aim-scrim + [role=dialog]');
+    if (!pn || pn.className !== cls) { d.innerHTML = `<div class="aim-scrim" data-act="${act}"></div><div class="${cls}" role="dialog" aria-modal="true"></div>`; pn = d.lastChild; }
+    if (pid) pn.dataset.p = pid; pn.setAttribute('aria-label', label); pn.innerHTML = html;
+  }
   let AIM = false;
   function aiModal() {
     let d = $('#wk-aim'); const p = P(), on = AIM && p && p.ai && !S.sel.col;
@@ -923,7 +929,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const sc = d ? d.querySelector('.aim-p').scrollTop : 0;
     if (!d) { d = document.createElement('div'); d.id = 'wk-aim'; d.className = 'wk-aim'; document.body.append(d); }
     document.body.classList.add('wk-aim-open');
-    d.innerHTML = `<div class="aim-scrim" data-act="aim-x"></div><div class="aim-p" role="dialog" aria-modal="true" aria-label="AI insight 전체 보기">${aiDir(p, false, true)}</div>`;
+    modalSet(d, 'aim-x', 'aim-p', '', `AI insight 전체 보기`, aiDir(p, false, true));
     d.querySelector('.aim-p').scrollTop = sc;
   }
   function aiDir(p, ck, full) {
@@ -3170,7 +3176,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (!on) { if (d) d.remove(); return; }
     const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
     if (!d) { d = document.createElement('div'); d.id = 'wk-rec'; d.className = 'wk-aim wk-rec'; document.body.append(d); }
-    d.innerHTML = `<div class="aim-scrim" data-act="rec-x"></div><div class="rc-p" role="dialog" aria-modal="true" aria-label="AI 업무 추천">${recBody(p)}</div>`;
+    modalSet(d, 'rec-x', 'rc-p', '', `AI 업무 추천`, recBody(p));
     d.querySelector('.rc-b').scrollTop = sc;
   }
   function recRun(p) {
@@ -3273,7 +3279,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (!t) { if (d) d.remove(); if (TI.on && !t) TI.on = false; return; }
     const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
     if (!d) { d = document.createElement('div'); d.id = 'wk-ti'; d.className = 'wk-aim wk-rec wk-ti'; document.body.append(d); }
-    d.innerHTML = `<div class="aim-scrim" data-act="ti-x"></div><div class="rc-p" role="dialog" aria-modal="true" aria-label="업무 AI insight">${tiBody(p, t)}</div>`;
+    modalSet(d, 'ti-x', 'rc-p', '', `업무 AI insight`, tiBody(p, t));
     d.querySelector('.rc-b').scrollTop = sc;
   }
   function tiRun(p, t) {
@@ -3369,7 +3375,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (!on) { if (d) d.remove(); return; }
     const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
     if (!d) { d = document.createElement('div'); d.id = 'wk-po'; d.className = 'wk-aim wk-rec wk-po'; document.body.append(d); }
-    d.innerHTML = `<div class="aim-scrim" data-act="po-x"></div><div class="rc-p po-p" role="dialog" aria-modal="true" aria-label="지금 실행할 일 순서">${poBody(p)}</div>`;
+    modalSet(d, 'po-x', 'rc-p po-p', '', `지금 실행할 일 순서`, poBody(p));
     d.querySelector('.rc-b').scrollTop = sc;
   }
   const poAuto = p => openList(p, true).map(x => x.t.id);
@@ -3494,7 +3500,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (!on) { if (d) d.remove(); return; }
     const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
     if (!d) { d = document.createElement('div'); d.id = 'wk-gl'; d.className = 'wk-aim wk-rec wk-gl'; document.body.append(d); }
-    d.innerHTML = `<div class="aim-scrim" data-act="gl-x"></div><div class="rc-p gl-p" data-p="${p.id}" role="dialog" aria-modal="true" aria-label="${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}">${glBody(p)}</div>`;
+    modalSet(d, 'gl-x', 'rc-p gl-p', p.id, `${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}`, glBody(p));
     d.querySelector('.rc-b').scrollTop = sc;
   }
   document.addEventListener('click', e => {
