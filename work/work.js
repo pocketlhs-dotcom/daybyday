@@ -33,7 +33,10 @@
     review: '<svg class="i" viewBox="0 0 16 16"><path d="M2 13.5h12M4 11V7M8 11V3.5M12 11V8.5"/></svg>',
     img: '<svg class="i s" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.8" cy="6.4" r="1.1"/><path d="m2.5 11.8 3.4-3.3 2.4 2.3 2-1.9 3.2 3"/></svg>',
     star: '<svg class="i s" viewBox="0 0 16 16"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6Z"/></svg>',
-    spark: '<svg class="i s spk" viewBox="0 0 16 16"><path d="M8 1 9.6 6.4 15 8 9.6 9.6 8 15 6.4 9.6 1 8 6.4 6.4Z"/></svg>',
+    spark: '<svg class="i s spk f" viewBox="515.8 19 12.3 12.1" aria-hidden="true"><path d="M522.067 29.1458L522.206 28.4375C522.525 26.802 523.805 25.5249 525.438 25.2064L526.146 25.067C526.919 24.9162 526.919 23.8098 526.146 23.659L525.438 23.5197C523.802 23.2011 522.525 21.9211 522.206 20.2885L522.067 19.5802C521.916 18.8066 520.81 18.8066 520.659 19.5802L520.52 20.2885C520.201 21.924 518.921 23.2011 517.288 23.5197L516.58 23.659C515.807 23.8098 515.807 24.9162 516.58 25.067L517.288 25.2064C518.924 25.5249 520.201 26.8049 520.52 28.4375L520.659 29.1458C520.81 29.9194 521.916 29.9194 522.067 29.1458Z"/><path d="M526.001 30.7416L526.046 30.4629C526.166 29.7234 526.743 29.146 527.483 29.0265L527.762 28.981C528.043 28.9355 528.043 28.5287 527.762 28.4832L527.483 28.4377C526.743 28.3182 526.166 27.7408 526.046 27.0013L526.001 26.7226C525.955 26.441 525.549 26.441 525.503 26.7226L525.458 27.0013C525.338 27.7408 524.761 28.3182 524.021 28.4377L523.742 28.4832C523.461 28.5287 523.461 28.9355 523.742 28.981L524.021 29.0265C524.761 29.146 525.338 29.7234 525.458 30.4629L525.503 30.7416C525.549 31.0232 525.955 31.0232 526.001 30.7416Z"/></svg>',   // AI = 시안(v190)의 큰 별 + 작은 별
+    pen: '<svg class="i s pen f" viewBox="120 20 10 10" aria-hidden="true"><path d="M123.468 28.8873H130V30H120V27.6377L125.5 22.1296L127.857 24.492L123.468 28.8873ZM126.286 21.3429L127.464 20.1629C127.568 20.0586 127.709 20 127.857 20C128.004 20 128.145 20.0586 128.249 20.1629L129.821 21.7363C129.925 21.8406 129.984 21.9821 129.984 22.1296C129.984 22.2772 129.925 22.4187 129.821 22.523L128.642 23.7036L126.286 21.3429Z"/></svg>',
+    chR: '<svg class="i s ch" viewBox="907.25 21.25 4.5 7.5" aria-hidden="true"><path d="M908 22L911 25L908 28"/></svg>',
+    chD: '<svg class="i s ch" viewBox="963 312 6 3" aria-hidden="true"><path d="M963 312L966 315L969 312"/></svg>',
     lt: '<svg class="i" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5"/></svg>',
     gt: '<svg class="i" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg>',
     more: '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".6" fill="currentColor"/><circle cx="8" cy="8" r=".6" fill="currentColor"/><circle cx="12.5" cy="8" r=".6" fill="currentColor"/></svg>',
@@ -231,11 +234,11 @@
   function miniBar(p, g, plan, fresh) {
     const a = p.ai, R = a && a.r, on = SYNCMINI.on ? ' is-on' : '';
     return `<div class="pj-mini-w"><div class="pj-mini${on}" aria-hidden="${!SYNCMINI.on}">
-      <button class="pm-t" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b><svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8 13.2 5.5 6 12.7 2.8 13.2 3.3 10Z"/></svg></button>
-      <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}<small>%</small></b></span>
-      <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}<small>%</small></b></span>
-      ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}<svg class="i s" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg></button>`}
-      <span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
+      <button class="pm-t" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b>${I.pen}</button><i class="pm-d"></i>
+      <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
+      <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></span>${fresh ? '' : '<i class="pm-d d3"></i>'}
+      ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
+      <span class="pm-sp"></span><span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
     </div></div>`;
   }
   const SYNCMINI = { on: false };
@@ -253,15 +256,16 @@
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
-        <div class="pb-id"><label class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8 13.2 5.5 6 12.7 2.8 13.2 3.3 10Z"/></svg></label>
-          <div class="pb-goal"><span class="pb-area">${esc(p.area)}</span><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
+        <div class="pb-id"><label class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false">${I.pen}</label>
+          <div class="pb-goal"><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
         <div class="pb-gauge" title="Finish = 지금 진척도 · Today = 오늘까지 계획한 진척도">
-          <div class="pb-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}<small>%</small></b></div>
-          <div class="pb-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}<small>%</small></b></div></div>
-        <dl class="pb-meta"><dt>기간</dt><dd class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>~</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
-          <dt>마감까지</dt><dd class="num">${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
-        <div class="pb-acts"><button class="pb-btn pj-wf" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="pb-btn" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
+          <em>Finish</em><i class="fin"><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small>
+          <em>Today</em><i class="tdy"><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></div>
+        <dl class="pb-meta"><dt>기간</dt><dd class="dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label> ~ <label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
+          <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
+        <div class="pb-acts">${fresh ? '' : `<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
       </div>
+      <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
         <div class="kpi"><span>다음 마감</span><b>${nd ? dueTxt(nd.due) : '없음'}</b><p>${nd ? esc(nd.title) : '열린 업무가 없어요'}</p></div>
         <div class="kpi"><span>막힌 일</span><b class="num">${blocks.length}<small>건</small></b><p class="${blocks.length ? 'bad' : ''}">${blocks.length ? `${esc(blocks[0].title)} · ${blockedDays(blocks[0])}일째` : '막힌 일 없음'}</p></div>
@@ -671,17 +675,17 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     ok: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.6"/></svg>',
     eye: '<svg class="i s" viewBox="0 0 16 16"><path d="M2 5V2.5h2.5M11.5 2.5H14V5M14 11v2.5h-2.5M4.5 13.5H2V11"/><path d="M4.5 8s1.3-2.2 3.5-2.2S11.5 8 11.5 8 10.2 10.2 8 10.2 4.5 8 4.5 8Z"/></svg>',
     dir: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m10.4 5.6-1.3 3.5-3.5 1.3 1.3-3.5Z"/></svg>',
-    dn: '<svg class="i s" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>'
+    dn: I.chD
   };
   function aiDir(p) {
     const a = p.ai, k = 'dir' + p.id, on = !!S.ui.dirOpen;
-    const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI 방향 점검</b>${meta}<div class="aid-hr">${right}</div></div>`;
+    const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI insight</b>${meta}<div class="aid-hr">${right}</div></div>`;
     if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기</button>`)}
       <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요</p>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null, v2 = !!R.status;
-    const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일 · 이번 주 점검할 때예요</span>` : ''}${sg && !on ? '<span class="aid-due">브리프 고침 제안</span>' : ''}`;
-    const right = `<button class="aid-btn${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button><button class="aid-btn is-on" type="button" data-act="dir-tg" aria-expanded="${on}">${on ? '접기' : '자세히'}</button>`;
-    const sumH = `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}">${v2 ? `<em class="aid-st ${DIRCLS[R.status] || ''}">${esc(R.status)}</em>` : ''}<span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
+    const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일</span>` : ''}`;
+    const right = `<button class="aid-btn${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">재생성</button><button class="aid-btn is-on" type="button" data-act="dir-tg" aria-expanded="${on}">자세히</button>`;
+    const sumH = `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
     if (!on) return `<section class="aid">${head(meta, right)}${sumH}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
         <ul>${sg.dir ? `<li><span>방향성</span>${esc(sg.dir)}</li>` : ''}${sg.about ? `<li><span>개요</span>${esc(sg.about)}</li>` : ''}${sg.hyp.length ? `<li><span>가설</span>${sg.hyp.map(esc).join(' · ')}</li>` : ''}</ul></div>
@@ -695,7 +699,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const pg = a.pg || { cur: progress(p), plan: progress(p, true) }, gap = pg.cur - pg.plan;
       const gapT = gap <= -5 ? ['bad', '계획보다 늦어요'] : gap >= 5 ? ['ok', '계획보다 앞서요'] : ['', '계획대로예요'];
       const tm = R.time || {}, al = (tm.allocation || []).filter(x => x && x.area);
-      body = `<div class="aid-top"><p class="aid-rv">${esc(R.review || '')}</p>
+      body = `<div class="aid-top"><div><em class="aid-st ${DIRCLS[R.status] || ''}">${esc(R.status)}</em><p class="aid-rv">${esc(R.review || '')}</p></div>
           <div class="aid-pg"><div><span>현재 진척도</span><b class="num">${pg.cur}<small>%</small></b><i><s style="width:${pg.cur}%"></s></i></div>
             <div><span>계획 진척도</span><b class="num">${pg.plan}<small>%</small></b><i class="pl"><s style="width:${pg.plan}%"></s></i></div>
             <div><span>계획 대비</span><b class="num ${gapT[0]}">${gap > 0 ? '+' : ''}${gap}<small>%p</small></b><p>${gapT[1]}${a.pg ? '' : ' · 지금 기준'}</p></div></div></div>
