@@ -226,11 +226,12 @@
   const BI = {
     files: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h8v8"/><path d="M2.5 5.5h8v8h-8z"/></svg>',
     ins: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 9.5 6.5 14.2 8 9.5 9.5 8 14.2 6.5 9.5 1.8 8 6.5 6.5Z"/></svg>',
+    cal: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v10h-11z"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
     add: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg>'
   };
-  const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
+  const bandActs = fresh => [['cal', '기록 달력', 'data-act="lc-open"', 'pj-cal'], ['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); lcDrawer(); glModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -283,7 +284,7 @@
       ${S.sample ? `<div class="sd-sample"><b>예시 프로젝트가 섞여 있어요</b><p>파우치 등 예시는 둘러보기용이에요. 예시만 지우고, 내가 만든 프로젝트는 그대로 둬요.</p><button class="btn btn--line btn--sm" type="button" data-act="clear-sample">예시 지우기</button></div>` : ''}`;
   }
 
-  // Today 게이지: 오늘로 정한 업무 중 끝낸 수 (끝낸 수/정한 수). 정한 게 없으면 빈 막대 + '–'
+  // Today 게이지: 오늘로 정한 업무와 오늘 끝낸 업무 중 끝낸 수 (끝낸 수/전체). 둘 다 없으면 빈 막대 + '–'
   function tdGauge(p, c) {
     const { n, d } = tdOf(p), w = n ? Math.round(d / n * 100) : 0;
     return `<i${c ? ` class="${c}"` : ''}><s style="width:${w}%"></s></i>${n ? `<b class="num">${d}</b><small>/${n}</small>` : '<b class="num td-none" title="업무에서 ‘오늘’을 눌러 정해요">–</b><small></small>'}`;
@@ -293,8 +294,8 @@
     const a = p.ai, R = a && a.r, on = SYNCMINI.on ? ' is-on' : '';
     return `<div class="pj-mini-w"><div class="pj-mini${on}" aria-hidden="${!SYNCMINI.on}">
       <span class="pm-t"><button class="pm-tn" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b></button><button class="pm-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></span><i class="pm-d"></i>
-      <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
-      <span class="pm-r tdy" title="오늘로 정한 업무 중 끝낸 수"><em>Today</em>${tdGauge(p)}</span>${fresh ? '' : '<i class="pm-d d3"></i>'}
+      <span class="pm-r fin" role="button" tabindex="0" data-act="gl-open" data-v="fin" title="Finish 업무 목록 보기"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
+      <span class="pm-r tdy" role="button" tabindex="0" data-act="gl-open" data-v="tdy" title="Today 업무 목록 보기 · 오늘로 정하거나 오늘 끝낸 업무 중 끝낸 수"><em>Today</em>${tdGauge(p)}</span>${fresh ? '' : '<i class="pm-d d3"></i>'}
       ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
       <span class="pm-sp"></span><span class="pm-acts">${bandActs(fresh)}</span>
     </div></div>`;
@@ -362,9 +363,9 @@
       <div class="pj-band">
         <div class="pb-id"><div class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><button class="pb-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></div>
           <div class="pb-goal"><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
-        <div class="pb-gauge" title="Finish = 지금 진척도 (계획상 오늘까지 ${plan}%) · Today = 오늘로 정한 업무 중 끝낸 수">
+        <div class="pb-gauge" title="Finish = 지금 진척도 (계획상 오늘까지 ${plan}%) · Today = 오늘로 정하거나 오늘 끝낸 업무 중 끝낸 수">
           <em>Finish</em><i class="fin"><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small>
-          <em>Today</em>${tdGauge(p, 'tdy')}</div>
+          <em>Today</em>${tdGauge(p, 'tdy')}<button class="pg-hit pg-fin" type="button" data-act="gl-open" data-v="fin" aria-label="Finish 업무 목록 보기"></button><button class="pg-hit pg-tdy" type="button" data-act="gl-open" data-v="tdy" aria-label="Today 업무 목록 보기"></button></div>
         <dl class="pb-meta"><dt>기간</dt><dd class="dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label> ~ <label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
         <div class="pb-acts">${bandActs(fresh)}</div>
@@ -498,7 +499,9 @@
   // 카드 · 목록 줄 안의 지우기 X: 올렸을 때만 보여요 (카드가 단추라 안쪽은 span role=button)
   // 오늘로 정하기 (v217): 업무마다 '오늘' 날짜를 붙여 두면 그날 Today 게이지에 모여요. 날짜가 바뀌면 저절로 풀려요(못 끝낸 업무도 다음 날엔 다시 고르기)
   const isTd = t => !!t && t.today === iso(T0);
-  const tdOf = p => { const ts = p.tasks.filter(isTd); return { n: ts.length, d: ts.filter(t => t.s === 'done').length }; };
+  // v227: 오늘 끝낸 업무도 Today 에 세요 — 오늘로 정한 업무 + (정하지 않았어도) 오늘 완료로 바꾼 업무. 끝낸 수/전체
+  const doneOn = t => { const l = (t.log || []).filter(x => x.s === 'done').pop(); return t.s === 'done' ? (l ? l.d : t.due) : null; };
+  const tdOf = p => { const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)); return { n: ts.length, d: ts.filter(t => t.s === 'done').length }; };
   const tdBtn = t => `<span class="td-tg${isTd(t) ? ' on' : ''}" role="button" tabindex="-1" data-act="today" data-id="${t.id}" aria-pressed="${isTd(t)}" aria-label="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}" title="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}">${I.today}<span>오늘</span></span>`;
   const xBtn = t => `<span class="tk-x" role="button" tabindex="-1" data-act="task-x" data-id="${t.id}" aria-label="${esc(t.title)} 지우기" title="지우기">${I.x}</span>`;
   function card(p, t) {
@@ -507,7 +510,7 @@
       <span class="l1"><b>${esc(t.title)}</b><span class="st" data-s="${t.s}">${ST[t.s]}</span></span>
       ${t.desc ? `<span class="ds">${esc(t.desc)}</span>` : ''}
       ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc((t.block || {}).why || "")}</span>` : ''}
-      <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
+      <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(doneOn(t)) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
         ${t.s !== 'done' && w.length ? `<span class="dep">${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}</span>` : ''}
         ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span>${tdBtn(t)}${xBtn(t)}</button>`;
   }
@@ -3390,6 +3393,119 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('dragend', () => { if (!PO.drag) return; const ids = [...document.querySelectorAll('#wk-po .po-r')].map(x => x.dataset.id); PO.drag = null;
     if (ids.join() !== PO.ids.join()) { PO.ids = ids; PO.auto = false; } poModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && PO.on && !DD.el) { PO.on = false; render(); } });
+
+  /* ---------- 기록 달력 (v227): 띠의 달력 아이콘 → 오른쪽 서랍(방향 서랍과 같은 틀) ----------
+     위: 한 달 달력 · 프로젝트 기간은 옅은 바탕 · 날마다 한 양을 점 진하기(0–4)로 · '오늘로' 정한 일을 그날 다 끝낸 날은 ✓
+     아래: 고른 날의 기록 — 끝낸 업무 · 오늘로 정한 일 달성 · 시작 · 막힘 · 인사이트 · 올린 자료 · AI 점검/insight
+     기록 출처: 업무 상태 기록(t.log) · 오늘 지정(t.today, 마지막 지정만) · 인사이트 날짜 · 작업물/묶음 날짜 · AI 결과 날짜. 상태를 안 바꾸고 지난 일은 비어 보일 수 있어요 */
+  const LC = { on: false, m: null, d: null };
+  function lcDay(p, d) {
+    const R = { done: [], doing: [], block: [], td: [], ins: [], files: [], ai: [] };
+    p.tasks.forEach(t => {
+      (t.log || []).forEach(l => { if (l.d === d && R[l.s]) R[l.s].push(t); });
+      if (t.today === d) R.td.push({ t, ok: (t.log || []).some(l => l.d === d && l.s === 'done') || (t.s === 'done' && d === iso(T0)) });
+      (t.tih || []).concat(t.ti ? [t.ti] : []).forEach(x => { if (x && x.at === d) R.ai.push({ k: '업무 insight', txt: x.r.state, t }); });
+      if (t.ai && !t.ai.demo && t.ai.at === d && t.ai.r) R.ai.push({ k: '풀 방법', txt: t.ai.r.guess, t });
+    });
+    p.ins.forEach(n => { if (n.date === d) R.ins.push(n); });
+    const fids = new Set();
+    (p.files || []).filter(f => !f.demo || S.sample).forEach(f => { if (f.at === d) { R.files.push({ title: f.title, t: tk(p, f.task) }); fids.add(f.id); } });
+    ((p.up && p.up.bundles) || []).forEach(b => { if (b.at === d && !fids.has(b.fid)) R.files.push({ title: b.title + ` (자료 ${b.mats.length}개)` }); });
+    (p.checks || []).filter(c => c && c.r && (!c.demo || S.sample)).forEach(c => { if (c.at === d) R.ai.push({ k: '프로젝트 점검', txt: c.r.summary }); });
+    const n = R.done.length * 3 + R.doing.length + R.block.length + R.ins.length * 2 + R.files.length * 2 + R.ai.length + R.td.filter(x => x.ok).length;
+    R.n = n; R.lv = !n ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4; R.all = R.td.length && R.td.every(x => x.ok);
+    return R;
+  }
+  function lcView(p) {
+    const today = iso(T0), m0 = LC.m ? pd(LC.m) : new Date(T0.getFullYear(), T0.getMonth(), 1), sel = LC.d || today;
+    const y = m0.getFullYear(), mo = m0.getMonth(), first = new Date(y, mo, 1), wd = (first.getDay() + 6) % 7, nd = new Date(y, mo + 1, 0).getDate();
+    const cells = Math.ceil((wd + nd) / 7) * 7, s0 = new Date(first.getTime() - wd * DAY);
+    let act = 0, tdAll = 0;
+    const grid = Array.from({ length: cells }, (_, i) => { const dt = new Date(s0.getTime() + i * DAY), k = iso(dt), out = dt.getMonth() !== mo, R = lcDay(p, k);
+      if (!out && R.n) act++; if (!out && R.all) tdAll++;
+      const inPj = k >= p.start && k <= p.end;
+      return `<button type="button" class="lc-c${out ? ' out' : ''}${inPj ? ' pj' : ''}${k === today ? ' now' : ''}${k === sel ? ' on' : ''}${k > today ? ' fut' : ''}" data-act="lc-d" data-d="${k}" aria-pressed="${k === sel}" aria-label="${mdw(k)} 기록 ${R.n ? '있음' : '없음'}">
+        <span class="num">${dt.getDate()}</span><i class="lc-dot" data-l="${R.lv}"></i>${R.all ? `<b class="lc-ok" aria-label="오늘로 정한 일 다 끝냄">${LC_OK}</b>` : ''}</button>`; }).join('');
+    const R = lcDay(p, sel), tl = t => `<button type="button" class="lc-tk" data-act="lc-task" data-id="${t.id}"><span class="st" data-s="${t.s}"></span>${esc(t.title)}</button>`;
+    const sec = (h, n, body) => n ? `<div class="lc-s"><h4>${h} <small>${n}</small></h4>${body}</div>` : '';
+    const empty = !R.n && !R.td.length;
+    return `<div class="lc-top"><button class="ib" type="button" data-act="lc-m" data-v="-1" aria-label="이전 달">${I.lt}</button><b class="num">${y}년 ${mo + 1}월</b><button class="ib" type="button" data-act="lc-m" data-v="1" aria-label="다음 달">${I.gt}</button>
+        <button class="btn btn--line btn--sm" type="button" data-act="lc-today">오늘</button><span class="lc-sum">기록한 날 <b class="num">${act}</b>일${tdAll ? ` · 오늘 할 일 다 끝낸 날 <b class="num">${tdAll}</b>일` : ''}</span></div>
+      <div class="lc-g">${['월', '화', '수', '목', '금', '토', '일'].map((w, i) => `<span class="lc-w${i > 4 ? ' we' : ''}">${w}</span>`).join('')}${grid}</div>
+      <p class="lc-key"><span><i class="lc-sw pj"></i>프로젝트 기간</span><span><i class="lc-dot" data-l="1"></i><i class="lc-dot" data-l="2"></i><i class="lc-dot" data-l="4"></i>한 양</span><span><b class="lc-ok">${LC_OK}</b>오늘로 정한 일 다 끝냄</span></p>
+      <section class="lc-day"><div class="lc-dh"><h3>${mdw(sel)}${sel === today ? ' · 오늘' : ''}</h3>${R.td.length ? `<span class="lc-td${R.all ? ' ok' : ''}">오늘로 정한 일 <b class="num">${R.td.filter(x => x.ok).length}/${R.td.length}</b></span>` : ''}</div>
+        ${empty ? `<p class="lc-empty">${sel > today ? '아직 오지 않은 날이에요' : '이날 남은 기록이 없어요 · 업무 상태를 바꾸거나 인사이트 · 자료를 남기면 그날 기록에 쌓여요'}</p>` : `
+        ${sec('끝낸 업무', R.done.length, R.done.map(tl).join(''))}
+        ${sec('오늘로 정한 일', R.td.length, R.td.map(x => `<div class="lc-tdr${x.ok ? ' ok' : ''}">${x.ok ? LC_OK : '<i></i>'}${tl(x.t)}</div>`).join(''))}
+        ${sec('시작한 업무', R.doing.length, R.doing.map(tl).join(''))}
+        ${sec('막힌 업무', R.block.length, R.block.map(tl).join(''))}
+        ${sec('인사이트', R.ins.length, R.ins.map(n => `<p class="lc-tx">${esc(n.text)}</p>`).join(''))}
+        ${sec('올린 자료', R.files.length, R.files.map(f => `<p class="lc-tx">${esc(f.title)}${f.t ? `<small> · ${esc(f.t.title)}</small>` : ''}</p>`).join(''))}
+        ${sec('AI', R.ai.length, R.ai.map(a => `<p class="lc-tx"><span class="ah-k">${a.k}</span>${a.t ? `<small>${esc(a.t.title)}</small> ` : ''}${esc(a.txt || '')}</p>`).join(''))}`}</section>`;
+  }
+  const LC_OK = '<svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.9 2.9 6.1-6.6"/></svg>';
+  function lcDrawer() {
+    let d = $('#wk-lc'); const p = P(), on = LC.on && p && !S.sel.col;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-lc'; d.className = 'wk-dr wk-lc'; d.innerHTML = '<div class="dr-scrim" data-act="lc-x"></div><section class="dr-p" role="dialog" aria-modal="true" aria-label="기록 달력"></section>'; document.body.append(d); }
+    d.classList.toggle('is-on', !!on); if (!on) return;
+    const pn = d.querySelector('.dr-p'), bd = pn.querySelector('.dr-b'), top = bd ? bd.scrollTop : 0;
+    pn.innerHTML = `<header class="dr-h"><div class="dr-ht"><small>기록 달력</small><h2>${esc(p.title)}</h2><p class="dr-meta"><span>기간 ${mdw(p.start)} ~ ${mdw(p.end)}</span><i></i><span>날마다 어떻게 기록해 왔는지</span></p></div>
+      <button class="ib" type="button" data-act="lc-x" aria-label="닫기">${I.x}</button></header><div class="dr-b lc-b">${lcView(p)}</div>`;
+    pn.querySelector('.dr-b').scrollTop = top;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="lc-"]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+    const a = b.dataset.act, p = P();
+    if (a === 'lc-open') { LC.on = true; LC.d = iso(T0); LC.m = null; }
+    else if (a === 'lc-x') LC.on = false;
+    else if (a === 'lc-d') { LC.d = b.dataset.d; const dd = pd(LC.d), m0 = LC.m ? pd(LC.m) : T0; if (dd.getMonth() !== m0.getMonth() || dd.getFullYear() !== m0.getFullYear()) LC.m = iso(new Date(dd.getFullYear(), dd.getMonth(), 1)); }
+    else if (a === 'lc-m') { const m0 = LC.m ? pd(LC.m) : new Date(T0.getFullYear(), T0.getMonth(), 1); LC.m = iso(new Date(m0.getFullYear(), m0.getMonth() + +b.dataset.v, 1)); }
+    else if (a === 'lc-today') { LC.m = null; LC.d = iso(T0); }
+    else if (a === 'lc-task') { LC.on = false; S.sel.task = b.dataset.id; render(); return; }
+    lcDrawer(); if (a === 'lc-open') { const x = $('#wk-lc .dr-h .ib'); x && x.focus({ preventScroll: true }); }
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && LC.on && !DD.el) { LC.on = false; lcDrawer(); } });
+
+  /* ---------- Finish · Today 누르면 업무 목록 (v227) ----------
+     Finish: 단계별로 전체 업무 · 끝낸 것과 남은 것 (진척도 계산과 같은 묶음) · Today: 오늘로 정했거나 오늘 끝낸 업무 + 오늘로 정할 만한 업무(지금 실행할 일)
+     줄을 누르면 그 업무 상세로 · Today 쪽은 ☀ 로 바로 정하고 빼요 */
+  const GL = { v: null };
+  function glRow(p, t, td) {
+    const dn = doneOn(t);
+    return `<li class="gl-r${t.s === 'done' ? ' is-done' : ''}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b>${td ? `<small>${esc(msName(p, t))}</small>` : ''}</button>
+      <span class="gl-d num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(dn) + ' 완료' : t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>${td ? tdBtn(t) : ''}</li>`;
+  }
+  function glBody(p) {
+    if (GL.v === 'fin') {
+      const g = progress(p), all = groups(p).map(m => ({ m, ts: inG(p, m) })).filter(x => x.ts.length), dn = p.tasks.filter(t => t.s === 'done').length;
+      return `<div class="rc-h"><b>Finish</b><span class="cap">진척도 ${g}% · 계획상 오늘까지 ${progress(p, true)}% · 끝낸 업무 ${dn}/${p.tasks.length}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>
+        <div class="rc-b gl-b">${all.map(({ m, ts }) => `<div class="gl-g"><h4>${esc(m.title)}<span class="num">${msPct(p, m)}%</span><small>${ts.filter(t => t.s === 'done').length}/${ts.length}</small></h4>
+          <ol class="gl-l">${ts.slice().sort((a, b) => (a.s === 'done') - (b.s === 'done') || (a.due < b.due ? -1 : 1)).map(t => glRow(p, t)).join('')}</ol></div>`).join('') || '<p class="rc-empty">아직 업무가 없어요</p>'}
+          <p class="gl-note">진척도는 단계마다 끝낸 업무 비율을 단계 비중으로 더해요</p></div>`;
+    }
+    const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), { n, d } = tdOf(p), sug = openList(p).map(x => x.t).filter(t => !ts.includes(t)).slice(0, 5);
+    return `<div class="rc-h"><b>Today</b><span class="cap">${n ? `오늘 끝낸 업무 ${d}/${n}` : '오늘로 정한 업무가 없어요'}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>
+      <div class="rc-b gl-b"><div class="gl-g"><h4>오늘 몫<small>${n}</small></h4>${ts.length ? `<ol class="gl-l">${ts.sort((a, b) => (a.s === 'done') - (b.s === 'done')).map(t => glRow(p, t, true)).join('')}</ol>` : '<p class="gl-empty">아래에서 ☀ 오늘을 눌러 정하거나, 업무를 완료로 바꾸면 여기에 모여요</p>'}</div>
+        ${sug.length ? `<div class="gl-g"><h4>오늘로 정할 만한 업무<small>지금 실행할 일 순서</small></h4><ol class="gl-l">${sug.map(t => glRow(p, t, true)).join('')}</ol></div>` : ''}
+        <p class="gl-note">Today = 오늘로 정했거나 오늘 끝낸 업무 중 끝낸 수 · 날짜가 바뀌면 오늘 지정은 풀려요</p></div>`;
+  }
+  function glModal() {
+    let d = $('#wk-gl'); const p = P(), on = GL.v && p && !S.sel.col;
+    if (!on) { if (d) d.remove(); return; }
+    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-gl'; d.className = 'wk-aim wk-rec wk-gl'; document.body.append(d); }
+    d.innerHTML = `<div class="aim-scrim" data-act="gl-x"></div><div class="rc-p gl-p" data-p="${p.id}" role="dialog" aria-modal="true" aria-label="${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}">${glBody(p)}</div>`;
+    d.querySelector('.rc-b').scrollTop = sc;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="gl-"]'); if (!b) return; e.stopPropagation();
+    const a = b.dataset.act;
+    if (a === 'gl-open') GL.v = b.dataset.v;
+    else if (a === 'gl-x') GL.v = null;
+    else if (a === 'gl-task') { GL.v = null; S.sel.task = b.dataset.id; }
+    render();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && GL.v && !DD.el) { GL.v = null; render(); } });
 
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.
