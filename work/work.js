@@ -1253,7 +1253,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(f => (byDay[f.at] = byDay[f.at] || []).push(f));
     const card = f => { const t = f.task && tk(p, f.task), conv = f.up && U.turns.some(x => x.id === f.up);
       return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
-        <button type="button" class="wp-im" data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"><img data-fid="${f.id}-img" alt="">
+        <button type="button" class="wp-im${f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}" data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"><img data-fid="${f.id}-img" alt="">
           <span class="wp-tags">${f.pack ? `<em>${I.zip}zip</em>` : ''}${f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" data-act="wf-open" data-id="${f.id}">${esc(f.title)}</button>
           <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
