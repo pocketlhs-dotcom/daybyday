@@ -3533,20 +3533,28 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <ol class="gl-l">${ts.slice().sort((a, b) => (a.s === 'done') - (b.s === 'done') || (a.due < b.due ? -1 : 1)).map(t => glRow(p, t)).join('')}</ol></div>`).join('') || '<p class="rc-empty">아직 업무가 없어요</p>'}
           <p class="gl-note">진척도는 단계마다 끝낸 업무 비율을 단계 비중으로 더해요</p></div>`;
     }
-    const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), { n, d } = tdOf(p), sug = openList(p).map(x => x.t).filter(t => !ts.includes(t)).slice(0, 5);
+    const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), { n, d } = tdOf(p);
     const open = tdSort(p, ts.filter(t => t.s !== 'done')), done = ts.filter(t => t.s === 'done');
+    // 왼쪽: 아직 오늘 몫이 아닌 열린 업무 전체를 단계별로 · ‘오늘로’ 누르거나 오른쪽으로 끌어다 담기
+    const left = groups(p).map(m => ({ m, ts: inG(p, m).filter(t => t.s !== 'done' && !ts.includes(t)).sort((a, b) => a.due < b.due ? -1 : 1) })).filter(x => x.ts.length);
+    const nL = left.reduce((k, x) => k + x.ts.length, 0);
     return `<div class="rc-h"><b>Today</b><span class="cap">${n ? `오늘 끝낸 업무 ${d}/${n}` : '오늘로 정한 업무가 없어요'}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>
-      <div class="rc-b gl-b"><div class="gl-g"><h4>오늘 몫<small>${n}</small></h4>${ts.length ? `${open.length ? `<ol class="gl-l gl-open">${open.map(t => glEdRow(p, t)).join('')}</ol>` : ''}${done.length ? `<ol class="gl-l">${done.map(t => glRow(p, t, true)).join('')}</ol>` : ''}` : '<p class="gl-empty">아래에서 ‘오늘로 만들기’를 누르거나, 업무를 완료로 바꾸면 여기에 모여요</p>'}</div>
-        ${sug.length ? `<div class="gl-g"><h4>오늘로 정할 만한 업무<small>지금 실행할 일 순서</small></h4><ol class="gl-l">${sug.map(t => glRow(p, t, 'sug')).join('')}</ol></div>` : ''}
-        <p class="gl-note">Today = 오늘로 정했거나 오늘 끝낸 업무 중 끝낸 수 · 끌어서 순서를 바꿔요 · 날짜가 바뀌면 오늘 지정은 풀려요</p></div>`;
+      <div class="rc-b gl-b gl-two">
+        <section class="gl-pane gl-all"><h4>전체 업무<small>남은 ${nL}개 · 눌러서 또는 끌어서 오늘로</small></h4>
+          ${left.map(({ m, ts: xs }) => `<div class="gl-sg"><h5>${esc(m.title)}<small>${xs.length}</small></h5><ol class="gl-l">${xs.map(t => `<li class="gl-r gl-pick" draggable="true" data-id="${t.id}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b></button>
+            <span class="gl-d num${diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span><button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로</button></li>`).join('')}</ol></div>`).join('') || '<p class="gl-empty">남은 업무가 모두 오늘 몫에 있어요</p>'}</section>
+        <section class="gl-pane gl-td"><h4>오늘 몫<small>${n ? `${d}/${n} 끝냄` : '비어 있어요'}</small></h4>
+          ${open.length ? `<ol class="gl-l gl-open">${open.map(t => glEdRow(p, t)).join('')}</ol>` : ''}${done.length ? `<ol class="gl-l">${done.map(t => glRow(p, t, true)).join('')}</ol>` : ''}
+          ${ts.length ? '' : '<p class="gl-empty gl-drop">왼쪽에서 ‘오늘로’를 누르거나 여기로 끌어 오세요</p>'}
+          <p class="gl-note">끌어서 순서를 바꿔요 · 오늘 끝낸 업무는 파랗게 · 날짜가 바뀌면 오늘 지정은 풀려요</p></section></div>`;
   }
   function glModal() {
     let d = $('#wk-gl'); const p = P(), on = GL.v && p && !S.sel.col;
     if (!on) { if (d) d.remove(); return; }
-    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
+    const sc = d ? d.querySelector('.rc-b').scrollTop : 0, ps = d ? [...d.querySelectorAll('.gl-pane')].map(x => x.scrollTop) : [];
     if (!d) { d = document.createElement('div'); d.id = 'wk-gl'; d.className = 'wk-aim wk-rec wk-gl'; document.body.append(d); }
-    modalSet(d, 'gl-x', 'rc-p gl-p', p.id, `${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}`, glBody(p));
-    d.querySelector('.rc-b').scrollTop = sc;
+    modalSet(d, 'gl-x', 'rc-p gl-p' + (GL.v === 'tdy' ? ' gl-wide' : ''), p.id, `${GL.v === 'fin' ? 'Finish 업무 목록' : 'Today 업무 목록'}`, glBody(p));
+    d.querySelector('.rc-b').scrollTop = sc; d.querySelectorAll('.gl-pane').forEach((x, i) => { x.scrollTop = ps[i] || 0; });
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-act^="gl-"]'); if (!b) return; e.stopPropagation();
@@ -3567,6 +3575,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-gl .gl-ed'); if (!r) return; if (e.target.closest('input,select')) { e.preventDefault(); return; } GLD.r = r; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
   document.addEventListener('dragover', e => { if (!GLD.r) return; const r = e.target.closest && e.target.closest('#wk-gl .gl-ed'); e.preventDefault(); if (!r || r === GLD.r) return; const bx = r.getBoundingClientRect(); r.parentNode.insertBefore(GLD.r, e.clientY > bx.top + bx.height / 2 ? r.nextSibling : r); });
   document.addEventListener('drop', e => { if (GLD.r) e.preventDefault(); });
+  // 왼쪽 전체 업무 → 오른쪽 오늘 몫으로 끌어 담기
+  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-gl .gl-pick'); if (!r) return; GLD.pick = r.dataset.id; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
+  document.addEventListener('dragover', e => { if (!GLD.pick) return; const z = e.target.closest && e.target.closest('#wk-gl .gl-td'); document.querySelectorAll('#wk-gl .gl-td').forEach(x => x.classList.toggle('is-over', x === z)); if (z) e.preventDefault(); });
+  document.addEventListener('drop', e => { if (!GLD.pick) return; const z = e.target.closest && e.target.closest('#wk-gl .gl-td'); if (!z) return; e.preventDefault(); const p = P(), t = tk(p, GLD.pick); GLD.pick = null; if (t) { t.today = iso(T0); p.tdOrd = (p.tdOrd || []).filter(x => x !== t.id).concat(t.id); render(); toast(`${t.title} · 오늘 할 일로 정했어요 · Today ${tdOf(p).d}/${tdOf(p).n}`); } });
+  document.addEventListener('dragend', () => { if (GLD.pick !== undefined) { GLD.pick = null; document.querySelectorAll('#wk-gl .is-over,#wk-gl .gl-pick.is-drag').forEach(x => x.classList.remove('is-over', 'is-drag')); } });
   document.addEventListener('dragend', () => { if (!GLD.r) return; GLD.r = null; const p = P(); p.tdOrd = [...document.querySelectorAll('#wk-gl .gl-ed')].map(x => x.dataset.id); render(); });
 
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
