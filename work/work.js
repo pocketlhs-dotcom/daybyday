@@ -234,16 +234,17 @@
     const wk = p.tasks.filter(t => diff(t.due) >= -6 && diff(t.due) <= 0), wkDone = wk.filter(t => t.s === 'done').length;
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     $('#main').innerHTML = `
-      <div class="pj-crumb">프로젝트<span>›</span><span class="badge">${esc(p.area)}</span></div>
-      <div class="pj-h">
-        <div class="pj-hl"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false">
-          <div class="pj-goal"><label class="pj-g">목표<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label><span class="sep"></span><span class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>–</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
-        <div class="pj-acts"><button class="btn btn--line btn--sm pj-wf" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">${I.img}작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button>`}<button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
+      <div class="pj-band">
+        <div class="pb-id"><label class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><svg class="i s" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8 13.2 5.5 6 12.7 2.8 13.2 3.3 10Z"/></svg></label>
+          <div class="pb-goal"><span class="pb-area">${esc(p.area)}</span><label class="pj-g">목표 :<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label></div></div>
+        <div class="pb-gauge" title="Finish = 지금 진척도 · Today = 오늘까지 계획한 진척도">
+          <div class="pb-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}<small>%</small></b></div>
+          <div class="pb-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}<small>%</small></b></div></div>
+        <dl class="pb-meta"><dt>기간</dt><dd class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>~</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
+          <dt>마감까지</dt><dd class="num">${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
+        <div class="pb-acts"><button class="pb-btn" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="pb-btn" type="button" data-act="tab" data-v="ins">인사이트 적기</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
       </div>
       ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
-        <div class="kpi pg"><span>진척도</span><b class="num">${g}<small>%</small></b>
-          <div class="pgbar" title="검은 선 = 오늘까지 계획"><i style="width:${g}%"></i><em style="left:${plan}%"></em></div>
-          <p>오늘까지 계획 ${plan}% · ${gap === 0 ? '<b class="ok">계획대로</b>' : `<b class="${gap > 0 ? 'ok' : ''}">${gap > 0 ? '+' + gap : gap}%p</b> ${gap > 0 ? '앞섬' : '뒤처짐'}`}</p></div>
         <div class="kpi"><span>다음 마감</span><b>${nd ? dueTxt(nd.due) : '없음'}</b><p>${nd ? esc(nd.title) : '열린 업무가 없어요'}</p></div>
         <div class="kpi"><span>막힌 일</span><b class="num">${blocks.length}<small>건</small></b><p class="${blocks.length ? 'bad' : ''}">${blocks.length ? `${esc(blocks[0].title)} · ${blockedDays(blocks[0])}일째` : '막힌 일 없음'}</p></div>
         <div class="kpi"><span>지난 7일 마감</span><b class="num">${wkDone}<small>/ ${wk.length}</small></b><p>그중 끝낸 업무</p></div>
