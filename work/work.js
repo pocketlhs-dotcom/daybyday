@@ -230,7 +230,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -426,7 +426,7 @@
       <div class="seg fl-seg" role="group" aria-label="보기">${[['board', '칸'], ['list', '목록']].map(([v, n]) => `<button type="button" data-act="lay" data-v="${v}" aria-pressed="${S.sel.lay === v}">${n}</button>`).join('')}</div>
       <label class="fl-fold"><input type="checkbox" data-act="fold" ${S.sel.fold ? 'checked' : ''}><span>다 된 단계 접기</span></label>
       ${W.over ? '<span class="fl-warn">직접 정한 비중이 100%를 넘어요</span>' : ''}
-      <button class="btn btn--line btn--sm fl-add fl-rec" type="button" data-act="rec-open">${I.spark}AI 업무 추천</button>
+      <button class="btn btn--line btn--sm fl-add fl-rec" type="button" data-act="rec-open">${I.spark}AI 업무 추천${wonTag('rec', p)}</button>
       <button class="btn btn--line btn--sm" type="button" data-act="ms-add">${I.plus}단계 추가</button></div>`;
     const strip = many && S.sel.lay === 'board' ? `<div class="mstrip" role="list">${gs.map((g, i) => { const pc = msPct(p, g); return `<button type="button" role="listitem" data-act="ms-go" data-g="${g.id}" class="${pc === 100 ? 'done' : ''}">
       <span class="no">${g.none ? '–' : noOf(p, g)}</span><span class="t">${esc(g.title)}</span><span class="pc num">${pc}%</span></button>${i < gs.length - 1 ? '<i aria-hidden="true"></i>' : ''}`; }).join('')}</div>` : '';
@@ -461,7 +461,7 @@
         <button type="button" class="${g.wm ? '' : 'on'}" data-act="ms-wauto" data-g="${g.id}">자동</button></div>
       <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="-1" ${i <= 0 ? 'disabled' : ''}>왼쪽으로</button>
       <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="1" ${i >= p.ms.length - 1 ? 'disabled' : ''}>오른쪽으로</button>
-      ${(() => { const n = inG(p, g).filter(t => !t.desc).length; return n ? `<button type="button" role="menuitem" data-act="ms-desc" data-g="${g.id}">${I.spark}설명 없는 업무 ${n}개 AI로 채우기</button>` : ''; })()}
+      ${(() => { const n = inG(p, g).filter(t => !t.desc).length; return n ? `<button type="button" role="menuitem" data-act="ms-desc" data-g="${g.id}">${I.spark}설명 없는 업무 ${n}개 AI로 채우기${wonTag('desc', p)}</button>` : ''; })()}
       <button type="button" role="menuitem" class="bad" data-act="ms-del" data-g="${g.id}">단계 지우기</button></div>`;
   }
   function delBox(p, g) {
@@ -631,7 +631,7 @@
       </dl>
       <div class="dt-sec"><h3>할 일 <small>${t.check.filter(c => c[1]).length}/${t.check.length}</small></h3><div class="cl">${t.check.map((c, i) => `<div class="cl-r${c[1] ? ' on' : ''}"><input type="checkbox" data-act="ck" data-i="${i}" ${c[1] ? 'checked' : ''} aria-label="${esc(c[0])} 했음"><input class="cl-t" data-ck="${i}" value="${esc(c[0])}" aria-label="할 일 고치기"><button type="button" class="cl-x" data-act="ck-x" data-i="${i}" aria-label="${esc(c[0])} 지우기">${I.x}</button></div>`).join('')}
           <form class="cl-add" data-form="ck-add">${I.plus}<input name="t" placeholder="할 일 추가 · Enter" autocomplete="off" aria-label="할 일 추가"></form></div></div>
-      <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small><button type="button" class="ti-btn${busy(tiK(t)) ? ' is-busy' : ''}" data-act="ti-open">${I.spark}AI insight</button></h3>
+      <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small><button type="button" class="ti-btn${busy(tiK(t)) ? ' is-busy' : ''}" data-act="ti-open">${I.spark}AI insight${wonTag('ti', p, t)}</button></h3>
         ${tiCard(p, t)}<div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<br><button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
           <form class="note-add" data-form="ins"><input class="inp" name="t" placeholder="떠오른 것 적기" autocomplete="off"><button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
       ${taskFiles(p, t)}
@@ -838,6 +838,28 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (xs.length === 1) return `약 ${xs[0]}초`;
     const r = AIT[kind] || [20, 60]; return `약 ${r[0]}–${r[1]}초`;
   }
+  /* 대략 비용 (v224): 이 기기에서 같은 기능을 실제로 쓴 금액(최근 5번의 가운데값)이 있으면 그것, 없으면 보낼 기록 길이(글자 ÷ 1.3 = 입력 토큰)와
+     기능별 답 길이(생각 포함)로 계산해요. 모델 · 환율은 설정 → AI 그대로 · 단가는 개인 버전과 같은 표(DAYAI). 단추에 '약 ₩40'처럼 작게 */
+  const AIOUT = { dir: 4000, report: 4500, kick: 3500, rec: 3000, ti: 2000, unblock: 1500, ask: 800, themes: 1500, desc: 1500 };
+  const WC = {};
+  function aiLen(kind, p, t) {
+    if (kind === 'themes') return S.projects.reduce((n, q) => n + q.ins.reduce((m, x) => m + x.text.length + 12, 0), 0) + 400;
+    if (kind === 'report') return ctxOf(p).length + briefCtx(p, true).length + logCtx(p).length + filesCtx(p, true).length + 600;
+    if (kind === 'dir') return ctxOf(p).length + topCtx(p).length + DIRQ.length;
+    if (kind === 'rec') return ctxOf(p).length + topCtx(p).length + 900;
+    return ctxOf(p, t).length + (t ? 900 : 400);
+  }
+  function aiWon(kind, p, t) {
+    const key = kind + (p ? p.id : '') + (t ? t.id : ''); if (key in WC) return WC[key];
+    const xs = aiLog().filter(x => x.kind === kind && x.usd > 0).slice(-5).map(x => x.usd).sort((a, b) => a - b);
+    let usd = xs.length ? xs[xs.length >> 1] : null;
+    if (usd == null && window.DAYAI && p) { const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', model = (c.model || '').trim() || DEFM[pv];
+      try { usd = DAYAI.usdOf(model, { in: Math.round((aiLen(kind, p, t) + SYS.length + 1500) / 1.3), out: AIOUT[kind] || 2000 }); } catch (e) { usd = null; } }
+    let w = ''; if (usd != null && usd > 0) { const won = usd * fx(), r = won < 100 ? 10 : won < 1000 ? 50 : 100; w = '약 ₩' + Math.max(10, Math.round(won / r) * r).toLocaleString('ko-KR'); }
+    return (WC[key] = w);
+  }
+  const wonTag = (kind, p, t) => { const w = aiWon(kind, p, t); return w ? `<small class="ai-won">${w}</small>` : ''; };
+  const wonTip = (kind, p, t) => { const w = aiWon(kind, p, t); return w ? ' · ' + w : ''; };
   const BUSYT = { at: 0, tick: null };
   async function runAI(kind, target, user, put, img) {
     if (!aiReady()) { S.ui.aiNeed = kind; render(); return; }
@@ -863,9 +885,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const a = t.ai, k = 'unblock' + t.id;
     if (!a) return `<div class="ai ai-empty"><div class="ai-h">${I.spark}<b>AI 풀 방법</b></div>
       <p>프로젝트 목표 · 일정 · 그동안 쌓인 인사이트를 읽고, 이 막힘을 풀 방법 2–3개와 추천 하나를 드려요.</p>
-      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">${I.spark}풀 방법 묻기</button>${S.ui.aiNeed === 'unblock' ? aiNeed() : ''}</div>`;
+      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">${I.spark}풀 방법 묻기${wonTag('unblock', p, t)}</button>${S.ui.aiNeed === 'unblock' ? aiNeed() : ''}</div>`;
     const R = a.r;
-    return `<div class="ai"><div class="ai-h">${I.spark}<b>AI 풀 방법</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">다시 묻기</button></div>
+    return `<div class="ai"><div class="ai-h">${I.spark}<b>AI 풀 방법</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-unblock">다시 묻기${wonTag('unblock', p, t)}</button></div>
       <p class="ai-guess">${esc(R.guess)}</p>
       <ol class="ai-opts">${R.options.map((o, i) => { const made = (a.made || {})[i] && tk(p, a.made[i]); return `<li class="${i === R.pick ? 'pick' : ''}">
         <div class="ai-ot"><span class="n">${i + 1}</span><b>${esc(o.title)}</b>${i === R.pick ? '<span class="ai-pick">추천</span>' : ''}<span class="ai-sz">${esc(o.size)}</span></div>
@@ -873,7 +895,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       <p class="ai-why"><b>추천 이유</b>${esc(R.why)}</p>
       ${R.meanwhile && R.meanwhile.length ? `<div class="ai-mw"><b>기다리는 동안</b><ul>${R.meanwhile.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
       ${(a.qa || []).map(q => `<div class="ai-qa"><b>${esc(q.q)}</b><p>${esc(q.a)}</p></div>`).join('')}
-      <form class="ai-ask" data-form="ai-ask"><input class="inp" name="q" placeholder="이어서 묻기 · 예: 개발사가 계속 답이 없으면?" autocomplete="off"><button class="btn btn--line btn--sm${busy('ask' + t.id) ? ' is-busy' : ''}" style="--bh:36px">묻기</button></form>
+      <form class="ai-ask" data-form="ai-ask"><input class="inp" name="q" placeholder="이어서 묻기 · 예: 개발사가 계속 답이 없으면?" autocomplete="off"><button class="btn btn--line btn--sm${busy('ask' + t.id) ? ' is-busy' : ''}" style="--bh:36px">묻기${wonTag('ask', p, t)}</button></form>
       ${S.ui.aiNeed === 'unblock' || S.ui.aiNeed === 'ask' ? aiNeed() : ''}${aiFoot(a)}</div>`;
   }
   // 프로젝트 방향 점검 (v187): 접으면 상태 + 한 줄 진단, 펼치면 흰 판 안에 진행 점검 · 집중할 것 · 시간 활용 · 잘하고 있는 것 · 놓치고 있는 것 · 앞으로의 방향
@@ -904,12 +926,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function aiDir(p, ck, full) {
     const a = p.ai, k = 'dir' + p.id, on = full || (!ck && !!S.ui.dirOpen);
     const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI insight</b>${meta}<div class="aid-hr">${right}</div></div>`;
-    if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기</button>`)}
+    if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기${wonTag('dir', p)}</button>`)}
       <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요 · ${aiEta('dir')} 걸려요</p>${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null, v2 = !!R.status;
     const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일</span>` : ''}`;
     // 재생성 · 전체 보기 · 닫기: 가는 선 아이콘, 올리면 이름 (v203)
-    const right = `<button class="aid-btn aid-ic${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir" aria-label="재생성" data-tip="재생성">${AIC.re}</button>${full ? `<button class="aid-btn aid-ic" type="button" data-act="aim-x" aria-label="닫기" data-tip="닫기">${AIC.x}</button>` : `<button class="aid-btn aid-ic is-on" type="button" data-act="dir-tg" aria-label="전체 보기" data-tip="전체 보기">${AIC.full}</button>`}`;
+    const right = `<button class="aid-btn aid-ic${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir" aria-label="재생성${wonTip('dir', p)}" data-tip="재생성${wonTip('dir', p)}">${AIC.re}</button>${full ? `<button class="aid-btn aid-ic" type="button" data-act="aim-x" aria-label="닫기" data-tip="닫기">${AIC.x}</button>` : `<button class="aid-btn aid-ic is-on" type="button" data-act="dir-tg" aria-label="전체 보기" data-tip="전체 보기">${AIC.full}</button>`}`;
     const sumH = full ? `<div class="aid-sum"><span>${esc(R.summary)}</span></div>` : `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
     // 접힌 카드 (v206): 라벨 표 대신 줄글 — 진행 점검 → 지금 집중할 것 → 방향을 이어 붙여요(이미 받은 결과 그대로, 추가 호출 없음)
     const tm0 = R.time || {}, p0 = (R.push || [])[0];
@@ -1089,10 +1111,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const a = p.kick, k = 'kick' + p.id;
     if (!a) return `<div class="ai ai-empty"><div class="ai-h">${I.spark}<b>AI 첫 분석</b></div>
       <p>브리프를 읽고 빠진 것을 되묻고, 위험 요소와 단계 · 업무 구성을 제안해요. 제안한 구성은 고쳐서 흐름에 넣을 수 있어요.</p>
-      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">${I.spark}첫 분석 받기</button>${S.ui.aiNeed === 'kick' ? aiNeed() : ''}</div>`;
+      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">${I.spark}첫 분석 받기${wonTag('kick', p)}</button>${S.ui.aiNeed === 'kick' ? aiNeed() : ''}</div>`;
     const R = a.r, kd = kdOf(p);
     const li = (x, key) => `<li>${kd ? `<span>${esc(x)}</span>${kdTo(kd, key)}` : esc(x)}</li>`;
-    return `<div class="ai${kd ? ' is-kd' : ''}"><div class="ai-h">${I.spark}<b>AI 첫 분석</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">다시 분석</button></div>
+    return `<div class="ai${kd ? ' is-kd' : ''}"><div class="ai-h">${I.spark}<b>AI 첫 분석</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">다시 분석${wonTag('kick', p)}</button></div>
       <div class="ai-mw"><b>핵심 판단</b><p class="ai-guess">${esc(R.read)}</p></div>
       ${R.ask.length ? `<div class="ai-mw"><b>먼저 정할 것</b><ul>${R.ask.map((x, i) => li(x, 'a' + i)).join('')}</ul></div>` : ''}
       ${R.risks.length ? `<div class="ai-mw"><b>위험 요소</b><ul>${R.risks.map((x, i) => li(x, 'r' + i)).join('')}</ul></div>` : ''}
@@ -1121,7 +1143,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const rs = p.reports || [], i = Math.min(S.ui.rep == null ? rs.length - 1 : S.ui.rep, rs.length - 1), a = rs[i], k = 'report' + p.id;
     const head = `<div class="sec-h rp-h"><h2>흐름 리포트</h2><span class="cap">처음 설정과 지금이 어떻게 달라졌는지 · 단계가 끝났을 때나 원할 때</span>
       ${rs.length > 1 ? `<div class="rp-tabs">${rs.map((r, j) => `<button type="button" data-act="rep" data-i="${j}" aria-pressed="${j === i}">${md(r.at)}</button>`).join('')}</div>` : ''}
-      <button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-report">${I.spark}${a ? '지금까지로 새로 만들기' : '리포트 만들기'}</button></div>`;
+      <button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-report">${I.spark}${a ? '지금까지로 새로 만들기' : '리포트 만들기'}${wonTag('report', p)}</button></div>`;
     if (!a) return `<section class="sec rp">${head}<p class="rp-empty">브리프 판 · AI 점검 · 업무 진행 기록 · 인사이트를 함께 읽고 "이렇게 시작했고, 이때 이런 이유로 바뀌었고, 결과는 이랬다"를 정리해요.</p>${S.ui.aiNeed === 'report' ? aiNeed() : ''}</section>`;
     const R = a.r;
     return `<section class="sec rp">${head}
@@ -1135,7 +1157,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   // 인사이트 주제별 묶기 (다른 프로젝트 인사이트도 읽고 공통 교훈)
   function insThemes(p) {
     const a = p.themes, k = 'themes' + p.id, byN = n => p.ins[n - 1];
-    const btn = `<button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-themes">${I.spark}${a ? '다시 묶기' : 'AI로 주제별 묶기'}</button>`;
+    const btn = `<button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-themes">${I.spark}${a ? '다시 묶기' : 'AI로 주제별 묶기'}${wonTag('themes', p)}</button>`;
     if (!a) return `<div class="ai ai-empty th-empty"><p>인사이트가 쌓이면 AI가 주제별로 묶고, 다른 프로젝트와 겹치는 공통 교훈도 뽑아요.</p>${btn}${S.ui.aiNeed === 'themes' ? aiNeed() : ''}</div>`;
     const used = new Set(), R = a.r;
     const row = n => `<div class="ins th-i"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p></div></div>`;
@@ -3075,7 +3097,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const k = recK(p), a = p.rec, ed = a && recEd(p), run = busy(k);
     const what = '업무(제목 · 설명 · 할 일 · 상태 · 기간) · 단계 · 인사이트 · 방향(브리프) · AI 점검 · 작업물 기록 · Task Upload 기억 노트';
     const intro = `<div class="rc-intro"><p>지금까지 쌓인 업무와 작업물, 기록을 훑어보고 <b>새로 할 업무</b>를 추천해요. 있는 업무는 지우거나 바꾸지 않고, 고른 것만 단계에 더해요.</p>
-      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('rec')}</dd><dt>예상 비용</dt><dd>한 번에 수십 원 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
+      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('rec')}</dd><dt>예상 비용</dt><dd>${aiWon('rec', p) || '한 번에 수십 원'} 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
       <p class="rc-note">이 기록이 AI 회사(설정 → AI에서 고른 곳)로 보내져요.</p></div>`;
     const ms = [{ id: '', title: '단계 없음' }].concat(p.ms);
     const rows = ed ? ed.ed.map((x, i) => `<li class="rc-r${x.on ? ' on' : ''}${x.added ? ' added' : ''}">
@@ -3089,9 +3111,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const res = ed ? `${a.r.read ? `<p class="rc-read">${esc(a.r.read)}</p>` : ''}<ol class="rc-l">${rows || '<li class="rc-empty">추천할 새 업무가 없대요. 지금 업무로 충분해 보여요.</li>'}</ol>` : '';
     return `<div class="rc-h">${I.spark}<b>AI 업무 추천</b>${a ? `<span class="cap">${mdw(a.at)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}</span>` : ''}<button class="ib rc-x" type="button" data-act="rec-x" aria-label="닫기">${I.x}</button></div>
       <div class="rc-b">${a ? res : intro}${aiState('rec', k)}${S.ui.aiNeed === 'rec' ? aiNeed() : ''}</div>
-      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run">${I.spark}다시 추천받기</button>` : ''}<span class="rc-sp"></span>
+      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run">${I.spark}다시 추천받기${wonTag('rec', p)}</button>` : ''}<span class="rc-sp"></span>
         ${a ? `<span class="rc-n num">${n}개 고름</span><button class="btn btn--line btn--sm" type="button" data-act="rec-x">닫기</button><button class="btn btn--primary btn--sm" type="button" data-act="rec-add" ${n ? '' : 'disabled'}>고른 업무 추가</button>`
-          : `<button class="btn btn--line btn--sm" type="button" data-act="rec-x">닫기</button><button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run" ${run ? 'disabled' : ''}>${I.spark}추천 받기</button>`}</div>`;
+          : `<button class="btn btn--line btn--sm" type="button" data-act="rec-x">닫기</button><button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="rec-run" ${run ? 'disabled' : ''}>${I.spark}추천 받기${wonTag('rec', p)}</button>`}</div>`;
   }
   function recModal() {
     let d = $('#wk-rec'); const p = P(), on = REC.on && p && !S.sel.col;
@@ -3175,7 +3197,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const a = t.ti, k = tiK(t), run = busy(k), ed = tiEd(p, t);
     const what = '이 업무(제목 · 설명 · 상태 · 기간 · 단계 · 먼저 끝낼 일 · 이어지는 일 · 할 일 · 이 업무의 인사이트 · 작업물 요약 · 지난 AI insight)와 프로젝트 목표 · 방향 · 다른 업무 목록';
     const intro = `<div class="rc-intro"><p>이 업무의 설명 · 할 일 · 진행 상태를 읽고 <b>지금 상태</b>, <b>방향 조언</b>, <b>제안</b>을 드려요. 제안이 괜찮으면 할 일이나 새 업무로 바로 넣을 수 있어요.</p>
-      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('ti')}</dd><dt>예상 비용</dt><dd>한 번에 수십 원 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
+      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('ti')}</dd><dt>예상 비용</dt><dd>${aiWon('ti', p, t) || '한 번에 수십 원'} 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
       <p class="rc-note">이 기록이 AI 회사(설정 → AI에서 고른 곳)로 보내져요.</p></div>`;
     let res = '';
     if (a) {
@@ -3193,8 +3215,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     return `<div class="rc-h">${I.spark}<b>AI insight</b><span class="ti-tt">${esc(t.title)}</span>${a ? `<span class="cap">${mdw(a.at)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}</span>` : ''}<button class="ib rc-x" type="button" data-act="ti-x" aria-label="닫기">${I.x}</button></div>
       <div class="rc-b">${a ? res : intro}${aiState('ti', k)}${S.ui.aiNeed === 'ti' ? aiNeed() : ''}</div>
-      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}다시 살펴보기</button>` : ''}<span class="rc-sp"></span>
-        <button class="btn btn--line btn--sm" type="button" data-act="ti-x">닫기</button>${a ? '' : `<button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}살펴보기</button>`}</div>`;
+      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}다시 살펴보기${wonTag('ti', p, t)}</button>` : ''}<span class="rc-sp"></span>
+        <button class="btn btn--line btn--sm" type="button" data-act="ti-x">닫기</button>${a ? '' : `<button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}살펴보기${wonTag('ti', p, t)}</button>`}</div>`;
   }
   function tiModal() {
     let d = $('#wk-ti'); const p = P(), t = p && TI.on && !S.sel.col && tk(p, S.sel.task);

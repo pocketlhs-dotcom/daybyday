@@ -2057,3 +2057,10 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .po-cut::before,.po-cut::after{content:'';flex:1;height:1px;background:color-mix(in srgb,var(--color-accent) 35%,transparent)}
 .po-cut::before{flex:0 0 10px}
 .rc-f .btn svg.bi{width:12px;height:12px}
+
+/* v224: AI 단추의 대략 비용 · 단추 글 뒤에 작게, 한 톤 옅게 (아이콘 단추는 이름표에) */
+.ai-won{margin-left:6px;font:500 11px/1 var(--font-kr);letter-spacing:0;opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn--primary .ai-won,.btn--secondary .ai-won{opacity:.7}
+.ai-re .ai-won{margin-left:4px}
+.ai-ask .inp{flex:1;min-width:0}
+.ai-ask .btn{flex:none;width:auto;white-space:nowrap}
