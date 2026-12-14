@@ -2294,3 +2294,6 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .ck-tabs{gap:0}
 .ck-tabs button+button{margin-left:9px}
 .ck-tabs button+button::before{content:'';position:absolute;left:-5px;top:50%;width:1px;height:16px;transform:translateY(-45%);background:var(--color-line-1)}
+
+/* v235: 선택 상자 항목 옆 작은 표 · AI 업무 추천의 단계 목록에서 AI 가 고른 단계에 '추천' */
+.wk-dd .dd-tag{flex:none;margin-left:10px;padding:0 5px;border:1px solid color-mix(in srgb,var(--color-accent) 40%,transparent);border-radius:2px;font:600 10.5px/16px var(--font-kr);font-style:normal;letter-spacing:0;color:var(--color-accent-text)}

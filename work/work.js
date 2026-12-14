@@ -3200,6 +3200,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       return { on: !dup, title: x.title || '', desc: x.desc || '', why: x.why || '', ms: m, due, dup, added: false };
     }) };
   }
+  // AI 가 고른 단계 (v235): 단계 목록에서 그 항목 옆에 작게 '추천' — 다른 단계로 바꿔도 AI 가 권한 곳이 보여요
+  const recAi = (a, i) => { const x = a && a.r && (a.r.items || [])[i]; return x && x.stage ? String(x.stage) : ''; };
   const recEd = p => { if (p.rec && (!S.ui.rec || S.ui.rec.pid !== p.id || S.ui.rec.at !== p.rec.at)) recInit(p); return S.ui.rec && S.ui.rec.pid === p.id ? S.ui.rec : null; };
   function recBody(p) {
     const k = recK(p), a = p.rec, ed = a && recEd(p), run = busy(k);
@@ -3213,7 +3215,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         <div class="rc-m"><input class="rc-t" data-rc="title" data-i="${i}" value="${esc(x.title)}" aria-label="업무 이름" ${x.added ? 'disabled' : ''}>
           <input class="rc-d" data-rc="desc" data-i="${i}" value="${esc(x.desc)}" placeholder="설명 추가" aria-label="업무 설명" ${x.added ? 'disabled' : ''}>
           ${x.why ? `<p class="rc-why">${esc(x.why)}</p>` : ''}${x.dup ? `<p class="rc-dup">비슷한 업무가 있어요 · ${esc(x.dup)}</p>` : ''}</div>
-        <div class="rc-o">${x.added ? '<span class="rc-ok">추가함</span>' : `<select class="dt-sel" data-rc="ms" data-i="${i}" aria-label="넣을 단계">${ms.map(m => `<option value="${m.id}" ${m.id === x.ms ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}</select>
+        <div class="rc-o">${x.added ? '<span class="rc-ok">추가함</span>' : `<select class="dt-sel" data-rc="ms" data-i="${i}" aria-label="넣을 단계">${ms.map(m => `<option value="${m.id}" ${m.id === x.ms ? 'selected' : ''}${m.id && m.id === recAi(a, i) ? ' data-tag="추천"' : ''}>${esc(m.title)}</option>`).join('')}</select>
           <label class="dpick rc-due"><span>${mdw(x.due)} 마감</span><input type="date" data-rc="due" data-i="${i}" value="${x.due}" aria-label="마감"></label>`}</div></li>`).join('') : '';
     const n = ed ? ed.ed.filter(x => x.on && !x.added && x.title.trim()).length : 0;
     const res = ed ? `${a.r.read ? `<p class="rc-read">${esc(a.r.read)}</p>` : ''}<ol class="rc-l">${rows || '<li class="rc-empty">추천할 새 업무가 없대요. 지금 업무로 충분해 보여요.</li>'}</ol>` : '';
@@ -3650,7 +3652,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ddOpen(s) {
     ddClose(); const opts = ddOpts(s); if (!opts.length) return;
     const el = document.createElement('div'); el.className = 'wk-dd'; el.setAttribute('role', 'listbox');
-    el.innerHTML = opts.map((o, j) => `<button type="button" role="option" tabindex="-1" data-j="${j}" aria-selected="${o.selected && !o.disabled}"${o.disabled ? ' disabled' : ''}>${o.selected && !o.disabled ? '<svg class="i s" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>' : ''}<span>${esc(o.textContent.trim())}</span></button>`).join('');
+    el.innerHTML = opts.map((o, j) => `<button type="button" role="option" tabindex="-1" data-j="${j}" aria-selected="${o.selected && !o.disabled}"${o.disabled ? ' disabled' : ''}>${o.selected && !o.disabled ? '<svg class="i s" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>' : ''}<span>${esc(o.textContent.trim())}</span>${o.dataset.tag ? `<em class="dd-tag">${esc(o.dataset.tag)}</em>` : ''}</button>`).join('');
     document.body.append(el); DD.el = el; DD.sel = s; DD.at = Date.now(); DD.items = [...el.children];
     const r = s.closest('label.kd-to, label.ub-keep') ? s.closest('label').getBoundingClientRect() : s.getBoundingClientRect();
     el.style.minWidth = Math.max(160, Math.round(r.width)) + 'px';
