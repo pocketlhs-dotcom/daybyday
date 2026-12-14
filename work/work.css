@@ -1331,3 +1331,95 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .aid-btn.is-on:hover{background:#F2F5FA}
 [data-theme][data-mode=dark] .aid:hover{box-shadow:0 6px 18px rgba(0,0,0,.35)}
 [data-theme][data-mode=dark] .aid-sum:hover>span{color:#6FB2FF}
+/* ---------- Project Cockpit 배치 (v202): 기존 토큰 · 글자 · 색만 다시 써요 ----------
+   새로 넣은 것은 배치에 꼭 필요한 것뿐: 단계 줄의 라벨 열, 실행할 일 · AI insight 두 칸 격자, 좁을 때 세로로 쌓기,
+   반 폭 AI 카드에서 한 줄 진단이 잘리지 않게 줄바꿈, 접힌 카드의 네 줄 요약(두 줄까지) */
+.ck-strip{display:grid;gap:var(--space-3);padding-bottom:var(--space-6);border-bottom:1px solid var(--color-line-2)}
+.ck-line{display:flex;align-items:baseline;gap:var(--space-4);min-width:0}
+.ck-k{flex:none;width:64px;font:600 var(--fs-w-meta)/1.6 var(--font-kr);color:var(--color-text-5)}
+.ck-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px var(--space-3);min-width:0;font-size:var(--fs-w-tool);line-height:1.6;color:var(--color-text-3)}
+.ck-st{display:inline-flex;align-items:baseline;gap:6px;color:var(--color-text-4)}
+.ck-st b{font-weight:500}
+.ck-st small{font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.ck-st.is-cur{color:var(--color-text-1)}
+.ck-st.is-cur b{font-weight:700}
+.ck-st.is-cur i{align-self:center;width:7px;height:7px;border-radius:50%;background:var(--wk-doing,var(--color-accent))}
+.ck-ar,.ck-and{color:var(--color-text-off)}
+.ck-off{color:var(--color-text-5)}
+.ck-tag{font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.ck-tag-ai{margin-right:6px;color:#007CFD}
+.ck-sg{color:var(--color-text-1)}
+.ck-lk{padding:0;border:0;background:none;font:600 var(--fs-w-tool) var(--font-kr);color:var(--color-text-1);cursor:pointer}
+.ck-lk.bad{color:var(--wk-block)}
+.ck-lk:hover{text-decoration:underline;text-underline-offset:3px}
+.ck-late{font-size:var(--fs-w-tool);color:var(--color-text-3)}
+.ck-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-8);align-items:start;margin-top:var(--space-8)}
+.ck-grid>.sec{margin-top:0}
+.ck-none{padding:var(--space-4) 0;border-top:1px solid var(--color-line-2);font-size:var(--fs-w-tool);color:var(--color-text-5)}
+.ck-ai{min-width:0;container-type:inline-size;container-name:ckai}
+.ck-ai .aid{margin-top:0}
+/* 한 줄 진단: 접으면 한 줄 '…', 펼치면 줄바꿈해서 전부 */
+.aid.is-open .aid-sum{height:auto;align-items:flex-start}
+.aid.is-open .aid-sum>span{white-space:normal;overflow:visible;text-overflow:clip}
+.aid.is-open .aid-cv{margin-top:0}
+.aid-rows{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px var(--space-3);margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.9)}
+.aid-rows dt{font:600 var(--fs-w-meta)/1.55 var(--font-kr);color:#565656}
+.aid-rows dd{margin:0;font-size:var(--fs-w-tool);line-height:1.55;color:var(--color-text-1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.aid-more{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:0;border:0;background:none;font:600 var(--fs-w-meta) var(--font-kr);color:#007CFD;cursor:pointer}
+.aid-more svg.ch{width:4.5px;height:7.5px;stroke-width:1.5}
+.aid-more:hover{text-decoration:underline;text-underline-offset:3px}
+[data-theme][data-mode=dark] .aid-rows{border-top-color:rgba(255,255,255,.08)}
+[data-theme][data-mode=dark] .aid-rows dt{color:#9A9AA2}
+@container ckai (max-width:640px){ .aid-top{grid-template-columns:1fr;gap:var(--space-4)} .aid-g{grid-template-columns:1fr} .aid-pg{max-width:none} }
+@container wmain (max-width:740px){ .ck-grid{grid-template-columns:minmax(0,1fr)} }
+.ck-ai .aid{background-size:cover}
+/* 펼친 AI insight 글자 한 단계 키움 (v202 · 사용자 디렉션): 제목 15 · 본문 14 · 보조 12.5, 줄 간격 · 칸 사이도 함께 */
+.aid-top .aid-st{height:24px;padding:0 9px;font-size:12.5px;line-height:24px;margin-bottom:10px}
+.aid-rv{font-size:var(--fs-w-body);line-height:1.75;color:var(--color-text-2)}
+.aid-pg span{font-size:12.5px}
+.aid-pg b{margin-top:6px;font-size:28px}
+.aid-pg b small{font-size:13px}
+.aid-pg p{font-size:12.5px}
+.aid-s{padding:24px 0}
+.aid-s h4{gap:7px;margin-bottom:14px;font-size:var(--fs-w-body)}
+.aid-s h4 svg.i{width:15px;height:15px}
+.aid-s p,.aid-s li{font-size:var(--fs-w-table);line-height:1.7}
+.aid-s ul{gap:10px}
+.aid-s ul li::before{top:11px}
+.aid-push{gap:18px}
+.aid-push li{padding-left:22px}
+.aid-push li::before{font-size:12.5px;line-height:22px}
+.aid-push li>a,.aid-push li>b{font-size:var(--fs-w-body);line-height:22px}
+.aid-push li>p{margin-top:4px}
+.aid-push .act span,.aid-rd span{font-size:12px;line-height:23.8px}
+.aid-fc{font-size:var(--fs-w-body)!important;line-height:1.65!important}
+.aid-al{gap:12px;margin:16px 0}
+.aid-al .cap{font-size:12px}
+.aid-ar{font-size:var(--fs-w-table)}
+.aid-why{font-size:12.5px!important;line-height:1.65!important}
+.aid-s.next p{font-size:var(--fs-w-body);line-height:1.75}
+.aid-sug b{font-size:var(--fs-w-body)}
+.aid-sug p,.aid-sug ul{font-size:var(--fs-w-table);line-height:1.65}
+.aid-sug li{grid-template-columns:52px minmax(0,1fr)}
+.aid-hyp h4{margin-bottom:14px;font-size:var(--fs-w-body)}
+.aid-hyp ul{gap:10px 16px;font-size:var(--fs-w-table);line-height:1.6}
+.aid-rows dd{font-size:var(--fs-w-table)}
+.aid-rows dt{font-size:12.5px}
+/* AI insight 아이콘 단추 (v202): 재생성 · 전체 보기 · 닫기, 올리면 이름 */
+.aid-btn.aid-ic{position:relative;display:grid;place-items:center;width:26px;height:24px;padding:0}
+.aid-ic svg.bi{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:square;stroke-linejoin:miter}
+.aid-ic::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;z-index:40;padding:4px 8px;border-radius:3px;background:#111;font:500 11.5px/14px var(--font-kr);color:#fff;white-space:nowrap;opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s var(--wk-ease),transform .12s var(--wk-ease)}
+.aid-ic:hover::after,.aid-ic:focus-visible::after{opacity:1;transform:none}
+.aid-ic.is-busy svg.bi{opacity:0}
+/* 전체 보기 모달: 가운데 넓은 판 · 바깥 클릭 · Esc로 닫기 */
+.wk-aim{position:fixed;inset:0;z-index:46;display:grid;place-items:center;padding:40px}
+.aim-scrim{position:absolute;inset:0;background:rgba(10,10,12,.32);animation:aimfade .18s var(--wk-ease)}
+.aim-p{position:relative;width:min(1040px,100%);max-height:100%;overflow:auto;border-radius:9px;box-shadow:0 24px 60px rgba(0,0,0,.22);animation:aimup .22s var(--wk-ease)}
+.aim-p .aid{margin:0;padding:22px 30px 30px;border-radius:9px;background-size:cover}
+.aim-p .aid-h{position:sticky;top:-22px;z-index:2;margin:-22px -30px 0;padding:22px 30px 10px;height:auto;background:inherit}
+.aim-p .aid-sum{margin-top:16px}
+.aim-p .aid-sum>span{font-size:19px;line-height:1.5}
+.aim-p .aid-p{margin-top:20px;padding:30px 32px}
+@keyframes aimfade{from{opacity:0}}
+@keyframes aimup{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){ .aim-scrim,.aim-p{animation:none} }

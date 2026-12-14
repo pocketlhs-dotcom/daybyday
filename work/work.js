@@ -218,7 +218,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); save(); if (FS.view || FS.draft) modal(); }
+  function render() { side(); main(); aside(); drawer(); aiModal(); save(); if (FS.view || FS.draft) modal(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -228,9 +228,9 @@
     if (!DR || !p) return;
     const pn = d.querySelector('.dr-p'), bd = pn.querySelector('.dr-b'), top = bd ? bd.scrollTop : 0, b = brief(p), left = diff(p.end);
     pn.innerHTML = `<header class="dr-h"><div class="dr-ht"><small>프로젝트 방향${b ? ` · v${b.v}` : ''}</small><h2>${esc(p.title)}</h2>
-        <p class="dr-meta"><span>기간 ${mdw(p.start)} ~ ${mdw(p.end)}</span><i></i><span>${left >= 0 ? `마감까지 ${left}일` : `마감 ${-left}일 지남`}</span></p></div>
+        <p class="dr-meta">${p.goal ? `<span>목표 ${esc(p.goal)}</span><i></i>` : ''}<span>기간 ${mdw(p.start)} ~ ${mdw(p.end)}</span><i></i><span>${left >= 0 ? `마감까지 ${left}일` : `마감 ${-left}일 지남`}</span></p></div>
         <button class="ib" type="button" data-act="dir-close" aria-label="닫기">${I.x}</button></header>
-      <div class="dr-b">${briefView(p)}</div>`;
+      <div class="dr-b">${briefView(p, true)}</div>`;
     pn.querySelector('.dr-b').scrollTop = top;
   }
   function dirOpen(on) { DR = on; drawer(); if (on) { const x = $('#wk-dr .dr-p .ib'); x && x.focus({ preventScroll: true }); } }
@@ -288,7 +288,7 @@
     const grp = (xs, row) => byP(xs).map(([p, rs]) => `<div class="cv-g"><div class="cv-gh"><i class="pdot" style="background:${p.color}"></i><b>${esc(p.title)}</b><span class="num">${rs.length}</span><i class="cv-ln"></i></div>
       <div class="push">${rs.map(row).join('')}</div></div>`).join('');
     const tRow = ({ p, t }) => `<button class="push-r cv-r" type="button" data-act="col-go" data-p="${p.id}" data-id="${t.id}">
-      <span class="tt"><b>${esc(t.title)}</b><small>${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}` : esc(msName(p, t))}</small></span>
+      <span class="tt"><b>${esc(t.title)}</b><small>${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}` : esc(msName(p, t))}</small></span>
       <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
     const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">
       <span class="tt"><b>${esc(n.text)}</b>${t ? `<small>${esc(t.title)}</small>` : ''}</span><span></span><span class="due">${md(n.date)}</span></button>`; };
@@ -298,12 +298,29 @@
       : `${ts.length ? grp(ts, tRow) : ''}${ins.length ? `${k === 'q' && ts.length ? '<div class="sec-h cv-sub"><h2>인사이트</h2></div>' : ''}${grp(ins, nRow)}` : ''}`;
     return `<section class="sec cv"><div class="sec-h"><h2>${k === 'q' && q ? `‘${esc(S.ui.q.trim())}’ 찾기` : ttl}</h2><span class="cap">${cap}${n ? ` · ${n}건` : ''} · 모든 프로젝트</span></div>${body}</section>`;
   }
+  // 현재 단계 → 후속 단계 · 이번 목표 (v202): 등록된 단계와 업무 상태로만 보여 주고, 애매하면 단정하지 않아요
+  function stageStrip(p) {
+    const st = p.ms.map(m => { const ts = p.tasks.filter(t => t.ms === m.id && !t.repeat), dn = ts.filter(t => t.s === 'done').length;
+      const a = ts.map(t => t.start || t.due).filter(Boolean).sort()[0], b = ts.map(t => t.due).filter(Boolean).sort().pop();
+      return { m, n: ts.length, dn, act: ts.some(t => t.s === 'doing' || t.s === 'block'), over: ts.length && dn === ts.length, rg: a && b && !KDR.test(m.title) ? `${md(a)}–${md(b)}` : '' }; });
+    const live = st.filter(x => x.n && !x.over), act = live.filter(x => x.act);
+    const cur = act.length ? act : live.slice(0, 1), last = cur.length ? st.indexOf(cur[cur.length - 1]) : -1;
+    const nx = last < 0 ? [] : st.slice(last + 1).filter(x => !x.over && !cur.includes(x)), more = nx.length - 2;
+    const lab = x => `<b>${esc(x.m.title)}</b>${x.rg ? `<small>${x.rg}</small>` : ''}<small class="num">${x.dn}/${x.n}</small>`;
+    const tag = !cur.length ? '' : act.length > 1 ? '<span class="ck-tag">여러 단계 진행 중</span>' : act.length ? '' : '<span class="ck-tag">시작 전</span>';
+    const flowH = !p.ms.length ? '<span class="ck-off">아직 단계가 없어요 · 아래 흐름에서 단계를 만들어요</span>'
+      : !cur.length ? '<span class="ck-off">모든 단계를 끝냈어요</span>'
+      : `${cur.map(x => `<span class="ck-st is-cur"><i></i>${lab(x)}</span>`).join('<span class="ck-and">·</span>')}${tag}${nx.slice(0, 2).map(x => `<span class="ck-ar">→</span><span class="ck-st">${lab(x)}</span>`).join('')}${more > 0 ? `<span class="ck-ar">→</span><span class="ck-off">외 ${more}단계</span>` : ''}`;
+    const R = p.ai && p.ai.r, fc = R && R.status && R.time && R.time.focus;   // 단계 목표는 따로 적는 칸이 없어요 → 미설정, 점검 결과가 있으면 제안으로만
+    const goalH = `<span class="ck-off">미설정</span>${fc ? `<span class="ck-sg"><span class="ck-tag ck-tag-ai">AI 제안 · 미확정${p.ai.demo ? ' · 예시' : ''}</span>${esc(fc)}</span>` : ''}`;
+    const blocks = p.tasks.filter(t => t.s === 'block'), late = p.tasks.filter(t => t.s !== 'done' && t.s !== 'block' && !t.repeat && t.due && diff(t.due) < 0);
+    const chk = blocks.length || late.length ? `<div class="ck-line"><span class="ck-k">확인할 것</span><div class="ck-v">${blocks.length ? `<button class="ck-lk bad" type="button" data-act="col" data-v="block">막힌 일 ${blocks.length}건</button>` : ''}${late.length ? `<span class="ck-late" title="${esc(late.map(t => t.title).join(' · '))}">마감 지난 일 ${late.length}건 · 막힌 건 아니에요</span>` : ''}</div></div>` : '';
+    return `<div class="ck-strip"><div class="ck-line"><span class="ck-k">현재 단계</span><div class="ck-v ck-flow">${flowH}</div></div>
+      <div class="ck-line"><span class="ck-k">이번 목표</span><div class="ck-v">${goalH}</div></div>${chk}</div>`;
+  }
   function main() {
     if (S.sel.col && COL[S.sel.col]) { $('#main').innerHTML = colView(); return; }
     const p = P(), g = progress(p), plan = progress(p, true), gap = g - plan;
-    const open = p.tasks.filter(t => t.s !== 'done' && !t.repeat).sort((a, b) => diff(a.due) - diff(b.due));
-    const nd = open[0], blocks = p.tasks.filter(t => t.s === 'block');
-    const wk = p.tasks.filter(t => diff(t.due) >= -6 && diff(t.due) <= 0), wkDone = wk.filter(t => t.s === 'done').length;
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
@@ -317,19 +334,19 @@
         <div class="pb-acts">${bandActs(fresh)}</div>
       </div>
       <div class="pj-sep"></div>
-      ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
-        <div class="kpi"><span>다음 마감</span><b>${nd ? dueTxt(nd.due) : '없음'}</b><p>${nd ? esc(nd.title) : '열린 업무가 없어요'}</p></div>
-        <div class="kpi"><span>막힌 일</span><b class="num">${blocks.length}<small>건</small></b><p class="${blocks.length ? 'bad' : ''}">${blocks.length ? `${esc(blocks[0].title)} · ${blockedDays(blocks[0])}일째` : '막힌 일 없음'}</p></div>
-        <div class="kpi"><span>지난 7일 마감</span><b class="num">${wkDone}<small>/ ${wk.length}</small></b><p>그중 끝낸 업무</p></div>
+      ${fresh ? startView(p) : `${stageStrip(p)}
+      <div class="ck-grid">
+        <section class="sec ck-do"><div class="sec-h"><h2>지금 실행할 일</h2><span class="cap">Top 5 · 막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
+        ${pl.length ? `<div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
+          // 단계 이름은 위 단계 줄에 있어서, 막힘 · 여유 · 기다림처럼 이유가 있을 때만 한 줄 더
+          const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}`
+            : x.sl ? `${esc(x.sl.by.title)}(${md(x.sl.by.start)}부터) 앞 단계 · ${x.sl.days <= 0 ? '<em>여유 없음</em>' : `여유 ${x.sl.days}일`}`
+            : w.length ? `${esc(w[0].title)} 끝나야 시작` : '';
+          return `<button class="push-r" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
+            <span class="k${t.s === 'block' ? ' bad' : ''}">${i + 1}</span><span class="tt"><b>${esc(t.title)}</b>${why ? `<small>${why}</small>` : ''}</span>
+            <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div>` : '<p class="ck-none">지금 실행할 열린 업무가 없어요</p>'}</section>
+        <div class="ck-ai">${aiDir(p, true)}</div>
       </div>
-      ${pl.length ? `<section class="sec"><div class="sec-h"><h2>우선순위 Top 5</h2><span class="cap">막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
-      <div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
-        const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}`
-          : x.sl ? `${esc(x.sl.by.title)}(${md(x.sl.by.start)}부터) 앞 단계 · ${x.sl.days <= 0 ? '<em>여유 없음</em>' : `여유 ${x.sl.days}일`}`
-          : w.length ? `${esc(w[0].title)} 끝나야 시작` : esc(msName(p, t));
-        return `<button class="push-r" type="button" data-act="task" data-id="${t.id}" aria-current="${t.id === S.sel.task}">
-          <span class="k${t.s === 'block' ? ' bad' : ''}">${i + 1}</span><span class="tt"><b>${esc(t.title)}</b><small>${why}</small></span>
-          <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`; }).join('')}</div></section>` : ''}
       <section class="sec">
         <div class="vtabs" role="tablist">
           ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['files', '작업물', (p.files || []).length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
@@ -421,7 +438,7 @@
     const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
     return `<button class="tk" type="button" draggable="true" data-dragtask="${t.id}" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
       <span class="l1"><b>${esc(t.title)}</b><span class="st" data-s="${t.s}">${ST[t.s]}</span></span>
-      ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc(t.block.why)}</span>` : ''}
+      ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc((t.block || {}).why || "")}</span>` : ''}
       <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
         ${t.s !== 'done' && w.length ? `<span class="dep">${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}</span>` : ''}
         ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span></button>`;
@@ -753,16 +770,37 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     dir: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m10.4 5.6-1.3 3.5-3.5 1.3 1.3-3.5Z"/></svg>',
     dn: I.chD
   };
-  function aiDir(p) {
-    const a = p.ai, k = 'dir' + p.id, on = !!S.ui.dirOpen;
+  const AIC = {
+    re: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M11.8 1.8v2.8H9"/></svg>',
+    full: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',
+    x: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/></svg>'
+  };
+  // 전체 보기 모달 (v202): 카드는 요약만, 전체 분석은 넓은 판에서 읽기 좋게
+  let AIM = false;
+  function aiModal() {
+    let d = $('#wk-aim'); const p = P(), on = AIM && p && p.ai && !S.sel.col;
+    if (!on) { if (d) d.remove(); document.body.classList.remove('wk-aim-open'); return; }
+    const sc = d ? d.querySelector('.aim-p').scrollTop : 0;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-aim'; d.className = 'wk-aim'; document.body.append(d); }
+    document.body.classList.add('wk-aim-open');
+    d.innerHTML = `<div class="aim-scrim" data-act="aim-x"></div><div class="aim-p" role="dialog" aria-modal="true" aria-label="AI insight 전체 보기">${aiDir(p, false, true)}</div>`;
+    d.querySelector('.aim-p').scrollTop = sc;
+  }
+  function aiDir(p, ck, full) {
+    const a = p.ai, k = 'dir' + p.id, on = full || (!ck && !!S.ui.dirOpen);
     const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI insight</b>${meta}<div class="aid-hr">${right}</div></div>`;
     if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기</button>`)}
       <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요 · ${aiEta('dir')} 걸려요</p>${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null, v2 = !!R.status;
     const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일</span>` : ''}`;
-    const right = `<button class="aid-btn${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">재생성</button><button class="aid-btn is-on" type="button" data-act="dir-tg" aria-expanded="${on}">자세히</button>`;
-    const sumH = `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
-    if (!on) return `<section class="aid">${head(meta, right)}${sumH}${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
+    // 재생성 · 전체 보기 · 닫기: 가는 선 아이콘, 올리면 이름 (v202)
+    const right = `<button class="aid-btn aid-ic${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir" aria-label="재생성" data-tip="재생성">${AIC.re}</button>${full ? `<button class="aid-btn aid-ic" type="button" data-act="aim-x" aria-label="닫기" data-tip="닫기">${AIC.x}</button>` : `<button class="aid-btn aid-ic is-on" type="button" data-act="dir-tg" aria-label="전체 보기" data-tip="전체 보기">${AIC.full}</button>`}`;
+    const sumH = full ? `<div class="aid-sum"><span>${esc(R.summary)}</span></div>` : `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
+    // 접힌 카드 (v202): 핵심 판단 아래 진행 · 집중·시간 · 위험 · 방향 한 줄씩 — 나머지는 자세히(상세 분석)
+    const tm0 = R.time || {}, rows = ck && v2 ? [['진행', R.review], ['집중·시간', tm0.focus || ((R.push || [])[0] || {}).task], ['위험', (R.missing || [])[0]], ['방향', R.next]].filter(x => x[1]) : [];
+    const rowsH = rows.length ? `<dl class="aid-rows">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+    const moreH = ck ? `<button class="aid-more" type="button" data-act="dir-tg">상세 분석 보기${I.chR}</button>` : '';
+    if (!on) return `<section class="aid">${head(meta, right)}${sumH}${rowsH}${moreH}${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
         <ul>${sg.dir ? `<li><span>방향성</span>${esc(sg.dir)}</li>` : ''}${sg.about ? `<li><span>개요</span>${esc(sg.about)}</li>` : ''}${sg.hyp.length ? `<li><span>가설</span>${sg.hyp.map(esc).join(' · ')}</li>` : ''}</ul></div>
         <div class="aid-sug-a"><button class="btn btn--primary btn--sm" type="button" data-act="sug-use">브리프 v${brief(p) ? brief(p).v + 1 : 1}로 반영</button><button class="ai-re" type="button" data-act="sug-skip">넘기기</button></div></div>` : '';
@@ -793,7 +831,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           ${sec(DI.eye, '놓치고 있는 것', `<ul>${(R.missing || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, 'miss')}
         </div>${sec(DI.dir, '다음 방향', `<p>${esc(R.next)}</p>`, 'next')}${hypH}`;
     }
-    return `<section class="aid is-open">${head(meta, right)}${sumH}
+    return `<section class="aid is-open${full ? ' is-full' : ''}">${head(meta, right)}${sumH}
       ${aiState('dir', k)}<div class="aid-p">${body}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}${aiFoot(a)}</div></section>`;
   }
   function aiAct(a, b, p) {
@@ -837,7 +875,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const add = (b.hyp || []).filter(x => !(a.hyp || []).includes(x)), del = (a.hyp || []).filter(x => !(b.hyp || []).includes(x));
       return `<div class="bh-ch"><span>가설</span><p>${del.map(x => `<s>${esc(x)}</s>`).join('')}${add.map(x => `<b>${esc(x)}</b>`).join('')}</p></div>`; }).join('');
   }
-  function briefView(p) {
+  function briefView(p, dr) {
     const bs = p.briefs || [], b = brief(p), ed = S.ui.bEdit || !b, last = (p.checks || [])[(p.checks || []).length - 1];
     const verdOf = h => last && (last.r.hyp || []).find(x => x.text === h);
     const card = ed ? `<form class="bf bf-ed" data-form="brief">
@@ -850,7 +888,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         ${b ? `<label class="bf-f"><span>이유</span><input class="inp" name="why" placeholder="돌아볼 때 중요해요 · 예: 협찬이 구매로 안 이어짐" maxlength="120"></label>` : ''}
         <div class="bf-acts">${b ? '<button class="btn btn--line btn--sm" type="button" data-act="bf-cancel">취소</button>' : ''}<button class="btn btn--primary btn--sm">${b ? `v${b.v + 1}로 남기기` : '브리프 남기기'}</button></div></form>`
       : `<div class="bf"><div class="bf-h"><h3>브리프 <small>v${b.v} · ${mdw(b.at)}${b.by === 'ai' ? ' · AI 제안 반영' : ''}</small></h3><button class="ai-re" type="button" data-act="bf-edit">고치기</button></div>
-        <dl class="bf-dl">${BF.map(([k, n]) => `<dt>${n}</dt><dd>${k === 'hyp' ? ((b.hyp || []).length ? `<ol class="bf-hyp">${b.hyp.map(h => { const v = verdOf(h); return `<li><span>${esc(h)}</span>${v ? `<em class="vd ${VERD[v.verdict] || ''}" title="${esc(v.why)}">${esc(v.verdict)}</em>` : ''}</li>`; }).join('')}</ol>` : '<i>없음</i>')
+        <dl class="bf-dl">${BF.filter(x => !(dr && x[0] === 'goal')).map(([k, n]) => `<dt>${n}</dt><dd>${k === 'hyp' ? ((b.hyp || []).length ? `<ol class="bf-hyp">${b.hyp.map(h => { const v = verdOf(h); return `<li><span>${esc(h)}</span>${v ? `<em class="vd ${VERD[v.verdict] || ''}" title="${esc(v.why)}">${esc(v.verdict)}</em>` : ''}</li>`; }).join('')}</ol>` : '<i>없음</i>')
           : b[k] ? esc(b[k]) : '<i>없음</i>'}</dd>`).join('')}</dl>
         ${last ? `<p class="bf-note">가설 옆 표시는 ${mdw(last.at)} AI 점검 결과예요 · 위 <b>AI 방향 점검</b>에서 다시 점검해요</p>` : ''}</div>`;
     return `<div class="bf-wrap"><div>${card}${b ? aiKick(p) : ''}</div>
@@ -935,10 +973,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const R = a.r, kd = kdOf(p);
     const li = (x, key) => `<li>${kd ? `<span>${esc(x)}</span>${kdTo(kd, key)}` : esc(x)}</li>`;
     return `<div class="ai${kd ? ' is-kd' : ''}"><div class="ai-h">${I.spark}<b>AI 첫 분석</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-kick">다시 분석</button></div>
-      <p class="ai-guess">${esc(R.read)}</p>
-      ${R.ask.length ? `<div class="ai-mw"><b>먼저 정하면 좋은 것</b><ul>${R.ask.map((x, i) => li(x, 'a' + i)).join('')}</ul></div>` : ''}
+      <div class="ai-mw"><b>핵심 판단</b><p class="ai-guess">${esc(R.read)}</p></div>
+      ${R.ask.length ? `<div class="ai-mw"><b>먼저 정할 것</b><ul>${R.ask.map((x, i) => li(x, 'a' + i)).join('')}</ul></div>` : ''}
       ${R.risks.length ? `<div class="ai-mw"><b>위험 요소</b><ul>${R.risks.map((x, i) => li(x, 'r' + i)).join('')}</ul></div>` : ''}
-      ${kd ? kdView(kd) : `<div class="ai-mw"><b>추천 단계 구성</b><ol class="kk-st">${R.stages.map(s => `<li><b>${esc(s.title)}${s.from && s.to && !KDR.test(s.title) ? ` (${esc(s.from)}–${esc(s.to)})` : ''}</b><span>${s.tasks.map(esc).join(' · ')}</span></li>`).join('')}</ol></div>
+      ${kd ? kdView(kd) : `<div class="ai-mw"><b>추천 단계</b><ol class="kk-st">${R.stages.map(s => `<li><b>${esc(s.title)}${s.from && s.to && !KDR.test(s.title) ? ` (${esc(s.from)}–${esc(s.to)})` : ''}</b><span>${s.tasks.map(esc).join(' · ')}</span></li>`).join('')}</ol></div>
       ${a.used ? '<span class="ai-made">→ 흐름에 넣었어요</span>' : `<button class="ai-mk" style="margin-left:0" type="button" data-act="kick-use">${I.pen}고쳐서 단계 · 업무 만들기</button>`}`}
       ${S.ui.aiNeed === 'kick' ? aiNeed() : ''}${aiFoot(a)}</div>`;
   }
@@ -1229,7 +1267,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('on'); } });
   document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) z.classList.remove('on'); });
   document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('on'); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) takeImage(f); else toast('지금은 이미지(캡처)만 올릴 수 있어요'); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (FS.draft || FS.view)) { FS.draft = null; FS.view = null; modal(); } else if (e.key === 'Escape' && DR) dirOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (FS.draft || FS.view)) { FS.draft = null; FS.view = null; modal(); } else if (e.key === 'Escape' && AIM) { AIM = false; aiModal(); } else if (e.key === 'Escape' && DR) dirOpen(false); });
   document.addEventListener('mousedown', e => { if (e.target.id === 'wf-modal') { FS.draft = null; FS.view = null; modal(); } });
   /* ---------- 작업물 크게 보기: 확대 · 이동 · 펜 표시 (v187) ----------
      확대: 휠 · 트랙패드 핀치 · 두 손가락 · 두 번 눌러 2.5배 / 이동: 끌기(펜일 땐 스페이스를 누른 채, 아이패드는 손가락)
@@ -1574,7 +1612,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     else if (a === 'undo-s' && S.undoS) { const u = S.undoS; S.projects = u.projects; S.link = u.link; S.sample = u.sample; S.sel = u.sel; S.undoS = null; render(); }
     else if (a === 'sync') { if (SYNC.st === 'signin' && window.DBDFire) window.DBDFire.signIn().catch(() => toast('로그인하지 못했어요')); else if (SYNC.st !== 'cloud') cloudSave(true); }
-    else if (a === 'dir-tg') { S.ui.dirOpen = !S.ui.dirOpen; render(); }
+    else if (a === 'dir-tg') { AIM = true; aiModal(); const x = $('#wk-aim [data-act=aim-x].aid-ic'); x && x.focus({ preventScroll: true }); }
+    else if (a === 'aim-x') { AIM = false; aiModal(); }
     else if (a === 'mini-top') { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const t = $('.pj-band .pj-title'); t && t.focus({ preventScroll: true }); }, 350); }
     else if (a === 'mini-ai') { S.ui.dirOpen = true; render(); const c = $('.aid'); c && c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
     else if (a === 'task-add') {
