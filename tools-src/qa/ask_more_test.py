@@ -1,4 +1,4 @@
-# 더 질문하기 시험 (v184 · v237: 남기기와 AI 답 받기 분리): 회고 글 · 메모 · 회고 전체 인사이트 시트에서 묻고 답 쌓기 (가짜 응답)
+# 더 질문하기 시험 (v184 · v238: 남기기와 AI 답 받기 분리): 회고 글 · 메모 · 회고 전체 인사이트 시트에서 묻고 답 쌓기 (가짜 응답)
 # 실행: 저장소 폴더에서 python3 -m http.server 8765 → python3 tools-src/qa/ask_more_test.py [화면 저장 폴더]
 from playwright.sync_api import sync_playwright
 import os, sys, json
@@ -42,7 +42,7 @@ with sync_playwright() as p:
         ok(f'[{scheme}] 빈 칸이면 보내지 않음', len(asks()) == 0)
         pg.fill('.app-sheet .ask2-ta', '같은 기준점을 어떻게 찾을 수 있을까요?')
         pg.click('.app-sheet .ask2-go'); pg.wait_for_timeout(400)
-        ok(f'[{scheme}] v237 남기기: AI 를 부르지 않고 글만 저장 · 칸 비움', len(asks()) == 0 and pg.locator('.app-sheet .ask2-it').count() == 1 and pg.locator('.app-sheet .ask2-ai').count() == 1 and pg.input_value('.app-sheet .ask2-ta') == '')
+        ok(f'[{scheme}] v238 남기기: AI 를 부르지 않고 글만 저장 · 칸 비움', len(asks()) == 0 and pg.locator('.app-sheet .ask2-it').count() == 1 and pg.locator('.app-sheet .ask2-ai').count() == 1 and pg.input_value('.app-sheet .ask2-ta') == '')
         st = pg.evaluate(f"A.st().days[A.D.today()].jIns['{k}'].ask2")
         ok(f'[{scheme}] 저장: 인사이트.ask2 에 답 없이', len(st) == 1 and not st[0].get('a'))
         pg.click('.app-sheet .ask2-ai'); pg.wait_for_timeout(900)
@@ -55,7 +55,7 @@ with sync_playwright() as p:
         ok(f'[{scheme}] 두 번째 남김도 AI 없이', len(asks()) == 1 and pg.locator('.app-sheet .ask2-it').count() == 2)
         if OUT:
             pg.evaluate("document.querySelector('.app-sheet .ai-ask2').scrollIntoView({block:'start'})"); pg.wait_for_timeout(150)
-            pg.screenshot(path=f'{OUT}/v237-남기기-AI답받기-{scheme}.png')
+            pg.screenshot(path=f'{OUT}/v238-남기기-AI답받기-{scheme}.png')
         pg.click('.app-sheet .ask2-ai'); pg.wait_for_timeout(900)
         ok(f'[{scheme}] 두 번째 답은 앞선 대화를 이어받음', len(asks()) == 2 and '# 앞선 대화' in asks()[-1]['messages'][0]['content'])
         pg.keyboard.press('Escape'); pg.wait_for_timeout(500)

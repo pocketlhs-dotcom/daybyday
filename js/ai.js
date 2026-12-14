@@ -1296,7 +1296,7 @@ ${KO_STYLE}`;
 
   /* ---------- 더 질문하기 (v184): 인사이트 시트에서 대화를 이어 가기 ----------
      · 메모 · 회고 글 · 회고 전체 인사이트 시트의 '생각해 볼 질문' 아래, 금액 위. 궁금한 점이나 그 질문에 대한 내 생각을 적어 보내면
-       (v237) 적은 글은 AI 없이 그대로 남고, 글 아래 'AI 답 받기'를 누를 때만 AI가 답해요. 재생성해도 답 없는 내 글은 남아요
+       (v238) 적은 글은 AI 없이 그대로 남고, 글 아래 'AI 답 받기'를 누를 때만 AI가 답해요. 재생성해도 답 없는 내 글은 남아요
        AI가 원래 글 · 인사이트 · 앞선 대화를 이어받아 답해요. 누를 때만 부르고, 주고받은 것은 그 인사이트(x.ask2)에 쌓여 동기화돼요
      · 인사이트를 재생성하면 새 인사이트라 대화도 새로 시작돼요
      · 비용: 앞선 대화는 최근 6번까지만 다시 보내요(길어질수록 읽는 양이 늘어서). 답마다 그 금액을 작게 · aiLog kind 'ask'
@@ -1334,7 +1334,7 @@ ${KO_STYLE}`;
       <p class="ask2-hint">적은 글은 그대로 남아요 · AI 답은 'AI 답 받기'를 누를 때만 (한 번에 수십 원)</p></section>`;
   }
   const mine = x => { const L = x && Array.isArray(x.ask2) ? x.ask2.filter(m => m && !String(m.a || '').trim()) : []; return L.length ? L : null; };   // 재생성해도 AI 답이 없는 내 글은 남겨요
-  // 남기기: AI 를 부르지 않고 글만 저장 (v237)
+  // 남기기: AI 를 부르지 않고 글만 저장 (v238)
   function saveAsk(ref) {
     const t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`), q = String((t && t.value) || askDraft[ref] || '').trim();
     if (!q) { if (t) t.focus(); return toast('남길 내용을 적어 주세요'); }
