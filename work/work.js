@@ -366,7 +366,29 @@
         </div>
         <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : S.sel.view === 'files' ? filesView(p) : flow(p)}</div>
       </section>`}`;
-    miniCheck(); upRefocus(uf);
+    miniCheck(); upRefocus(uf); ckFit();
+  }
+  // 나란히 놓인 '지금 실행할 일'과 AI insight 끝선 맞추기 (v209): 왼쪽 칸 높이에 맞춰 줄글이 보일 줄 수를 정하고 넘치면 '…'. 위아래로 쌓이면 CSS의 6줄 그대로
+  let CKRO = null;
+  function ckFit() {
+    if (CKRO) { CKRO.disconnect(); CKRO = null; }
+    const dEl = $('#main .ck-do'), aEl = $('#main .ck-ai');
+    if (!dEl || !aEl || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      const card = aEl.querySelector('.aid'), pr = aEl.querySelector('.aid-prose');
+      if (!card || !pr) return;
+      pr.style.webkitLineClamp = ''; pr.style.display = ''; card.style.minHeight = '';
+      if (Math.abs(dEl.getBoundingClientRect().top - aEl.getBoundingClientRect().top) > 2) return;   // 쌓인 배치
+      const target = dEl.getBoundingClientRect().height, cs = getComputedStyle(pr), lh = parseFloat(cs.lineHeight) || 24;
+      const text = pr.clientHeight - parseFloat(cs.paddingTop), fixed = card.getBoundingClientRect().height - text;
+      const n = Math.floor((target - fixed + 0.5) / lh);
+      if (n < 1) pr.style.display = 'none'; else pr.style.webkitLineClamp = String(n);   // 왼쪽이 아주 짧으면 줄글은 빼고 진단 한 줄 + 상세 보기만
+      card.style.minHeight = target + 'px';
+    };
+    let raf = 0;
+    CKRO = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); });
+    CKRO.observe(dEl); CKRO.observe(aEl.parentElement);
+    fit();
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
 

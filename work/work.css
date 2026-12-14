@@ -1577,3 +1577,8 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .kd-ds:focus{border-color:var(--color-line-1);background:var(--color-bg);color:var(--color-text-2)}
 .kd-k>.kd-add{justify-self:start}
 .menu>button svg.i{width:12px;height:12px;margin-right:6px;color:var(--color-accent)}
+
+/* v209 · 나란히 놓일 때 AI 카드를 왼쪽 '지금 실행할 일' 높이에 맞춤: 줄 수는 ckFit()이 정하고, '상세 분석 보기'는 카드 아래 끝에 붙여요 */
+.ck-ai .aid{display:flex;flex-direction:column;box-sizing:border-box}
+.ck-ai .aid>.aid-prose{flex:none}
+.ck-ai .aid>.aid-more{align-self:flex-start;margin-top:auto;padding-top:12px}
