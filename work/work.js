@@ -500,6 +500,10 @@
   // 오늘로 정하기 (v217): 업무마다 '오늘' 날짜를 붙여 두면 그날 Today 게이지에 모여요. 날짜가 바뀌면 저절로 풀려요(못 끝낸 업무도 다음 날엔 다시 고르기)
   const isTd = t => !!t && t.today === iso(T0);
   // v227: 오늘 끝낸 업무도 Today 에 세요 — 오늘로 정한 업무 + (정하지 않았어도) 오늘 완료로 바꾼 업무. 끝낸 수/전체
+  // 상태 바꾸기 (v230): 그날 기록(t.log)에 남기고, 바꾼 시각(tm)도 함께 — 완료 시각 표시용. 예전 기록엔 시각이 없어 날짜만 보여요
+  function stSet(t, s) { t.s = s; t.log = (t.log || []).filter(l => !(l.d === iso(T0) && l.s !== 'add')).concat(s === 'wait' ? [] : [{ d: iso(T0), s, tm: Date.now() }]); if (s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (s !== 'block') delete t.block; }
+  const ampm = ms => { const d = new Date(ms), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const doneTxt = t => { const l = (t.log || []).filter(x => x.s === 'done').pop(); return md(doneOn(t)) + (l && l.tm ? ' ' + ampm(l.tm) : '') + ' 완료'; };
   const doneOn = t => { const l = (t.log || []).filter(x => x.s === 'done').pop(); return t.s === 'done' ? (l ? l.d : t.due) : null; };
   const tdOf = p => { const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)); return { n: ts.length, d: ts.filter(t => t.s === 'done').length }; };
   const tdBtn = t => `<span class="td-tg${isTd(t) ? ' on' : ''}" role="button" tabindex="-1" data-act="today" data-id="${t.id}" aria-pressed="${isTd(t)}" aria-label="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}" title="${isTd(t) ? '오늘에서 빼기' : '오늘로 정하기'}">${I.today}<span>오늘</span></span>`;
@@ -2954,7 +2958,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'dir-open') dirOpen(true);
     else if (a === 'dir-close') dirOpen(false);
     else if (a === 'today') { e.stopPropagation(); const pp = b.closest('[data-p]') ? S.projects.find(x => x.id === b.closest('[data-p]').dataset.p) : p, t = pp && tk(pp, b.dataset.id); if (!t) return; const on = !isTd(t); if (on) t.today = iso(T0); else delete t.today; render(); toast(`${t.title} · ${on ? '오늘 할 일로 정했어요' : '오늘에서 뺐어요'} · Today ${tdOf(pp).d}/${tdOf(pp).n}`); }
-    else if (a === 'st') { const t = tk(p, S.sel.task); t.s = b.dataset.s; t.log = (t.log || []).filter(l => !(l.d === iso(T0) && l.s !== 'add')).concat(t.s === 'wait' ? [] : [{ d: iso(T0), s: t.s }]); if (t.s === 'block' && !t.block) t.block = { since: iso(T0), why: '막힌 이유를 적어 주세요' }; if (t.s !== 'block') delete t.block; render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
+    else if (a === 'st') { const t = tk(p, S.sel.task); stSet(t, b.dataset.s); render(); toast(`${t.title} · ${ST[t.s]} · 진척도 ${progress(p)}%`); }
     else if (a === 'ck') { const t = tk(p, S.sel.task); t.check[+b.dataset.i][1] = b.checked ? 1 : 0; render(); }
     else if (a === 'mk') {
       const n = p.ins.find(x => x.id === b.dataset.id), src = tk(p, n.task), ms = src ? src.ms : (p.ms[0] || NONE).id;
@@ -3508,10 +3512,19 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
      줄을 누르면 그 업무 상세로 · Today 쪽은 ☀ 로 바로 정하고 빼요 */
   const GL = { v: null };
   function glRow(p, t, td) {
-    const dn = doneOn(t);
     return `<li class="gl-r${t.s === 'done' ? ' is-done' : ''}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b>${td ? `<small>${esc(msName(p, t))}</small>` : ''}</button>
-      <span class="gl-d num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(dn) + ' 완료' : t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>${td ? tdBtn(t) : ''}</li>`;
+      <span class="gl-d num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? doneTxt(t) : t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>${td === 'sug' ? `<button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로 만들기</button>` : ''}</li>`;
   }
+  // Today 의 오늘 몫 중 아직 안 끝낸 업무: 여기서 바로 고치고(이름 · 상태) · 끌어서 순서 바꾸고(p.tdOrd) · 오늘에서 빼기
+  function glEdRow(p, t) {
+    return `<li class="gl-r gl-ed" draggable="true" data-id="${t.id}"><span class="po-g" aria-hidden="true">${PO_GRIP}</span>
+      <select class="dt-sel gl-st" data-gl="st" data-id="${t.id}" aria-label="${esc(t.title)} 상태">${Object.keys(ST).map(k => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${ST[k]}</option>`).join('')}</select>
+      <input class="rc-t gl-ti" data-gl="title" data-id="${t.id}" value="${esc(t.title)}" maxlength="60" aria-label="업무 이름 고치기">
+      <span class="gl-d num${diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>
+      <button type="button" class="ib gl-go" data-act="gl-task" data-id="${t.id}" aria-label="${esc(t.title)} 자세히" title="자세히">${I.chR}</button>
+      <button type="button" class="ib gl-out" data-act="today" data-id="${t.id}" aria-label="오늘에서 빼기" title="오늘에서 빼기">${I.x}</button></li>`;
+  }
+  const tdSort = (p, ts) => { const o = p.tdOrd || []; const pos = t => { const i = o.indexOf(t.id); return i < 0 ? 1e6 : i; }; return ts.slice().sort((a, b) => pos(a) - pos(b)); };
   function glBody(p) {
     if (GL.v === 'fin') {
       const g = progress(p), all = groups(p).map(m => ({ m, ts: inG(p, m) })).filter(x => x.ts.length), dn = p.tasks.filter(t => t.s === 'done').length;
@@ -3521,10 +3534,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <p class="gl-note">진척도는 단계마다 끝낸 업무 비율을 단계 비중으로 더해요</p></div>`;
     }
     const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), { n, d } = tdOf(p), sug = openList(p).map(x => x.t).filter(t => !ts.includes(t)).slice(0, 5);
+    const open = tdSort(p, ts.filter(t => t.s !== 'done')), done = ts.filter(t => t.s === 'done');
     return `<div class="rc-h"><b>Today</b><span class="cap">${n ? `오늘 끝낸 업무 ${d}/${n}` : '오늘로 정한 업무가 없어요'}</span><button class="ib rc-x" type="button" data-act="gl-x" aria-label="닫기">${I.x}</button></div>
-      <div class="rc-b gl-b"><div class="gl-g"><h4>오늘 몫<small>${n}</small></h4>${ts.length ? `<ol class="gl-l">${ts.sort((a, b) => (a.s === 'done') - (b.s === 'done')).map(t => glRow(p, t, true)).join('')}</ol>` : '<p class="gl-empty">아래에서 ☀ 오늘을 눌러 정하거나, 업무를 완료로 바꾸면 여기에 모여요</p>'}</div>
-        ${sug.length ? `<div class="gl-g"><h4>오늘로 정할 만한 업무<small>지금 실행할 일 순서</small></h4><ol class="gl-l">${sug.map(t => glRow(p, t, true)).join('')}</ol></div>` : ''}
-        <p class="gl-note">Today = 오늘로 정했거나 오늘 끝낸 업무 중 끝낸 수 · 날짜가 바뀌면 오늘 지정은 풀려요</p></div>`;
+      <div class="rc-b gl-b"><div class="gl-g"><h4>오늘 몫<small>${n}</small></h4>${ts.length ? `${open.length ? `<ol class="gl-l gl-open">${open.map(t => glEdRow(p, t)).join('')}</ol>` : ''}${done.length ? `<ol class="gl-l">${done.map(t => glRow(p, t, true)).join('')}</ol>` : ''}` : '<p class="gl-empty">아래에서 ‘오늘로 만들기’를 누르거나, 업무를 완료로 바꾸면 여기에 모여요</p>'}</div>
+        ${sug.length ? `<div class="gl-g"><h4>오늘로 정할 만한 업무<small>지금 실행할 일 순서</small></h4><ol class="gl-l">${sug.map(t => glRow(p, t, 'sug')).join('')}</ol></div>` : ''}
+        <p class="gl-note">Today = 오늘로 정했거나 오늘 끝낸 업무 중 끝낸 수 · 끌어서 순서를 바꿔요 · 날짜가 바뀌면 오늘 지정은 풀려요</p></div>`;
   }
   function glModal() {
     let d = $('#wk-gl'); const p = P(), on = GL.v && p && !S.sel.col;
@@ -3543,6 +3557,17 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     render();
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && GL.v && !DD.el) { GL.v = null; render(); } });
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.gl) return; const p = P(), t = tk(p, el.dataset.id); if (!t) return;
+    if (el.dataset.gl === 'st') { stSet(t, el.value); render(); toast(`${t.title} · ${ST[t.s]}${t.s === 'done' ? ' · ' + ampm(Date.now()) : ''} · Today ${tdOf(p).d}/${tdOf(p).n}`); }
+    else if (el.dataset.gl === 'title') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) { t.title = v; render(); } else el.value = t.title; }
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-gl .gl-ti')) { e.preventDefault(); e.target.blur(); } });
+  const GLD = { r: null };
+  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-gl .gl-ed'); if (!r) return; if (e.target.closest('input,select')) { e.preventDefault(); return; } GLD.r = r; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
+  document.addEventListener('dragover', e => { if (!GLD.r) return; const r = e.target.closest && e.target.closest('#wk-gl .gl-ed'); e.preventDefault(); if (!r || r === GLD.r) return; const bx = r.getBoundingClientRect(); r.parentNode.insertBefore(GLD.r, e.clientY > bx.top + bx.height / 2 ? r.nextSibling : r); });
+  document.addEventListener('drop', e => { if (GLD.r) e.preventDefault(); });
+  document.addEventListener('dragend', () => { if (!GLD.r) return; GLD.r = null; const p = P(); p.tdOrd = [...document.querySelectorAll('#wk-gl .gl-ed')].map(x => x.dataset.id); render(); });
 
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.

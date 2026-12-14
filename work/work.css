@@ -2138,6 +2138,8 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .gl-t small{flex:none;font-size:11px;color:var(--color-text-5)}
 .gl-t:hover b{color:var(--color-accent-text)}
 .gl-r.is-done b{color:var(--color-text-4);text-decoration:line-through;text-decoration-color:var(--color-line-1)}
+.wk-gl .gl-r.is-done .st,.wk-gl .gl-r.is-done .gl-d{color:var(--color-accent-text)}
+.wk-gl .gl-r.is-done b{color:var(--color-accent-text);text-decoration-color:color-mix(in srgb,var(--color-accent) 45%,transparent)}
 .gl-d{flex:none;font:500 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4);white-space:nowrap}
 .gl-d.hot{color:var(--wk-block)}
 .gl-r .td-tg{flex:none;opacity:1}
@@ -2190,3 +2192,18 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 
 /* v228: 모달 판(업무 추천 · 업무 insight · 순서 · Finish/Today)이 화면보다 길면 판 안에서 스크롤 — 격자 칸이 내용만큼 늘어나 max-height:100% 가 안 먹던 것 */
 .wk-aim .rc-p{max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);min-height:0}
+
+/* v230: Today 목록 · 오늘 몫 중 안 끝낸 업무는 바로 고치고(상태 · 이름) 끌어서 순서 · 끝낸 업무는 파랑 + 완료 시각 · 정할 만한 업무는 '오늘로 만들기' */
+.gl-ed{gap:8px;cursor:grab}
+.gl-ed:hover{background:var(--color-row-hover)}
+.gl-ed.is-drag{opacity:.45}
+.gl-ed .po-g{flex:none;width:14px}
+.gl-ed .gl-st{flex:none;width:76px;height:30px}
+.gl-ed .gl-ti{flex:1;min-width:0;margin-left:0;height:30px;font-weight:500}
+.gl-go,.gl-out{flex:none;width:26px;height:26px;color:var(--color-text-5)}
+.gl-go svg.i{width:5px;height:9px}
+.gl-out svg.i{width:10px;height:10px}
+.gl-go:hover,.gl-out:hover{color:var(--color-text-1)}
+.gl-open+.gl-l{margin-top:0}
+.gl-mk{flex:none;--bh:28px;gap:4px}
+.gl-mk svg.i{width:11px;height:11px}
