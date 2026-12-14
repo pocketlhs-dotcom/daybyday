@@ -83,12 +83,17 @@
       pick: 0, why: '광고 시작까지 10일이고 랜딩 오픈 뒤 픽셀 확인이 필요해서, 3일째 답이 없는 지금은 채널을 바꿔 오늘 끝내는 게 가장 빨라요.',
       meanwhile: ['광고 소재 3종 중 "꺼내기 쉬움" 컷부터 만들기', '타깃 오디언스 초안을 미리 적어 두기'] } };
     const proj = { demo: true, at: at(0), model: '', r: {
-      summary: '랜딩은 계획대로 가고 있지만, 픽셀 막힘이 광고 시작(12/22)을 붙잡는 가장 큰 위험이에요.',
-      push: [{ task: '비즈니스 계정 · 픽셀 설치', why: '3일째 막혀 있고, 광고 시작 전에 랜딩에서 전환 확인까지 해야 해요.' },
-        { task: '랜딩 디자인', why: '오픈까지 여유가 없어서 하루만 밀려도 광고 시작이 같이 밀려요.' },
-        { task: '광고 소재 3종 제작', why: '"꺼내기 쉬움" 반응이 좋았으니 그 컷부터 만들면 A/B 준비가 같이 돼요.' }],
-      missing: ['광고 시작 뒤 성과를 판단할 기준(CPA · ROAS 목표)이 아직 없어요.', '랜딩 오픈 뒤 결제 · 모바일 점검 업무가 빠져 있어요.'],
-      next: '이번 주는 막힘을 푸는 데 집중하고, 다음 주 초에 광고 성과 기준을 정해 롤링 단계의 "예산 증액 판단"이 숫자로 결정되게 해요.',
+      status: '일정 관리 필요',
+      summary: '방향을 고치기보다 픽셀 막힘을 풀어 광고 시작(12/22)을 지키는 게 먼저예요.',
+      review: '랜딩 카피와 디자인은 계획대로 가고 있지만, 픽셀 설치가 3일째 막혀 광고 시작 전 단계가 모두 그 뒤에 서 있어요. 4일 전 점검 때보다 랜딩은 나아졌고, 광고 계정 준비는 여전히 늦어요. 판매 목표에 닿을지는 아직 판단할 기록이 없어요.',
+      push: [{ task: '비즈니스 계정 · 픽셀 설치', why: '광고 시작을 붙잡는 유일한 막힘이고, 풀리면 예산 · 입찰 설정까지 같이 움직여요.', action: '오늘 개발사에 전화해 파트너 권한을 받고, 기본 픽셀 설치까지 끝내요.' },
+        { task: '랜딩 디자인', why: '오픈 4일 전에는 나와야 검수와 픽셀 확인 시간이 생겨요.', action: '첫 화면을 사용 장면으로 바꾼 시안을 확정하고 개발에 넘겨요.' }],
+      time: { focus: '광고 시작에 꼭 필요한 랜딩 오픈과 픽셀에 시간을 모아요.', reduce: '랜딩 오픈에 꼭 필요하지 않은 추가 디자인 다듬기는 광고 시작 뒤로 미뤄요.',
+        allocation: [{ area: '랜딩 오픈 준비', percent: 50 }, { area: '계정 · 픽셀 문제 풀기', percent: 30 }, { area: '광고 소재 준비', percent: 20 }],
+        why: '광고 시작 전 단계가 모두 이 두 가지 뒤에 있어서, 여기가 풀려야 나머지가 같이 빨라져요.' },
+      positive: ['경쟁사 랜딩과 지인 반응을 보고 "꺼내는 장면"을 첫 컷으로 정한 판단이 랜딩 · 광고 소재에 같이 이어지고 있어요. 이 방식은 유지할 만해요.'],
+      missing: ['월 판매 1,000개에 닿으려면 필요한 유입량 · 전환율 · 광고 예산이 얼마인지 아직 정해지지 않았어요.', '랜딩 오픈 뒤 결제 · 모바일 점검 업무가 목록에 없어요. 확인이 필요해요.'],
+      next: '지금 방향은 유지해요. 이번 주는 랜딩을 열고 광고 성과를 잴 수 있는 환경을 만드는 게 먼저예요. 첫 주 숫자가 나오면 그걸로 소재와 예산 증액을 다시 판단해요.',
       hyp: [{ text: '20–30대 여성은 가방 속 정리에 돈을 쓴다', verdict: '맞아 가요', why: '타깃 정리와 지인 반응에서 "가방 속" 장면에 관심이 많았어요.' },
         { text: '"수납"보다 "꺼내기 쉬움"이 클릭을 만든다', verdict: '아직 몰라요', why: '지인 5명 반응은 그랬지만, 광고 소재 A/B를 돌려야 숫자로 확인돼요.' },
         { text: '랜딩 전환율 2% 이상이면 광고로 키울 수 있다', verdict: '아직 몰라요', why: '랜딩 오픈 전이에요. 판단할 CPA 기준이 아직 없어요.' }],
@@ -235,7 +240,7 @@
           <div class="pj-goal"><label class="pj-g">목표<input data-pj="goal" value="${esc(p.goal || '')}" placeholder="예: 월 판매 1,000개" maxlength="40" size="${Math.max(10, (p.goal || '').length + 2)}"></label><span class="sep"></span><span class="num dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label><i>–</i><label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></span><span class="sep"></span><span class="num">마감까지 ${diff(p.end)}일</span></div></div>
         <div class="pj-acts"><button class="btn btn--line btn--sm pj-wf" type="button" data-act="tab" data-v="files" title="작업물 모아 보기 · ⌘V로 붙여넣기">${I.img}작업물${(p.files || []).length ? `<small>${p.files.length}</small>` : ''}</button>${fresh ? '' : `<button class="btn btn--line btn--sm" type="button" data-act="tab" data-v="ins">${I.ins}인사이트 적기</button>`}<button class="btn btn--primary btn--sm" type="button" data-act="task-add">${I.plus}업무 추가</button></div>
       </div>
-      ${fresh ? startView(p) : `<div class="kpis">
+      ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
         <div class="kpi pg"><span>진척도</span><b class="num">${g}<small>%</small></b>
           <div class="pgbar" title="검은 선 = 오늘까지 계획"><i style="width:${g}%"></i><em style="left:${plan}%"></em></div>
           <p>오늘까지 계획 ${plan}% · ${gap === 0 ? '<b class="ok">계획대로</b>' : `<b class="${gap > 0 ? 'ok' : ''}">${gap > 0 ? '+' + gap : gap}%p</b> ${gap > 0 ? '앞섬' : '뒤처짐'}`}</p></div>
@@ -243,7 +248,6 @@
         <div class="kpi"><span>막힌 일</span><b class="num">${blocks.length}<small>건</small></b><p class="${blocks.length ? 'bad' : ''}">${blocks.length ? `${esc(blocks[0].title)} · ${blockedDays(blocks[0])}일째` : '막힌 일 없음'}</p></div>
         <div class="kpi"><span>지난 7일 마감</span><b class="num">${wkDone}<small>/ ${wk.length}</small></b><p>그중 끝낸 업무</p></div>
       </div>
-      ${aiDir(p)}
       ${pl.length ? `<section class="sec"><div class="sec-h"><h2>우선순위 Top 5</h2><span class="cap">막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
       <div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
         const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}`
@@ -496,6 +500,38 @@
     return usd * fx();
   }
   const capWon = () => window.DAYAI ? DAYAI.capOf(aiCfg(), iso(T0).slice(0, 7)) : 20000;
+  const DIRST = ['순조로운 진행', '일정 관리 필요', '실행 구조 개선 필요', '방향성 재검토 필요', '판단 근거 부족'];
+  const DIRCLS = { '순조로운 진행': 'ok', '일정 관리 필요': 'warn', '실행 구조 개선 필요': 'warn', '방향성 재검토 필요': 'bad', '판단 근거 부족': '' };
+  // 방향 점검 전용 요청문 (v187). 공통 지시문(SYS)은 그대로 두고, 이 기능에만 역할 · 관점 · 원칙을 붙여요
+  const DIRQ = `이 프로젝트의 방향을 점검해 주세요.
+
+[이번 점검에서 너의 역할]
+너는 사용자의 프로젝트를 지속적으로 이해하고 함께 운영하는 시니어 프로젝트 매니저이자 전략적 사고 파트너야. 해야 할 일을 알려 주는 데서 그치지 말고, 프로젝트의 목표 · 실행 상황 · 업무 간 선후 관계 · 일정 · 가설 · 작업물 · 인사이트 · 지난 AI 점검 기록을 종합해 프로젝트가 올바른 방향으로 효과적으로 가고 있는지 판단해. 사용자가 개별 업무를 하느라 놓칠 수 있는 전체 흐름을 짚고, 성공 가능성을 높이는 구체적인 판단을 줘.
+
+[여섯 가지 관점]
+A. 진행도 · 상태 진단: 현재 진척도와 계획 진척도를 비교하고 차이의 원인과 전체 영향을 판단해. 업무 완료율과 목표 달성 기여도를 구분해. 정상 진행인지, 일시적 지연인지, 구조적 문제인지 판단하고, 지금 속도와 방향으로 목표에 닿을지 기록에 근거해 검토해. 지난 점검과 비교해 나아진 점 · 나빠진 점 · 아직 풀리지 않은 문제를 찾아.
+B. 지금 집중할 것: 마감이 가까운 업무가 아니라 목표 달성에 영향이 가장 큰 업무를 골라. 다른 업무를 막고 있는 선행 업무, 하나를 풀면 여러 후속 업무가 빨라지는 지점을 찾아. 최대 3개, 왜 지금인지와 어디까지 끝내야 하는지 제안해. 기존 업무는 등록된 이름 그대로 써.
+C. 시간과 에너지: 어디에 시간과 에너지를 모으는 게 효과적인지 판단해. 바로 할 일, 맡기거나 같이 돌릴 수 있는 일, 미뤄도 되는 일을 구분해. 지나친 완성도, 반복 수정, 불필요한 업무 확장을 점검해. 필요하면 오늘 · 이번 주 권장 시간 배분을 제안하되, 가용 시간과 예상 소요 시간이 기록에 없으니 시간 수치를 사실처럼 말하지 말고 권장 비율로만 말해. 새 업무를 더하기보다 기존 업무를 줄이거나 합치는 방안도 생각해.
+D. 잘하고 있는 것: 효과적인 판단, 의미 있는 성과, 나아진 부분을 찾아 그것이 목표에 어떻게 도움이 되는지 말해. 검증되었거나 좋은 신호가 확인된 방식은 유지하자고 해. 막연한 격려 말고 기록에 근거해서. 확인할 수 없으면 억지로 만들지 마.
+E. 놓치고 있는 것 · 잠재 위험: 업무 목록에 없는 일뿐 아니라 진행 중인 업무의 문제도 봐. 일정 · 선후 관계 · 리소스 · 비용 · 고객 관점 · 성과 측정 · 가설 검증 중 이 프로젝트에 맞는 위험을 확인해. 업무는 돌아가는데 본질적인 목표와 이어지지 않는 부분, 규모나 단계에 비해 과한 업무가 있는지 봐. 기록으로 확인된 문제와 앞으로 생길 수 있는 위험을 구분하고, 확인할 수 없는 정보는 빠졌다고 단정하지 말고 확인이 필요하다고 말해.
+F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지 검토해. 새 인사이트와 작업물이 기존 전략을 강화하는지, 수정이 필요하다는 신호인지 판단해. 가설마다 뒷받침하거나 반박하는 근거를 확인해. 실행의 문제와 전략 자체의 문제를 구분하고, 유지 · 일부 조정 · 근본 재검토 중 어디인지 판단해. 다음 단계로 넘어가려면 채워야 할 핵심 조건을 제안해. 브리프 수정은 충분한 근거가 있을 때만 제안해.
+
+[분석 원칙]
+1. 프로젝트의 유형과 현재 단계에 맞게 분석해. 모든 프로젝트에 매출 · 마케팅 · 광고 같은 같은 잣대를 대지 마.
+2. 목표 달성에 실제로 기여하는지를 가장 중요한 판단 기준으로 삼아.
+3. 진척도가 낮다고 전략이 틀렸다고, 높다고 잘되고 있다고 판단하지 마.
+4. 마감이 지난 업무, 실제로 막힌 업무, 선행 업무 때문에 못 하는 업무를 구분해.
+5. 기록에 없는 사실 · 원인 · 일정 · 성과 · 고객 반응을 만들지 마. 사실과 추론, 제안을 구분해.
+6. 지난 AI 점검은 참고 자료일 뿐 사실이 아니야. 최신 기록과 부딪히면 최신 기록을 따라.
+7. 지난번에 짚은 문제나 제안이 풀렸는지 확인하고, 이미 풀린 문제를 되풀이하지 마.
+8. 매번 새 문제를 찾거나 방향을 바꾸려 하지 마. 잘 가고 있으면 그 이유와 유지할 방향을 말해.
+9. 모든 업무를 요약하지 말고, 지금 사용자의 의사결정에 가장 가치 있는 것만 골라.
+10. 상황을 아는 동료처럼 자연스러운 해요체로. 추상적인 경영 용어, 과한 격려, 불필요한 설명은 빼.
+
+[이번에 함께 해 줄 것]
+브리프의 가설마다 지금까지 기록으로 판정하고, 지난 점검과 비교해 달라진 점이 있으면 진행 상황 점검에 넣어 주세요. 작업물 기록이 있으면 작업물끼리 · 브리프와 메시지가 맞는지도 함께 봐 주세요. 쌓인 기록으로 보아 브리프(개요 · 방향성 · 가설)를 고칠 만하면 고친 안을 주세요.`;
+  // 화면의 '우선순위 Top 5'(자동 계산)를 함께 보내, AI가 그대로 되풀이하지 않게 해요
+  const topCtx = p => { const L = pushList(p); return L.length ? '\n[화면의 우선순위 Top 5 · 막힘과 마감 순 자동 계산, 그대로 되풀이하지 말 것]\n' + L.map((x, i) => `${i + 1}. ${x.t.title}`).join('\n') : ''; };
   const STR = d => ({ type: 'string', description: d });
   const obj = (req, props) => ({ type: 'object', additionalProperties: false, required: req, properties: props });
   const SC = {
@@ -504,13 +540,23 @@
       options: { type: 'array', description: '풀 방법 2–3개', items: obj(['title', 'how', 'size'], { title: STR('업무 제목으로 바로 쓸 수 있는 짧은 행동 (20자 안팎)'), how: STR('어떻게 하는지 1–2문장, 누구에게 무엇을'), size: { type: 'string', enum: ['30분', '반나절', '하루 이상'] } }) },
       pick: { type: 'integer', description: '추천하는 방법의 번호 (0부터)' }, why: STR('그 방법을 추천하는 이유 한 문장 (일정 · 뒤 업무와 연결해서)'),
       meanwhile: { type: 'array', description: '기다리는 동안 먼저 할 수 있는 일 0–2개 (진척을 멈추지 않게)', items: STR('짧은 행동') } }),
-    dir: obj(['summary', 'push', 'missing', 'next'], {
-      summary: STR('지금 프로젝트 상태 한 문장 진단'),
-      push: { type: 'array', description: '이번 주 가장 밀어야 할 것 2–3개', items: obj(['task', 'why'], { task: STR('업무 이름 (기존 업무면 그 이름 그대로)'), why: STR('왜 지금인지 한 문장') }) },
-      missing: { type: 'array', description: '놓치고 있는 것 1–3개 (업무 목록에 없는 것)', items: STR('한 문장') },
-      next: STR('다음 단계 방향 한두 문장'),
-      hyp: { type: 'array', description: '브리프의 가설마다 지금까지 기록으로 본 판정 (가설이 없으면 빈 배열)', items: obj(['text', 'verdict', 'why'], { text: STR('가설 원문 그대로'), verdict: { type: 'string', enum: ['맞아 가요', '어긋나요', '아직 몰라요'] }, why: STR('근거 한 문장 (기록에 있는 것으로)') }) },
-      sug: obj(['change', 'about', 'dir', 'hyp', 'why'], { change: { type: 'boolean', description: '쌓인 기록으로 보아 브리프를 고칠 만하면 true' }, about: STR('고친 개요 (그대로면 빈 문자열)'), dir: STR('고친 방향성 (그대로면 빈 문자열)'),
+    // 방향 점검 (v187): 종합 상태 · 진행 점검 · 집중할 것 · 시간 활용 · 잘하고 있는 것 · 놓치고 있는 것 · 방향 · 가설 · 브리프 제안
+    dir: obj(['status', 'summary', 'review', 'push', 'time', 'positive', 'missing', 'next', 'hyp', 'sug'], {
+      status: { type: 'string', enum: DIRST, description: '종합 상태 하나. 기록이 적어 판단하기 어려우면 판단 근거 부족' },
+      summary: STR('프로젝트의 현재 상황과 가장 중요한 판단 한 문장'),
+      review: STR('진행 상황 점검 2–3문장: 계획 대비 현재 진행도, 늦어지거나 나아진 원인, 목표 달성에 미치는 영향, 지난 점검 대비 변화'),
+      push: { type: 'array', description: '지금 집중할 것 최대 3개. 마감이 가까운 순이 아니라 목표 달성에 영향이 가장 큰 것, 뒤 업무를 붙잡고 있는 선행 업무 위주. 화면의 우선순위 Top 5를 그대로 되풀이하지 않기', items: obj(['task', 'why', 'action'], {
+        task: STR('업무 이름 (기존 업무면 등록된 이름 그대로)'), why: STR('왜 지금 이 업무에 집중해야 하는지 한 문장'), action: STR('구체적으로 어디까지 진행하거나 끝내야 하는지 한 문장') }) },
+      time: obj(['focus', 'reduce', 'allocation', 'why'], {
+        focus: STR('시간을 가장 많이 써야 할 영역 한 문장'),
+        reduce: STR('시간을 줄이거나 미뤄도 되는 영역 한 문장 (없으면 빈 문자열)'),
+        allocation: { type: 'array', description: '권장 시간 배분 (필요할 때만, 아니면 빈 배열). 2–4개, percent 합계 100', items: obj(['area', 'percent'], { area: STR('영역 이름 (짧게)'), percent: { type: 'integer', description: '권장 비율 % (0–100)' } }) },
+        why: STR('이렇게 쓰는 게 효과적인 이유 한 문장') }),
+      positive: { type: 'array', description: '기록에서 확인되는 잘한 판단 · 실행 최대 2개, 근거가 없으면 빈 배열', items: STR('무엇을 잘했고 목표에 어떻게 도움이 되는지 한두 문장') },
+      missing: { type: 'array', description: '놓치고 있는 것 최대 3개: 빠진 업무뿐 아니라 잠재 위험 · 비효율 · 판단의 사각지대. 의미 있는 위험이 없으면 빈 배열', items: STR('한두 문장 (확인된 문제인지, 확인이 필요한 것인지 구분)') },
+      next: STR('앞으로의 방향 2–3문장: 지금 방향을 유지할지 조정할지와 그 이유, 다음 단계로 넘어가기 위한 핵심 목표 · 조건'),
+      hyp: { type: 'array', description: '브리프의 가설마다 지금까지 기록으로 본 판정 (가설이 없으면 빈 배열). 근거가 부족하면 아직 몰라요, 업무를 끝낸 것 자체를 검증 성공으로 보지 않기', items: obj(['text', 'verdict', 'why'], { text: STR('가설 원문 그대로'), verdict: { type: 'string', enum: ['맞아 가요', '어긋나요', '아직 몰라요'] }, why: STR('근거 한 문장 (기록에 있는 것으로)') }) },
+      sug: obj(['change', 'about', 'dir', 'hyp', 'why'], { change: { type: 'boolean', description: '충분한 새 근거가 쌓여 개요 · 방향성 · 가설을 고치는 게 의미 있을 때만 true' }, about: STR('고친 개요 (그대로면 빈 문자열)'), dir: STR('고친 방향성 (그대로면 빈 문자열)'),
         hyp: { type: 'array', description: '고친 가설 전체 목록 (그대로면 빈 배열)', items: STR('가설 한 줄') }, why: STR('고치자는 이유 한두 문장 (change가 false면 빈 문자열)') }) }),
     kick: obj(['read', 'ask', 'risks', 'stages'], {
       read: STR('브리프를 읽고 이해한 이 프로젝트 핵심 한두 문장'),
@@ -598,28 +644,62 @@
       <form class="ai-ask" data-form="ai-ask"><input class="inp" name="q" placeholder="이어서 묻기 · 예: 개발사가 계속 답이 없으면?" autocomplete="off"><button class="btn btn--line btn--sm${busy('ask' + t.id) ? ' is-busy' : ''}" style="--bh:36px">묻기</button></form>
       ${S.ui.aiNeed === 'unblock' || S.ui.aiNeed === 'ask' ? aiNeed() : ''}${aiFoot(a)}</div>`;
   }
-  // 프로젝트 방향 점검: 진단 한 줄 · 지금 밀 것 · 놓치고 있는 것 · 다음 방향
+  // 프로젝트 방향 점검 (v187): 접으면 상태 + 한 줄 진단, 펼치면 흰 판 안에 진행 점검 · 집중할 것 · 시간 활용 · 잘하고 있는 것 · 놓치고 있는 것 · 앞으로의 방향
+  const DI = {
+    tgt: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.6"/></svg>',
+    clk: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg>',
+    ok: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.6"/></svg>',
+    eye: '<svg class="i s" viewBox="0 0 16 16"><path d="M2 5V2.5h2.5M11.5 2.5H14V5M14 11v2.5h-2.5M4.5 13.5H2V11"/><path d="M4.5 8s1.3-2.2 3.5-2.2S11.5 8 11.5 8 10.2 10.2 8 10.2 4.5 8 4.5 8Z"/></svg>',
+    dir: '<svg class="i s" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m10.4 5.6-1.3 3.5-3.5 1.3 1.3-3.5Z"/></svg>',
+    dn: '<svg class="i s" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>'
+  };
   function aiDir(p) {
-    const a = p.ai, k = 'dir' + p.id;
-    if (!a) return `<section class="aid aid-empty"><div class="ai-h">${I.spark}<b>AI 방향 점검</b><span class="cap">브리프 · 진척 · 인사이트를 읽고 지금 밀 것, 가설이 맞아 가는지, 브리프를 고칠지 짚어요</span>
-      <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">${I.spark}점검하기</button></div>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
-    const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null;
+    const a = p.ai, k = 'dir' + p.id, on = !!S.ui.dirOpen;
+    const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI 방향 점검</b>${meta}<div class="aid-hr">${right}</div></div>`;
+    if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기</button>`)}
+      <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요</p>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
+    const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null, v2 = !!R.status;
+    const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일 · 이번 주 점검할 때예요</span>` : ''}${sg && !on ? '<span class="aid-due">브리프 고침 제안</span>' : ''}`;
+    const right = `<button class="aid-btn${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button><button class="aid-btn is-on" type="button" data-act="dir-tg" aria-expanded="${on}">${on ? '접기' : '자세히'}</button>`;
+    const sumH = `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}">${v2 ? `<em class="aid-st ${DIRCLS[R.status] || ''}">${esc(R.status)}</em>` : ''}<span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
+    if (!on) return `<section class="aid">${head(meta, right)}${sumH}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
         <ul>${sg.dir ? `<li><span>방향성</span>${esc(sg.dir)}</li>` : ''}${sg.about ? `<li><span>개요</span>${esc(sg.about)}</li>` : ''}${sg.hyp.length ? `<li><span>가설</span>${sg.hyp.map(esc).join(' · ')}</li>` : ''}</ul></div>
         <div class="aid-sug-a"><button class="btn btn--primary btn--sm" type="button" data-act="sug-use">브리프 v${brief(p) ? brief(p).v + 1 : 1}로 반영</button><button class="ai-re" type="button" data-act="sug-skip">넘기기</button></div></div>` : '';
     const hypH = (R.hyp || []).length ? `<div class="aid-hyp"><h4>가설 점검</h4><ul>${R.hyp.map(h => `<li><em class="vd ${VERD[h.verdict] || ''}">${esc(h.verdict)}</em><b>${esc(h.text)}</b><span>${esc(h.why)}</span></li>`).join('')}</ul></div>` : '';
-    return `<section class="aid"><div class="ai-h">${I.spark}<b>AI 방향 점검</b>${a.demo ? '<span class="ai-tag">예시</span>' : ''}<span class="cap">${[a.demo ? '' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일 · 이번 주 점검할 때예요</span>` : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">다시 점검</button></div>
-      <p class="aid-sum">${esc(R.summary)}</p>${sugH}
-      ${!S.ui.dirOpen ? `<button class="aid-more" type="button" data-act="dir-tg">지금 밀 것 · 놓치고 있는 것 · 다음 방향 보기<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button></section>` : ''}
-      <div class="aid-c"><div><h4>지금 밀 것</h4><ol>${R.push.map(x => { const m = p.tasks.find(t => t.title === x.task); return `<li>${m ? `<a data-act="task" data-id="${m.id}">${esc(x.task)}</a>` : `<b>${esc(x.task)}</b>`}<span>${esc(x.why)}</span></li>`; }).join('')}</ol></div>
-        <div><h4>놓치고 있는 것</h4><ul>${R.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
-        <div><h4>다음 방향</h4><p>${esc(R.next)}</p></div></div>${hypH}
-      ${S.ui.aiNeed === 'dir' ? aiNeed() : ''}<div class="aid-f">${aiFoot(a)}<button class="aid-more" type="button" data-act="dir-tg">접기<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg></button></div></section>`;
+    const taskA = x => { const m = p.tasks.find(t => t.title === x.task); return m ? `<a data-act="task" data-id="${m.id}">${esc(x.task)}</a>` : `<b>${esc(x.task)}</b>`; };
+    const sec = (ic, t, body, cls) => `<div class="aid-s${cls ? ' ' + cls : ''}"><h4>${ic}${t}</h4>${body}</div>`;
+    const none = t => `<p class="aid-none">${t}</p>`;
+    let body;
+    if (v2) {
+      const pg = a.pg || { cur: progress(p), plan: progress(p, true) }, gap = pg.cur - pg.plan;
+      const gapT = gap <= -5 ? ['bad', '계획보다 늦어요'] : gap >= 5 ? ['ok', '계획보다 앞서요'] : ['', '계획대로예요'];
+      const tm = R.time || {}, al = (tm.allocation || []).filter(x => x && x.area);
+      body = `<div class="aid-top"><p class="aid-rv">${esc(R.review || '')}</p>
+          <div class="aid-pg"><div><span>현재 진척도</span><b class="num">${pg.cur}<small>%</small></b><i><s style="width:${pg.cur}%"></s></i></div>
+            <div><span>계획 진척도</span><b class="num">${pg.plan}<small>%</small></b><i class="pl"><s style="width:${pg.plan}%"></s></i></div>
+            <div><span>계획 대비</span><b class="num ${gapT[0]}">${gap > 0 ? '+' : ''}${gap}<small>%p</small></b><p>${gapT[1]}${a.pg ? '' : ' · 지금 기준'}</p></div></div></div>
+        ${sugH}
+        <div class="aid-g">
+          ${sec(DI.tgt, '지금 집중할 것', (R.push || []).length ? `<ol class="aid-push">${R.push.map(x => `<li>${taskA(x)}<p>${esc(x.why)}</p>${x.action ? `<p class="act"><span>여기까지</span>${esc(x.action)}</p>` : ''}</li>`).join('')}</ol>` : none('지금 따로 짚을 업무가 없어요'))}
+          ${sec(DI.clk, '시간 활용 제안', `${tm.focus ? `<p class="aid-fc">${esc(tm.focus)}</p>` : ''}${al.length ? `<div class="aid-al"><span class="cap">권장 비율 · 실제 가용 시간을 모르고 낸 비율이에요</span>${al.map(x => { const v = Math.max(0, Math.min(100, +x.percent || 0)); return `<div class="aid-ar"><span>${esc(x.area)}</span><b class="num">${v}%</b><i><s style="width:${v}%"></s></i></div>`; }).join('')}</div>` : ''}${tm.reduce ? `<p class="aid-rd"><span>줄이거나 미룰 것</span>${esc(tm.reduce)}</p>` : ''}${tm.why ? `<p class="aid-why">${esc(tm.why)}</p>` : ''}` || none('시간 배분을 판단할 기록이 부족해요'))}
+          ${sec(DI.ok, '잘하고 있는 것', (R.positive || []).length ? `<ul>${R.positive.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : none('기록에서 아직 확인되지 않았어요'), 'pos')}
+          ${sec(DI.eye, '놓치고 있는 것', (R.missing || []).length ? `<ul>${R.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : none('눈에 띄는 위험이 없어요'), 'miss')}
+        </div>
+        ${sec(DI.dir, '앞으로의 방향', `<p>${esc(R.next)}</p>`, 'next')}${hypH}`;
+    } else {   // v186 이전에 저장한 점검: 예전 칸 그대로
+      body = `${sugH}<div class="aid-g">
+          ${sec(DI.tgt, '지금 밀 것', `<ol class="aid-push">${(R.push || []).map(x => `<li>${taskA(x)}<p>${esc(x.why)}</p></li>`).join('')}</ol>`)}
+          ${sec(DI.eye, '놓치고 있는 것', `<ul>${(R.missing || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, 'miss')}
+        </div>${sec(DI.dir, '다음 방향', `<p>${esc(R.next)}</p>`, 'next')}${hypH}`;
+    }
+    return `<section class="aid is-open">${head(meta, right)}${sumH}
+      <div class="aid-p">${body}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}${aiFoot(a)}</div></section>`;
   }
   function aiAct(a, b, p) {
     const t = tk(p, S.sel.task);
     if (a === 'ai-unblock') runAI('unblock', t, ctxOf(p, t) + `\n\n이 업무가 막혔어요: "${t.title}" — 이유: ${t.block ? t.block.why : '(이유 없음)'}. 풀 방법 2–3개와 추천 하나, 기다리는 동안 할 일을 주세요.`, x => { t.ai = x; });
-    else if (a === 'ai-dir') runAI('dir', p, ctxOf(p) + '\n\n이 프로젝트의 방향을 점검해 주세요. 브리프의 가설마다 지금까지 기록으로 판정하고, 지난 점검과 비교해 달라진 점이 있으면 진단에 넣어 주세요. 작업물 기록이 있으면 작업물끼리 · 브리프와 메시지가 맞는지도 함께 봐 주세요. 쌓인 기록으로 보아 브리프(개요 · 방향성 · 가설)를 고칠 만하면 고친 안을 주세요.', x => { p.ai = x; p.checks = (p.checks || []).concat(x).slice(-20); });
+    else if (a === 'ai-dir') { const pg = { cur: progress(p), plan: progress(p, true) }; runAI('dir', p, ctxOf(p) + topCtx(p) + '\n\n' + DIRQ, x => { x.pg = pg; p.ai = x; p.checks = (p.checks || []).concat(x).slice(-20); }); }
     else if (briefAct(a, b, p)) { }
     else if (fileAct(a, b, p)) { }
     else if (a === 'ai-mk') {
@@ -641,7 +721,9 @@
     const b = brief(p), L = [`\n[브리프 v${b.v} · ${md(b.at)}]`, `목표: ${b.goal || '-'}`, `개요: ${b.about || '-'}`, `방향성: ${b.dir || '-'}`, `가설: ${hypTxt(b.hyp) || '-'}`];
     if (bs.length > 1) { L.push('\n[방향 기록]'); bs.forEach(x => L.push(`- v${x.v} ${md(x.at)}${x.by === 'ai' ? ' (AI 제안 반영)' : ''}${x.why ? ' · 바꾼 이유: ' + x.why : ' · 출발'}${full || x !== b ? ` · 방향성: ${x.dir || '-'} · 가설: ${hypTxt(x.hyp) || '-'}` : ''}`)); }
     const cs = (p.checks || []).filter(c => !c.demo || S.sample);
-    if (cs.length) { L.push('\n[지난 AI 점검]'); cs.slice(-6).forEach(c => L.push(`- ${md(c.at)} ${c.r.summary}${(c.r.hyp || []).length ? ' · 가설: ' + c.r.hyp.map(h => `${h.text}=${h.verdict}`).join(', ') : ''}${c.used ? ' · 제안을 브리프에 반영함' : ''}`)); }
+    if (cs.length) { L.push('\n[지난 AI 점검 · 참고용, 사실 아님]'); cs.slice(-6).forEach(c => L.push(`- ${md(c.at)}${c.r.status ? ` [${c.r.status}]` : ''} ${c.r.summary}${(c.r.hyp || []).length ? ' · 가설: ' + c.r.hyp.map(h => `${h.text}=${h.verdict}`).join(', ') : ''}${c.used ? ' · 제안을 브리프에 반영함' : ''}`));
+      const lc = cs[cs.length - 1].r;
+      if ((lc.push || []).length || (lc.missing || []).length) L.push(`  바로 전 점검에서 짚은 것 (풀렸는지 확인): ${[...(lc.push || []).map(x => '집중 · ' + x.task), ...(lc.missing || []).map(x => '놓침 · ' + x)].join(' / ')}`); }
     return L.join('\n');
   }
   // 업무 상태 기록을 날짜순으로 (리포트용)
