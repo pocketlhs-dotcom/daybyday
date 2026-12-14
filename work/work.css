@@ -1683,7 +1683,7 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-miss p{max-width:420px;font-size:var(--fs-w-meta);line-height:1.6;color:var(--color-text-4);word-break:keep-all}
 .ub-tip{display:flex;align-items:center;gap:6px;min-width:0;padding:8px 12px;border-top:1px solid var(--color-line-2)}
 .ub-tip p{flex:1;min-width:0;margin-left:6px;overflow:hidden;font-size:11.5px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
-.ub-s{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--color-bg)}
+.ub-s{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;background:var(--color-bg)}
 .ub-tabs{display:flex;align-items:center;gap:2px;height:46px;padding:0 10px;border-bottom:1px solid var(--color-line-3)}
 .ub-tabs button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:0;border-radius:var(--dd-r-s);background:none;font:600 12px var(--font-kr);color:var(--color-text-4);cursor:pointer}
 .ub-tabs button small{font-size:11px;color:var(--color-text-5)}
@@ -1824,6 +1824,56 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-capa:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
 .ub-capa .i{width:14px;height:14px}
 .ub-caps small{margin-left:2px;font-size:11.5px;color:var(--color-text-5)}
+
+/* v219 묶음: 자료 카드 · 제목 · PDF · 글 문서 */
+.ub-title{flex:0 1 auto;min-width:80px;max-width:420px;height:32px;padding:0 8px;margin-left:-8px;border:1px solid transparent;border-radius:var(--dd-r-m);background:none;font:600 var(--fs-w-tool) var(--font-kr);letter-spacing:-.01em;color:var(--color-text-1);text-overflow:ellipsis}
+.ub-title:hover{border-color:var(--color-line-1)}
+.ub-title:focus{outline:0;border-color:var(--color-accent);background:var(--color-bg)}
+.ub-vh{display:flex;align-items:center;gap:8px;min-width:0;height:48px;padding:0 16px;border-bottom:1px solid var(--color-line-2)}
+.ub-vh b{min-width:0;overflow:hidden;font:600 12.5px var(--font-kr);color:var(--color-text-1);white-space:nowrap;text-overflow:ellipsis}
+.ub-vh .num{flex:none;font-size:11.5px;color:var(--color-text-5)}
+.ub-mk{display:inline-grid;flex:none;place-items:center;min-width:30px;height:18px;padding:0 4px;border-radius:3px;background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--color-line-1);font:700 9.5px/1 var(--font-num);letter-spacing:.04em;color:var(--color-text-3)}
+.ub-mk.is-page{color:var(--color-accent-text);box-shadow:inset 0 0 0 1px var(--color-accent)}
+.ub-mk.is-pdf{color:#D93F37;box-shadow:inset 0 0 0 1px rgba(217,63,55,.55)}
+.ub-mk.is-img{color:#1F8A5B;box-shadow:inset 0 0 0 1px rgba(31,138,91,.5)}
+.ub-mats{padding:12px 14px 12px;border-bottom:1px solid var(--color-line-2)}
+.ub-mh{display:flex;align-items:center;gap:6px;height:24px;margin-bottom:8px}
+.ub-mh b{font:600 12px var(--font-kr);color:var(--color-text-1)}
+.ub-mh small{font-size:11px;color:var(--color-text-5)}
+.ub-madd{display:inline-flex;align-items:center;gap:4px;margin-left:auto;height:24px;padding:0 8px;border-radius:var(--dd-r-s);font:600 11.5px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.ub-madd:hover{background:var(--color-row-hover);color:var(--color-text-1)}
+.ub-madd .i{width:11px;height:11px}
+.ub-ml{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:142px;overflow-y:auto}
+.ub-mc{display:flex;align-items:center;gap:8px;min-width:0;height:42px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);text-align:left;cursor:pointer}
+.ub-mc:hover{border-color:var(--color-line-hover)}
+.ub-mc.is-on{border-color:var(--color-accent);background:var(--color-accent-soft)}
+.ub-mt{display:grid;min-width:0}
+.ub-mt b{overflow:hidden;font:600 12px/16px var(--font-kr);color:var(--color-text-1);white-space:nowrap;text-overflow:ellipsis}
+.ub-mt small{overflow:hidden;font-size:10.5px;line-height:14px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
+.ub-mtag{display:inline-flex;align-items:center;max-width:100%;height:20px;padding:0 6px;border:0;border-radius:3px;background:var(--color-surface);overflow:hidden;font:600 10.5px var(--font-kr);color:var(--color-text-4);white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.ub-mtag:hover,.ub-mtag.is-on{color:var(--color-text-1)}
+.ub-pane.is-pdf{padding:0}
+.ub-pane.is-pdf .ub-stage{width:100%;height:100%;box-shadow:none}
+.ub-pdf{display:block;width:100%;height:100%;border:0;background:#fff}
+.ub-doc{max-width:760px;margin:0 auto;padding:40px 48px 64px;border:1px solid var(--color-line-2);background:var(--color-bg);font:400 14px/1.75 var(--font-kr);color:var(--color-text-2);word-break:keep-all}
+.ub-doc h2,.ub-doc h3,.ub-doc h4{margin:1.6em 0 .5em;font-weight:700;letter-spacing:-.02em;color:var(--color-text-1)}
+.ub-doc h2{font-size:22px}.ub-doc h3{font-size:18px}.ub-doc h4{font-size:15px}
+.ub-doc>:first-child{margin-top:0}
+.ub-doc p,.ub-doc ul,.ub-doc ol,.ub-doc blockquote,.ub-doc pre,.ub-doc table{margin:0 0 1em}
+.ub-doc ul,.ub-doc ol{padding-left:1.3em}
+.ub-doc blockquote{padding:4px 0 4px 14px;border-left:3px solid var(--color-line-1);color:var(--color-text-3)}
+.ub-doc pre{padding:12px 14px;border-radius:var(--dd-r-m);background:var(--color-surface);overflow-x:auto;font:12.5px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.ub-doc code{padding:1px 5px;border-radius:3px;background:var(--color-surface);font:12.5px ui-monospace,Menlo,monospace}
+.ub-doc table{border-collapse:collapse;font-size:13px}
+.ub-doc th,.ub-doc td{padding:6px 10px;border:1px solid var(--color-line-2);text-align:left}
+.ub-doc th{background:var(--color-surface);font-weight:600}
+.ub-doc hr{margin:1.6em 0;border:0;border-top:1px solid var(--color-line-2)}
+.ub-pane.is-img .ub-doc{width:100%}
+.wp-im.is-ph{display:grid;place-items:center;background:var(--color-surface)}
+.wp-ph{display:flex;gap:6px}
+.wp-ph .ub-mk{min-width:40px;height:24px;font-size:11px}
+.ub-vh .ub-lx{margin-left:auto;height:28px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.ub-vh .ub-lx:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
 /* v219: 선택 상자 목록 · 흰 바탕 얇은 선, 작은 모서리, 고른 항목은 굵게 + 작은 체크 (파란 채움 없음), 올리면 옅은 회색 */
 .wk-dd{position:fixed;z-index:90;display:grid;align-content:start;padding:4px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);box-shadow:var(--sh-pop);animation:wkdd .1s var(--wk-ease)}
 .wk-dd.is-up{animation-name:wkddu}
