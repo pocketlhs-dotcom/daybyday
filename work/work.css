@@ -1964,3 +1964,15 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .ti-bs{display:flex;gap:6px}
 .ti-bs .btn{--bh:28px}
 [data-theme][data-mode=dark] .ti-c{background:color-mix(in srgb,var(--color-accent) 12%,var(--color-bg))}
+/* v221 파일 종류 아이콘 · 사용자 시안 그대로 (work/fi/*.svg) */
+.fi{display:block;flex:none;width:24px;height:24px;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.fi.is-xs{display:inline-block;width:14px;height:14px;vertical-align:-2px}
+.ub-mc .fi{width:26px;height:26px}
+.ub-vh .fi{width:22px;height:22px}
+.ub-mtag{gap:5px}
+.ub-mtag .fi{width:14px;height:14px}
+.ub-mtag span{overflow:hidden;text-overflow:ellipsis}
+.wp-ph{gap:10px}
+.wp-ph .fi{width:48px;height:48px}
+.up-chip>img.fi{width:32px;height:32px;margin:0 2px;border-radius:0;background:none;object-fit:contain}
+.up-ta>img.fi{width:28px;height:28px;margin:0 1px;border-radius:0;background:none;object-fit:contain}

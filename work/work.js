@@ -216,6 +216,9 @@
 
   /* ---------- 그리기 ---------- */
   // 띠 오른쪽 아이콘 단추 (v195): 작업물 · 인사이트 적기 · 업무 추가 — 올리면(길게 누르면) 이름이 떠요
+  // v221: 파일 종류 아이콘은 사용자 시안(file icon.svg)에서 종류별로 떼어 낸 그림을 그대로 써요 (work/fi/*.svg)
+  const FIK = { page: 'zip', pack: 'zip', zip: 'zip', img: 'img', pdf: 'pdf', doc: 'txt', text: 'txt' };
+  const fic = (k, c) => `<img class="fi${c ? ' ' + c : ''}" src="fi/${FIK[k] || 'txt'}.svg" alt="" draggable="false">`;
   const BI = {
     files: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h8v8"/><path d="M2.5 5.5h8v8h-8z"/></svg>',
     ins: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 9.5 6.5 14.2 8 9.5 9.5 8 14.2 6.5 9.5 1.8 8 6.5 6.5Z"/></svg>',
@@ -1333,7 +1336,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const bcard = (B, f) => { const ms = B.mats.map(id => matOf(p, id)).filter(Boolean), go = B.cur && matOf(p, B.cur) ? B.cur : (ms[0] || {}).id, nT = U.turns.filter(x => inB(x, B)).length, t = f && f.task && tk(p, f.task);
       const cnt = Object.entries(ms.reduce((o, m) => (o[MKS[m.k]] = (o[MKS[m.k]] || 0) + 1, o), {})).map(([k, n]) => `${k} ${n}`).join(' · '), line = (f && f.ai && f.ai.line) || ((B.know || [])[0] || {}).text || '';
       return `<article class="wp-c is-b${S.ui.wpHl === (f || {}).id ? ' is-hl' : ''}" data-id="${B.id}">
-        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => `<span class="ub-mk is-${m.k}">${MKS[m.k]}</span>`).join('')}</span>`}
+        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => fic(m.k)).join('')}</span>`}
           <span class="wp-tags"><em>${BI.files}자료 ${ms.length}</em>${f && f.star ? `<em title="중요">${I.star}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" data-act="ub-open" data-id="${go}">${esc(B.title)}</button>
           <p class="wp-meta num">${B.tm || (f && f.tm) || ''}${cnt ? ' · ' + cnt : ''}</p>
@@ -1342,7 +1345,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const card = f => { const t = f.task && tk(p, f.task), mt = f.mat && matOf(p, f.mat), conv = mt || (f.up && U.turns.some(x => x.id === f.up)), nT = mt ? U.turns.filter(x => x.mat === mt.id).length : 0;
       return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
         <button type="button" class="wp-im${f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}" aria-label="${esc(f.title)} 작업판 열기"` : `data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"`}><img data-fid="${f.id}-img" alt="">
-          <span class="wp-tags">${f.pack ? `<em>${I.zip}zip</em>` : ''}${f.mat || f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
+          <span class="wp-tags">${f.pack ? `<em>${fic('zip', 'is-xs')}zip</em>` : ''}${f.mat || f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}"` : `data-act="wf-open" data-id="${f.id}"`}>${esc(f.title)}</button>
           <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
           <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
@@ -1395,7 +1398,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
           ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>`
-            : f.pack ? `<div class="wf-ub"><label class="wf-up">${I.zip}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
+            : f.pack ? `<div class="wf-ub"><label class="wf-up">${fic('zip', 'is-xs')}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
                 <p>페이지 사본을 남기지 않던 때 올린 항목이라 대표 이미지만 있어요. 같은 zip을 올리면 이 항목에 붙어 작업판에 페이지가 뜨고, 지금까지의 AI 파악도 이해 노트로 이어져요.</p>
                 ${f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up is-sub" data-act="wf-up">예전 Task Upload 대화 보기${I.chR}</button>` : ''}</div>`
             : f.demo ? '' : `<button type="button" class="wf-up" data-act="wf-board">${I.spark}작업판에서 짚기${I.chR}</button>`}
@@ -1976,12 +1979,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return h + (ul ? '</ul>' : '');
   }
   const upMeta = a => a.st === 'busy' ? '읽는 중' : a.k === 'pdf' ? `PDF${a.pages ? ` · ${a.pages}쪽` : ''} · ${mbTxt(a.kb)}` : a.k === 'pack' ? `zip · 글 ${nf(a.chars)}자 · 이미지 ${a.imgs.length}${a.nImg > a.imgs.length ? `/${a.nImg}` : ''}장 · 구간 ${a.sec.length}` : a.k === 'img' ? `${a.w}×${a.h}${a.imgs.length > 1 ? ` · ${a.imgs.length}장으로 나눠 보내요` : ''}` : `글 ${nf(a.chars)}자`;
-  const attIc = k => k === 'pack' ? I.zip : k === 'img' ? I.img : I.doc;
+  const attIc = k => fic(k);
   const BOARDK = a => (a.k === 'pack' && a.view) || a.k === 'img' || a.k === 'pdf' || a.k === 'text';   // 작업판 자료가 되는 것
   function upTurn(p, t, last) {
     const k = 'up' + p.id, run = last && !t.a && busy(k), err = last && !t.a && !run && S.ui.aiErr && S.ui.aiErr.kind === 'up' ? S.ui.aiErr.m : '';
     const atts = t.att.length ? `<div class="up-ts">${t.att.map(m => { const f = m.fid && fileOf(p, m.fid);
-      return `<${f ? `button type="button" data-act="wf-open" data-id="${f.id}"` : 'span'} class="up-ta">${f ? `<img data-fid="${f.id}" alt="">` : `<i>${attIc(m.k)}</i>`}<b>${esc(m.name)}</b><small>${m.k === 'pack' ? `zip · 구간 ${(m.sec || []).length}` : m.k === 'img' ? '캡처' : `글 ${nf(m.chars)}자`}</small></${f ? 'button' : 'span'}>`; }).join('')}</div>` : '';
+      return `<${f ? `button type="button" data-act="wf-open" data-id="${f.id}"` : 'span'} class="up-ta">${f ? `<img data-fid="${f.id}" alt="">` : attIc(m.k)}<b>${esc(m.name)}</b><small>${m.k === 'pack' ? `zip · 구간 ${(m.sec || []).length}` : m.k === 'img' ? '캡처' : `글 ${nf(m.chars)}자`}</small></${f ? 'button' : 'span'}>`; }).join('')}</div>` : '';
     const A = t.a, made = (A && A.made) || {};
     const body = A ? `${A.focus ? `<p class="up-focus"><span>집중 구간</span>${esc(A.focus)}</p>` : ''}<div class="up-md">${upMd(A.reply)}</div>
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
@@ -1996,7 +1999,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function upBar(p) {
     const U0 = p.up || { turns: [], mem: [] }, U = { turns: U0.turns.filter(t => !t.mat), mem: U0.mem || [] }, k = 'up' + p.id, A = UP.att, ready = A.some(a => a.st === 'ok') || UP.text.trim(), n = U.turns.length;
-    const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : `<i>${attIc(a.k)}</i>`}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
+    const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : attIc(a.k)}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
     let est = '';
     if (ready && !busy(k)) { const e = upEst(p); const bd = A.some(BOARDK);
       est = `<p class="up-est">${bd ? `올리면 작업판이 열리고 AI가 먼저 구조를 짧게 읽어요 · ${e.usd != null ? `약 ${wonOf(e.usd)} · ` : ''}${aiEta('read')} · 보기용 사본은 작업판에서 고를 수 있어요` : `${e.usd != null ? `약 ${wonOf(e.usd)}` : ''} · ${aiEta('up')} · ${A.length ? '올린 자료와 ' : ''}프로젝트 기록이 AI 회사로 보내져요`}</p>`; }
@@ -2352,7 +2355,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let el = $('#ub'); if (!el) { el = document.createElement('div'); el.id = 'ub'; el.className = 'ub'; document.body.append(el); }
     document.body.classList.add('wf-open');
     el.innerHTML = `<div class="ub-box" role="dialog" aria-label="작업판 · ${esc(m.name)}"><div class="ub-h"></div>
-      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : `<div class="ub-vh"><span class="ub-mk is-${m.k}">${MKS[m.k]}</span><b>${esc(m.name)}</b><span class="num">${matMeta(m)}</span>${m.k === 'pdf' ? '<button type="button" class="ub-lx" data-act="ub-pdfw">새 창에서 열기</button>' : ''}</div>`}<div class="ub-pane${m.k === 'img' || m.k === 'doc' ? ' is-img' : m.k === 'pdf' ? ' is-pdf' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
+      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : `<div class="ub-vh">${fic(m.k)}<b>${esc(m.name)}</b><span class="num">${matMeta(m)}</span>${m.k === 'pdf' ? '<button type="button" class="ub-lx" data-act="ub-pdfw">새 창에서 열기</button>' : ''}</div>`}<div class="ub-pane${m.k === 'img' || m.k === 'doc' ? ' is-img' : m.k === 'pdf' ? ' is-pdf' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
         <div class="ub-tip"><label class="ub-capb">${I.img}<span>캡처 올리기</span><input type="file" accept="image/*" data-ub-cap hidden></label>${m.k === 'img' ? `<button type="button" class="ub-capb" data-act="ub-pen">${VI.pen}<span>이 이미지에 펜으로</span></button>` : ''}
           <p>${m.k === 'page' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 요소를 눌러 바로 짚어요 · 끌면 영역 · 휠로 위아래' : m.k === 'img' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 이미지 위를 끌어 영역을 짚어요' : m.k === 'pdf' ? '보고 싶은 쪽을 캡처해 ⌘V로 붙이면 펜으로 표시해 물어볼 수 있어요 · 그냥 물어도 PDF 전체를 보고 답해요' : '글 전체를 AI가 함께 읽어요 · 고칠 부분을 적어 물어보세요'}</p></div></div>
         <aside class="ub-s"></aside></div></div>`;
@@ -2446,7 +2449,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubTurnH(p, m, t, last) {
     const run = last && !t.a && (busy('pin' + t.mat) || busy('read' + t.mat)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
     const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
-    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${MKS[mt.k]} · ${esc(mt.name)}</button>` : '';
+    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${fic(mt.k)}<span>${esc(mt.name)}</span></button>` : '';
     const me = t.kind === 'read' ? `<div class="ub-me">${mtag}<span class="ub-tag">${I.up}${mt ? '읽기' : '올림'}</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
       : `<div class="ub-me">${mtag}${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${snapsOf(t).length ? `<div class="ub-snaps">${snapsOf(t).map((x, i) => `<button type="button" class="ub-snap" data-act="ub-snap" data-t="${t.id}" data-i="${i}" title="캡처 크게 보기"><img data-fid="${x.key}" alt="캡처 ${i + 1}">${x.n ? `<i class="num">${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
     const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
@@ -2473,7 +2476,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
       : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}</button></div>`;
     const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small><label class="ub-madd">${I.plus}<span>더하기</span><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label></div>
-        <div class="ub-ml">${ms.map(x => `<button type="button" class="ub-mc${x.id === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}"><span class="ub-mk is-${x.k}">${MKS[x.k]}</span><span class="ub-mt"><b>${esc(x.name)}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : matMeta(x)}</small></span></button>`).join('')}</div></div>`;
+        <div class="ub-ml">${ms.map(x => `<button type="button" class="ub-mc${x.id === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}">${fic(x.k)}<span class="ub-mt"><b>${esc(x.name)}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : matMeta(x)}</small></span></button>`).join('')}</div></div>`;
     s.innerHTML = mats + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
