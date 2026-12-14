@@ -675,6 +675,10 @@
   const mainSt = once(() => { try { return JSON.parse(localStorage.getItem('daybyday.v1') || '{}'); } catch (e) { return {}; } });
   const aiCfg = () => Object.assign({ on: false, provider: 'claude', model: '', ws: '', fx: '' }, (mainSt().settings || {}).ai || {});
   const DEFM = { claude: 'claude-opus-5-5', gpt: 'gpt-6.2-astra' };
+  /* v238 가벼운 일은 Sonnet (Opus 의 절반 값): 업무 설명 채우기 · 이어서 묻기 · 작업물이 무엇인지 파악.
+     방향 점검 · 업무 추천 · 막힘 풀기 · 리포트 · 첫 분석 · 업무 insight · 작업판 대화처럼 판단이 필요한 일은 설정한 모델 그대로 */
+  const LITE = { desc: 1, ask: 1, file: 1 };
+  const modelFor = (kind, c = aiCfg()) => { const pv = c.provider === 'gpt' ? 'gpt' : 'claude', m = (c.model || '').trim() || DEFM[pv]; return pv === 'claude' && LITE[kind] && /^claude-(opus|fable|mythos)/.test(m) ? 'claude-sonnet-5-5' : m; };
   const aiKey = pv => { try { return String(localStorage.getItem('dbd-ai-key-' + pv) || '').replace(/[\s"'`​-‍﻿]/g, '').replace(/^(bearer|x-api-key:)/i, ''); } catch (e) { return ''; } };
   const aiReady = () => !!aiKey(aiCfg().provider);
   const aiLog = once(() => { try { return JSON.parse(localStorage.getItem(AIK) || '[]'); } catch (e) { return []; } });
@@ -824,7 +828,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   async function callAI(kind, user, img) {
     const imgs = !img ? [] : Array.isArray(img) ? img : [img];   // v203: Task Upload 는 여러 장 (zip 안 이미지 · 긴 캡처 조각)
-    const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', key = aiKey(pv), model = (c.model || '').trim() || DEFM[pv];
+    const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', key = aiKey(pv), model = modelFor(kind, c);
     if (!key) throw new Error('KEY');
     if (monthWon() >= capWon()) throw new Error(`이번 달 AI 상한(₩${capWon().toLocaleString('ko-KR')})에 닿아서 부르지 않았어요.`);
     let r, j;
@@ -878,9 +882,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function aiWon(kind, p, t) {
     const key = kind + (p ? p.id : '') + (t ? t.id : ''); if (key in WC) return WC[key];
-    const xs = aiLog().filter(x => x.kind === kind && x.usd > 0).slice(-5).map(x => x.usd).sort((a, b) => a - b);
+    const mf = modelFor(kind), xs = aiLog().filter(x => x.kind === kind && x.usd > 0 && String(x.model || '').startsWith(mf)).slice(-5).map(x => x.usd).sort((a, b) => a - b);   // v238: 같은 모델로 쓴 값만
     let usd = xs.length ? xs[xs.length >> 1] : null;
-    if (usd == null && window.DAYAI && p) { const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', model = (c.model || '').trim() || DEFM[pv];
+    if (usd == null && window.DAYAI && p) { const model = modelFor(kind);
       try { usd = DAYAI.usdOf(model, { in: Math.round((aiLen(kind, p, t) + SYS.length + 1500) / 1.3), out: AIOUT[kind] || 2000 }); } catch (e) { usd = null; } }
     let w = ''; if (usd != null && usd > 0) { const won = usd * fx(), r = won < 100 ? 10 : won < 1000 ? 50 : 100; w = '약 ₩' + Math.max(10, Math.round(won / r) * r).toLocaleString('ko-KR'); }
     return (WC[key] = w);

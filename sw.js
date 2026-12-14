@@ -3,7 +3,7 @@
    · 실행은 기기 저장본으로 바로 열림 · 오프라인도 동작
    · 앱을 열거나 다시 앞으로 가져오면 새 버전을 확인 → 받으면 화면이 스스로 새로고침 (index.html 아래 스크립트)
    · 배포할 때는 VERSION 만 올리면 됩니다 (안 올리면 기기에 반영되지 않아요) */
-const VERSION = 'dbd-v237';
+const VERSION = 'dbd-v238';
 const DATA = 'dbd-data';   // v158: 큰 데이터(가공식품 DB)는 버전과 따로 두고 오래 보관 (파일 이름에 해시가 있어 바뀔 때만 새로 받음)
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
   'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
@@ -17,10 +17,11 @@ const ASSETS = ['data/foods.json', 'work/ai-bg.jpg', 'work/fi/zip.svg', 'work/fi
 const ASSET_PATHS = new Set(ASSETS.map(u => new URL(u, self.registration.scope).pathname));
 
 self.addEventListener('install', e => {
-  // cache:'reload' = 브라우저가 들고 있던 옛 파일(최대 10분 보관)을 쓰지 않고 서버에서 새로 받기
+  // cache:'no-cache' = 브라우저가 들고 있던 옛 파일(최대 10분 보관)을 그대로 쓰지 않고 늘 서버에 확인 (v238: 'reload' 는 안 바뀐 파일도 통째로 다시 받았어요.
+  //   이제 바뀌지 않은 파일은 '그대로예요' 답만 받아 기기에 있던 것을 써요 · 바뀐 파일은 새로 받음 → 업무 화면 · 로그인 파일 등 큰 파일을 매번 받지 않아요)
   e.waitUntil(Promise.all([
-    caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))),
-    caches.open(DATA).then(async c => { for (const u of ASSETS) if (!(await c.match(u, { ignoreSearch: true }))) await c.add(new Request(u, { cache: 'reload' })).catch(() => { }); })
+    caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))),
+    caches.open(DATA).then(async c => { for (const u of ASSETS) if (!(await c.match(u, { ignoreSearch: true }))) await c.add(new Request(u, { cache: 'no-cache' })).catch(() => { }); })
   ]).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
