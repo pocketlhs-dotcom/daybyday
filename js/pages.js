@@ -1669,7 +1669,7 @@
   function readAppVer(again) {
     if (!SW_ON || !window.caches) return;
     caches.keys().then(keys => {
-      const k = keys.filter(x => x.startsWith('dbd-')).pop();
+      const k = keys.filter(x => /^dbd-v\d/.test(x)).pop();   // v236: 음식 DB · 글꼴 저장본(dbd-data)은 버전이 아니에요
       if (!k) { if (!again) navigator.serviceWorker.ready.then(() => readAppVer(true)); return; }   // 처음 설치 중이면 끝난 뒤 다시
       appVer = k.replace('dbd-', ''); const el = $('#app-ver'); if (el) el.textContent = '앱 버전 ' + appVer;
       const top = $('#top-ver'); if (top) { top.textContent = appVer; top.hidden = false; }   // 상단 '동기화됨 | v12'
@@ -1821,7 +1821,7 @@
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(r => r.unregister()));
         const keys = await caches.keys();
-        await Promise.all(keys.filter(k => k.startsWith('dbd-')).map(k => caches.delete(k)));
+        await Promise.all(keys.filter(k => k.startsWith('dbd-') && k !== 'dbd-data').map(k => caches.delete(k)));   // v236: 음식 DB(약 17MB) · 글꼴은 남겨요
         sessionStorage.setItem('dbd-updated', 'manual');
       } catch (e) { }
       location.reload();

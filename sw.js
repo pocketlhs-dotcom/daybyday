@@ -6,16 +6,22 @@
 const VERSION = 'dbd-v237';
 const DATA = 'dbd-data';   // v158: 큰 데이터(가공식품 DB)는 버전과 따로 두고 오래 보관 (파일 이름에 해시가 있어 바뀔 때만 새로 받음)
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
-  'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/pages.js', 'js/fire.js', 'data/foods.json', 'manifest.webmanifest',
-  'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js', 'work/fi/zip.svg', 'work/fi/img.svg', 'work/fi/pdf.svg', 'work/fi/txt.svg', 'work/fi/upload.svg',   // v167: 업무 버전(ver2) 시안
+  'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
+  'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js'];   // v167: 업무 버전(ver2)
+/* v236: 잘 바뀌지 않는 큰 파일(글꼴 · 그림 · 음식 DB 약 2.2MB)은 버전마다 다시 받지 않고 DATA 저장본에 오래 둬요.
+   · 처음 설치할 때 없는 것만 받아 두고(오프라인에서도 열리게), 쓸 때는 저장본을 바로 주고 뒤에서 새것인지 확인해 바꿔 둬요
+   · 그래서 배포마다 받는 양이 약 4.9MB → 2.7MB 로 줄어요 */
+const ASSETS = ['data/foods.json', 'work/ai-bg.jpg', 'work/fi/zip.svg', 'work/fi/img.svg', 'work/fi/pdf.svg', 'work/fi/txt.svg', 'work/fi/upload.svg',
   'icons/icon-192.png', 'icons/verse-bg.webp', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];
+const ASSET_PATHS = new Set(ASSETS.map(u => new URL(u, self.registration.scope).pathname));
 
 self.addEventListener('install', e => {
   // cache:'reload' = 브라우저가 들고 있던 옛 파일(최대 10분 보관)을 쓰지 않고 서버에서 새로 받기
-  e.waitUntil(caches.open(VERSION)
-    .then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))
-    .then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([
+    caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))),
+    caches.open(DATA).then(async c => { for (const u of ASSETS) if (!(await c.match(u, { ignoreSearch: true }))) await c.add(new Request(u, { cache: 'reload' })).catch(() => { }); })
+  ]).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -38,6 +44,15 @@ self.addEventListener('fetch', e => {
         await cache.put(req, res.clone());
       }
       return res;
+    }));
+    return;
+  }
+  if (ASSET_PATHS.has(url.pathname)) {   // v236: 글꼴 · 그림 · 음식 DB = 저장본 먼저, 뒤에서 새것으로 바꿔 두기
+    e.respondWith(caches.open(DATA).then(async cache => {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      const fresh = fetch(new Request(req, { cache: 'no-cache' })).then(res => { if (res && res.ok) return cache.put(req, res.clone()).then(() => res); return res; });
+      if (hit) { e.waitUntil(fresh.catch(() => { })); return hit; }
+      return fresh.catch(() => new Response('', { status: 503 }));
     }));
     return;
   }
