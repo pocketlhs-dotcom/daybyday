@@ -283,16 +283,19 @@
       : k === 'q' && q ? all.filter(x => has(x.t.title) || (x.t.block && has(x.t.block.why)) || x.t.check.some(c => has(c[0])) || x.t.notes.some(n => has(n.text || n))) : [];
     ts.sort((a, b) => (a.t.s === 'block' ? 0 : 1) - (b.t.s === 'block' ? 0 : 1) || diff(a.t.due) - diff(b.t.due));
     const ins = k === 'ins' || (k === 'q' && q) ? S.projects.flatMap(p => p.ins.filter(n => k === 'ins' || has(n.text)).map(n => ({ p, n }))).sort((a, b) => a.n.date < b.n.date ? 1 : -1) : [];
-    const dot = p => `<span class="k"><i class="pdot" style="background:${p.color}"></i></span>`;
-    const tRow = ({ p, t }) => `<button class="push-r" type="button" data-act="col-go" data-p="${p.id}" data-id="${t.id}">${dot(p)}
-      <span class="tt"><b>${esc(t.title)}</b><small>${esc(p.title)} · ${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}` : esc(msName(p, t))}</small></span>
+    // v198: 프로젝트별로 묶어요 · 머리줄(색 점 · 이름 · 건수 · 선) 아래 그 프로젝트 업무 · 가장 급한 업무가 있는 프로젝트부터
+    const byP = xs => { const m = new Map(); xs.forEach(x => { if (!m.has(x.p)) m.set(x.p, []); m.get(x.p).push(x); }); return [...m]; };
+    const grp = (xs, row) => byP(xs).map(([p, rs]) => `<div class="cv-g"><div class="cv-gh"><i class="pdot" style="background:${p.color}"></i><b>${esc(p.title)}</b><span class="num">${rs.length}</span><i class="cv-ln"></i></div>
+      <div class="push">${rs.map(row).join('')}</div></div>`).join('');
+    const tRow = ({ p, t }) => `<button class="push-r cv-r" type="button" data-act="col-go" data-p="${p.id}" data-id="${t.id}">
+      <span class="tt"><b>${esc(t.title)}</b><small>${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em> · ${esc(t.block.why)}` : esc(msName(p, t))}</small></span>
       <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
-    const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">${dot(p)}
-      <span class="tt"><b>${esc(n.text)}</b><small>${esc(p.title)}${t ? ` · ${esc(t.title)}` : ''}</small></span><span></span><span class="due">${md(n.date)}</span></button>`; };
+    const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">
+      <span class="tt"><b>${esc(n.text)}</b>${t ? `<small>${esc(t.title)}</small>` : ''}</span><span></span><span class="due">${md(n.date)}</span></button>`; };
     const n = ts.length + ins.length;
     const body = k === 'q' && !q ? '<p class="wf-empty">찾을 말을 적어 주세요 · 업무 이름 · 할 일 · 막힌 이유 · 인사이트에서 찾아요</p>'
       : !n ? `<p class="wf-empty">${k === 'q' ? `‘${esc(S.ui.q.trim())}’이(가) 들어간 업무 · 인사이트가 없어요` : k === 'block' ? '막힌 일이 없어요' : k === 'ins' ? '아직 남긴 인사이트가 없어요' : '해당하는 업무가 없어요'}</p>`
-      : `${ts.length ? `<div class="push">${ts.map(tRow).join('')}</div>` : ''}${ins.length ? `${k === 'q' && ts.length ? '<div class="sec-h cv-sub"><h2>인사이트</h2></div>' : ''}<div class="push">${ins.map(nRow).join('')}</div>` : ''}`;
+      : `${ts.length ? grp(ts, tRow) : ''}${ins.length ? `${k === 'q' && ts.length ? '<div class="sec-h cv-sub"><h2>인사이트</h2></div>' : ''}${grp(ins, nRow)}` : ''}`;
     return `<section class="sec cv"><div class="sec-h"><h2>${k === 'q' && q ? `‘${esc(S.ui.q.trim())}’ 찾기` : ttl}</h2><span class="cap">${cap}${n ? ` · ${n}건` : ''} · 모든 프로젝트</span></div>${body}</section>`;
   }
   function main() {
