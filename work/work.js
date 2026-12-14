@@ -518,6 +518,8 @@
           <div class="act">${m ? '' : `<button class="btn btn--tint btn--sm" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로</button>`}</div></div>`; }).join('') || '<div class="ins"><time></time><p style="color:var(--color-text-5)">아직 인사이트가 없어요</p></div>'}</div>`;
   }
 
+  // 쓰는 만큼 늘어나는 칸: 설명(.dt-desc)은 테두리 상자 기준이라 위아래 테두리 2px 를 더해요
+  const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.classList.contains('dt-desc') ? 2 : 0) + 'px'; };
   function aside() {
     const p = P(), t = tk(p, S.sel.task);
     document.body.classList.toggle('wk-has-task', !!t);
@@ -527,6 +529,7 @@
     $('#aside').innerHTML = `<div class="dt">
       <div class="dt-crumb"><span>${esc(p.title)}</span><span>›</span><span>${esc(msName(p, t))}</span><button class="ib" type="button" data-act="close" aria-label="닫기">${I.x}</button></div>
       <textarea class="dt-title" data-ed="title" rows="1" maxlength="60" aria-label="업무 제목" spellcheck="false">${esc(t.title)}</textarea>
+      <textarea class="dt-desc" data-ed="desc" rows="1" maxlength="2000" placeholder="설명 추가" aria-label="업무 설명">${esc(t.desc || '')}</textarea>
       <div class="dt-seg" role="group" aria-label="상태">${Object.keys(ST).map(k => `<button type="button" data-act="st" data-s="${k}" aria-pressed="${t.s === k}">${ST[k]}</button>`).join('')}</div>
       ${t.s === 'block' && t.block ? `<label class="dt-block"><b>${blockedDays(t)}일째</b><input data-ed="why" value="${esc(t.block.why)}" placeholder="왜 막혔는지 · 누구를 기다리는지" aria-label="막힌 이유"></label>` : ''}
       ${t.s === 'block' || t.ai ? aiUnblock(p, t) : ''}
@@ -549,7 +552,7 @@
       <div class="dt-foot">
         <button type="button" class="dt-del" data-act="task-del">업무 지우기</button>
       </div></div>`;
-    const ta = $('.dt-title'); if (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+    document.querySelectorAll('.dt-title,.dt-desc').forEach(fit);
   }
 
   /* ---------- AI: 막힌 업무 풀기 · 프로젝트 방향 점검 · 이어서 묻기 ----------
@@ -655,10 +658,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const L = [`오늘: ${mdw(iso(T0))}`, `프로젝트: ${p.title}${p.goal ? ` · 목표 ${p.goal}` : ''} · 기간 ${mdw(p.start)} – ${mdw(p.end)} · 진척도 ${progress(p)}% (오늘까지 계획 ${progress(p, true)}%)`];
     groups(p).forEach(g => { L.push(`\n[단계] ${g.title} (${msPct(p, g)}%)`); inG(p, g).forEach(x => {
       const w = x.after.map(i => tk(p, i)).filter(Boolean).map(y => y.title);
-      L.push(`- ${x.title} · ${ST[x.s]} · ${md(x.start)}–${md(x.due)}${x.repeat ? ' · ' + x.repeat : ''}${w.length ? ` · 먼저: ${w.join(', ')}` : ''}${x.block ? ` · 막힘 ${blockedDays(x)}일째: ${x.block.why}` : ''}${x.check.length ? ` · 할 일 ${x.check.map(c => (c[1] ? '[v]' : '[ ]') + c[0]).join(' ')}` : ''}`); }); });
+      L.push(`- ${x.title}${x.desc ? ` (설명: ${x.desc.replace(/\s+/g, ' ').slice(0, 160)})` : ''} · ${ST[x.s]} · ${md(x.start)}–${md(x.due)}${x.repeat ? ' · ' + x.repeat : ''}${w.length ? ` · 먼저: ${w.join(', ')}` : ''}${x.block ? ` · 막힘 ${blockedDays(x)}일째: ${x.block.why}` : ''}${x.check.length ? ` · 할 일 ${x.check.map(c => (c[1] ? '[v]' : '[ ]') + c[0]).join(' ')}` : ''}`); }); });
     if (p.ins.length) { L.push('\n[인사이트]'); p.ins.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(n => L.push(`- ${md(n.date)} ${n.text}${n.task && tk(p, n.task) ? ` (업무: ${tk(p, n.task).title})` : ''}`)); }
     L.push(briefCtx(p)); L.push(filesCtx(p));
-    if (t) L.push(`\n[지금 볼 업무] ${t.title}`);
+    if (t) L.push(`\n[지금 볼 업무] ${t.title}${t.desc ? `\n설명: ${t.desc}` : ''}`);
     return L.join('\n');
   }
   async function callAI(kind, user, img) {
@@ -1520,7 +1523,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   // 상세에서 고치기: 제목 · 기간 · 막힌 이유 · 할 일 · 먼저 끝낼 일
   $('#main').addEventListener('scroll', miniCheck, { passive: true });
   document.addEventListener('click', e => { const d = e.target.closest('.dpick input'); if (d && d.showPicker) try { d.showPicker(); } catch (er) { } });
-  document.addEventListener('input', e => { if (e.target.matches('.dt-title')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });
+  document.addEventListener('input', e => { if (e.target.matches('.dt-title,.dt-desc')) fit(e.target); });
   document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('.dt-title,.cl-t,[data-ed=why],[data-pj]') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   document.addEventListener('change', e => {
     const p = P(), t = tk(p, S.sel.task), ed = e.target.dataset.ed, ck = e.target.dataset.ck, pj = e.target.dataset.pj;
@@ -1528,6 +1531,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (t && ed) {
       const v = e.target.value;
       if (ed === 'title') { const n = v.replace(/\s+/g, ' ').trim(); if (n) t.title = n; else if (!t.title) { p.tasks.splice(p.tasks.indexOf(t), 1); S.sel.task = null; } }
+      else if (ed === 'desc') { const n = v.trim(); if (n) t.desc = n; else delete t.desc; }
       else if (ed === 'why') t.block.why = v.trim() || t.block.why;
       else if ((ed === 'start' || ed === 'due') && /^\d{4}-\d{2}-\d{2}$/.test(v)) { t[ed] = v; if (t.start > t.due) { if (ed === 'start') t.due = v; else t.start = v; } }
       render(); return;
