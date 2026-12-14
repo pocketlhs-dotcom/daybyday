@@ -616,7 +616,7 @@ window.A = (function () {
     }
     showVerseImage(url);
   }
-  // 마음 얼굴 (v222): 한 캐릭터의 표정 세트. 기기마다 모양이 다른 시스템 이모지 대신 직접 그린 SVG.
+  // 마음 얼굴 (v226): 한 캐릭터의 표정 세트. 기기마다 모양이 다른 시스템 이모지 대신 직접 그린 SVG.
   // 얼굴 · 눈 · 입은 --mf-ink / --mf-bg 를 따라요(고르지 않은 칸은 회색, 고른 칸과 요약 줄은 마음 색). 저장값은 이름 그대로.
   const MF_EYE = { dot: '<circle class="d" cx="12" cy="15" r="1.6"/><circle class="d" cx="20" cy="15" r="1.6"/>',
     up: '<circle class="d" cx="12.6" cy="13.6" r="1.6"/><circle class="d" cx="20.6" cy="13.6" r="1.6"/>',
