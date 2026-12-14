@@ -1040,6 +1040,59 @@ body.wf-open{overflow:hidden}
   .pb-meta{grid-template-columns:46px auto;margin-left:12px;font-size:12px;line-height:16px}
   .pb-btn{height:28px;padding:0 8px;font-size:12.5px;line-height:26px}
 }
+/* 검은 띠 한 단계 더 컴팩트 (v192): 글자 · 높이 · 여백을 약 80%로 */
+.pj-band{height:84px;padding:0 20px 0 20px}
+.pb-id{flex-basis:200px;align-self:center;padding-top:0;padding-right:12px}
+.pb-t{gap:6px}
+.pj-band .pj-title{height:28px;font-size:20px;line-height:28px;letter-spacing:-.035em}
+.pb-t svg.pen{width:11px;height:11px}
+.pb-goal{height:18px;margin-top:3px;font-size:12.5px;line-height:18px}
+.pb-goal .pj-g{gap:4px}
+.pb-goal .pj-g input{font-size:12.5px;line-height:18px}
+.pb-gauge{grid-template-columns:44px minmax(40px,148px) 24px auto;grid-template-rows:16px 16px;row-gap:6px;padding:0 0 0 16px}
+.pb-gauge em{font-size:13.5px;line-height:16px}
+.pb-gauge b{font-size:16px;line-height:16px}
+.pb-gauge small{margin-left:2px;font-size:11.5px;line-height:16px}
+.pb-gauge i.fin{height:11px;border-radius:5.5px}
+.pb-gauge i.tdy{height:4px;border-radius:2px}
+.pb-meta{grid-template-columns:54px auto;margin-left:32px;font-size:12.5px;line-height:18px}
+.pb-acts{gap:6px;padding-left:14px}
+.pb-btn{height:30px;padding:0 11px;font-size:13px;line-height:28px}
+@container wmain (max-width:1060px){
+  .pb-id{flex-basis:180px}
+  .pb-gauge{padding-left:14px}
+  .pb-meta{margin-left:22px}
+  .pb-btn{padding:0 9px;font-size:12.5px}
+}
+@container wmain (max-width:900px){
+  .pj-band{height:72px;padding:0 16px}
+  .pb-id{flex-basis:150px}
+  .pj-band .pj-title{height:24px;font-size:17px;line-height:24px}
+  .pb-t svg.pen{width:10px;height:10px}
+  .pb-goal{height:16px;margin-top:2px;font-size:11.5px;line-height:16px}
+  .pb-goal .pj-g input{font-size:11.5px;line-height:16px}
+  .pb-gauge{grid-template-columns:38px minmax(32px,116px) 22px auto;grid-template-rows:14px 14px;row-gap:5px;padding-left:12px}
+  .pb-gauge em{font-size:12.5px;line-height:14px}
+  .pb-gauge b{font-size:14.5px;line-height:14px}
+  .pb-gauge small{font-size:10.5px;line-height:14px}
+  .pb-gauge i.fin{height:9px}
+  .pb-gauge i.tdy{height:3.5px}
+  .pb-meta{grid-template-columns:48px auto;margin-left:16px;font-size:11.5px;line-height:16px}
+  .pb-acts{gap:5px;padding-left:10px}
+  .pb-btn{height:27px;padding:0 8px;font-size:12px;line-height:25px}
+}
+@container wmain (max-width:740px){
+  .pj-band{height:64px;padding:0 12px}
+  .pb-id{flex-basis:120px}
+  .pj-band .pj-title{height:22px;font-size:15px;line-height:22px}
+  .pb-goal{font-size:11px}
+  .pb-goal .pj-g input{font-size:11px}
+  .pb-gauge{grid-template-columns:34px minmax(24px,84px) 20px auto;row-gap:4px;padding-left:10px}
+  .pb-gauge em{font-size:11.5px}
+  .pb-gauge b{font-size:13px}
+  .pb-meta{grid-template-columns:42px auto;margin-left:10px;font-size:11px}
+  .pb-btn{height:25px;padding:0 7px;font-size:11.5px;line-height:23px}
+}
 /* ---------- 2) 위에 붙는 한 줄 띠 (3.svg: 1118 × 50, 반경 5, 그림자 0 10 10 · 19%) ---------- */
 .pj-mini-w{position:sticky;top:calc(-1 * var(--space-8));z-index:30;height:0;margin:calc(-1 * var(--space-8)) 0 var(--space-8);container-type:inline-size;container-name:mini}
 .pj-mini-w::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;background:var(--color-bg);opacity:0;transition:opacity .16s}
