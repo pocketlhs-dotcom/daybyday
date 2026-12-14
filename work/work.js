@@ -8,6 +8,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const DAY = 864e5;
+  const narrow = () => matchMedia('(max-width:1099px)').matches;   // 태블릿 · 좁은 창: 오른쪽 상세가 위에 덮여 열려요 (work.css 와 같은 폭)
   const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const T0 = today0();
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -669,12 +670,14 @@
      개인 버전과 같은 키 · 회사 · 모델(설정 → AI)을 씁니다. 누를 때만 부르고, 한 달 상한(기본 2만 원, 많은 달 3만 원)을 넘으면 부르지 않아요.
      쓴 금액은 이 기기의 업무 버전 기록(daybyday.work.ailog)에 남기고, 상한은 개인 버전에서 이번 달 쓴 금액과 합쳐서 봐요. */
   const AIK = KEY + '.ailog';
-  const mainSt = () => { try { return JSON.parse(localStorage.getItem('daybyday.v1') || '{}'); } catch (e) { return {}; } };
+  // v236: 개인 버전 기록(수 MB)과 AI 사용 기록은 한 번 그릴 때 한 번만 읽어요 (전에는 그릴 때마다 열 번 넘게 다시 읽었어요) · 그리기가 끝나면 비워서 늘 새 값
+  const once = f => { let v, on = false; const g = () => { if (!on) { v = f(); on = true; setTimeout(g.reset, 0); } return v; }; g.reset = () => { on = false; v = undefined; }; return g; };
+  const mainSt = once(() => { try { return JSON.parse(localStorage.getItem('daybyday.v1') || '{}'); } catch (e) { return {}; } });
   const aiCfg = () => Object.assign({ on: false, provider: 'claude', model: '', ws: '', fx: '' }, (mainSt().settings || {}).ai || {});
   const DEFM = { claude: 'claude-opus-5-5', gpt: 'gpt-6.2-astra' };
   const aiKey = pv => { try { return String(localStorage.getItem('dbd-ai-key-' + pv) || '').replace(/[\s"'`​-‍﻿]/g, '').replace(/^(bearer|x-api-key:)/i, ''); } catch (e) { return ''; } };
   const aiReady = () => !!aiKey(aiCfg().provider);
-  const aiLog = () => { try { return JSON.parse(localStorage.getItem(AIK) || '[]'); } catch (e) { return []; } };
+  const aiLog = once(() => { try { return JSON.parse(localStorage.getItem(AIK) || '[]'); } catch (e) { return []; } });
   const fx = () => +aiCfg().fx || 1320;
   const wonOf = usd => usd == null ? '' : '₩' + Math.max(1, Math.round(usd * fx())).toLocaleString('ko-KR');
   function monthWon() {
@@ -892,7 +895,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     clearInterval(BUSYT.tick); BUSYT.tick = setInterval(() => { const el = $('.ai-clock'); if (el) el.textContent = Math.round((Date.now() - BUSYT.at) / 1000) + '초'; }, 1000);
     try {
       const x = await callAI(kind, user, img), usd = window.DAYAI ? DAYAI.usdOf(x.model, x.usage) : null;
-      try { localStorage.setItem(AIK, JSON.stringify(aiLog().concat([{ at: Date.now(), m: iso(T0).slice(0, 7), kind, model: x.model, usd, ms: Date.now() - BUSYT.at }]).slice(-300))); } catch (e) { }
+      try { localStorage.setItem(AIK, JSON.stringify(aiLog().concat([{ at: Date.now(), m: iso(T0).slice(0, 7), kind, model: x.model, usd, ms: Date.now() - BUSYT.at }]).slice(-300))); } catch (e) { } aiLog.reset();
       put({ at: iso(T0), model: x.model, usd, r: x.r });
     } catch (e) { const m = e.message === 'KEY' ? 'AI 키가 없어요' : e.message; S.ui.aiErr = { kind, m }; toast(m); }
     clearInterval(BUSYT.tick);
@@ -2963,7 +2966,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, p = P();
-    if (a === 'proj') { S.sel.col = null; S.sel.pg = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
+    if (a === 'proj') { S.sel.col = null; S.sel.pg = null; S.sel.p = b.dataset.id; S.sel.task = narrow() ? null : (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }   // v236: 좁은 화면에선 상세가 덮지 않게 고르지 않아요
     else if (a === 'side-fold') sideFold();
     else if (a === 'col') { S.sel.col = S.sel.col === b.dataset.v ? null : b.dataset.v; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-go') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = b.dataset.id; S.sel.view = 'flow'; render(); $('#main').scrollTo({ top: 0 }); }
@@ -3687,6 +3690,22 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   window.addEventListener('resize', ddClose); window.addEventListener('blur', ddClose);
   // 다시 그려져 상자가 사라지면 목록도 닫아요
   new MutationObserver(() => { if (DD.sel && !DD.sel.isConnected) ddClose(); }).observe(document.body, { childList: true, subtree: true });
+
+  /* v236 태블릿 · 좁은 창(1099px 이하): 오른쪽 상세는 위에 덮어 열리니, 열 때는 닫힌 채로 시작하고 바깥(가운데 · 왼쪽)을 누르면 닫혀요 */
+  ['#main', '#side'].forEach(id => { const el = $(id); el && el.addEventListener('click', e => {
+    if (!narrow() || !S.sel.task || (e.target.closest && e.target.closest('[data-act="task"],[data-act="col-go"],[data-act="gl-task"],[data-act="lc-task"]'))) return;
+    S.sel.task = null; setTimeout(() => { if (!S.sel.task && document.body.classList.contains('wk-has-task')) render(); }, 0);
+  }); });
+  if (narrow()) S.sel.task = null;
+
+  /* v236 자정 넘김: 창을 열어 둔 채 날짜가 바뀌면 '오늘' · D-day · Today 가 어제 기준으로 남아 있었어요
+     → 화면으로 돌아오거나 1분마다 확인해, 쓰는 중(입력 · AI 응답 기다림 · 창)이 아니면 새로 열어요. 기록은 늘 바로 저장돼 있어요 */
+  function dayCheck() {
+    if (iso(today0()) === iso(T0) || document.hidden) return;
+    const el = document.activeElement, typing = el && /INPUT|TEXTAREA|SELECT/.test(el.tagName) && el.value, open = S.ui.busy || S.ui.board || FS.view || FS.draft || DR || AIM || REC.on;
+    if (!typing && !open) location.reload();
+  }
+  document.addEventListener('visibilitychange', dayCheck); setInterval(dayCheck, 6e4);
 
   render();
 })();
