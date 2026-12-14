@@ -671,35 +671,61 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let r, j;
     if (pv === 'claude') {
       const h = way => Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, way === 'x' ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, c.ws ? { 'anthropic-workspace-id': c.ws } : {});
-      const body = JSON.stringify({ model, max_tokens: 4000, system: SYS, messages: [{ role: 'user', content: img ? [{ type: 'image', source: { type: 'base64', media_type: img.slice(5, img.indexOf(';')), data: img.slice(img.indexOf(',') + 1) } }, { type: 'text', text: user }] : user }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SC[kind] } } });
+      const body = JSON.stringify({ model, max_tokens: 16000, system: SYS, messages: [{ role: 'user', content: img ? [{ type: 'image', source: { type: 'base64', media_type: img.slice(5, img.indexOf(';')), data: img.slice(img.indexOf(',') + 1) } }, { type: 'text', text: user }] : user }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SC[kind] } } });
       let way = localStorage.getItem('dbd-ai-auth') === 'x' ? 'x' : 'b';
-      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body });
-      if (r.status === 401) { way = way === 'x' ? 'b' : 'x'; r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body }); }
+      r = await aiFetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body });
+      if (r.status === 401) { way = way === 'x' ? 'b' : 'x'; r = await aiFetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body }); }
       j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(`AI가 답하지 못했어요 (${r.status}${j.error ? ' · ' + String(j.error.message || '').slice(0, 80) : ''})`);
       const u = j.usage || {};
-      return { r: JSON.parse((j.content || []).filter(b => b.type === 'text').map(b => b.text).join('')), model: j.model || model, usage: { in: u.input_tokens || 0, out: u.output_tokens || 0 } };
+      if (j.stop_reason === 'max_tokens') throw new Error('AI 답이 너무 길어 중간에 끊겼어요. 다시 눌러 주세요.');
+      if (j.stop_reason === 'refusal') throw new Error('AI가 이 요청에 답하지 않았어요.');
+      return { r: aiJSON((j.content || []).filter(b => b.type === 'text').map(b => b.text).join('')), model: j.model || model, usage: { in: u.input_tokens || 0, out: u.output_tokens || 0 } };
     }
-    r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, input: [{ role: 'system', content: SYS }, { role: 'user', content: img ? [{ type: 'input_text', text: user }, { type: 'input_image', image_url: img }] : user }], max_output_tokens: 4000, text: { format: { type: 'json_schema', name: kind, schema: SC[kind], strict: true } } }) });
+    r = await aiFetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, input: [{ role: 'system', content: SYS }, { role: 'user', content: img ? [{ type: 'input_text', text: user }, { type: 'input_image', image_url: img }] : user }], max_output_tokens: 16000, text: { format: { type: 'json_schema', name: kind, schema: SC[kind], strict: true } } }) });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`AI가 답하지 못했어요 (${r.status})`);
     const part = (j.output || []).flatMap(o => o.content || []).find(x => x.type === 'output_text') || {};
-    return { r: JSON.parse(part.text || '{}'), model: j.model || model, usage: { in: (j.usage || {}).input_tokens || 0, out: (j.usage || {}).output_tokens || 0 } };
+    if (j.status === 'incomplete') throw new Error('AI 답이 너무 길어 중간에 끊겼어요. 다시 눌러 주세요.');
+    return { r: aiJSON(part.text || ''), model: j.model || model, usage: { in: (j.usage || {}).input_tokens || 0, out: (j.usage || {}).output_tokens || 0 } };
   }
+  // 부르기: 3분 안에 답이 없으면 멈추고, 인터넷이 끊기면 이유를 보여 줘요
+  async function aiFetch(u, o) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 180000);
+    try { return await fetch(u, Object.assign({ signal: ac.signal }, o)); }
+    catch (e) { throw new Error(e.name === 'AbortError' ? 'AI가 3분 넘게 답하지 않아 멈췄어요. 잠시 뒤 다시 눌러 주세요.' : '인터넷 연결을 확인해 주세요. AI에 닿지 못했어요.'); }
+    finally { clearTimeout(tm); }
+  }
+  const aiJSON = t => { try { return JSON.parse(t); } catch (e) { throw new Error('AI 답을 읽지 못했어요. 다시 눌러 주세요.'); } };
+  // 걸리는 시간: 이 기기에서 실제로 걸린 시간(최근 5번)의 범위, 기록이 없으면 대략
+  const AIT = { dir: [30, 90], kick: [20, 60], report: [30, 90], file: [15, 45], unblock: [15, 45], ask: [10, 30] };
+  function aiEta(kind) {
+    const xs = aiLog().filter(x => x.kind === kind && x.ms > 0).slice(-5).map(x => Math.round(x.ms / 1000));
+    if (xs.length >= 2) { const lo = Math.min(...xs), hi = Math.max(...xs); return lo === hi ? `약 ${lo}초` : `약 ${lo}–${hi}초`; }
+    if (xs.length === 1) return `약 ${xs[0]}초`;
+    const r = AIT[kind] || [20, 60]; return `약 ${r[0]}–${r[1]}초`;
+  }
+  const BUSYT = { at: 0, tick: null };
   async function runAI(kind, target, user, put, img) {
     if (!aiReady()) { S.ui.aiNeed = kind; render(); return; }
-    S.ui.busy = kind + (target.id || ''); render();
+    if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 눌러 주세요.'); return; }
+    S.ui.busy = kind + (target.id || ''); S.ui.aiErr = null; BUSYT.at = Date.now(); render();
+    clearInterval(BUSYT.tick); BUSYT.tick = setInterval(() => { const el = $('.ai-clock'); if (el) el.textContent = Math.round((Date.now() - BUSYT.at) / 1000) + '초'; }, 1000);
     try {
       const x = await callAI(kind, user, img), usd = window.DAYAI ? DAYAI.usdOf(x.model, x.usage) : null;
-      try { localStorage.setItem(AIK, JSON.stringify(aiLog().concat([{ at: Date.now(), m: iso(T0).slice(0, 7), kind, model: x.model, usd }]).slice(-300))); } catch (e) { }
+      try { localStorage.setItem(AIK, JSON.stringify(aiLog().concat([{ at: Date.now(), m: iso(T0).slice(0, 7), kind, model: x.model, usd, ms: Date.now() - BUSYT.at }]).slice(-300))); } catch (e) { }
       put({ at: iso(T0), model: x.model, usd, r: x.r });
-    } catch (e) { toast(e.message === 'KEY' ? 'AI 키가 없어요' : e.message); }
+    } catch (e) { const m = e.message === 'KEY' ? 'AI 키가 없어요' : e.message; S.ui.aiErr = { kind, m }; toast(m); }
+    clearInterval(BUSYT.tick);
     S.ui.busy = null; render();
   }
   const aiFoot = a => `<div class="ai-f"><span>${a.demo ? '예시 답 · 실제로는 내 기록으로 만들어요' : `${mdw(a.at)} · ${esc(a.model)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}`}</span></div>`;
   const aiNeed = () => `<div class="ai-need">개인 버전 <a href="../#prefs">설정 → AI</a>에 키를 넣으면 같은 키로 여기서도 써요. 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요.</div>`;
   const busy = k => S.ui.busy === k;
+  // 진행 중이면 흐른 시간 · 보통 걸리는 시간, 실패했으면 이유를 카드 안에 남겨요
+  const aiState = (kind, k) => busy(k) ? `<p class="ai-run"><i></i>점검하는 중 · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(kind)}</p>`
+    : S.ui.aiErr && S.ui.aiErr.kind === kind ? `<p class="ai-err">${esc(S.ui.aiErr.m)}</p>` : '';
   // 막힌 업무 상세: 풀 방법 2–3개 · 추천 · 기다리며 할 일 · 이어서 묻기
   function aiUnblock(p, t) {
     const a = t.ai, k = 'unblock' + t.id;
@@ -731,12 +757,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const a = p.ai, k = 'dir' + p.id, on = !!S.ui.dirOpen;
     const head = (meta, right) => `<div class="aid-h">${I.spark}<b>AI insight</b>${meta}<div class="aid-hr">${right}</div></div>`;
     if (!a) return `<section class="aid aid-empty">${head('', `<button class="aid-btn is-on${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">점검하기</button>`)}
-      <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요</p>${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
+      <p class="aid-lead">브리프 · 진척 · 인사이트 · 작업물을 함께 읽고, 지금 상태와 집중할 곳, 시간 쓰는 법, 방향을 유지할지 짚어요 · ${aiEta('dir')} 걸려요</p>${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const R = a.r, ago = diff(a.at) * -1, n = (p.checks || []).length, sg = R.sug && R.sug.change && !a.used && !a.skip ? R.sug : null, v2 = !!R.status;
     const meta = `<span class="cap">${[a.demo ? '예시' : mdw(a.at), n > 1 ? `점검 ${n}회째` : ''].filter(Boolean).join(' · ')}</span>${!a.demo && ago >= 7 ? `<span class="aid-due">점검한 지 ${ago}일</span>` : ''}`;
     const right = `<button class="aid-btn${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-dir">재생성</button><button class="aid-btn is-on" type="button" data-act="dir-tg" aria-expanded="${on}">자세히</button>`;
     const sumH = `<button class="aid-sum" type="button" data-act="dir-tg" aria-expanded="${on}"><span>${esc(R.summary)}</span><i class="aid-cv${on ? ' up' : ''}">${DI.dn}</i></button>`;
-    if (!on) return `<section class="aid">${head(meta, right)}${sumH}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
+    if (!on) return `<section class="aid">${head(meta, right)}${sumH}${aiState('dir', k)}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}</section>`;
     const sugH = sg ? `<div class="aid-sug"><div><b>${I.spark}브리프를 이렇게 고치면 어떨까요</b><p>${esc(sg.why)}</p>
         <ul>${sg.dir ? `<li><span>방향성</span>${esc(sg.dir)}</li>` : ''}${sg.about ? `<li><span>개요</span>${esc(sg.about)}</li>` : ''}${sg.hyp.length ? `<li><span>가설</span>${sg.hyp.map(esc).join(' · ')}</li>` : ''}</ul></div>
         <div class="aid-sug-a"><button class="btn btn--primary btn--sm" type="button" data-act="sug-use">브리프 v${brief(p) ? brief(p).v + 1 : 1}로 반영</button><button class="ai-re" type="button" data-act="sug-skip">넘기기</button></div></div>` : '';
@@ -768,7 +794,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         </div>${sec(DI.dir, '다음 방향', `<p>${esc(R.next)}</p>`, 'next')}${hypH}`;
     }
     return `<section class="aid is-open">${head(meta, right)}${sumH}
-      <div class="aid-p">${body}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}${aiFoot(a)}</div></section>`;
+      ${aiState('dir', k)}<div class="aid-p">${body}${S.ui.aiNeed === 'dir' ? aiNeed() : ''}${aiFoot(a)}</div></section>`;
   }
   function aiAct(a, b, p) {
     const t = tk(p, S.sel.task);

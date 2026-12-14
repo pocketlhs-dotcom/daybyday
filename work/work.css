@@ -1311,3 +1311,23 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .dt-desc::placeholder{color:var(--color-text-off)}
 .dt-desc:hover{border-color:var(--color-line-2)}
 .dt-desc:focus{outline:0;border-color:var(--color-line-1);background:var(--color-bg);color:var(--color-text-2)}
+/* AI insight 부르기 (v201): 도는 표시가 글자와 겹치지 않게 · 진행 시간 · 실패 이유 · 호버 */
+.aid-btn.is-busy,.aid-btn.is-on.is-busy{color:transparent!important}
+.aid-btn.is-busy::after{border-color:#565656;border-right-color:transparent}
+.ai-run{display:block;margin:10px 0 0;font:500 12px/18px var(--font-kr);color:#565656}
+.ai-run i{display:inline-block;vertical-align:1px;margin-right:6px;width:6px;height:6px;border-radius:50%;background:#007CFD;animation:aipulse 1.2s ease-in-out infinite}
+.ai-run b{font-weight:600;color:#000;font-variant-numeric:tabular-nums}
+@keyframes aipulse{50%{opacity:.25}}
+.ai-err{margin:10px 0 0;font:500 12px/18px var(--font-kr);color:var(--color-danger,#D33)}
+[data-theme][data-mode=dark] .ai-run{color:#9A9AA2}
+[data-theme][data-mode=dark] .ai-run b{color:#F4F4F6}
+.aid{transition:box-shadow .18s var(--wk-ease),border-color .18s var(--wk-ease)}
+.aid:hover{box-shadow:0 6px 18px rgba(0,60,160,.08)}
+.aid-sum>span{transition:color .15s var(--wk-ease)}
+.aid-sum:hover>span{color:#007CFD}
+.aid-sum:hover .aid-cv{border-color:#CFD8E6;color:#000}
+.aid-btn{transition:background .15s var(--wk-ease),color .15s var(--wk-ease)}
+.aid-btn:not(.is-on):hover{background:rgba(255,255,255,.6)}
+.aid-btn.is-on:hover{background:#F2F5FA}
+[data-theme][data-mode=dark] .aid:hover{box-shadow:0 6px 18px rgba(0,0,0,.35)}
+[data-theme][data-mode=dark] .aid-sum:hover>span{color:#6FB2FF}
