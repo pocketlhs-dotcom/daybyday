@@ -2584,7 +2584,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-myf b{font:700 12px var(--font-num);color:var(--color-text-1)}
 .dt-fd .dt-note{margin:0}
 
-/* ---------- 마음 얼굴 (v221) · 한 캐릭터의 표정 11개 (core.js moodFace)
+/* ---------- 마음 얼굴 (v222) · 한 캐릭터의 표정 11개 (core.js moodFace)
    고르지 않은 칸은 회색 선화, 고른 칸 · 요약 줄만 마음 색. 칸 바탕은 고를 때만 깔아 답답하지 않게 ---------- */
 [data-theme]{
   --mf-calm:var(--pt-1); --mf-thanks:var(--pt-3); --mf-joy:var(--pt-4); --mf-flutter:var(--pt-5); --mf-hope:var(--pt-2);
