@@ -414,6 +414,7 @@
         <button type="button" class="${g.wm ? '' : 'on'}" data-act="ms-wauto" data-g="${g.id}">자동</button></div>
       <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="-1" ${i <= 0 ? 'disabled' : ''}>왼쪽으로</button>
       <button type="button" role="menuitem" data-act="ms-move" data-g="${g.id}" data-d="1" ${i >= p.ms.length - 1 ? 'disabled' : ''}>오른쪽으로</button>
+      ${(() => { const n = inG(p, g).filter(t => !t.desc).length; return n ? `<button type="button" role="menuitem" data-act="ms-desc" data-g="${g.id}">${I.spark}설명 없는 업무 ${n}개 AI로 채우기</button>` : ''; })()}
       <button type="button" role="menuitem" class="bad" data-act="ms-del" data-g="${g.id}">단계 지우기</button></div>`;
   }
   function delBox(p, g) {
@@ -444,17 +445,20 @@
             <span class="dep">${t.s !== 'done' && w.length ? `${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}` : t.s === 'block' && t.block ? `<em>${esc(t.block.why)}</em>` : ''}</span>
             <span class="ni">${ni ? `${I.ins}${ni}` : ''}</span>
             <span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? esc(t.repeat) : `${md(t.start)} – ${md(t.due)}`}</span>
-            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span></button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
+            <span class="dd num">${t.s === 'done' ? '완료' : t.repeat ? '' : dueTxt(t.due)}</span>${xBtn(t)}</button>`; }).join('') || '<p class="ms-empty">업무를 여기로 끌어 오거나 추가해요</p>'}</div>`}
       </section>`; }).join('')}</div>`;
   }
+  // 카드 · 목록 줄 안의 지우기 X: 올렸을 때만 보여요 (카드가 단추라 안쪽은 span role=button)
+  const xBtn = t => `<span class="tk-x" role="button" tabindex="-1" data-act="task-x" data-id="${t.id}" aria-label="${esc(t.title)} 지우기" title="지우기">${I.x}</span>`;
   function card(p, t) {
     const w = waitingOn(p, t), ni = p.ins.filter(x => x.task === t.id).length;
     return `<button class="tk" type="button" draggable="true" data-dragtask="${t.id}" data-act="task" data-id="${t.id}" data-s="${t.s}" aria-current="${t.id === S.sel.task}">
       <span class="l1"><b>${esc(t.title)}</b><span class="st" data-s="${t.s}">${ST[t.s]}</span></span>
+      ${t.desc ? `<span class="ds">${esc(t.desc)}</span>` : ''}
       ${t.s === 'block' ? `<span class="why">${blockedDays(t)}일째 · ${esc((t.block || {}).why || "")}</span>` : ''}
       <span class="l2">${t.repeat ? `<span class="rep">${I.rep}${esc(t.repeat)}</span>` : `<span class="due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? md(t.due) + ' 완료' : md(t.due) + ' 마감 · ' + dueTxt(t.due)}</span>`}
         ${t.s !== 'done' && w.length ? `<span class="dep">${I.dep}${esc(w[0].title)}${w.length > 1 ? ` 외 ${w.length - 1}` : ''}</span>` : ''}
-        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span></button>`;
+        ${ni ? `<span class="ni">${I.ins}${ni}</span>` : ''}</span>${xBtn(t)}</button>`;
   }
 
   /* 일정: 날짜 눈금(달 · 월요일) · 주말 옅게 · 단계 띠 · 업무 막대(옆에 날짜) · 오늘 선 · 뒤 업무 시작일 눈금 */
@@ -666,7 +670,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       read: STR('브리프를 읽고 이해한 이 프로젝트 핵심 한두 문장'),
       ask: { type: 'array', description: '브리프에서 빠져 먼저 정하면 좋은 것 1–3개 (질문 형태)', items: STR('한 문장') },
       risks: { type: 'array', description: '위험 요소 1–3개', items: STR('한 문장') },
-      stages: { type: 'array', description: '추천 단계 3–5개 (순서대로)', items: obj(['title', 'from', 'to', 'tasks'], { title: STR('단계 이름 (짧게, 날짜는 넣지 말고 from · to에)'), from: STR('단계 시작 날짜 M/D (예: 12/14)'), to: STR('단계 끝 날짜 M/D (예: 12/16)'), tasks: { type: 'array', description: '업무 2–5개', items: STR('업무 제목 (20자 안팎)') } }) } }),
+      stages: { type: 'array', description: '추천 단계 3–5개 (순서대로)', items: obj(['title', 'from', 'to', 'tasks'], { title: STR('단계 이름 (짧게, 날짜는 넣지 말고 from · to에)'), from: STR('단계 시작 날짜 M/D (예: 12/14)'), to: STR('단계 끝 날짜 M/D (예: 12/16)'), tasks: { type: 'array', description: '업무 2–5개', items: obj(['title', 'desc'], { title: STR('업무 제목 (20자 안팎)'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎)') }) } }) } }),
+    // v207: 설명 없는 업무에 설명 채우기
+    desc: obj(['items'], { items: { type: 'array', description: '받은 업무마다 하나씩', items: obj(['id', 'desc'], { id: STR('받은 업무 id 그대로'), desc: STR('업무 설명 1–2문장: 무엇을 하고, 어디까지 하면 끝인지 (60자 안팎). 브리프 · 단계 · 앞뒤 업무에 맞게 구체적으로') }) } }),
     report: obj(['start', 'turns', 'now', 'lessons', 'carry'], {
       start: STR('처음 어떻게 출발했는지 한두 문장'),
       turns: { type: 'array', description: '방향이 바뀐 지점들 (시간순, 없으면 빈 배열)', items: obj(['when', 'from', 'to', 'why', 'result'], { when: STR('날짜 (예: 12/6)'), from: STR('이전 방향 (짧게)'), to: STR('바뀐 방향 (짧게)'), why: STR('바꾼 이유'), result: STR('그 뒤 어떻게 됐는지') }) },
@@ -958,6 +964,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (m < r.getMonth() + 1 - 6) y++; else if (m > r.getMonth() + 1 + 6) y--;
     return iso(new Date(y, m - 1, d));
   }
+  // 추천 업무: 예전 답은 제목 글자만, v207부터 { title, desc }
+  const ktT = x => typeof x === 'string' ? x : (x && x.title) || '', ktD = x => typeof x === 'string' ? '' : (x && x.desc) || '';
   function kdInit(p) {
     const R = p.kick.r, ref = p.start && p.start > iso(T0) ? p.start : iso(T0);
     const st = R.stages.map(x => {
@@ -966,7 +974,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const f = s => { const q = String(s || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/); return q ? mdIso(q[1], q[2], ref) : ''; };
       if (x.from) a = f(x.from) || a; if (x.to) b = f(x.to) || b;
       if (a && b && b < a) b = a;
-      return { t, a, b, k: (x.tasks || []).slice() };
+      return { t, a, b, k: (x.tasks || []).map(ktT), d: (x.tasks || []).map(ktD) };
     });
     // 날짜가 없는 단계는 오늘(또는 시작일) ~ 마감 사이를 업무 수 비율로 나눠요
     if (st.some(x => !x.a || !x.b)) {
@@ -991,7 +999,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         <div class="kd-h"><span class="n">${i + 1}</span><input class="kd-t" data-kd="t" data-s="${i}" value="${esc(x.t)}" placeholder="단계 이름" aria-label="${i + 1}단계 이름">
           <span class="kd-d num"><label class="dpick"><span>${mdw(x.a)}</span><input type="date" data-kd="a" data-s="${i}" value="${x.a}" aria-label="${i + 1}단계 시작일"></label><i>–</i><label class="dpick"><span>${mdw(x.b)}</span><input type="date" data-kd="b" data-s="${i}" value="${x.b}" aria-label="${i + 1}단계 마감일"></label></span>
           <span class="kd-ops"><button type="button" data-act="kd-up" data-s="${i}" aria-label="위로" ${i ? '' : 'disabled'}>${KI.up}</button><button type="button" data-act="kd-dn" data-s="${i}" aria-label="아래로" ${i < L - 1 ? '' : 'disabled'}>${KI.dn}</button><button type="button" class="x" data-act="kd-sx" data-s="${i}" aria-label="${i + 1}단계 빼기">${I.x}</button></span></div>
-        <div class="kd-k">${x.k.map((t, j) => `<span class="kd-c"><input data-kd="k" data-s="${i}" data-i="${j}" value="${esc(t)}" aria-label="업무 이름"><button type="button" data-act="kd-kx" data-s="${i}" data-i="${j}" aria-label="${esc(t)} 빼기">${I.x}</button></span>`).join('')}
+        <div class="kd-k">${x.k.map((t, j) => `<div class="kd-r"><span class="kd-c"><input data-kd="k" data-s="${i}" data-i="${j}" value="${esc(t)}" aria-label="업무 이름"><button type="button" data-act="kd-kx" data-s="${i}" data-i="${j}" aria-label="${esc(t)} 빼기">${I.x}</button></span><input class="kd-ds" data-kd="d" data-s="${i}" data-i="${j}" value="${esc((x.d || [])[j] || '')}" placeholder="설명 추가" aria-label="${esc(t)} 설명"></div>`).join('')}
           <form class="kd-add" data-form="kd-add" data-s="${i}">${I.plus}<input name="t" placeholder="업무 더하기" autocomplete="off" aria-label="${i + 1}단계에 업무 더하기"></form></div></li>`).join('')}</ol>
       <button class="kd-more" type="button" data-act="kd-ms">${I.plus}단계 더하기</button></div>
       <div class="kd-acts"><span class="kd-sum num">단계 ${L} · 업무 ${kdN(kd)}</span><button class="btn btn--line btn--sm" type="button" data-act="kd-cancel">취소</button><button class="btn btn--primary btn--sm" type="button" data-act="kd-go"${kdN(kd) || L ? '' : ' disabled'}>업무로 추가</button></div>`;
@@ -1007,7 +1015,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       <div class="ai-mw"><b>핵심 판단</b><p class="ai-guess">${esc(R.read)}</p></div>
       ${R.ask.length ? `<div class="ai-mw"><b>먼저 정할 것</b><ul>${R.ask.map((x, i) => li(x, 'a' + i)).join('')}</ul></div>` : ''}
       ${R.risks.length ? `<div class="ai-mw"><b>위험 요소</b><ul>${R.risks.map((x, i) => li(x, 'r' + i)).join('')}</ul></div>` : ''}
-      ${kd ? kdView(kd) : `<div class="ai-mw"><b>추천 단계</b><ol class="kk-st">${R.stages.map(s => `<li><b>${esc(s.title)}${s.from && s.to && !KDR.test(s.title) ? ` (${esc(s.from)}–${esc(s.to)})` : ''}</b><span>${s.tasks.map(esc).join(' · ')}</span></li>`).join('')}</ol></div>
+      ${kd ? kdView(kd) : `<div class="ai-mw"><b>추천 단계</b><ol class="kk-st">${R.stages.map(s => `<li><b>${esc(s.title)}${s.from && s.to && !KDR.test(s.title) ? ` (${esc(s.from)}–${esc(s.to)})` : ''}</b><span>${s.tasks.map(x => esc(ktT(x))).join(' · ')}</span></li>`).join('')}</ol></div>
       ${a.used ? '<span class="ai-made">→ 흐름에 넣었어요</span>' : `<button class="ai-mk" style="margin-left:0" type="button" data-act="kick-use">${I.pen}고쳐서 단계 · 업무 만들기</button>`}`}
       ${S.ui.aiNeed === 'kick' ? aiNeed() : ''}${aiFoot(a)}</div>`;
   }
@@ -1015,12 +1023,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function kdMake(p, kd) {
     let nS = 0, nT = 0, lo = '', hi = ''; const now = Date.now();
     kd.st.forEach((x, si) => {
-      const ks = x.k.map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean); if (!x.t.trim() && !ks.length) return;
+      const ds = x.d || [], kk = x.k.map((t, j) => ({ title: t.replace(/\s+/g, ' ').trim(), desc: (ds[j] || '').trim() })).filter(o => o.title), ks = kk.map(o => o.title); if (!x.t.trim() && !ks.length) return;
       const m = { id: 'm' + now + si, title: x.t.trim() || `단계 ${nS + 1}` }; p.ms.push(m); nS++;
       const a = x.a || iso(T0), b = x.b && x.b >= a ? x.b : a, D = Math.round((pd(b) - pd(a)) / DAY) + 1;
       if (!lo || a < lo) lo = a; if (!hi || b > hi) hi = b;
       ks.forEach((title, j) => { const s0 = Math.floor(j * D / ks.length), e0 = Math.max(s0, Math.floor((j + 1) * D / ks.length) - 1);
-        p.tasks.push({ id: 't' + now + '' + si + '' + j, ms: m.id, title, s: 'wait', start: addD(a, s0), due: addD(a, e0), after: [], notes: [], check: [], log: [] }); nT++; });
+        p.tasks.push(Object.assign({ id: 't' + now + '' + si + '' + j, ms: m.id, title, s: 'wait', start: addD(a, s0), due: addD(a, e0), after: [], notes: [], check: [], log: [] }, kk[j].desc ? { desc: kk[j].desc } : {})); nT++; });
     });
     let ext = '';
     if (hi && p.end && hi > p.end) { p.end = hi; ext = ` · 기간을 ${mdw(hi)}까지 늘렸어요`; }
@@ -1080,8 +1088,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       else if (a === 'kd-sx') { S.ui.kdU = JSON.parse(JSON.stringify(kd)); const g = kd.st.splice(i, 1)[0];
         Object.keys(kd.mv).forEach(k => { if (kd.mv[k] === i) delete kd.mv[k]; else if (kd.mv[k] > i) kd.mv[k]--; });
         render(); toastUndo(`‘${g.t || i + 1 + '단계'}’ 단계를 뺐어요`, 'kd-undo'); return true; }
-      else if (a === 'kd-kx') kd.st[i].k.splice(+b.dataset.i, 1);
-      else if (a === 'kd-ms') { const l = kd.st[kd.st.length - 1], s0 = l ? addD(l.b, 1) : iso(T0); kd.st.push({ t: '', a: s0, b: addD(s0, 6), k: [] }); render(); const n = $$kd('.kd-t'); n.length && n[n.length - 1].focus(); return true; }
+      else if (a === 'kd-kx') { kd.st[i].k.splice(+b.dataset.i, 1); (kd.st[i].d || []).splice(+b.dataset.i, 1); }
+      else if (a === 'kd-ms') { const l = kd.st[kd.st.length - 1], s0 = l ? addD(l.b, 1) : iso(T0); kd.st.push({ t: '', a: s0, b: addD(s0, 6), k: [], d: [] }); render(); const n = $$kd('.kd-t'); n.length && n[n.length - 1].focus(); return true; }
       render();
     }
     else if (a === 'sug-use' || a === 'sug-skip') {
@@ -1099,19 +1107,20 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (el.dataset.kdTo) {   // 되물을 것 · 위험 → 고른 단계의 업무로
       const key = el.dataset.kdTo, si = +el.value, src = key[0] === 'a' ? p.kick.r.ask : p.kick.r.risks, x = src[+key.slice(1)] || '';
       const t = (x.match(/^[^?!.]*[?!.]/) || [x])[0].trim();
-      kd.st[si].k.push(t); kd.mv[key] = si; render(); toast(`${si + 1}단계에 넣었어요 · 업무 이름에 맞게 고쳐 보세요`);
+      kd.st[si].k.push(t); kd.st[si].d = kd.st[si].d || []; kd.st[si].d[kd.st[si].k.length - 1] = x !== t ? x : ''; kd.mv[key] = si; render(); toast(`${si + 1}단계에 넣었어요 · 업무 이름에 맞게 고쳐 보세요`);
       setTimeout(() => { const n = document.querySelectorAll(`${DR ? '#wk-dr ' : ''}.kd [data-kd=k][data-s="${si}"]`); const q = n[n.length - 1]; if (q) { q.focus(); q.select(); } }, 0); return;
     }
     const w = el.dataset.kd; if (!w) return; const x = kd.st[+el.dataset.s]; if (!x) return;
     if (w === 't') x.t = el.value.replace(/\s+/g, ' ').trim();   // 글자만 바꾸면 다시 그리지 않아요 (바로 누른 단추가 사라지지 않게)
-    else if (w === 'k') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) x.k[+el.dataset.i] = v; else { x.k.splice(+el.dataset.i, 1); render(); } }
+    else if (w === 'k') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) x.k[+el.dataset.i] = v; else { x.k.splice(+el.dataset.i, 1); (x.d || []).splice(+el.dataset.i, 1); render(); } }
+    else if (w === 'd') { x.d = x.d || []; x.d[+el.dataset.i] = el.value.replace(/\s+/g, ' ').trim(); }
     else if ((w === 'a' || w === 'b') && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) { x[w] = el.value; if (x.a > x.b) { if (w === 'a') x.b = x.a; else x.a = x.b; } render(); }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.kd [data-kd=t],.kd [data-kd=k]')) { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.kd [data-kd=t],.kd [data-kd=k],.kd [data-kd=d]')) { e.preventDefault(); e.target.blur(); } });
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form=kd-add]'); if (!f) return; e.preventDefault();
     const kd = kdOf(P()), v = f.t.value.replace(/\s+/g, ' ').trim(), i = +f.dataset.s; if (!kd || !v || !kd.st[i]) return;
-    kd.st[i].k.push(v); render(); setTimeout(() => { const n = document.querySelector(`${DR ? '#wk-dr ' : ''}[data-form=kd-add][data-s="${i}"] input`); n && n.focus(); }, 0);
+    kd.st[i].k.push(v); kd.st[i].d = kd.st[i].d || []; kd.st[i].d[kd.st[i].k.length - 1] = ''; render(); setTimeout(() => { const n = document.querySelector(`${DR ? '#wk-dr ' : ''}[data-form=kd-add][data-s="${i}"] input`); n && n.focus(); }, 0);
   });
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form=brief]'); if (!f) return; e.preventDefault();
@@ -2012,10 +2021,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const t = { id: 't' + Date.now(), ms: g || null, title: '새 업무', s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
       p.tasks.push(t); S.sel.task = t.id; render(); const ta = $('.dt-title'); if (ta) { ta.focus(); ta.select(); }
     }
-    else if (a === 'task-del') {
-      const t = tk(p, S.sel.task), i = p.tasks.indexOf(t); p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== t.id); });
-      S.undo = { t, i }; S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`);
-    }
+    else if (a === 'task-del' || a === 'task-x') delTask(p, a === 'task-x' ? b.dataset.id : S.sel.task);
     else if (a === 'pdel') { S.ui.pdel = b.dataset.id; render(); }
     else if (a === 'pdel-no') { S.ui.pdel = null; render(); }
     else if (a === 'pdel-go') {
@@ -2026,7 +2032,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       render(); toastUndo(`‘${q.title}’ 프로젝트를 지웠어요`, 'undo-p');
     }
     else if (a === 'undo-p' && S.undoP) { const u = S.undoP; if (u.ph && !u.ph.tasks.length && !u.ph.briefs) S.projects = S.projects.filter(x => x !== u.ph); S.projects.splice(Math.min(u.i, S.projects.length), 0, u.q); S.sel.p = u.q.id; S.undoP = null; render(); }
-    else if (a === 'undo' && S.undo) { const u = S.undo; p.tasks.splice(u.i, 0, u.t); S.sel.task = u.t.id; S.undo = null; render(); }
+    else if (a === 'undo') { const u = UNDO.get(b.dataset.id); if (!u) return; UNDO.delete(b.dataset.id); const q = S.projects.find(x => x.id === u.pid); if (!q || tk(q, u.t.id)) return;
+      q.tasks.splice(Math.min(u.i, q.tasks.length), 0, u.t); u.refs.forEach(id => { const x = tk(q, id); if (x && !x.after.includes(u.t.id)) x.after.push(u.t.id); });
+      if (S.sel.p === q.id && !S.sel.col) S.sel.task = u.t.id; render(); b.closest('.toast') && b.closest('.toast').remove(); }
     else if (a === 'dep-x') { const t = tk(p, S.sel.task); t.after = t.after.filter(x => x !== b.dataset.id); render(); }
     else if (a === 'ck-x') { const t = tk(p, S.sel.task); t.check.splice(+b.dataset.i, 1); render(); }
     else if (!aiAct(a, b, p)) msAct(a, b, p, e);
@@ -2046,6 +2054,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'lv-tg') { const sh = b.getAttribute('aria-expanded') === 'true'; S.ui.lc[b.dataset.g] = sh; render(); }
     else if (a === 'ms-menu') { S.ui.menu = S.ui.menu === b.dataset.g ? null : b.dataset.g; S.ui.del = null; render(); }
     else if (a === 'ms-rename') { if (S.ui.edit === b.dataset.g) return; S.ui.edit = b.dataset.g; S.ui.menu = null; render(); }
+    else if (a === 'ms-desc') { S.ui.menu = null; descFill(p, g); }
     else if (a === 'ms-wauto') { if (g) { delete g.w; delete g.wm; } render(); toast('비중을 자동으로 돌렸어요'); }
     else if (a === 'ms-move') { const i = p.ms.indexOf(g), j = i + +b.dataset.d; if (j < 0 || j >= p.ms.length) return; p.ms.splice(i, 1); p.ms.splice(j, 0, g); render(); }
     else if (a === 'ms-del') { S.ui.menu = null; if (!inG(p, g).length) { p.ms.splice(p.ms.indexOf(g), 1); render(); toast(`‘${g.title}’ 단계를 지웠어요`); } else { S.ui.del = g.id; render(); } }
@@ -2093,7 +2102,25 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const f = e.target.closest('[data-form=ck-add]'); if (!f) return; e.preventDefault();
     const v = f.t.value.trim(); if (!v) return; const t = tk(P(), S.sel.task); t.check.push([v, 0]); render(); const n = $('.cl-add input'); n && n.focus();
   });
-  function toastUndo(m, act = 'undo') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="${act}">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 7000); }
+  // 업무 지우기 (v207): 상세의 '업무 지우기' · 카드/목록 줄의 X 둘 다 여기로 · 확인 창 없이 바로, 토스트마다 그 업무를 되돌려요
+  const UNDO = new Map();
+  // 설명 없는 업무에 AI로 설명 채우기 (v207): 한 단계씩 · 이미 쓴 설명은 건드리지 않아요 · 기록이 AI 회사로 가고 한 번에 수십 원
+  function descFill(p, g) {
+    const ts = inG(p, g).filter(t => !t.desc); if (!ts.length) return;
+    if (!aiReady()) { toast('개인 버전 설정 → AI에 키를 넣으면 써요 · 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요'); return; }
+    toast(`‘${g.title}’ 업무 ${ts.length}개 설명을 AI가 쓰는 중이에요 · 업무 내용이 AI 회사로 보내져요 (약 수십 원)`);
+    runAI('desc', { id: g.id }, ctxOf(p) + `\n\n아래 업무들에 설명이 없어요. 업무마다 무엇을 하고 어디까지 하면 끝인지 1–2문장으로 설명을 써 주세요.\n[단계] ${g.title}\n` + ts.map(t => `- id ${t.id}: ${t.title} (${md(t.start)}–${md(t.due)})`).join('\n'), x => {
+      let n = 0; (x.r.items || []).forEach(o => { const t = tk(p, o.id); if (t && !t.desc && o.desc && o.desc.trim()) { t.desc = o.desc.trim(); n++; } });
+      setTimeout(() => toast(n ? `업무 ${n}개에 설명을 채웠어요 · 상세에서 고칠 수 있어요` : 'AI가 설명을 만들지 못했어요'), 0);
+    });
+  }
+  function delTask(p, id) {
+    const t = tk(p, id); if (!t) return; const i = p.tasks.indexOf(t), refs = p.tasks.filter(x => x.after.includes(id)).map(x => x.id);
+    p.tasks.splice(i, 1); p.tasks.forEach(x => { x.after = x.after.filter(y => y !== id); });
+    UNDO.set(id, { pid: p.id, t, i, refs }); setTimeout(() => UNDO.delete(id), 8000);
+    if (S.sel.task === id) S.sel.task = null; render(); toastUndo(`‘${t.title || '새 업무'}’를 지웠어요`, 'undo', id);
+  }
+  function toastUndo(m, act = 'undo', id = '') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${esc(m)}<button type="button" class="toast-u" data-act="${act}" data-id="${esc(id)}">되돌리기</button>`; $('#toasts').append(t); setTimeout(() => t.remove(), 7000); }
   document.addEventListener('change', e => {
     const w = e.target.closest('[data-msw]'), sel = e.target.closest('[data-chg=ms]'), p = P();
     if (w) { const g = msOf(p, w.dataset.msw), v = Math.max(0, Math.min(100, Math.round(+w.value || 0))); g.w = v; g.wm = true; render(); toast(`‘${g.title}’ 비중을 ${v}%로 정했어요 · 나머지 단계는 자동`); }
@@ -2151,6 +2178,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const p = P(); p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: S.sel.task || null }); render(); toast('인사이트를 남겼어요');
   });
   // 찾기 (/ 로 바로): 적는 대로 모든 프로젝트의 업무 · 인사이트를 모아 보여요 · Esc 로 닫기
+  document.addEventListener('keydown', e => { const c = document.activeElement; if ((e.key === 'Delete' || e.key === 'Backspace') && c && c.matches && c.matches('.tk,.lv-r')) { e.preventDefault(); delTask(P(), c.dataset.id); } });
   document.addEventListener('keydown', e => { if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); sideFold(); } });
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $('#wk-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } } });
   const qIn = $('#wk-q');
