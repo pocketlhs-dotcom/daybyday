@@ -204,6 +204,14 @@
   const blockedDays = t => t.block ? -diff(t.block.since) : 0;
 
   /* ---------- 그리기 ---------- */
+  // 띠 오른쪽 아이콘 단추 (v194): 작업물 · 인사이트 적기 · 업무 추가 — 올리면(길게 누르면) 이름이 떠요
+  const BI = {
+    files: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h8v8"/><path d="M2.5 5.5h8v8h-8z"/></svg>',
+    ins: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.5 2.5v3h3M5.5 8.5h5M5.5 11h3"/></svg>',
+    add: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg>'
+  };
+  const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
+    .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
   function render() { side(); main(); aside(); drawer(); save(); if (FS.view || FS.draft) modal(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
@@ -253,7 +261,7 @@
       <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
       <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></span>${fresh ? '' : '<i class="pm-d d3"></i>'}
       ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
-      <span class="pm-sp"></span><span class="pm-acts">${fresh ? '' : '<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트</button>'}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></span>
+      <span class="pm-sp"></span><span class="pm-acts">${bandActs(fresh)}</span>
     </div></div>`;
   }
   const SYNCMINI = { on: false };
@@ -278,7 +286,7 @@
           <em>Today</em><i class="tdy"><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></div>
         <dl class="pb-meta"><dt>기간</dt><dd class="dt-dates"><label class="dpick"><span>${mdw(p.start)}</span><input type="date" data-pj="start" value="${p.start}" aria-label="프로젝트 시작일"></label> ~ <label class="dpick"><span>${mdw(p.end)}</span><input type="date" data-pj="end" value="${p.end}" aria-label="프로젝트 마감일"></label></dd>
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
-        <div class="pb-acts">${fresh ? '' : `<button class="pb-btn pj-wf" type="button" data-act="tab" data-v="ins">인사이트</button>`}<button class="pb-btn is-main" type="button" data-act="task-add">업무 추가</button></div>
+        <div class="pb-acts">${bandActs(fresh)}</div>
       </div>
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${aiDir(p)}<div class="kpis">
