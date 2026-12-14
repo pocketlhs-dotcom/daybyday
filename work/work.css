@@ -1776,30 +1776,14 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-capb{display:inline-flex;flex:none;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 12px var(--font-kr);color:var(--color-text-2);cursor:pointer}
 .ub-capb .i{width:13px;height:13px}
 .ub-capb:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
-.ub-v.is-drop .ub-pane{box-shadow:inset 0 0 0 2px var(--color-accent)}
-.ub-lay{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--color-surface)}
-.ub-lbar{display:flex;align-items:center;gap:6px;min-width:0;height:44px;padding:0 12px;border-bottom:1px solid var(--color-line-2);background:var(--color-bg)}
-.ub-lbar .seg button{display:inline-flex;align-items:center;gap:5px}
-.ub-lbar .seg .i{width:13px;height:13px}
-.ub-lbar .ib{width:28px;height:28px}
-.ub-lbar .ib .i{width:14px;height:14px}
 .ub-bx{display:inline-block;width:11px;height:9px;border:1.5px solid currentColor;border-radius:1.5px}
 .ub-ln{margin-left:4px;font-size:11.5px;color:var(--color-text-5)}
 .ub-lsp{flex:1}
-.ub-lt{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--color-text-4)}
-.ub-lt b{font-weight:600;color:var(--color-text-1)}
-.ub-lt .i{width:13px;height:13px}
-.ub-lx{flex:none;height:28px;padding:0 10px;border:0;border-radius:var(--dd-r-m);background:none;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
-.ub-lx:hover{background:var(--color-row-hover);color:var(--color-text-1)}
-.ub-lsc{min-height:0;overflow:auto;padding:16px}
 .ub-lw{position:relative;width:100%;max-width:1100px;margin:0 auto;background:#fff;box-shadow:0 0 0 1px var(--color-line-2),0 6px 24px rgba(17,17,19,.06)}
 .ub-lw>img{display:block;width:100%;height:100%}
 .ub-lw>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ub-lov{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 .ub-lh{min-width:0;overflow:hidden;margin-right:6px;font-size:11.5px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
-.ub-snap{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 10px 4px 4px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 11.5px var(--font-kr);color:var(--color-text-3);cursor:pointer}
-.ub-snap img{width:56px;height:38px;border-radius:3px;object-fit:cover;object-position:top;background:var(--color-surface)}
-.ub-snap:hover,.ub-snap.is-on{border-color:var(--color-accent);color:var(--color-accent-text)}
 .wf-ub{display:grid;gap:6px;justify-items:start;margin-top:12px}
 .wf-ub .wf-up{margin-top:0}
 .wf-ub>p{font-size:12px;line-height:1.6;color:var(--color-text-4);word-break:keep-all}
@@ -1807,3 +1791,36 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .wf-up .i{width:13px;height:13px}
 .ub-secs button .num{flex:none}
 .ub-secs .ub-sn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* v217 캡처 표시는 모달에서 · 입력칸에 썸네일 */
+.ub-box.is-drop{box-shadow:0 0 0 2px var(--color-accent),0 20px 60px rgba(0,0,0,.25)}
+.ubm{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:40px;background:rgba(10,10,12,.5)}
+.ubm-box{display:grid;grid-template-rows:56px minmax(0,1fr);width:min(1240px,100%);height:100%;border-radius:var(--dd-r-l);background:var(--color-bg);box-shadow:0 24px 70px rgba(0,0,0,.3);overflow:hidden}
+.ubm-h{display:flex;align-items:center;gap:8px;min-width:0;padding:0 12px 0 20px;border-bottom:1px solid var(--color-line-2)}
+.ubm-h>b{flex:none;margin-right:4px;font:600 var(--fs-w-tool) var(--font-kr);color:var(--color-text-1)}
+.ubm-n{flex:none;margin-right:6px;font-size:11.5px;color:var(--color-text-5)}
+.ubm-h .seg button{display:inline-flex;align-items:center;gap:5px}
+.ubm-h .seg .i{width:13px;height:13px}
+.ubm-h .ib{width:30px;height:30px}
+.ubm-h .ib .i{width:14px;height:14px}
+.ubm-h .btn{flex:none}
+.ubm-sc{min-height:0;overflow:auto;padding:24px;background:var(--color-surface)}
+.ubm-b{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+.ubm-b>.ubm-sc:only-child{grid-column:1/-1}
+.ubm-pins{display:grid;align-content:start;gap:2px;margin:0;padding:16px 12px;list-style:none;overflow:auto;border-left:1px solid var(--color-line-2)}
+.ubm-pins button{display:flex;align-items:flex-start;gap:8px;width:100%;padding:8px;border:0;border-radius:var(--dd-r-m);background:none;text-align:left;font:500 12.5px/1.55 var(--font-kr);color:var(--color-text-2);cursor:pointer;word-break:keep-all}
+.ubm-pins button:hover{background:var(--color-row-hover);color:var(--color-text-1)}
+.ub-lw.is-tall{max-width:760px}
+.ub-snaps{display:flex;flex-wrap:wrap;gap:6px}
+.ub-snap,.ub-capt{position:relative;display:block;width:72px;height:48px;padding:0;border:1px solid var(--color-line-1);border-radius:6px;background:var(--color-surface);overflow:hidden;cursor:pointer}
+.ub-snap img,.ub-capt img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.ub-snap:hover,.ub-capt:hover{border-color:var(--color-accent)}
+.ub-snap i,.ub-capt i{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#E5484D;font:700 10px/1 var(--font-num);font-style:normal;color:#fff}
+.ub-caps{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.ub-cap{position:relative}
+.ub-capx{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--color-text-1);color:var(--color-bg);cursor:pointer}
+.ub-capx .i{width:9px;height:9px}
+.ub-capa{display:grid;place-items:center;width:48px;height:48px;border:1px dashed var(--color-line-1);border-radius:6px;color:var(--color-text-4);cursor:pointer}
+.ub-capa:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
+.ub-capa .i{width:14px;height:14px}
+.ub-caps small{margin-left:2px;font-size:11.5px;color:var(--color-text-5)}
