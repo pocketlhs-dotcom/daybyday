@@ -1931,3 +1931,36 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .rc-n{margin-right:4px;font-size:var(--fs-w-meta);color:var(--color-text-5)}
 .rc-b .ai-run,.rc-b .ai-err{margin-top:16px}
 [data-theme][data-mode=dark] .rc-p{border-color:var(--color-line-2);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+
+/* v221: 업무 AI insight · 상세 인사이트 제목 옆 단추 + 요약 카드(내 인사이트와 구분: 옅은 바탕 · 별) + 모달(AI 업무 추천과 같은 틀) */
+.dt-sec h3 .ti-btn{display:inline-flex;align-items:center;gap:5px;height:24px;margin-left:auto;padding:0 9px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 11px/1 var(--font-kr);color:var(--color-text-2);cursor:pointer}
+.dt-sec h3 .ti-btn svg.i{width:11px;height:11px;color:var(--color-accent)}
+.dt-sec h3 .ti-btn:hover{border-color:var(--color-line-1);color:var(--color-text-1)}
+.ti-c{display:grid;gap:6px;width:100%;margin:2px 0 12px;padding:12px 14px;border:0;border-radius:var(--dd-r-m);background:color-mix(in srgb,var(--color-accent) 6%,var(--color-bg));text-align:left;font:inherit;cursor:pointer}
+button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--color-bg))}
+.ti-c .ai-run,.ti-c .ai-err{margin:0}
+.ti-ch{display:flex;align-items:center;gap:6px;min-width:0}
+.ti-ch svg.i{width:11px;height:11px;color:var(--color-accent)}
+.ti-ch b{font:700 12px/1 var(--font-kr);color:var(--color-text-1)}
+.ti-ch time{margin-left:auto;font-size:11px;font-weight:500;color:var(--color-text-5)}
+.ti-st{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:3px;background:var(--color-bg-2,rgba(0,0,0,.05));font:600 11px/1 var(--font-kr);color:var(--color-text-3);white-space:nowrap}
+.ti-st[data-c=ok]{background:color-mix(in srgb,#1f9d55 12%,transparent);color:#17824a}
+.ti-st[data-c=warn]{background:color-mix(in srgb,#d98a00 14%,transparent);color:#a86a00}
+.ti-st[data-c=bad]{background:color-mix(in srgb,var(--wk-block) 12%,transparent);color:var(--wk-block)}
+.ti-s{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-w-tool);line-height:1.6;color:var(--color-text-2);word-break:keep-all}
+.ti-more{display:inline-flex;align-items:center;gap:4px;font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4)}
+.ti-more svg.i{width:4px;height:8px}
+.wk-ti{z-index:48}
+.ti-tt{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-w-tool);color:var(--color-text-4)}
+.ti-tt::before{content:'·';margin-right:6px;color:var(--color-text-5)}
+.ti-top{display:grid;gap:8px;justify-items:start}
+.ti-top p{font-size:var(--fs-w-table);line-height:1.65;color:var(--color-text-1);word-break:keep-all}
+.ti-sec{margin-top:22px}
+.ti-sec h4{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:700 var(--fs-w-tool) var(--font-kr);color:var(--color-text-1)}
+.ti-sec h4 small{font-weight:500;color:var(--color-text-5);font-size:var(--fs-w-meta)}
+.ti-sec>p{font-size:var(--fs-w-table);line-height:1.7;color:var(--color-text-2);word-break:keep-all}
+.ti-r{grid-template-columns:auto minmax(0,1fr) auto}
+.ti-k{display:inline-flex;align-items:center;justify-content:center;min-width:40px;box-sizing:border-box;height:20px;margin-top:5px;padding:0 6px;border:1px solid var(--color-line-2);border-radius:3px;font:600 11px/1 var(--font-kr);color:var(--color-text-4);white-space:nowrap}
+.ti-bs{display:flex;gap:6px}
+.ti-bs .btn{--bh:28px}
+[data-theme][data-mode=dark] .ti-c{background:color-mix(in srgb,var(--color-accent) 12%,var(--color-bg))}

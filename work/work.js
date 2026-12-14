@@ -223,7 +223,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -624,8 +624,8 @@
       </dl>
       <div class="dt-sec"><h3>할 일 <small>${t.check.filter(c => c[1]).length}/${t.check.length}</small></h3><div class="cl">${t.check.map((c, i) => `<div class="cl-r${c[1] ? ' on' : ''}"><input type="checkbox" data-act="ck" data-i="${i}" ${c[1] ? 'checked' : ''} aria-label="${esc(c[0])} 했음"><input class="cl-t" data-ck="${i}" value="${esc(c[0])}" aria-label="할 일 고치기"><button type="button" class="cl-x" data-act="ck-x" data-i="${i}" aria-label="${esc(c[0])} 지우기">${I.x}</button></div>`).join('')}
           <form class="cl-add" data-form="ck-add">${I.plus}<input name="t" placeholder="할 일 추가 · Enter" autocomplete="off" aria-label="할 일 추가"></form></div></div>
-      <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small></h3>
-        <div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<br><button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
+      <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small><button type="button" class="ti-btn${busy(tiK(t)) ? ' is-busy' : ''}" data-act="ti-open">${I.spark}AI insight</button></h3>
+        ${tiCard(p, t)}<div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<br><button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
           <form class="note-add" data-form="ins"><input class="inp" name="t" placeholder="떠오른 것 적기" autocomplete="off"><button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
       ${taskFiles(p, t)}
       <div class="dt-foot">
@@ -849,7 +849,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const aiNeed = () => `<div class="ai-need">개인 버전 <a href="../#prefs">설정 → AI</a>에 키를 넣으면 같은 키로 여기서도 써요. 업무 내용이 AI 회사로 보내지고, 한 번에 수십 원 정도예요.</div>`;
   const busy = k => S.ui.busy === k;
   // 진행 중이면 흐른 시간 · 보통 걸리는 시간, 실패했으면 이유를 카드 안에 남겨요
-  const aiState = (kind, k) => busy(k) ? `<p class="ai-run"><i></i>${kind === 'rec' ? '기록을 훑어보는 중' : '점검하는 중'} · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(kind)}</p>`
+  const aiState = (kind, k) => busy(k) ? `<p class="ai-run"><i></i>${kind === 'rec' ? '기록을 훑어보는 중' : kind === 'ti' ? '업무를 살펴보는 중' : '점검하는 중'} · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta(kind)}</p>`
     : S.ui.aiErr && S.ui.aiErr.kind === kind ? `<p class="ai-err">${esc(S.ui.aiErr.m)}</p>` : '';
   // 막힌 업무 상세: 풀 방법 2–3개 · 추천 · 기다리며 할 일 · 이어서 묻기
   function aiUnblock(p, t) {
@@ -3080,6 +3080,113 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const f = $('#wk-rec .rc-f [data-act=rec-add]'); if (f) f.disabled = !ed.ed.some(y => y.on && !y.added && y.title.trim());
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && REC.on && !DD.el) { REC.on = false; render(); } else if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-rec .rc-t,#wk-rec .rc-d')) { e.preventDefault(); e.target.blur(); } });
+
+  /* ---------- 업무 AI insight (v221): 업무 하나의 설명 · 할 일 · 진행 상태를 읽고 상태 확인 · 방향 조언 · 제안 ----------
+     답은 업무에 t.ti 로 남겨요(동기화) · 상세의 인사이트 구역에 AI 카드로 따로 보이고(내가 적은 인사이트와 구분), 전체는 모달에서.
+     제안은 '할 일로'(이 업무 체크리스트) 또는 '업무로'(단계 · 마감 골라 새 업무, 이 업무 뒤에 이어 걸지 않음) — 있던 것은 고치지 않아요.
+     다시 받으면 앞의 답은 t.tih(최근 5개)로 밀려나고, 다음 insight 때 '지난 insight'로 함께 읽어요. */
+  const TI = { on: false, ed: null };
+  const TIST = ['순조로움', '점검 필요', '막힐 위험', '방향 재검토'];
+  const TICLS = { '순조로움': 'ok', '점검 필요': 'warn', '막힐 위험': 'bad', '방향 재검토': 'bad' };
+  SC.ti = obj(['status', 'state', 'advice', 'sugs'], {
+    status: { type: 'string', enum: TIST, description: '이 업무의 지금 상태 하나' },
+    state: STR('지금 상태 1–2문장: 설명 · 할 일 · 진행 상태 · 기간을 보고 어디까지 왔고 무엇이 남았는지'),
+    advice: STR('방향 조언 2–3문장: 이 업무가 프로젝트 목표 · 방향에 맞게 가고 있는지, 무엇에 집중하면 좋은지'),
+    sugs: { type: 'array', description: '제안 2–4개 (새로 하면 좋은 일만, 이미 있는 할 일 · 업무와 겹치지 않게)', items: obj(['title', 'desc', 'why', 'kind', 'due'], {
+      title: STR('바로 쓸 수 있는 짧은 행동 (20자 안팎)'), desc: STR('무엇을 어떻게 하는지 한 문장'), why: STR('왜 필요한지 한 문장'),
+      kind: { type: 'string', enum: ['할 일', '업무'], description: '이 업무 안의 작은 일이면 할 일, 따로 기간이 필요한 일이면 업무' },
+      due: STR('업무라면 마감 M/D, 할 일이면 빈 문자열') }) } });
+  AIT.ti = [15, 45];
+  const tiK = t => 'ti' + t.id;
+  function tiEd(p, t) {
+    const a = t.ti; if (!a) return null;
+    if (TI.ed && TI.ed.tid === t.id && TI.ed.at === a.at && TI.ed.n === (a.r.sugs || []).length) return TI.ed;
+    const ref = iso(T0), sp = hasMs(p, t) ? span(inG(p, p.ms.find(m => m.id === t.ms))) : null;
+    TI.ed = { tid: t.id, at: a.at, n: (a.r.sugs || []).length, s: (a.r.sugs || []).map(x => {
+      const q = String(x.due || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/); let due = q ? mdIso(q[1], q[2], ref) : '';
+      if (!due || due < ref) due = sp && sp[1] >= ref ? sp[1] : addD(ref, 7);
+      return { title: x.title || '', desc: x.desc || '', ms: hasMs(p, t) ? t.ms : '', due };
+    }) };
+    return TI.ed;
+  }
+  // 상세 패널: 인사이트 구역 맨 위 AI 카드 (요약만 · 전체는 모달)
+  function tiCard(p, t) {
+    const a = t.ti, k = tiK(t);
+    if (!a) return busy(k) || (S.ui.aiErr && S.ui.aiErr.kind === 'ti' && TI.tid === t.id) ? `<div class="ti-c">${aiState('ti', k)}</div>` : '';
+    const R = a.r, made = a.made || {}, n = (R.sugs || []).length, done = Object.keys(made).length;
+    return `<button type="button" class="ti-c" data-act="ti-open"><span class="ti-ch">${I.spark}<b>AI insight</b><span class="ti-st" data-c="${TICLS[R.status] || ''}">${esc(R.status)}</span><time>${mdw(a.at)}</time></span>
+      <span class="ti-s">${esc(R.state)}</span><span class="ti-more">제안 ${n}개${done ? ` · ${done}개 반영` : ''} · 자세히 보기${I.chR || '›'}</span></button>`;
+  }
+  function tiBody(p, t) {
+    const a = t.ti, k = tiK(t), run = busy(k), ed = tiEd(p, t);
+    const what = '이 업무(제목 · 설명 · 상태 · 기간 · 단계 · 먼저 끝낼 일 · 이어지는 일 · 할 일 · 이 업무의 인사이트 · 작업물 요약 · 지난 AI insight)와 프로젝트 목표 · 방향 · 다른 업무 목록';
+    const intro = `<div class="rc-intro"><p>이 업무의 설명 · 할 일 · 진행 상태를 읽고 <b>지금 상태</b>, <b>방향 조언</b>, <b>제안</b>을 드려요. 제안이 괜찮으면 할 일이나 새 업무로 바로 넣을 수 있어요.</p>
+      <dl class="rc-meta"><dt>보내는 기록</dt><dd>${what}</dd><dt>걸리는 시간</dt><dd>${aiEta('ti')}</dd><dt>예상 비용</dt><dd>한 번에 수십 원 정도 · 이번 달 상한 ₩${capWon().toLocaleString('ko-KR')} 안에서만</dd></dl>
+      <p class="rc-note">이 기록이 AI 회사(설정 → AI에서 고른 곳)로 보내져요.</p></div>`;
+    let res = '';
+    if (a) {
+      const R = a.r, made = a.made || {}, ms = [{ id: '', title: '단계 없음' }].concat(p.ms);
+      res = `<div class="ti-top"><span class="ti-st" data-c="${TICLS[R.status] || ''}">${esc(R.status)}</span><p>${esc(R.state)}</p></div>
+        <div class="ti-sec"><h4>방향 조언</h4><p>${esc(R.advice)}</p></div>
+        <div class="ti-sec"><h4>제안 <small>${(R.sugs || []).length}</small></h4><ol class="rc-l ti-l">${(R.sugs || []).map((x, i) => { const e = ed.s[i], m = made[i], mt = m && m !== 'ck' && tk(p, m);
+          return `<li class="rc-r ti-r on${m ? ' added' : ''}"><span class="ti-k">${esc(x.kind)}</span>
+          <div class="rc-m"><input class="rc-t" data-ti="title" data-i="${i}" value="${esc(e.title)}" aria-label="제안 이름" ${m ? 'disabled' : ''}>
+            <input class="rc-d" data-ti="desc" data-i="${i}" value="${esc(e.desc)}" placeholder="설명 추가" aria-label="제안 설명" ${m ? 'disabled' : ''}>
+            ${x.why ? `<p class="rc-why">${esc(x.why)}</p>` : ''}</div>
+          <div class="rc-o">${m ? `<span class="rc-ok">${m === 'ck' ? '할 일로 넣음' : mt ? '업무로 만듦' : '반영함'}</span>` : `<select class="dt-sel" data-ti="ms" data-i="${i}" aria-label="업무로 넣을 단계">${ms.map(g => `<option value="${g.id}" ${g.id === e.ms ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select>
+            <label class="dpick rc-due"><span>${mdw(e.due)} 마감</span><input type="date" data-ti="due" data-i="${i}" value="${e.due}" aria-label="업무로 넣을 때 마감"></label>
+            <span class="ti-bs"><button type="button" class="btn btn--sm ${x.kind === '할 일' ? 'btn--primary' : 'btn--line'}" data-act="ti-ck" data-i="${i}">할 일로</button><button type="button" class="btn btn--sm ${x.kind === '업무' ? 'btn--primary' : 'btn--line'}" data-act="ti-task" data-i="${i}">업무로</button></span>`}</div></li>`; }).join('') || '<li class="rc-empty">더할 제안이 없대요. 지금 할 일로 충분해 보여요.</li>'}</ol></div>`;
+    }
+    return `<div class="rc-h">${I.spark}<b>AI insight</b><span class="ti-tt">${esc(t.title)}</span>${a ? `<span class="cap">${mdw(a.at)}${a.usd != null ? ' · 약 ' + wonOf(a.usd) : ''}</span>` : ''}<button class="ib rc-x" type="button" data-act="ti-x" aria-label="닫기">${I.x}</button></div>
+      <div class="rc-b">${a ? res : intro}${aiState('ti', k)}${S.ui.aiNeed === 'ti' ? aiNeed() : ''}</div>
+      <div class="rc-f">${a ? `<button class="btn btn--line btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}다시 살펴보기</button>` : ''}<span class="rc-sp"></span>
+        <button class="btn btn--line btn--sm" type="button" data-act="ti-x">닫기</button>${a ? '' : `<button class="btn btn--primary btn--sm${run ? ' is-busy' : ''}" type="button" data-act="ti-run" ${run ? 'disabled' : ''}>${I.spark}살펴보기</button>`}</div>`;
+  }
+  function tiModal() {
+    let d = $('#wk-ti'); const p = P(), t = p && TI.on && !S.sel.col && tk(p, S.sel.task);
+    if (!t) { if (d) d.remove(); if (TI.on && !t) TI.on = false; return; }
+    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-ti'; d.className = 'wk-aim wk-rec wk-ti'; document.body.append(d); }
+    d.innerHTML = `<div class="aim-scrim" data-act="ti-x"></div><div class="rc-p" role="dialog" aria-modal="true" aria-label="업무 AI insight">${tiBody(p, t)}</div>`;
+    d.querySelector('.rc-b').scrollTop = sc;
+  }
+  function tiRun(p, t) {
+    const w = t.after.map(i => tk(p, i)).filter(Boolean), nx = nexts(p, t), notes = p.ins.filter(n => n.task === t.id), fs = (p.files || []).filter(f => f.task === t.id);
+    const L = [`\n\n[이 업무 자세히] ${t.title}`, `설명: ${t.desc || '(없음)'}`, `상태: ${ST[t.s]}${t.block ? ` · 막힘 ${blockedDays(t)}일째: ${t.block.why}` : ''} · 기간 ${mdw(t.start)} – ${mdw(t.due)} (${dueTxt(t.due)}) · 단계: ${msName(p, t)}`,
+      `먼저 끝낼 일: ${w.map(x => `${x.title}(${ST[x.s]})`).join(', ') || '없음'} · 이어지는 일: ${nx.map(x => `${x.title}(${ST[x.s]})`).join(', ') || '없음'}`,
+      `할 일: ${t.check.length ? t.check.map(c => (c[1] ? '[v] ' : '[ ] ') + c[0]).join(' / ') : '(없음)'}`];
+    if (notes.length) L.push('이 업무의 인사이트:\n' + notes.map(n => `- ${md(n.date)} ${n.text}`).join('\n'));
+    if (fs.length) L.push('이 업무의 작업물:\n' + fs.map(f => `- ${md(f.at)} ${f.title}${f.memo ? ` · 메모: ${f.memo}` : ''}${f.ai ? ` · AI 파악: ${f.ai.what}` : ''}`).join('\n'));
+    const old = (t.tih || []).concat(t.ti ? [t.ti] : []);
+    if (old.length) L.push('지난 AI insight:\n' + old.slice(-3).map(x => `- ${md(x.at)} ${x.r.status}: ${x.r.state} / ${x.r.advice}`).join('\n'));
+    TI.tid = t.id;
+    runAI('ti', { id: t.id }, ctxOf(p, t) + L.join('\n') + `\n\n이 업무 하나를 살펴봐 주세요. 설명 · 할 일 · 진행 상태 · 기간을 보고 지금 상태를 확인하고, 프로젝트 목표 · 방향에 비춰 방향을 조언하고, 새로 하면 좋은 일을 제안해 주세요. 이미 있는 할 일 · 업무와 겹치는 제안은 빼고, 있는 것을 고치거나 지우자는 제안은 하지 말아 주세요.`,
+      x => { if (t.ti) t.tih = (t.tih || []).concat({ at: t.ti.at, r: { status: t.ti.r.status, state: t.ti.r.state, advice: t.ti.r.advice } }).slice(-5); t.ti = x; TI.ed = null; });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (!/^ti-/.test(a)) return;
+    const p = P(), t = tk(p, S.sel.task); e.stopPropagation(); if (!t) return;
+    if (a === 'ti-open') { TI.on = true; S.ui.aiNeed = null; render(); }
+    else if (a === 'ti-x') { TI.on = false; render(); }
+    else if (a === 'ti-run') { if (!busy(tiK(t))) tiRun(p, t); }
+    else if (a === 'ti-ck' || a === 'ti-task') {
+      const i = +b.dataset.i, ed = tiEd(p, t), x = ed && ed.s[i]; if (!x || !x.title.trim() || (t.ti.made || {})[i]) return;
+      if (a === 'ti-ck') { t.check.push([x.title.replace(/\s+/g, ' ').trim(), false]); t.ti.made = Object.assign({}, t.ti.made, { [i]: 'ck' }); render(); toast('이 업무의 할 일로 넣었어요'); return; }
+      const g = x.ms && p.ms.find(m => m.id === x.ms), sp = g ? span(inG(p, g)) : null, due = x.due || addD(iso(T0), 7);
+      let start = sp && sp[0] > iso(T0) ? sp[0] : iso(T0); if (start > due) start = due;
+      const n = Object.assign({ id: 't' + Date.now() + 'i' + i, ms: g ? g.id : null, title: x.title.replace(/\s+/g, ' ').trim(), s: 'wait', start, due, after: [], notes: [], check: [], log: [] }, x.desc.trim() ? { desc: x.desc.trim() } : {});
+      p.tasks.splice(p.tasks.indexOf(t) + 1, 0, n); t.ti.made = Object.assign({}, t.ti.made, { [i]: n.id }); render(); toast(`‘${n.title}’ 업무를 ${g ? `‘${g.title}’ 단계에` : ''} 더했어요`);
+    }
+  }, true);
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.ti) return; const p = P(), t = tk(p, S.sel.task), ed = t && tiEd(p, t); if (!ed) return; const x = ed.s[+el.dataset.i]; if (!x) return;
+    const w = el.dataset.ti;
+    if (w === 'title') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) x.title = v; else el.value = x.title; return; }
+    if (w === 'desc') { x.desc = el.value.replace(/\s+/g, ' ').trim(); return; }
+    if (w === 'ms') x.ms = el.value; else if (w === 'due' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) x.due = el.value;
+    tiModal();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && TI.on && !DD.el) { TI.on = false; render(); } else if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-ti .rc-t,#wk-ti .rc-d')) { e.preventDefault(); e.target.blur(); } });
 
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.
