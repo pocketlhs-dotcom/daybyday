@@ -381,7 +381,7 @@
           const input = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: `오늘: ${T}. 이 인바디(체성분) 결과지에서 측정일 · 체중 · 체지방률 · 골격근량 · 기초대사량과, 그 밖에 적힌 상세 항목(체수분 · 단백질 · 무기질 · 체지방량 · 내장지방 · 복부비만율 · 부위별 근육/지방 · 권장체중 · 조절량 · 세포외수분비 등)을 표준 범위와 함께 읽어 주세요. 보이지 않는 값은 0, 날짜가 없으면 빈 글.` }];
           const sys = '당신은 체성분 측정 결과지(InBody 등)를 정확히 읽는 도우미입니다. 결과지에 적힌 숫자만 그대로 옮기고, 추정하거나 계산하지 않습니다. 단위는 kg · % · kcal.';
           const opt = { schema: IBSCHEMA, effort: 'low', max: 8000, ms: 150000, name: 'inbody_read' };
-          const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), sys, input, opt) : await ai.callClaude(key, ai.modelOf(c), sys, input, false, opt);
+          const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), sys, input, opt) : await ai.callClaude(key, ai.liteOf(c), sys, input, false, opt);   // v238: 결과지 숫자 옮기기는 Sonnet
           A.quiet(() => { ai.logCost(D.getDay(T), r, 'inbody'); });
           let o; try { o = JSON.parse(r.text); } catch (e) { throw new ai.AiErr('결과지를 읽지 못했어요. 다시 해 주세요.'); }
           if (!f.isConnected) return;
@@ -959,7 +959,7 @@
     busy = Date.now();
     try {
       const opt = { schema: SCHEMA, effort: 'low', max: 4000, ms: 90000, name: 'meal_estimate' };
-      const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), SYS, text, opt) : await ai.callClaude(key, ai.modelOf(c), SYS, text, false, opt);
+      const r = c.provider === 'gpt' ? await ai.callGPT(key, ai.modelOf(c), SYS, text, opt) : await ai.callClaude(key, ai.liteOf(c), SYS, text, false, opt);   // v238: 칼로리 추정은 Sonnet
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new ai.AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const items = (o.items || []).map(i => ({ name: String(i.name || '').trim(), amount: String(i.amount || '').trim(), kcal: Math.round(+i.kcal || 0), c: Math.round(+i.carb || 0), p: Math.round(+i.protein || 0), f: Math.round(+i.fat || 0) })).filter(i => i.name);
       A.quiet(() => { ai.logCost(D.getDay(D.today()), r, 'meal'); });

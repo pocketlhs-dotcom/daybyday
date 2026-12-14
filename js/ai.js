@@ -24,6 +24,9 @@
   const setCfg = (o, opt) => commit(s => { const old = cfg(), n = Object.assign(cfg(), formVals(), o); if (String(n.bal) !== String(old.bal)) n.balAt = n.bal === '' ? 0 : Date.now(); s.settings.ai = n; }, opt);
   const numIn = v => { const t = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return t === '' || isNaN(+t) ? '' : +t; };
   const modelOf = c => (c.model || '').trim() || PROV[c.provider].def;
+  // v238: 글 · 사진에서 그대로 옮기거나 뽑는 가벼운 일(일정 캡처 읽기 · 칼로리 추정 · 인바디 결과지 읽기)은 Sonnet 으로 (Opus 의 절반 값). 회고 · 인사이트 · 묵상처럼 생각이 필요한 일은 설정한 모델 그대로
+  const LITE = 'claude-sonnet-5-5';
+  const liteOf = c => c.provider === 'claude' && /^claude-(opus|fable|mythos)/.test(modelOf(c)) ? LITE : modelOf(c);
   const LS = p => 'dbd-ai-key-' + p;
   // 붙여 넣은 키 다듬기: 앞뒤 공백 · 줄바꿈 · 보이지 않는 글자(zero-width) · 따옴표 · 'Bearer ' / 'x-api-key:' 같은 이름표를 빼요
   const cleanKey = v => String(v || '').replace(/[\u200B-\u200D\u2060\uFEFF\u00A0"'`\u201C\u201D\u2018\u2019]/g, '').replace(/^\s*(authorization:\s*)?(bearer\s+|x-api-key:\s*)/i, '').replace(/\s+/g, '');
@@ -749,7 +752,7 @@ ${Q_STYLE}`;
       const T = D.today();
       const input = [{ type: 'image', source: { type: 'base64', media_type: TP.img.type, data: TP.img.data } }, { type: 'text', text: `지금: ${T} (${wd(T)}) ${D.fromMin(D.nowMin())}${text ? '\n사용자가 덧붙인 말: ' + cut(text, 1000) : ''}\n이 캡처의 일정을 읽어 주세요.` }];
       const opt = { schema: SSCHEMA, effort: 'low', max: 6000, name: 'schedule' };
-      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), SSYS, input, opt) : await callClaude(key, modelOf(c), SSYS, input, false, opt);
+      const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), SSYS, input, opt) : await callClaude(key, liteOf(c), SSYS, input, false, opt);
       let o; try { o = JSON.parse(r.text); } catch (e) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const hm2 = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m && +m[1] < 25 && +m[2] < 60 ? D.pad(+m[1] % 24) + ':' + m[2] : ''; };
       const items = (Array.isArray(o.items) ? o.items : []).map(x => { const st0 = hm2(x && x.start); let en = hm2(x && x.end); if (st0 && (!en || D.toMin(en) <= D.toMin(st0))) en = D.fromMin(Math.min(1439, D.toMin(st0) + 60)); return { date: /^\d{4}-\d{2}-\d{2}$/.test(x && x.date) ? x.date : '', start: st0, end: en, title: cut(String(x && x.title || ''), 60), cat: CATS.includes(x && x.cat) ? x.cat : 'work', memo: cut(String(x && x.memo || ''), 80) }; }).filter(x => x.date && x.start && x.title).slice(0, 30);
@@ -1962,6 +1965,6 @@ ${KO_STYLE}`;
     'cost-toggle': el => { const k = el.dataset.d; if (ui.costOpen[k]) delete ui.costOpen[k]; else ui.costOpen[k] = 1; const li = el.closest('.cs-day'), x = costDays().find(y => y.k === k); if (li && x) li.outerHTML = costDay(x); else render(); }
   });
   // v89: DAY OPEN · CLOSE 화면(js/dayui.js)이 같은 부르기 · 비용 · 본문 도구를 씀
-  A.aiCore = { cfg, getKey, PROV, modelOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, get CAP_WON() { return capWon(); }, capWon, spentMonth,
+  A.aiCore = { cfg, getKey, PROV, modelOf, liteOf, callClaude, callGPT, AiErr, usdOf, won, money, wonN: usd => Math.round(usd * fxOf()), fxOf, costLine, setQs, paras, secH, plain, copyText, COPY_ICO, SPARK, hm, since, askOn, openPrefs, get CAP_WON() { return capWon(); }, capWon, spentMonth,
     logCost, leftUsd, KO_STYLE, STR, strs, txtSec, esc };   // v127: 묵상 자료(PDF, js/pdfnote.js)도 같이 씀
 })();
