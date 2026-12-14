@@ -241,10 +241,11 @@
   function dirOpen(on) { DR = on; drawer(); if (on) { const x = $('#wk-dr .dr-p .ib'); x && x.focus({ preventScroll: true }); } }
 
   // 왼쪽 메뉴 접기 (v202): 접으면 아이콘 · 프로젝트 색 점만 남는 좁은 띠 · 이 기기에 기억
-  const SIDE = { off: (() => { try { return localStorage.getItem(KEY + '.side') === 'off'; } catch (e) { return false; } })() };
+  // v210: 접힌 상태가 기본 · 새 저장 이름(.side2)이라 예전에 '펼침'으로 남은 기기도 한 번은 접혀서 시작해요
+  const SIDE = { off: (() => { try { return localStorage.getItem(KEY + '.side2') !== 'on'; } catch (e) { return true; } })() };
   const sideApply = () => document.body.classList.toggle('wk-side-off', SIDE.off);
   sideApply();
-  function sideFold() { SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
+  function sideFold() { SIDE.off = !SIDE.off; try { localStorage.setItem(KEY + '.side2', SIDE.off ? 'off' : 'on'); } catch (e) { } sideApply(); side(); }
   function side() {
     const all = S.projects.flatMap(p => p.tasks.map(t => ({ p, t })));
     const todayN = all.filter(x => x.t.s !== 'done' && diff(x.t.start) <= 0 && diff(x.t.due) >= 0).length;
