@@ -391,7 +391,7 @@
   function ckDo(p, pl) {
     const td = S.sel.ck === 'tdy', { n, d } = tdOf(p), mine = !!(p.order && p.order.length);
     const head = `<div class="sec-h ck-h"><div class="gl-tabs ck-tabs" role="tablist" aria-label="지금 실행할 일"><button type="button" role="tab" data-act="ck-tab" data-v="top" aria-selected="${!td}">Top 5</button><button type="button" role="tab" data-act="ck-tab" data-v="tdy" aria-selected="${td}">Today${n ? `<small class="num">${d}/${n}</small>` : ''}</button></div>
-      <span class="cap">${td ? (n ? `오늘 몫 ${n}개 · 끝낸 ${d}개` : '오늘 끝낼 몫') : mine ? '내가 정한 순서' : '막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저'}</span><button class="po-ed" type="button" data-act="gl-open" data-v="${td ? 'tdy' : 'top'}" aria-label="${td ? 'Today 고치기' : '순서 고치기'}" title="${td ? 'Today 고치기' : '순서 고치기'}">${I.pen}</button></div>`;
+      <span class="cap">${td ? (n ? `오늘 몫 ${n}개 · 끝낸 ${d}개` : '오늘 끝낼 몫') : mine ? '내가 정한 순서' : ''}</span><button class="po-ed" type="button" data-act="gl-open" data-v="${td ? 'tdy' : 'top'}" aria-label="${td ? 'Today 고치기' : '순서 고치기'}" title="${td ? 'Today 고치기' : '순서 고치기'}">${I.pen}</button></div>`;
     if (td) {
       const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)), L = tdSort(p, ts.filter(t => t.s !== 'done')).concat(ts.filter(t => t.s === 'done'));
       return head + (L.length ? `<div class="push">${L.map((t, i) => { const dn = t.s === 'done';
