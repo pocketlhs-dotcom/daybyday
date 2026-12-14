@@ -785,7 +785,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let r, j;
     if (pv === 'claude') {
       const h = way => Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, way === 'x' ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, c.ws ? { 'anthropic-workspace-id': c.ws } : {});
-      const body = JSON.stringify({ model, max_tokens: 16000, system: SYS, messages: [{ role: 'user', content: imgs.length ? imgs.map(d => ({ type: 'image', source: { type: 'base64', media_type: d.slice(5, d.indexOf(';')), data: d.slice(d.indexOf(',') + 1) } })).concat({ type: 'text', text: user }) : user }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SC[kind] } } });
+      const body = JSON.stringify({ model, max_tokens: 16000, system: SYS, messages: [{ role: 'user', content: imgs.length ? imgs.map(d => d.startsWith('data:application/pdf') ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.slice(d.indexOf(',') + 1) }, cache_control: { type: 'ephemeral' } } : ({ type: 'image', source: { type: 'base64', media_type: d.slice(5, d.indexOf(';')), data: d.slice(d.indexOf(',') + 1) } })).concat({ type: 'text', text: user }) : user }], output_config: { effort: 'medium', format: { type: 'json_schema', schema: SC[kind] } } });
       let way = localStorage.getItem('dbd-ai-auth') === 'x' ? 'x' : 'b';
       r = await aiFetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body });
       if (r.status === 401) { way = way === 'x' ? 'b' : 'x'; r = await aiFetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h(way), body }); }
@@ -797,7 +797,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       return { r: aiJSON((j.content || []).filter(b => b.type === 'text').map(b => b.text).join('')), model: j.model || model, usage: { in: u.input_tokens || 0, out: u.output_tokens || 0 } };
     }
     r = await aiFetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, input: [{ role: 'system', content: SYS }, { role: 'user', content: imgs.length ? [{ type: 'input_text', text: user }].concat(imgs.map(d => ({ type: 'input_image', image_url: d }))) : user }], max_output_tokens: 16000, text: { format: { type: 'json_schema', name: kind, schema: SC[kind], strict: true } } }) });
+      body: JSON.stringify({ model, input: [{ role: 'system', content: SYS }, { role: 'user', content: imgs.length ? [{ type: 'input_text', text: user }].concat(imgs.map(d => d.startsWith('data:application/pdf') ? { type: 'input_file', filename: 'material.pdf', file_data: d } : ({ type: 'input_image', image_url: d }))) : user }], max_output_tokens: 16000, text: { format: { type: 'json_schema', name: kind, schema: SC[kind], strict: true } } }) });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`AI가 답하지 못했어요 (${r.status})`);
     const part = (j.output || []).flatMap(o => o.content || []).find(x => x.type === 'output_text') || {};
@@ -1312,9 +1312,22 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const el = $('#up'); el && el.scrollIntoView({ block: 'center', behavior: 'smooth' });   // v210: Task Upload 는 작업물 페이지 위에
   }
   function wpView(p) {
-    const all = p.files || [], fv = ['all', 'star', 'up', 'task'].includes(S.sel.fv) ? S.sel.fv : 'all', U = p.up || { turns: [] };
-    const list = all.filter(f => fv === 'star' ? f.star : fv === 'up' ? f.up || f.mat : fv === 'task' ? f.task && tk(p, f.task) : true);
-    const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(f => (byDay[f.at] = byDay[f.at] || []).push(f));
+    const all = p.files || [], fv = ['all', 'star', 'up', 'task'].includes(S.sel.fv) ? S.sel.fv : 'all', U = upOf(p);
+    // v219: 묶음에 든 작업물은 묶음 카드 하나로 (대표 작업물 자리에) · 대표 이미지가 없는 묶음(PDF · 글뿐)도 카드로
+    const bf = f => { const m = f.mat && matOf(p, f.mat); return m ? bOf(p, m) : null; };
+    const ents = all.filter(f => { const B = bf(f); return !B || B.fid === f.id || !all.some(x => x.id === B.fid); }).filter((f, i, a) => { const B = bf(f); return !B || a.findIndex(x => bf(x) === B) === i; }).map(f => ({ f, B: bf(f), at: f.at }))
+      .concat((U.bundles || []).filter(B => !all.some(f => bf(f) === B)).map(B => ({ f: null, B, at: B.at })));
+    const list = ents.filter(({ f, B }) => fv === 'star' ? f && f.star : fv === 'up' ? B || (f && f.up) : fv === 'task' ? f && f.task && tk(p, f.task) : true);
+    const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(e => (byDay[e.at] = byDay[e.at] || []).push(e));
+    const bcard = (B, f) => { const ms = B.mats.map(id => matOf(p, id)).filter(Boolean), go = B.cur && matOf(p, B.cur) ? B.cur : (ms[0] || {}).id, nT = U.turns.filter(x => inB(x, B)).length, t = f && f.task && tk(p, f.task);
+      const cnt = Object.entries(ms.reduce((o, m) => (o[MKS[m.k]] = (o[MKS[m.k]] || 0) + 1, o), {})).map(([k, n]) => `${k} ${n}`).join(' · '), line = (f && f.ai && f.ai.line) || ((B.know || [])[0] || {}).text || '';
+      return `<article class="wp-c is-b${S.ui.wpHl === (f || {}).id ? ' is-hl' : ''}" data-id="${B.id}">
+        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => `<span class="ub-mk is-${m.k}">${MKS[m.k]}</span>`).join('')}</span>`}
+          <span class="wp-tags"><em>${BI.files}자료 ${ms.length}</em>${f && f.star ? `<em title="중요">${I.star}</em>` : ''}</span></button>
+        <div class="wp-m"><button type="button" class="wp-t" data-act="ub-open" data-id="${go}">${esc(B.title)}</button>
+          <p class="wp-meta num">${B.tm || (f && f.tm) || ''}${cnt ? ' · ' + cnt : ''}</p>
+          <p class="wp-ai${line ? '' : ' none'}">${line ? `${I.spark}<span>${esc(line)}</span>` : '<span>AI가 읽기 전</span>'}</p>
+          <div class="wp-ln">${t ? `<button type="button" data-act="task" data-id="${t.id}" title="업무 보기">${I.dep}<span>${esc(t.title)}</span></button>` : ''}<button type="button" data-act="ub-open" data-id="${go}">${I.spark}<span>작업판${nT ? ` · 대화 ${nT}` : ''}</span></button>${f ? `<button type="button" data-act="wf-open" data-id="${f.id}"><span>크게 보기</span></button>` : ''}</div></div></article>`; };
     const card = f => { const t = f.task && tk(p, f.task), mt = f.mat && matOf(p, f.mat), conv = mt || (f.up && U.turns.some(x => x.id === f.up)), nT = mt ? U.turns.filter(x => x.mat === mt.id).length : 0;
       return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
         <button type="button" class="wp-im${f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}" aria-label="${esc(f.title)} 작업판 열기"` : `data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"`}><img data-fid="${f.id}-img" alt="">
@@ -1324,13 +1337,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
           ${t || conv ? `<div class="wp-ln">${t ? `<button type="button" data-act="task" data-id="${t.id}" title="업무 보기">${I.dep}<span>${esc(t.title)}</span></button>` : ''}${mt ? `<button type="button" data-act="ub-open" data-id="${mt.id}">${I.spark}<span>작업판${nT ? ` · 대화 ${nT}` : ''}</span></button><button type="button" data-act="wf-open" data-id="${f.id}"><span>크게 보기</span></button>` : conv ? `<button type="button" data-act="wp-up" data-id="${f.id}">${I.spark}<span>대화로</span></button>` : ''}</div>` : ''}</div></article>`; };
     setTimeout(hydrate, 0);
-    const F = [['all', '전체', all.length], ['star', '중요', all.filter(f => f.star).length], ['up', 'Task Upload', all.filter(f => f.up || f.mat).length], ['task', '업무', all.filter(f => f.task && tk(p, f.task)).length]];
+    const F = [['all', '전체', ents.length], ['star', '중요', ents.filter(e => e.f && e.f.star).length], ['up', 'Task Upload', ents.filter(e => e.B || (e.f && e.f.up)).length], ['task', '업무', ents.filter(e => e.f && e.f.task && tk(p, e.f.task)).length]];
     return `<section class="wp">
       <div class="wp-h"><button type="button" class="wp-back" data-act="wp-back">${I.lt}<span>프로젝트</span></button><h2>작업물</h2>
-        <span class="wp-use">${all.length}개 · 약 ${mbTxt(kb)}${FS.err === 'permission-denied' ? ' · <b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b>' : !SYNC.user ? ' · 로그인 전이라 이 기기에만 있어요' : ''}</span>
+        <span class="wp-use">${ents.length}개 · 약 ${mbTxt(kb)}${FS.err === 'permission-denied' ? ' · <b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b>' : !SYNC.user ? ' · 로그인 전이라 이 기기에만 있어요' : ''}</span>
         <div class="wp-r"><div class="seg fl-seg" role="group" aria-label="거르기">${F.map(([v, n, c]) => `<button type="button" data-act="wp-fv" data-v="${v}" aria-pressed="${fv === v}">${n}<small class="num">${c}</small></button>`).join('')}</div></div></div>
       ${upBar(p)}
-      ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wp-day"><h4>${mdw(d)}<small class="num">${byDay[d].length}</small></h4><div class="wp-g">${byDay[d].map(card).join('')}</div></div>`).join('')
+      ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wp-day"><h4>${mdw(d)}<small class="num">${byDay[d].length}</small></h4><div class="wp-g">${byDay[d].map(e => e.B ? bcard(e.B, e.f) : card(e.f)).join('')}</div></div>`).join('')
         : `<p class="wp-empty">${fv === 'all' ? '아직 작업물이 없어요. 랜딩 시안 · 광고 소재 · 성과 화면을 캡처해 붙여넣거나, Task Upload로 결과물을 올려 보세요.' : '여기에 해당하는 작업물이 없어요.'}</p>`}
     </section>`;
   }
@@ -1677,7 +1690,22 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
        뽑은 글은 workfiles/<id>-txt 에(쓸 때만 받아요). 대화 · 기억은 프로젝트 데이터 p.up = { turns(최근 40), mem(최근 30) }
      zip은 브라우저에서 바로 풀어요(DecompressionStream) · 안의 파일은 읽기만 하고 실행하지 않아요 (DOMParser 는 스크립트를 돌리지 않음) */
   const UP = { att: [], text: '', seq: 0, retry: null, drop: 0 };
-  const upOf = p => p.up || (p.up = { turns: [], mem: [] });
+  const upOf = p => { const U = p.up || (p.up = { turns: [], mem: [] }); if ((U.mats || []).some(m => m.bid === undefined)) bFix(p, U); return U; };
+  /* 묶음(v219): 하나의 제목 아래 여러 자료(zip 페이지 · 이미지 · PDF · 글)를 모아요. 대화 · 이해 노트는 묶음 단위.
+     p.up.bundles = [{ id, title, at, tm, mats:[자료 id], know:[], fid(대표 작업물), cur(마지막으로 본 자료) }] · 자료에는 bid, 대화에는 bid */
+  function bFix(p, U) {
+    U.bundles = U.bundles || [];
+    U.mats.filter(m => m.bid === undefined).forEach(m => {
+      const f = m.fid && (p.files || []).find(x => x.id === m.fid), B = { id: 'b' + m.id, title: (f && f.title) || m.name, at: m.at, tm: m.tm, mats: [m.id], know: m.know || [], fid: m.fid || '', cur: m.id };
+      m.bid = B.id; delete m.know; U.bundles.push(B); U.turns.forEach(t => { if (t.mat === m.id) t.bid = B.id; });
+    });
+  }
+  const bOf = (p, m) => m && ((p.up && p.up.bundles) || []).find(b => b.id === m.bid) || null;
+  const inB = (t, B) => !!B && (t.bid === B.id || (!!t.mat && B.mats.includes(t.mat)));
+  function bNew(p, title, mats, at, tm) {
+    const U = upOf(p), B = { id: 'b' + Date.now().toString(36), title: String(title || '새 묶음').slice(0, 60), at, tm, mats: mats.map(m => m.id), know: [], fid: (mats.find(m => m.fid) || {}).fid || '', cur: (mats[0] || {}).id };
+    mats.forEach(m => { m.bid = B.id; }); U.bundles = (U.bundles || []).concat(B); return B;
+  }
   const TXT_EXT = /\.(txt|md|markdown|csv|tsv|json|html?|xml|ya?ml)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif|avif|bmp)$/i;
   const nf = n => (+n || 0).toLocaleString('ko-KR');
   const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -1785,7 +1813,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function stText(a, name, txt, html) {
     const r = html ? htmlRead(txt, '') : { title: '', sec: [{ id: '', name: name, text: txt.slice(0, 60000) }] };
     Object.assign(a, { k: 'text', name: name.replace(/\.\w+$/, '').slice(0, 60), title: r.title, sec: r.sec.map(s => ({ id: s.id, name: s.name, text: s.text.slice(0, 20000), chars: s.text.length })), imgs: [] });
-    a.chars = a.sec.reduce((t, s) => t + Math.min(20000, s.chars), 0);
+    a.chars = a.sec.reduce((t, s) => t + Math.min(20000, s.chars), 0); a.raw = (html ? a.sec.map(s => s.text).join('\n\n') : txt).slice(0, 200000); a.md = /\.(md|markdown)$/i.test(name);
+  }
+  async function stPdf(a, f) {
+    if (f.size > 25 * 1048576) throw new Error('PDF가 25MB를 넘어요 · 필요한 쪽만 따로 저장해 올려 주세요');
+    const buf = await f.arrayBuffer(), d = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(new Blob([buf], { type: 'application/pdf' })); });
+    let pages = 0; try { pages = (new TextDecoder('latin1').decode(buf).match(/\/Type\s*\/Page(?!s)/g) || []).length; } catch (e) { }
+    Object.assign(a, { k: 'pdf', name: (f.name || 'PDF').replace(/\.pdf$/i, '').slice(0, 60), pdf: d, pages, kb: Math.round(f.size / 1024), imgs: [] });
   }
   async function upTake(files) {
     for (const f of files) {
@@ -1794,7 +1828,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       try {
         if (/\.zip$/i.test(f.name || '') || /zip/.test(f.type)) await stZip(a, f);
         else if (/^image\//.test(f.type) || IMG_EXT.test(f.name || '')) await stImg(a, f);
-        else if (/\.pdf$/i.test(f.name || '')) throw new Error('PDF는 아직 읽지 못해요 · 보고 싶은 쪽을 캡처해 올려 주세요');
+        else if (/\.pdf$/i.test(f.name || '') || f.type === 'application/pdf') await stPdf(a, f);
         else if (TXT_EXT.test(f.name || '') || /^text\//.test(f.type)) { if (f.size > 5 * 1048576) throw new Error('글 파일이 5MB를 넘어요'); stText(a, f.name, await f.text(), /\.html?$/i.test(f.name)); }
         else throw new Error('이 형식은 아직 읽지 못해요 · zip · 이미지 · 글 파일을 올려 주세요');
         a.st = 'ok';
@@ -1834,17 +1868,19 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const secTxt = (sec, max) => { let s = ''; sec.forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.text}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
   // 올린 자료(zip 페이지 · 캡처) → 작업판 자료 하나 (작업물 f 와 짝)
   function matNew(p, f, a, at, tm) {
-    const U = upOf(p), base = 'm' + f.id, mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : 'img', name: a.name, at, tm, fid: f.id, keep: 'cloud', sec: [], know: [] };
+    const U = upOf(p), base = 'm' + (f ? f.id : Date.now().toString(36) + (a.id || '')), mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : a.k === 'pdf' ? 'pdf' : a.k === 'text' ? 'doc' : 'img', name: a.name, at, tm, fid: f ? f.id : '', keep: 'cloud', sec: [], bid: null };
+    if (a.k === 'pdf') { mt.pages = a.pages; mt.kb = a.kb; if (kbOf(a.pdf) > 900) mt.keep = 'local'; mput(mt, mt.id + '-pdf', { v: 1, pdf: a.pdf }); U.mats = (U.mats || []).concat(mt); return mt; }   // 큰 PDF는 이 기기에만 (클라우드 문서 1MB 안)
+    if (a.k === 'text') { mt.chars = a.chars; mt.md = !!a.md; mput(mt, mt.id + '-doc', { v: 1, text: a.raw || '' }); U.mats = (U.mats || []).concat(mt); return mt; }
     if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
       mput(mt, mt.id + '-html', { v: 1, html: v.html }); mput(mt, mt.id + '-ktxt', { v: 1, sec: v.sec.map(x => ({ name: x.name, id: x.id, lines: x.lines })) }); v.imgs.forEach((d, i) => mput(mt, `${mt.id}-im${i}`, { v: 1, img: d })); }
     else { mt.w = a.w; mt.h = a.h; if (a.full || a.prev) mput(mt, mt.id + '-full', { v: 1, img: a.full || a.prev }); }
-    f.mat = mt.id; U.mats = (U.mats || []).concat(mt); return mt;
+    if (f) f.mat = mt.id; U.mats = (U.mats || []).concat(mt); return mt;
   }
   // 예전 작업물(작업판 전)의 AI 파악을 이해 노트의 출발점으로
-  function seedKnow(mt, f) {
-    const A = f.ai; if (!A || A.demo) return; const at = A.at || iso(T0), L = [A.what].concat((A.gap || []).slice(0, 3).map(g => '앞서 짚은 보완점: ' + g)).filter(Boolean);
+  function seedKnow(p, mt, f) {
+    const A = f.ai, B = bOf(p, mt); if (!A || A.demo || !B) return; const at = A.at || iso(T0), L = [A.what].concat((A.gap || []).slice(0, 3).map(g => '앞서 짚은 보완점: ' + g)).filter(Boolean);
     if (f.memo) L.push('내 메모: ' + f.memo);
-    mt.know = (mt.know || []).concat(L.map((t, i) => ({ id: 'n' + Date.now().toString(36) + i, at, text: String(t).slice(0, 200), by: 'ai' })));
+    B.know = (B.know || []).concat(L.map((t, i) => ({ id: 'n' + Date.now().toString(36) + i, at, text: String(t).slice(0, 200), by: 'ai' })));
   }
   // 예전 zip 항목: 같은 zip을 다시 올리면 그 항목에 붙여 작업판을 열어요
   async function rezip(file) {
@@ -1853,21 +1889,21 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     toast('zip을 읽는 중이에요'); const a = { id: 0 };
     try { await stZip(a, file); } catch (e) { toast(e.message || 'zip을 읽지 못했어요'); return; }
     if (!a.view) { toast('이 zip에서 페이지를 띄우지 못했어요 · 짚을 곳을 캡처해 작업판에 붙여넣어 주세요'); return; }
-    const now = new Date(), mt = matNew(p, f, a, iso(now), hm(now)); mt.name = f.title; seedKnow(mt, f);
+    const now = new Date(), mt = matNew(p, f, a, iso(now), hm(now)); mt.name = f.title; bNew(p, f.title, [mt], iso(now), hm(now)); seedKnow(p, mt, f);
     f.pack = { files: a.nFile, imgs: a.nImg, chars: a.chars };
     FS.view = null; modal(); render(); ubOpen(mt.id);
     if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); } else if (S.ui.busy) toast('AI가 다른 답을 만드는 중이에요 · 끝나면 ‘자료 읽기’를 눌러 주세요'); else ubAsk('read');
   }
   // 예전 캡처 항목: 남아 있는 이미지로 바로 작업판을 열어요 (AI는 짚을 때만)
   function imgBoard(p, f) {
-    const now = new Date(), mt = matNew(p, f, { k: 'img', name: f.title, w: f.w, h: f.h }, iso(now), hm(now)); seedKnow(mt, f);
+    const now = new Date(), mt = matNew(p, f, { k: 'img', name: f.title, w: f.w, h: f.h }, iso(now), hm(now)); bNew(p, f.title, [mt], iso(now), hm(now)); seedKnow(p, mt, f);
     FS.view = null; modal(); render(); ubOpen(mt.id);
   }
   async function upSend() {
     const p = P(), q = UP.text.trim(), A = UP.att.filter(a => a.st === 'ok'), k = 'up' + p.id;
     if (UP.att.some(a => a.st === 'busy')) { toast('파일을 아직 읽는 중이에요'); return; }
     if (!q && !A.length) { const i = $('.up-in'); i && i.focus(); return; }
-    const toBoard = A.some(a => (a.k === 'pack' && a.view) || a.k === 'img');   // 자료는 키가 없어도 먼저 작업판에 올려 둬요
+    const toBoard = A.some(BOARDK);   // 자료는 키가 없어도 먼저 작업판에 올려 둬요
     if (!toBoard && !aiReady()) { S.ui.aiNeed = 'up'; render(); return; }
     if (!toBoard && S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
     const U = upOf(p), now = new Date(), tid = 'u' + now.getTime().toString(36);
@@ -1883,14 +1919,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         Promise.all([fput(id, { v: 1, mini: a.mini }), fput(id + '-img', { v: 1, img: a.prev, sharp: false })]).then(r => { f.cloud = r.every(Boolean); save(); });
         // v210: 페이지(zip) · 캡처는 작업판 자료로 (사본은 기본 클라우드 · 작업판 위에서 바꿔요)
         if ((a.k === 'pack' && a.view) || a.k === 'img') { mats.push(matNew(p, f, a, turn.at, turn.tm)); f.up = ''; }
-      }
+      } else if (a.k === 'pdf' || a.k === 'text') mats.push(matNew(p, null, a, turn.at, turn.tm));
       turn.att.push(m);
     }
     if (mats.length) {   // 작업판을 열고, AI는 먼저 자료를 짧게 읽어 이해 노트를 만들어요 (총평 없이)
-      UP.text = ''; UP.att = []; S.ui.aiNeed = null; UB.text = q; render();
-      ubOpen(mats[0].id);
-      if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); } else if (S.ui.busy) toast('AI가 다른 답을 만드는 중이에요 · 끝나면 ‘자료 읽기’를 눌러 주세요'); else ubAsk('read');
-      if (mats.length > 1) toast(`자료 ${mats.length}개를 올렸어요 · 나머지는 작업물 목록에서 열어 읽어 주세요`);
+      UP.text = ''; UP.att = []; S.ui.aiNeed = null; UB.text = q;
+      bNew(p, mats[0].name, mats, turn.at, turn.tm); render();   // 한 번에 올린 자료는 한 묶음으로
+      ubOpen(mats[0].id); ubReadAll(mats.map(m => m.id));
       return;
     }
     U.turns.push(turn); if (U.turns.length > 40) U.turns = U.turns.slice(-40);
@@ -1929,8 +1964,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     });
     return h + (ul ? '</ul>' : '');
   }
-  const upMeta = a => a.st === 'busy' ? '읽는 중' : a.k === 'pack' ? `zip · 글 ${nf(a.chars)}자 · 이미지 ${a.imgs.length}${a.nImg > a.imgs.length ? `/${a.nImg}` : ''}장 · 구간 ${a.sec.length}` : a.k === 'img' ? `${a.w}×${a.h}${a.imgs.length > 1 ? ` · ${a.imgs.length}장으로 나눠 보내요` : ''}` : `글 ${nf(a.chars)}자`;
+  const upMeta = a => a.st === 'busy' ? '읽는 중' : a.k === 'pdf' ? `PDF${a.pages ? ` · ${a.pages}쪽` : ''} · ${mbTxt(a.kb)}` : a.k === 'pack' ? `zip · 글 ${nf(a.chars)}자 · 이미지 ${a.imgs.length}${a.nImg > a.imgs.length ? `/${a.nImg}` : ''}장 · 구간 ${a.sec.length}` : a.k === 'img' ? `${a.w}×${a.h}${a.imgs.length > 1 ? ` · ${a.imgs.length}장으로 나눠 보내요` : ''}` : `글 ${nf(a.chars)}자`;
   const attIc = k => k === 'pack' ? I.zip : k === 'img' ? I.img : I.doc;
+  const BOARDK = a => (a.k === 'pack' && a.view) || a.k === 'img' || a.k === 'pdf' || a.k === 'text';   // 작업판 자료가 되는 것
   function upTurn(p, t, last) {
     const k = 'up' + p.id, run = last && !t.a && busy(k), err = last && !t.a && !run && S.ui.aiErr && S.ui.aiErr.kind === 'up' ? S.ui.aiErr.m : '';
     const atts = t.att.length ? `<div class="up-ts">${t.att.map(m => { const f = m.fid && fileOf(p, m.fid);
@@ -1951,7 +1987,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const U0 = p.up || { turns: [], mem: [] }, U = { turns: U0.turns.filter(t => !t.mat), mem: U0.mem || [] }, k = 'up' + p.id, A = UP.att, ready = A.some(a => a.st === 'ok') || UP.text.trim(), n = U.turns.length;
     const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : `<i>${attIc(a.k)}</i>`}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
     let est = '';
-    if (ready && !busy(k)) { const e = upEst(p); const bd = A.some(a => (a.k === 'pack' && a.view) || a.k === 'img');
+    if (ready && !busy(k)) { const e = upEst(p); const bd = A.some(BOARDK);
       est = `<p class="up-est">${bd ? `올리면 작업판이 열리고 AI가 먼저 구조를 짧게 읽어요 · ${e.usd != null ? `약 ${wonOf(e.usd)} · ` : ''}${aiEta('read')} · 보기용 사본은 작업판에서 고를 수 있어요` : `${e.usd != null ? `약 ${wonOf(e.usd)}` : ''} · ${aiEta('up')} · ${A.length ? '올린 자료와 ' : ''}프로젝트 기록이 AI 회사로 보내져요`}</p>`; }
     let talk = '';
     if (n) {
@@ -2044,7 +2080,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (m.keep === 'local') { await idbDo('readwrite', s => s.put(v, k)); return; }
     await fput(k, v);
   }
-  const mkeys = m => [m.id + '-html', m.id + '-ktxt', m.id + '-full'].concat(Array.from({ length: m.nv || 0 }, (_, i) => `${m.id}-im${i}`), m.snaps || []);
+  const mkeys = m => [m.id + '-html', m.id + '-ktxt', m.id + '-full', m.id + '-pdf', m.id + '-doc'].concat(Array.from({ length: m.nv || 0 }, (_, i) => `${m.id}-im${i}`), m.snaps || []);
   async function setKeep(p, m, to) {
     const from = m.keep || 'cloud'; if (from === to || !KEEP[to]) return;
     const ks = mkeys(m), vals = await Promise.all(ks.map(k => fget(k)));   // 지금 있는 사본을 먼저 모아 두고 옮겨요
@@ -2105,8 +2141,32 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const secLines = (sec, max) => { let s = ''; (sec || []).forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.lines.join('\n')}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
   const ctxLite = p => { const um = (p.up && p.up.mem) || [];
     return [`오늘: ${mdw(iso(T0))}`, `프로젝트: ${p.title}${p.goal ? ` · 목표 ${p.goal}` : ''} · 기간 ${mdw(p.start)} – ${mdw(p.end)} · 진척도 ${progress(p)}%`, briefCtx(p), um.length ? '\n[프로젝트 기억 노트]\n' + um.slice(-12).map(m => `- ${m.text}`).join('\n') : ''].join('\n'); };
-  const knowCtx = m => `\n[이 자료 · ${m.name} · ${m.k === 'page' ? '상세페이지(HTML)' : `캡처 ${m.w}×${m.h}`}]` + ((m.know || []).length ? '\n[이해 노트 · 지금까지 이 자료에 대해 이해한 것]\n' + m.know.map(x => `- ${x.text}`).join('\n') : '\n[이해 노트] 아직 없음')
-    + ((m.sec || []).length && m.k === 'page' ? '\n[구간]\n' + m.sec.map((s, i) => `${i + 1}. ${s.name}${s.gist ? ' · ' + s.gist : ''}${s.first ? ` (첫 요소 ${s.first})` : ''}`).join('\n') : '');
+  const MK = { page: '상세페이지(HTML)', img: '이미지', pdf: 'PDF', doc: '글 문서' }, MKS = { page: 'ZIP', img: 'IMG', pdf: 'PDF', doc: 'MD' };
+  // 글 문서 보기: 제목 · 목록 · 인용 · 코드 · 표 · 굵게 정도만 (스크립트 · HTML 은 글자로)
+  function mdDoc(src) {
+    const inl = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+    const L = String(src).replace(/\r/g, '').split('\n'), out = []; let i = 0;
+    while (i < L.length) {
+      const l = L[i];
+      if (/^```/.test(l)) { const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; out.push(`<pre>${esc(b.join('\n'))}</pre>`); continue; }
+      let h = /^(#{1,6})\s+(.*)$/.exec(l); if (h) { const n = Math.min(4, h[1].length + 1); out.push(`<h${n}>${inl(h[2])}</h${n}>`); i++; continue; }
+      if (/^\s*\|.*\|\s*$/.test(l)) { const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) rows.push(L[i++]); const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+        const body = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r)); out.push(`<table>${body.map((r, k) => `<tr>${cells(r).map(c => k ? `<td>${inl(c)}</td>` : `<th>${inl(c)}</th>`).join('')}</tr>`).join('')}</table>`); continue; }
+      if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) { const ol = /^\s*\d/.test(l), it = []; while (i < L.length && /^\s*([-*+]|\d+[.)])\s+/.test(L[i])) it.push(L[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, '')); out.push(`<${ol ? 'ol' : 'ul'}>${it.map(x => `<li>${inl(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`); continue; }
+      if (/^>\s?/.test(l)) { const q = []; while (i < L.length && /^>\s?/.test(L[i])) q.push(L[i++].replace(/^>\s?/, '')); out.push(`<blockquote>${inl(q.join(' '))}</blockquote>`); continue; }
+      if (/^\s*(---|\*\*\*)\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+      if (!l.trim()) { i++; continue; }
+      const para = []; while (i < L.length && L[i].trim() && !/^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s|\s*\|)/.test(L[i])) para.push(L[i++]); out.push(`<p>${inl(para.join(' '))}</p>`);
+    }
+    return out.join('');
+  }
+  const matMeta = m => m.k === 'page' ? `구간 ${(m.sec || []).length}` : m.k === 'img' ? `${m.w}×${m.h}` : m.k === 'pdf' ? `${m.pages ? m.pages + '쪽' : 'PDF'}${m.kb ? ' · ' + mbTxt(m.kb) : ''}` : `글 ${nf(m.chars || 0)}자`;
+  function knowCtx(p, m) {
+    const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], know = (B && B.know) || [];
+    return `\n[묶음 · ${B ? B.title : m.name} · 자료 ${ms.length}개]\n` + ms.map((x, i) => `${i + 1}. ${x.name} (${MK[x.k] || x.k} · ${matMeta(x)})${x === m ? ' ← 지금 보는 자료' : ''}${x !== m && (x.sec || []).some(s => s.gist) ? ' · ' + x.sec.filter(s => s.gist).slice(0, 6).map(s => `${s.name}: ${s.gist}`).join(' / ') : ''}`).join('\n')
+      + (know.length ? '\n[이해 노트 · 이 묶음에 대해 지금까지 이해한 것]\n' + know.map(x => `- ${x.text}`).join('\n') : '\n[이해 노트] 아직 없음')
+      + `\n[지금 보는 자료 · ${m.name} · ${MK[m.k] || m.k}]` + ((m.sec || []).length ? '\n[구간]\n' + m.sec.map((s, i) => `${i + 1}. ${s.name}${s.gist ? ' · ' + s.gist : ''}${s.first ? ` (첫 요소 ${s.first})` : ''}`).join('\n') : '');
+  }
   const PINQ = `[작업판 · 자료를 함께 보며 짚은 곳을 고도화해요]
 - 사용자가 짚은 곳(고른 요소 · 영역)과 코멘트에 집중해요. 자료 전체 총평은 하지 마요.
 - 짚은 곳의 문제를 짧게 짚고, 고친 안(바로 쓸 카피 · 구성 · 시각 제안)을 구체적으로 줘요. 앞뒤 구간과 이어지는지도 봐요. 사용자의 방향 코멘트가 애매하면 선택지를 2–3개 주고 물어요.
@@ -2121,7 +2181,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
 사용자가 이 자료 전체를 훑어봐 달라고 했어요. 길게 나열하지 말고, 목표에 가장 영향이 큰 지점 3–5개만 골라 pins 로 짚고(페이지는 k, 캡처는 x · y), 답 글에서는 [1] [2]로 이어서 각 지점의 문제와 고친 안을 짧게 줘요. 마지막에 어디부터 함께 다듬을지 한 문장으로 물어요. know 는 새로 이해한 것 0–3줄.`;
   const READQ = `[작업판 · 처음 읽기]
 사용자가 이 자료를 올렸어요. 지금은 평가하지 말고 이해만 해요.
-- sections: 구간마다 이름(자료에 있는 그대로)과 한 줄 요지. 캡처면 화면에 보이는 영역 단위로 2–6개.
+- sections: 구간마다 이름(자료에 있는 그대로)과 한 줄 요지. 캡처면 화면에 보이는 영역 단위로 2–6개, PDF는 쪽이나 장 단위(이름 앞에 쪽 번호), 글 문서는 제목 단위.
+- 같은 묶음의 다른 자료와 이어지는 점(같은 숫자 · 다른 버전 · 근거)이 보이면 know 에 한 줄로.
 - know: 이 자료가 무엇이고 누구에게 무엇을 말하려는지, 핵심 메시지 · 구조 · 눈에 띄는 숫자 같은 이해 3–6줄 (평가 말고 사실과 짐작을 구분해서).
 - reply: 2–3문장. 무엇으로 이해했는지 한 문장, 그리고 "어디부터 볼까요?"처럼 사용자가 짚을 곳을 묻는 말. 사용자가 함께 적은 말이 있으면 그에 맞춰 짧게 답해요. 총평 · 장단점 나열은 하지 마요.
 - file: 작업물 목록용 요약 (what · line, fit · gap은 빈 값이어도 돼요).`;
@@ -2141,9 +2202,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       return `글자 ${Math.round(parseFloat(cs.fontSize))}px · 굵기 ${cs.fontWeight} · 색 ${cs.color} · 배경 ${bg} · 크기 ${Math.round(r.width)}×${Math.round(r.height)}`; } catch (e) { return ''; }
   }
   async function ubPrompt(p, m, t, sel, kind, snaps) {
-    const L = [ctxLite(p), knowCtx(m)], imgs = [], notes = [];
-    const past = upOf(p).turns.filter(x => x.mat === m.id && x !== t && x.a && x.kind !== 'read').slice(-6);
-    if (past.length) { L.push('\n[이 자료로 나눈 대화 · 오래된 순]'); past.forEach(x => L.push(`나: ${x.q || '(짚기만 함)'}${x.sel ? ` [짚은 곳: ${x.sel.label}${x.sel.ks ? ' · ' + x.sel.ks.slice(0, 8).join(' ') : ''}]` : ''}\nAI: ${x.a.reply.replace(/\s+/g, ' ').slice(0, 500)}${(x.a.pins || []).length ? ` (핀: ${x.a.pins.map(q => `[${q.n}] ${q.k || ''} ${q.note}`).join(' / ')})` : ''}`)); }
+    const L = [ctxLite(p), knowCtx(p, m)], imgs = [], notes = [];
+    const B = bOf(p, m), past = upOf(p).turns.filter(x => (B ? inB(x, B) : x.mat === m.id) && x !== t && x.a && x.kind !== 'read').slice(-6);
+    if (past.length) { L.push('\n[이 묶음으로 나눈 대화 · 오래된 순]'); past.forEach(x => L.push(`나${x.mat !== m.id && matOf(p, x.mat) ? ` (자료: ${matOf(p, x.mat).name})` : ''}: ${x.q || '(짚기만 함)'}${x.sel ? ` [짚은 곳: ${x.sel.label}${x.sel.ks ? ' · ' + x.sel.ks.slice(0, 8).join(' ') : ''}]` : ''}\nAI: ${x.a.reply.replace(/\s+/g, ' ').slice(0, 500)}${(x.a.pins || []).length ? ` (핀: ${x.a.pins.map(q => `[${q.n}] ${q.k || ''} ${q.note}`).join(' / ')})` : ''}`)); }
     if (snaps && snaps.length) {   // 사용자가 캡처해 펜 · 네모로 표시한 화면 (여러 장이면 c1 · c2 …)
       snaps.forEach((im, c) => tiles(im).slice(0, snaps.length > 2 ? 2 : 4).forEach((x, i, a) => { imgs.push(x.d); notes.push(`첨부 ${imgs.length}: 캡처 c${c + 1} · 사용자가 캡처해 빨간 펜 · 네모로 표시한 화면${a.length > 1 ? ` (긴 캡처를 위에서부터 자른 ${i + 1}/${a.length} · 핀은 자르기 전 전체 기준)` : ''}`); }));
       if (m.k === 'page') { const kt = await fget(m.id + '-ktxt'); L.push('\n[자료 전체 · 참고용 · 캡처가 어느 부분인지 맞히는 데 써요 · [k번호]는 요소 번호]' + secLines((kt && kt.sec) || [], 12000)); }
@@ -2160,8 +2221,14 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         const ns = []; UB.doc && sel.ks.forEach(k => { const el = UB.doc.querySelector(`[data-k="${k}"]`), im = el && (el.tagName === 'IMG' ? el : el.querySelector('img[src^="data:"]')); if (!im) return; const x = (m.io || []).find(q => q.k === k); if (x) ns.push(x); });
         await pickImgs(ns.slice(0, 4));
       } else L.push('\n[자료 전체 · 참고용]' + secLines(secs, 10000));
+    } else if (m.k === 'pdf') {
+      const v = await fget(m.id + '-pdf');
+      if (v && v.pdf) { imgs.push(v.pdf); notes.push(`첨부 문서: ${m.name} (PDF${m.pages ? ` · ${m.pages}쪽` : ''})`); } else L.push('\n(PDF 사본이 이 기기에 없어 구간 요지만 참고해요)');
+    } else if (m.k === 'doc') {
+      const v = await fget(m.id + '-doc'); const tx = (v && v.text) || '';
+      L.push(`\n[글 자료 전체 · ${m.name}${tx.length > 30000 ? ' · 길어서 앞부분만' : ''}]\n` + tx.slice(0, 30000));
     } else {
-      const v = (await fget(m.id + '-full')) || (await fget(m.fid + '-img'));
+      const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img'));
       if (v && v.img) {
         const im = new Image(); im.src = v.img; await im.decode().catch(() => { });
         if (sel && sel.r && im.naturalWidth) {
@@ -2177,13 +2244,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     L.push('\n' + (kind === 'read' ? READQ : kind === 'full' ? FULLQ : PINQ) + (snaps && snaps.length ? '\n' + SNAPQ : ''));
     return { user: L.join('\n'), imgs };
   }
-  async function ubAsk(kind) {
-    const p = P(), m = matOf(p, UB.mid); if (!m) return;
+  async function ubAsk(kind, mid) {
+    const p = P(), m = matOf(p, mid || UB.mid); if (!m) return;
     const q = UB.text.trim(), caps = kind === 'ask' ? UB.caps.slice() : [], sel = kind === 'ask' && !caps.length ? UB.sel : null;
     if (kind === 'ask' && !q && !sel && !caps.length) { toast('왼쪽에서 구간을 누르거나 영역을 끌어 짚고, 코멘트를 적어 주세요'); const i = $('.ub-ta'); i && i.focus(); return; }
     if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); return; }
     if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
-    const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, kind };
+    const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' && mid ? '' : kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, bid: m.bid || '', kind };
     if (sel) t.sel = ubSelOut(m, sel);
     const snaps = [];
     if (caps.length) {   // 표시를 구워 한 장씩: 대화에 남기고(사본 보관 설정을 따라요) AI에는 그 그림을
@@ -2197,7 +2264,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       caps.forEach(c => { if (c.src.startsWith('blob:')) URL.revokeObjectURL(c.src); }); UB.caps = [];
     }
     const U = upOf(p); U.turns.push(t); if (U.turns.length > 120) U.turns = U.turns.slice(-120);
-    if (kind !== 'read' || q) UB.text = '';
+    if (kind !== 'read' || (q && !mid)) UB.text = '';
     UB.sel = null; UB.tab = 'talk'; UB.stick = true; S.ui.ubTurn = t.id; S.ui.aiNeed = null;
     const { user, imgs } = await ubPrompt(p, m, t, sel, kind, snaps);
     UP.retry = { tid: t.id, user, imgs, kind: kind === 'read' ? 'read' : 'pin' };
@@ -2207,10 +2274,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     runAI(kind, { id: mid }, user, x => {
       const p = S.projects.find(q => q.id === pid), m = matOf(p, mid), t = p && upOf(p).turns.find(z => z.id === tid); if (!t || !m) return;
       const r = x.r || {}, F = r.file || {};
-      const sn = snapsOf(t).length, pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: sn ? (/^c\d+$/.test(q.k || '') && +q.k.slice(1) <= sn ? q.k : 'c1') : /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' && !sn ? q.k : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
+      const B = bOf(p, m), sn = snapsOf(t).length, pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: sn ? (/^c\d+$/.test(q.k || '') && +q.k.slice(1) <= sn ? q.k : 'c1') : /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' && !sn ? q.k : (m.k === 'pdf' || m.k === 'doc') && !sn ? false : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
       t.a = { at: x.at, model: x.model, usd: x.usd, reply: String(r.reply || ''), pins, todo: (r.todo || []).slice(0, 3), ins: (r.ins || []).slice(0, 2), mem: r.mem || '' };
-      const kn = (r.know || []).map(s => String(s).trim()).filter(s => s && !(m.know || []).some(y => y.text === s)).slice(0, 6);
-      if (kn.length) { m.know = (m.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai' }))).slice(-40); t.a.know = kn.length; }
+      const K = B || m, kn = (r.know || []).map(s => String(s).trim()).filter(s => s && !(K.know || []).some(y => y.text === s)).slice(0, 6);
+      if (kn.length) { K.know = (K.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai' }))).slice(-40); t.a.know = kn.length; }
       if ((r.sections || []).length) {   // 페이지는 실제 구간(순서 · 첫 요소)을 그대로 두고 요지만 붙여요 · 캡처는 AI가 본 영역 그대로
         const rs = r.sections.slice(0, 20).map(s => ({ name: String(s.name || '').slice(0, 60), gist: String(s.gist || '').slice(0, 120) }));
         if (m.k === 'page' && (m.sec || []).length) m.sec.forEach((s, i) => { const hit = rs.find(x => x.name && (s.name.includes(x.name) || x.name.includes(s.name))) || (rs.length === m.sec.length ? rs[i] : null); if (hit) s.gist = hit.gist; });
@@ -2218,15 +2285,17 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       }
       if (r.mem) { const U = upOf(p); U.mem = U.mem.concat({ id: 'm' + Date.now().toString(36), at: x.at, text: r.mem }).slice(-30); }
       const f = m.fid && fileOf(p, m.fid); if (f && F.what && (kind === 'read' || !f.ai)) f.ai = { at: x.at, model: x.model, what: F.what, fit: F.fit || '', gap: F.gap || [], line: F.line || F.what.slice(0, 30) };
+      if (kind === 'read') m.read = true;
       if (UP.retry && UP.retry.tid === tid) UP.retry = null;
+      setTimeout(ubReadNext, 400);
       S.ui.ubTurn = tid; UB.stick = true;
     }, imgs.length ? imgs : null);
   }
   function ubEst(kind) {
     const p = P(), m = matOf(p, UB.mid); if (!m) return '';
     const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', model = (c.model || '').trim() || DEFM[pv];
-    let ch = ctxLite(p).length + knowCtx(m).length + 1400, tk = 0;
-    upOf(p).turns.filter(x => x.mat === m.id && x.a).slice(-6).forEach(x => { ch += (x.q || '').length + Math.min(500, x.a.reply.length) + 120; });
+    let ch = ctxLite(p).length + knowCtx(p, m).length + 1400, tk = 0;
+    upOf(p).turns.filter(x => inB(x, bOf(p, m)) && x.a).slice(-6).forEach(x => { ch += (x.q || '').length + Math.min(500, x.a.reply.length) + 120; });
     if (kind === 'ask' && UB.caps.length) { UB.caps.forEach(c => { tk += 1600 * Math.min(UB.caps.length > 2 ? 2 : 4, Math.max(1, Math.ceil(c.h * Math.min(1, 1200 / c.w) / 1500))); }); if (m.k === 'page') ch += 12000; }
     else if (m.k === 'page') { if (kind === 'full') { ch += 24000; tk += 6 * 1600; } else if (UB.sel) ch += 5000 + UB.sel.ks.length * 160; else ch += 10000; }
     else tk += kind === 'full' || !UB.sel ? 1600 : 2400;
@@ -2234,11 +2303,24 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return usd != null ? '약 ' + wonOf(usd) : '';
   }
   /* 작업판 화면 */
+  // 묶음에서 아직 안 읽은 자료를 차례로 읽어요 (한 번에 하나씩)
+  function ubReadAll(ids) { UB.rq = ids.slice(); ubReadNext(); }
+  function ubReadNext() {
+    if (!(UB.rq || []).length) return; if (!aiReady()) { UB.rq = []; S.ui.aiNeed = 'pin'; render(); return; }
+    if (S.ui.busy) { setTimeout(ubReadNext, 700); return; }
+    const id = UB.rq.shift(), m = matOf(P(), id); if (!m || m.read) { ubReadNext(); return; }
+    ubAsk('read', id);
+  }
   function ubOpen(mid, tid) {
     const p = P(), m = matOf(p, mid); if (!m) { toast('자료를 찾지 못했어요'); return; }
+    const B = bOf(p, m); if (B) B.cur = mid;
     S.ui.board = mid; UB.mid = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true; ubCapsClear();
-    S.ui.ubTurn = tid || ((upOf(p).turns.filter(t => t.mat === mid && t.a && (t.a.pins || []).length).pop() || {}).id || null);
+    S.ui.ubTurn = tid || ((upOf(p).turns.filter(t => t.mat === mid && t.a && (t.a.pins || []).length).pop() || {}).id || null); UB.bid = B ? B.id : null;
     ubBuild();
+  }
+  function ubSwitch(mid) {
+    const p = P(), m = matOf(p, mid); if (!m || mid === UB.mid) return; const B = bOf(p, m); if (B) B.cur = mid;
+    UB.mid = mid; S.ui.board = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.stick = false; ubBuild(); save();
   }
   function ubClose() { S.ui.board = null; UB.mid = null; UB.doc = null; ubCapsClear(); UB.load++; const el = $('#ub'); if (el) el.remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); render(); }
   function ubSync() {
@@ -2248,8 +2330,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function ubHead() {
     const p = P(), m = matOf(p, UB.mid), h = $('#ub .ub-h'); if (!m || !h) return;
-    const n = upOf(p).turns.filter(t => t.mat === m.id).length, keep = m.keep || 'cloud';
-    h.innerHTML = `<span class="ub-ic">${m.k === 'page' ? I.zip : I.img}</span><b>${esc(m.name)}</b><span class="ub-meta num">${mdw(m.at)} ${m.tm}${m.k === 'page' ? ` · 구간 ${(m.sec || []).length}` : ` · ${m.w}×${m.h}`} · 대화 ${n}</span>
+    const B = bOf(p, m), n = upOf(p).turns.filter(t => inB(t, B) || t.mat === m.id).length, keep = m.keep || 'cloud';
+    h.innerHTML = `<span class="ub-ic">${BI.files}</span><input class="ub-title" data-ub="title" value="${esc(B ? B.title : m.name)}" maxlength="60" aria-label="묶음 제목" style="width:${Math.min(420, 28 + [...(B ? B.title : m.name)].reduce((w, c) => w + (c.charCodeAt(0) > 255 ? 15 : 8.5), 0))}px"><span class="ub-meta num">${B && B.mats.length > 1 ? `자료 ${B.mats.length} · ` : ''}대화 ${n}</span>
       <div class="ub-hr">${m.k === 'page' ? `<div class="seg fl-seg ub-dev" role="group" aria-label="화면 폭">${[[1280, 'PC'], [390, '모바일']].map(([w, t]) => `<button type="button" data-act="ub-dev" data-v="${w}" aria-pressed="${UB.W === w}">${t}</button>`).join('')}</div>` : ''}
         <label class="ub-keep" title="${esc(KEEP[keep][1])}"><span>사본</span><select data-ub="keep">${Object.entries(KEEP).map(([k, v]) => `<option value="${k}"${k === keep ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>${I.chD}</label>
         <button type="button" class="ib" data-act="ub-x" aria-label="작업판 닫기">${I.x}</button></div>`;
@@ -2259,9 +2341,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let el = $('#ub'); if (!el) { el = document.createElement('div'); el.id = 'ub'; el.className = 'ub'; document.body.append(el); }
     document.body.classList.add('wf-open');
     el.innerHTML = `<div class="ub-box" role="dialog" aria-label="작업판 · ${esc(m.name)}"><div class="ub-h"></div>
-      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : ''}<div class="ub-pane${m.k === 'img' ? ' is-img' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
+      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : `<div class="ub-vh"><span class="ub-mk is-${m.k}">${MKS[m.k]}</span><b>${esc(m.name)}</b><span class="num">${matMeta(m)}</span>${m.k === 'pdf' ? '<button type="button" class="ub-lx" data-act="ub-pdfw">새 창에서 열기</button>' : ''}</div>`}<div class="ub-pane${m.k === 'img' || m.k === 'doc' ? ' is-img' : m.k === 'pdf' ? ' is-pdf' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
         <div class="ub-tip"><label class="ub-capb">${I.img}<span>캡처 올리기</span><input type="file" accept="image/*" data-ub-cap hidden></label>${m.k === 'img' ? `<button type="button" class="ub-capb" data-act="ub-pen">${VI.pen}<span>이 이미지에 펜으로</span></button>` : ''}
-          <p>${m.k === 'page' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 요소를 눌러 바로 짚어요 · 끌면 영역 · 휠로 위아래' : '⌘V로 캡처를 붙여 펜으로 표시하거나, 이미지 위를 끌어 영역을 짚어요'}</p></div></div>
+          <p>${m.k === 'page' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 요소를 눌러 바로 짚어요 · 끌면 영역 · 휠로 위아래' : m.k === 'img' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 이미지 위를 끌어 영역을 짚어요' : m.k === 'pdf' ? '보고 싶은 쪽을 캡처해 ⌘V로 붙이면 펜으로 표시해 물어볼 수 있어요 · 그냥 물어도 PDF 전체를 보고 답해요' : '글 전체를 AI가 함께 읽어요 · 고칠 부분을 적어 물어보세요'}</p></div></div>
         <aside class="ub-s"></aside></div></div>`;
     ubHead(); ubSide(); ubLoad(m);
   }
@@ -2276,6 +2358,16 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const fr = st.querySelector('iframe');
       fr.addEventListener('load', () => { if (tok !== UB.load) return; UB.doc = fr.contentDocument; ubTame(UB.doc, m); ubFit(); ubSecs(); setTimeout(() => { if (tok === UB.load) ubFit(); }, 600); });
       ubFit(); fr.srcdoc = html;
+    } else if (m.k === 'pdf') {
+      const v = await fget(m.id + '-pdf'); if (tok !== UB.load) return;
+      if (!v || !v.pdf) { st.innerHTML = `<div class="ub-miss"><p>${m.keep === 'local' ? 'PDF가 커서 올린 기기에만 보관했어요. 그 기기에서 열어 주세요.' : m.keep === 'none' ? '사본을 남기지 않은 PDF예요. 다시 올려 주세요.' : 'PDF를 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.'}</p></div>`; return; }
+      if (UB.pdfu) URL.revokeObjectURL(UB.pdfu);
+      const bin = atob(v.pdf.slice(v.pdf.indexOf(',') + 1)), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      UB.pdfu = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+      st.innerHTML = `<iframe class="ub-pdf" src="${UB.pdfu}#view=FitH" title="${esc(m.name)}"></iframe>`; UB.doc = null;
+    } else if (m.k === 'doc') {
+      const v = await fget(m.id + '-doc'); if (tok !== UB.load) return;
+      st.innerHTML = v ? `<article class="ub-doc">${m.md ? mdDoc(v.text || '') : `<pre>${esc(v.text || '')}</pre>`}</article>` : '<div class="ub-miss"><p>글을 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.</p></div>'; UB.doc = null;
     } else {
       const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (tok !== UB.load) return;
       if (!v || !v.img) { st.innerHTML = '<div class="ub-miss"><p>이미지를 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.</p></div>'; return; }
@@ -2341,10 +2433,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const PN = n => `<span class="ub-pn">${n}</span>`;
   function ubMd(s, tid) { return upMd(s).replace(/\[(\d)\]/g, (x, n) => `<button type="button" class="ub-pn" data-act="ub-pin" data-t="${tid}" data-n="${n}">${n}</button>`); }
   function ubTurnH(p, m, t, last) {
-    const run = last && !t.a && (busy('pin' + m.id) || busy('read' + m.id)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
+    const run = last && !t.a && (busy('pin' + t.mat) || busy('read' + t.mat)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
     const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
-    const me = t.kind === 'read' ? `<div class="ub-me"><span class="ub-tag">${I.up}올림</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
-      : `<div class="ub-me">${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${snapsOf(t).length ? `<div class="ub-snaps">${snapsOf(t).map((x, i) => `<button type="button" class="ub-snap" data-act="ub-snap" data-t="${t.id}" data-i="${i}" title="캡처 크게 보기"><img data-fid="${x.key}" alt="캡처 ${i + 1}">${x.n ? `<i class="num">${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
+    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${MKS[mt.k]} · ${esc(mt.name)}</button>` : '';
+    const me = t.kind === 'read' ? `<div class="ub-me">${mtag}<span class="ub-tag">${I.up}${mt ? '읽기' : '올림'}</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
+      : `<div class="ub-me">${mtag}${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${snapsOf(t).length ? `<div class="ub-snaps">${snapsOf(t).map((x, i) => `<button type="button" class="ub-snap" data-act="ub-snap" data-t="${t.id}" data-i="${i}" title="캡처 크게 보기"><img data-fid="${x.key}" alt="캡처 ${i + 1}">${x.n ? `<i class="num">${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
     const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
         ${(A.pins || []).length ? `<ol class="ub-pins">${A.pins.map(q => `<li><button type="button" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}">${PN(q.n)}<span>${esc(q.note)}</span></button></li>`).join('')}</ol>` : ''}
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
@@ -2358,19 +2451,23 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubSide() {
     const s = $('#ub .ub-s'), p = P(), m = matOf(p, UB.mid); if (!s || !m) return;
     const f = ubFocus(), list = s.querySelector('.ub-list'), keepY = list && !UB.stick ? list.scrollTop : null;
-    const ts = upOf(p).turns.filter(t => t.mat === m.id), last = ts[ts.length - 1], runAny = busy('pin' + m.id) || busy('read' + m.id);
+    const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], know = (B ? B.know : m.know) || [];
+    const ts = upOf(p).turns.filter(t => B ? inB(t, B) : t.mat === m.id), last = ts[ts.length - 1], runAny = ms.some(x => busy('pin' + x.id) || busy('read' + x.id));
     const selO = UB.sel ? ubSelOut(m, UB.sel) : null;
     const body = UB.tab === 'know'
       ? `<div class="ub-know"><p class="cap">AI가 이 자료에 대해 이해한 것이에요. 대화할 때마다 함께 보내고, 틀린 줄은 지우거나 직접 더할 수 있어요.</p>
-          ${(m.know || []).length ? `<ul>${m.know.map(x => `<li><span>${esc(x.text)}</span><button type="button" class="up-x" data-act="ub-know-x" data-id="${x.id}" aria-label="지우기">${I.x}</button></li>`).join('')}</ul>` : '<p class="up-none">아직 이해한 것이 없어요. 자료를 읽거나 대화하면 쌓여요.</p>'}
+          ${know.length ? `<ul>${know.map(x => `<li><span>${esc(x.text)}</span><button type="button" class="up-x" data-act="ub-know-x" data-id="${x.id}" aria-label="지우기">${I.x}</button></li>`).join('')}</ul>` : '<p class="up-none">아직 이해한 것이 없어요. 자료를 읽거나 대화하면 쌓여요.</p>'}
           <form class="ub-kadd" data-form="ub-know"><input class="inp" name="t" maxlength="200" placeholder="AI가 알았으면 하는 것 · 예: 타깃은 프랜차이즈 본사 담당자" autocomplete="off"><button class="btn btn--line btn--sm">더하기</button></form>
           ${m.k === 'page' && (m.sec || []).length ? `<h5>구간</h5><ol class="ub-sl">${m.sec.map((x, i) => `<li><button type="button" data-act="ub-sec" data-i="${i}"><b><span class="num">${i + 1}</span>${esc(x.name)}</b>${x.gist ? `<small>${esc(x.gist)}</small>` : ''}</button></li>`).join('')}</ol>` : ''}</div>`
       : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
       : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}</button></div>`;
-    s.innerHTML = `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${(m.know || []).length}</small></button>
+    const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small><label class="ub-madd">${I.plus}<span>더하기</span><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label></div>
+        <div class="ub-ml">${ms.map(x => `<button type="button" class="ub-mc${x.id === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}"><span class="ub-mk is-${x.k}">${MKS[x.k]}</span><span class="ub-mt"><b>${esc(x.name)}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : matMeta(x)}</small></span></button>`).join('')}</div></div>`;
+    s.innerHTML = mats + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
       ${ubInH(m, selO, runAny)}`;
+    const ML = s.querySelector('.ub-ml'), on = ML && ML.querySelector('.is-on'); if (on) on.scrollIntoView({ block: 'nearest' });
     const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
     ubRefocus(f); setTimeout(hydrate, 0);
   }
@@ -2386,6 +2483,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const ubFocus = () => { const el = document.activeElement; return el && el.classList && el.classList.contains('ub-ta') ? [el.selectionStart, el.selectionEnd] : null; };
   function ubRefocus(f) { const el = $('.ub-ta'); if (!f || !el) return; el.focus({ preventScroll: true }); try { el.setSelectionRange(f[0], f[1]); } catch (e) { } }
   function ubPinGo(tid, n) {
+    const p0 = P(), t0 = upOf(p0).turns.find(x => x.id === tid); if (t0 && t0.mat && t0.mat !== UB.mid && !snapsOf(t0).length && matOf(p0, t0.mat)) { ubSwitch(t0.mat); S.ui.ubTurn = tid; setTimeout(() => ubPinGo(tid, n), 700); return; }
     const p = P(), m = matOf(p, UB.mid), t = upOf(p).turns.find(x => x.id === tid); if (!t || !t.a) return;
     S.ui.ubTurn = tid; const q = (t.a.pins || []).find(x => String(x.n) === String(n));
     const sn = snapsOf(t).length;
@@ -2430,7 +2528,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       UB.sel = t.sel.ks ? { ks: t.sel.ks.slice() } : { r: t.sel.r.slice() }; S.ui.ubTurn = t.id;
       if (t.sel.ks) ubTo(ubEl(t.sel.ks[0])); ubSecs(); ubSide(); ubMarks();
     }
-    else if (a === 'ub-know-x') { m.know = (m.know || []).filter(x => x.id !== b.dataset.id); render(); }
+    else if (a === 'ub-know-x') { const K = bOf(p, m) || m; K.know = (K.know || []).filter(x => x.id !== b.dataset.id); render(); }
+    else if (a === 'ub-mat') ubSwitch(b.dataset.id);
+    else if (a === 'ub-pdfw') { if (UB.pdfu) window.open(UB.pdfu, '_blank', 'noopener'); }
     else return false;
     return true;
   }
@@ -2476,8 +2576,32 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft && UB.mod) { if (UB.mod === 'ed') ubEdDone(); else { UB.mod = null; ubModal(); } return; }
     if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft) { if (UB.sel) { UB.sel = null; ubSecs(); ubSide(); ubMarks(); } else ubClose(); }
   });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=title]')) { const p = P(), B = bOf(p, matOf(p, UB.mid)); if (B) { B.title = e.target.value.trim().slice(0, 60) || B.title; save(); render(); } } });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-add]')) { const fs = [...e.target.files]; e.target.value = ''; ubAdd(fs); } });
+  // 묶음에 자료 더하기: zip · 이미지 · PDF · 글 → 자료 카드가 생기고 그 자료로 바뀐 뒤 AI가 짧게 읽어요
+  async function ubAdd(files) {
+    const p = P(), m0 = matOf(p, UB.mid), B = bOf(p, m0); if (!B || !files.length) return;
+    const now = new Date(), at = iso(now), tm = hm(now), made = [];
+    for (const f of files.slice(0, 6)) {
+      const a = { id: made.length + 1, name: f.name || '자료' }; toast(`${a.name} 읽는 중`);
+      try {
+        if (/\.zip$/i.test(f.name || '') || /zip/.test(f.type)) { await stZip(a, f); if (!a.view) throw new Error('이 zip에서 페이지를 띄우지 못했어요'); }
+        else if (/^image\//.test(f.type) || IMG_EXT.test(f.name || '')) await stImg(a, f);
+        else if (/\.pdf$/i.test(f.name || '') || f.type === 'application/pdf') await stPdf(a, f);
+        else if (TXT_EXT.test(f.name || '') || /^text\//.test(f.type)) { if (f.size > 5 * 1048576) throw new Error('글 파일이 5MB를 넘어요'); stText(a, f.name, await f.text(), /\.html?$/i.test(f.name)); }
+        else throw new Error('이 형식은 아직 읽지 못해요 · zip · 이미지 · PDF · 글 파일을 올려 주세요');
+      } catch (er) { toast(er.message || '읽지 못했어요'); continue; }
+      let fl = null;
+      if (a.mini) { const id = 'f' + Date.now().toString(36) + a.id; fl = { id, at, tm, title: a.name, task: S.sel.task || '', star: false, memo: '', w: a.w, h: a.h, kb: kbOf(a.mini) + kbOf(a.prev), cloud: false };
+        if (a.k === 'pack') fl.pack = { files: a.nFile, imgs: a.nImg, chars: a.chars };
+        p.files = [fl].concat(p.files || []); Promise.all([fput(id, { v: 1, mini: a.mini }), fput(id + '-img', { v: 1, img: a.prev, sharp: false })]).then(r => { fl.cloud = r.every(Boolean); save(); }); }
+      const mt = matNew(p, fl, a, at, tm); mt.bid = B.id; B.mats.push(mt.id); if (!B.fid && fl) B.fid = fl.id; made.push(mt);
+    }
+    if (!made.length) return;
+    save(); ubSwitch(made[made.length - 1].id); ubSide(); ubReadAll(made.map(x => x.id));
+  }
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=keep]')) { const p = P(), m = matOf(p, UB.mid); if (m) setKeep(p, m, e.target.value); } });
-  document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; m.know = (m.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
+  document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; const K = bOf(p, m) || m; K.know = (K.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
 
   /* 캡처 · 펜 표시 (v217): 작업판에 캡처를 붙이면(⌘V · 고르기 · 끌어 놓기) 보던 페이지는 그대로 두고 모달에서 표시해요.
      빨간 펜 · 네모로 짚고 '완료'하면 입력칸에 작은 썸네일로 붙어요(여러 장 · 눌러서 고치기 · 빼기). 코멘트와 함께 보내면
