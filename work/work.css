@@ -995,20 +995,51 @@ body.wf-open{overflow:hidden}
 .pj-sep+.aid{margin-top:0}
 /* 가운데가 좁을 때(오른쪽 상세 열림 · 작은 창): 두 줄 → 한 줄씩. 값은 그대로 두고 자리만 바꿔요 */
 .wk-main{container-type:inline-size;container-name:wmain}
+/* 가운데가 좁아도 한 줄 그대로 (v191): 게이지 길이 · 간격 · 글자를 차례로 줄이고, 긴 이름 · 목표는 말줄임 */
+.pj-band{display:flex}
+.pb-id{flex:0 1 213px;min-width:90px;align-self:start;padding-right:14px}
+.pb-t .pj-title{flex:0 1 auto;min-width:0}
+.pb-goal{min-width:0}
+.pb-goal .pj-g{min-width:0;flex:1 1 auto}
+.pb-goal .pj-g input{flex:1 1 auto;min-width:0;width:0;text-overflow:ellipsis}
+.pb-gauge{flex:0 1 auto;min-width:0;grid-template-columns:53.5px minmax(40px,203px) 30px auto;align-self:center;margin-top:0}
+.pb-meta{flex:none}
+.pb-acts{flex:none;margin-left:auto;padding-left:16px}
 @container wmain (max-width:1060px){
-  .pj-band{grid-template-columns:213px minmax(0,1fr);grid-template-rows:auto auto;height:auto;padding:0 26px 22px 23px;row-gap:0}
-  .pb-id{padding-top:20px}
-  .pb-gauge{margin-top:28px;margin-bottom:26px}
-  .pb-meta{grid-column:1/2;margin:0;padding-top:20px;border-top:1px solid #2A2A2A;align-self:stretch}
-  .pb-acts{grid-column:2;justify-content:flex-end;align-items:end;padding-top:20px;border-top:1px solid #2A2A2A}
+  .pb-id{flex-basis:190px}
+  .pb-gauge{padding-left:16px}
+  .pb-meta{margin-left:26px}
+  .pb-btn{padding:0 11px;font-size:14.5px}
 }
-@container wmain (max-width:620px){
-  .pj-band{grid-template-columns:minmax(0,1fr)}
-  .pb-gauge{margin:18px 0 20px;padding-left:0;border-left:0}
-  .pb-meta{grid-column:1}
-  .pb-acts{grid-column:1;justify-content:flex-start;padding-top:16px;border-top:0}
+@container wmain (max-width:900px){
+  .pj-band{height:88px;padding:0 18px}
+  .pb-id{flex-basis:170px;padding-top:0;align-self:center}
+  .pj-band .pj-title{height:30px;font-size:21px;line-height:30px}
+  .pb-t svg.pen{width:11px;height:11px}
+  .pb-goal{margin-top:2px;font-size:13px}
+  .pb-goal .pj-g input{font-size:13px}
+  .pb-gauge{grid-template-columns:44px minmax(36px,160px) 26px auto;grid-template-rows:18px 18px;row-gap:6px;padding:0 0 0 14px}
+  .pb-gauge em{font-size:14.5px;line-height:18px}
+  .pb-gauge b{font-size:17px;line-height:18px}
+  .pb-gauge small{font-size:12px;margin-left:2px}
+  .pb-gauge i.fin{height:11px}
+  .pb-gauge i.tdy{height:4px}
+  .pb-meta{grid-template-columns:54px auto;margin-left:18px;font-size:13px;line-height:18px}
+  .pb-acts{gap:6px;padding-left:12px}
+  .pb-btn{height:32px;padding:0 10px;font-size:13.5px;line-height:30px}
 }
-
+@container wmain (max-width:740px){
+  .pj-band{height:76px;padding:0 14px}
+  .pb-id{flex-basis:130px}
+  .pj-band .pj-title{height:26px;font-size:18px;line-height:26px}
+  .pb-goal{font-size:12px}
+  .pb-goal .pj-g input{font-size:12px}
+  .pb-gauge{grid-template-columns:38px minmax(28px,110px) 22px auto;grid-template-rows:16px 16px;row-gap:4px;padding-left:12px}
+  .pb-gauge em{font-size:13px;line-height:16px}
+  .pb-gauge b{font-size:15px;line-height:16px}
+  .pb-meta{grid-template-columns:46px auto;margin-left:12px;font-size:12px;line-height:16px}
+  .pb-btn{height:28px;padding:0 8px;font-size:12.5px;line-height:26px}
+}
 /* ---------- 2) 위에 붙는 한 줄 띠 (3.svg: 1118 × 50, 반경 5, 그림자 0 10 10 · 19%) ---------- */
 .pj-mini-w{position:sticky;top:calc(-1 * var(--space-8));z-index:30;height:0;margin:calc(-1 * var(--space-8)) 0 var(--space-8);container-type:inline-size;container-name:mini}
 .pj-mini-w::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;background:var(--color-bg);opacity:0;transition:opacity .16s}
