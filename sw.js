@@ -7,7 +7,7 @@ const VERSION = 'dbd-v221';
 const DATA = 'dbd-data';   // v158: 큰 데이터(가공식품 DB)는 버전과 따로 두고 오래 보관 (파일 이름에 해시가 있어 바뀔 때만 새로 받음)
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
   'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/pages.js', 'js/fire.js', 'data/foods.json', 'manifest.webmanifest',
-  'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js',   // v167: 업무 버전(ver2) 시안
+  'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js', 'work/fi/zip.svg', 'work/fi/img.svg', 'work/fi/pdf.svg', 'work/fi/txt.svg', 'work/fi/upload.svg',   // v167: 업무 버전(ver2) 시안
   'icons/icon-192.png', 'icons/verse-bg.webp', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];
 

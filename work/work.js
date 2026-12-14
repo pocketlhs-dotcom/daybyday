@@ -216,6 +216,9 @@
 
   /* ---------- 그리기 ---------- */
   // 띠 오른쪽 아이콘 단추 (v195): 작업물 · 인사이트 적기 · 업무 추가 — 올리면(길게 누르면) 이름이 떠요
+  // v221: 파일 종류 아이콘은 사용자 시안(file icon.svg)에서 종류별로 떼어 낸 그림을 그대로 써요 (work/fi/*.svg)
+  const FIK = { page: 'zip', pack: 'zip', zip: 'zip', img: 'img', pdf: 'pdf', doc: 'txt', text: 'txt' };
+  const fic = (k, c) => `<img class="fi${c ? ' ' + c : ''}" src="fi/${FIK[k] || 'txt'}.svg" alt="" draggable="false">`;
   const BI = {
     files: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h8v8"/><path d="M2.5 5.5h8v8h-8z"/></svg>',
     ins: '<svg class="i bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 9.5 6.5 14.2 8 9.5 9.5 8 14.2 6.5 9.5 1.8 8 6.5 6.5Z"/></svg>',
@@ -1333,7 +1336,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const bcard = (B, f) => { const ms = B.mats.map(id => matOf(p, id)).filter(Boolean), go = B.cur && matOf(p, B.cur) ? B.cur : (ms[0] || {}).id, nT = U.turns.filter(x => inB(x, B)).length, t = f && f.task && tk(p, f.task);
       const cnt = Object.entries(ms.reduce((o, m) => (o[MKS[m.k]] = (o[MKS[m.k]] || 0) + 1, o), {})).map(([k, n]) => `${k} ${n}`).join(' · '), line = (f && f.ai && f.ai.line) || ((B.know || [])[0] || {}).text || '';
       return `<article class="wp-c is-b${S.ui.wpHl === (f || {}).id ? ' is-hl' : ''}" data-id="${B.id}">
-        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => `<span class="ub-mk is-${m.k}">${MKS[m.k]}</span>`).join('')}</span>`}
+        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => fic(m.k)).join('')}</span>`}
           <span class="wp-tags"><em>${BI.files}자료 ${ms.length}</em>${f && f.star ? `<em title="중요">${I.star}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" data-act="ub-open" data-id="${go}">${esc(B.title)}</button>
           <p class="wp-meta num">${B.tm || (f && f.tm) || ''}${cnt ? ' · ' + cnt : ''}</p>
@@ -1342,7 +1345,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const card = f => { const t = f.task && tk(p, f.task), mt = f.mat && matOf(p, f.mat), conv = mt || (f.up && U.turns.some(x => x.id === f.up)), nT = mt ? U.turns.filter(x => x.mat === mt.id).length : 0;
       return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
         <button type="button" class="wp-im${f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}" aria-label="${esc(f.title)} 작업판 열기"` : `data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"`}><img data-fid="${f.id}-img" alt="">
-          <span class="wp-tags">${f.pack ? `<em>${I.zip}zip</em>` : ''}${f.mat || f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
+          <span class="wp-tags">${f.pack ? `<em>${fic('zip', 'is-xs')}zip</em>` : ''}${f.mat || f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" ${f.mat && matOf(p, f.mat) ? `data-act="ub-open" data-id="${f.mat}"` : `data-act="wf-open" data-id="${f.id}"`}>${esc(f.title)}</button>
           <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
           <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
@@ -1395,7 +1398,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
           ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>`
-            : f.pack ? `<div class="wf-ub"><label class="wf-up">${I.zip}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
+            : f.pack ? `<div class="wf-ub"><label class="wf-up">${fic('zip', 'is-xs')}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
                 <p>페이지 사본을 남기지 않던 때 올린 항목이라 대표 이미지만 있어요. 같은 zip을 올리면 이 항목에 붙어 작업판에 페이지가 뜨고, 지금까지의 AI 파악도 이해 노트로 이어져요.</p>
                 ${f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up is-sub" data-act="wf-up">예전 Task Upload 대화 보기${I.chR}</button>` : ''}</div>`
             : f.demo ? '' : `<button type="button" class="wf-up" data-act="wf-board">${I.spark}작업판에서 짚기${I.chR}</button>`}
@@ -1835,7 +1838,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   async function upTake(files) {
     for (const f of files) {
       if (UP.att.length >= 6) { toast('한 번에 6개까지 올릴 수 있어요'); break; }
-      const a = { id: ++UP.seq, k: '', name: f.name || '캡처', st: 'busy' }; UP.att.push(a); upDraw();
+      const a = { id: ++UP.seq, k: '', name: f.name || '캡처', st: 'busy', fkb: Math.round((f.size || 0) / 1024), ext: ((f.name || '').match(/\.([a-z0-9]{1,6})$/i) || [])[1] || '' }; UP.att.push(a); upDraw();
       try {
         if (/\.zip$/i.test(f.name || '') || /zip/.test(f.type)) await stZip(a, f);
         else if (/^image\//.test(f.type) || IMG_EXT.test(f.name || '')) await stImg(a, f);
@@ -1879,7 +1882,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const secTxt = (sec, max) => { let s = ''; sec.forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.text}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
   // 올린 자료(zip 페이지 · 캡처) → 작업판 자료 하나 (작업물 f 와 짝)
   function matNew(p, f, a, at, tm) {
-    const U = upOf(p), base = 'm' + (f ? f.id : Date.now().toString(36) + (a.id || '')), mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : a.k === 'pdf' ? 'pdf' : a.k === 'text' ? 'doc' : 'img', name: a.name, at, tm, fid: f ? f.id : '', keep: 'cloud', sec: [], bid: null };
+    const U = upOf(p), base = 'm' + (f ? f.id : Date.now().toString(36) + (a.id || '')), mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : a.k === 'pdf' ? 'pdf' : a.k === 'text' ? 'doc' : 'img', name: a.name, at, tm, fid: f ? f.id : '', keep: 'cloud', sec: [], bid: null }; if (a.fkb) mt.fkb = a.fkb; if (a.ext) mt.ext = a.ext.toLowerCase();
     if (a.k === 'pdf') { mt.pages = a.pages; mt.kb = a.kb; if (kbOf(a.pdf) > 900) mt.keep = 'local'; mput(mt, mt.id + '-pdf', { v: 1, pdf: a.pdf }); U.mats = (U.mats || []).concat(mt); return mt; }   // 큰 PDF는 이 기기에만 (클라우드 문서 1MB 안)
     if (a.k === 'text') { mt.chars = a.chars; mt.md = !!a.md; mput(mt, mt.id + '-doc', { v: 1, text: a.raw || '' }); U.mats = (U.mats || []).concat(mt); return mt; }
     if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
@@ -1976,12 +1979,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return h + (ul ? '</ul>' : '');
   }
   const upMeta = a => a.st === 'busy' ? '읽는 중' : a.k === 'pdf' ? `PDF${a.pages ? ` · ${a.pages}쪽` : ''} · ${mbTxt(a.kb)}` : a.k === 'pack' ? `zip · 글 ${nf(a.chars)}자 · 이미지 ${a.imgs.length}${a.nImg > a.imgs.length ? `/${a.nImg}` : ''}장 · 구간 ${a.sec.length}` : a.k === 'img' ? `${a.w}×${a.h}${a.imgs.length > 1 ? ` · ${a.imgs.length}장으로 나눠 보내요` : ''}` : `글 ${nf(a.chars)}자`;
-  const attIc = k => k === 'pack' ? I.zip : k === 'img' ? I.img : I.doc;
+  const attIc = k => fic(k);
   const BOARDK = a => (a.k === 'pack' && a.view) || a.k === 'img' || a.k === 'pdf' || a.k === 'text';   // 작업판 자료가 되는 것
   function upTurn(p, t, last) {
     const k = 'up' + p.id, run = last && !t.a && busy(k), err = last && !t.a && !run && S.ui.aiErr && S.ui.aiErr.kind === 'up' ? S.ui.aiErr.m : '';
     const atts = t.att.length ? `<div class="up-ts">${t.att.map(m => { const f = m.fid && fileOf(p, m.fid);
-      return `<${f ? `button type="button" data-act="wf-open" data-id="${f.id}"` : 'span'} class="up-ta">${f ? `<img data-fid="${f.id}" alt="">` : `<i>${attIc(m.k)}</i>`}<b>${esc(m.name)}</b><small>${m.k === 'pack' ? `zip · 구간 ${(m.sec || []).length}` : m.k === 'img' ? '캡처' : `글 ${nf(m.chars)}자`}</small></${f ? 'button' : 'span'}>`; }).join('')}</div>` : '';
+      return `<${f ? `button type="button" data-act="wf-open" data-id="${f.id}"` : 'span'} class="up-ta">${f ? `<img data-fid="${f.id}" alt="">` : attIc(m.k)}<b>${esc(m.name)}</b><small>${m.k === 'pack' ? `zip · 구간 ${(m.sec || []).length}` : m.k === 'img' ? '캡처' : `글 ${nf(m.chars)}자`}</small></${f ? 'button' : 'span'}>`; }).join('')}</div>` : '';
     const A = t.a, made = (A && A.made) || {};
     const body = A ? `${A.focus ? `<p class="up-focus"><span>집중 구간</span>${esc(A.focus)}</p>` : ''}<div class="up-md">${upMd(A.reply)}</div>
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
@@ -1996,7 +1999,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function upBar(p) {
     const U0 = p.up || { turns: [], mem: [] }, U = { turns: U0.turns.filter(t => !t.mat), mem: U0.mem || [] }, k = 'up' + p.id, A = UP.att, ready = A.some(a => a.st === 'ok') || UP.text.trim(), n = U.turns.length;
-    const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : `<i>${attIc(a.k)}</i>`}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
+    const chips = A.map(a => `<span class="up-chip${a.st === 'busy' ? ' is-busy' : ''}">${a.mini ? `<img src="${a.mini}" alt="">` : attIc(a.k)}<span><b>${esc(a.name)}</b><small>${upMeta(a)}</small></span><button type="button" class="up-x" data-act="up-x" data-i="${a.id}" aria-label="빼기">${I.x}</button></span>`).join('');
     let est = '';
     if (ready && !busy(k)) { const e = upEst(p); const bd = A.some(BOARDK);
       est = `<p class="up-est">${bd ? `올리면 작업판이 열리고 AI가 먼저 구조를 짧게 읽어요 · ${e.usd != null ? `약 ${wonOf(e.usd)} · ` : ''}${aiEta('read')} · 보기용 사본은 작업판에서 고를 수 있어요` : `${e.usd != null ? `약 ${wonOf(e.usd)}` : ''} · ${aiEta('up')} · ${A.length ? '올린 자료와 ' : ''}프로젝트 기록이 AI 회사로 보내져요`}</p>`; }
@@ -2171,6 +2174,14 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     return out.join('');
   }
+  // v221 자료 카드 (시안 style.svg): 파일 이름.확장자 · 크기 | 올린 때
+  const EXT = { page: 'zip', pdf: 'pdf', doc: 'md' };
+  const matFile = m => { const e = m.ext || EXT[m.k] || ''; return e && !new RegExp('\\.' + e + '$', 'i').test(m.name) ? `${m.name}.${e}` : m.name; };
+  const matWhen = m => { const d = (m.at || '').split('-').map(Number), t = (m.tm || '').split(':').map(Number); if (d.length < 3 || !d[1]) return ''; const h = t[0] || 0; return `${d[1]}월 ${d[2]}일${m.tm ? ` ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(t[1] || 0).padStart(2, '0')}` : ''}`; };
+  const matSize = m => { const kb = m.fkb || m.kb; return !kb ? '' : kb < 100 ? kb + 'kb' : kb >= 1024 ? (kb / 1024).toFixed(1) + 'mb' : (kb / 1024).toFixed(2).replace(/0$/, '') + 'mb'; };
+  const MCI = {
+    open: '<svg viewBox="0 0 8 8" width="8" height="8" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M1.5 1.5h5M6.5 1.5v5M1.5 6.5l5-5"/></svg>',
+    del: '<svg viewBox="1612 146 11 13" width="11" height="13"><path fill="currentColor" d="M1622.13 148.513H1620.41L1620.18 147.602C1620.11 147.309 1619.94 147.048 1619.69 146.862C1619.45 146.676 1619.15 146.575 1618.84 146.576H1616.15C1615.85 146.575 1615.55 146.675 1615.31 146.858C1615.06 147.041 1614.89 147.297 1614.82 147.586L1614.58 148.513H1612.87C1612.72 148.518 1612.57 148.582 1612.46 148.691C1612.35 148.799 1612.29 148.944 1612.29 149.095C1612.29 149.246 1612.35 149.392 1612.46 149.5C1612.57 149.609 1612.72 149.673 1612.87 149.678H1613.18V157.469C1613.18 157.594 1613.2 157.718 1613.25 157.833C1613.3 157.949 1613.37 158.054 1613.46 158.142C1613.55 158.231 1613.66 158.301 1613.78 158.349C1613.9 158.397 1614.03 158.421 1614.16 158.421H1620.84C1620.97 158.421 1621.1 158.397 1621.22 158.349C1621.34 158.301 1621.45 158.231 1621.54 158.142C1621.63 158.054 1621.7 157.949 1621.75 157.833C1621.8 157.718 1621.82 157.594 1621.82 157.469V149.679H1622.13C1622.21 149.682 1622.29 149.669 1622.36 149.641C1622.44 149.613 1622.51 149.571 1622.57 149.516C1622.62 149.462 1622.67 149.396 1622.7 149.324C1622.73 149.252 1622.75 149.175 1622.75 149.096C1622.75 149.018 1622.73 148.94 1622.7 148.868C1622.67 148.796 1622.62 148.731 1622.57 148.676C1622.51 148.622 1622.44 148.579 1622.36 148.551C1622.29 148.523 1622.21 148.51 1622.13 148.513ZM1616 155.436C1616 155.552 1615.95 155.663 1615.86 155.745C1615.78 155.827 1615.66 155.873 1615.54 155.873C1615.42 155.873 1615.31 155.827 1615.23 155.745C1615.14 155.663 1615.09 155.552 1615.09 155.436V151.428C1615.09 151.312 1615.14 151.201 1615.23 151.119C1615.31 151.037 1615.42 150.991 1615.54 150.991C1615.66 150.991 1615.78 151.037 1615.86 151.119C1615.95 151.201 1616 151.312 1616 151.428V155.436ZM1617.95 155.436C1617.95 155.552 1617.9 155.663 1617.82 155.745C1617.73 155.827 1617.62 155.873 1617.5 155.873C1617.38 155.873 1617.27 155.827 1617.18 155.745C1617.1 155.663 1617.05 155.552 1617.05 155.436V151.428C1617.05 151.312 1617.1 151.201 1617.18 151.119C1617.27 151.037 1617.38 150.991 1617.5 150.991C1617.62 150.991 1617.73 151.037 1617.82 151.119C1617.9 151.201 1617.95 151.312 1617.95 151.428V155.436ZM1619.91 155.436C1619.91 155.552 1619.86 155.663 1619.77 155.745C1619.69 155.827 1619.57 155.873 1619.46 155.873C1619.34 155.873 1619.22 155.827 1619.14 155.745C1619.05 155.663 1619 155.552 1619 155.436V151.428C1619 151.312 1619.05 151.201 1619.14 151.119C1619.22 151.037 1619.34 150.991 1619.46 150.991C1619.57 150.991 1619.69 151.037 1619.77 151.119C1619.86 151.201 1619.91 151.312 1619.91 151.428V155.436ZM1615.85 147.838C1615.87 147.772 1615.91 147.713 1615.96 147.671C1616.02 147.629 1616.08 147.606 1616.15 147.606H1618.84C1618.91 147.606 1618.98 147.629 1619.03 147.671C1619.09 147.713 1619.13 147.772 1619.14 147.838L1619.31 148.509H1615.67L1615.85 147.838Z"/></svg>' };
   const matMeta = m => m.k === 'page' ? `구간 ${(m.sec || []).length}` : m.k === 'img' ? `${m.w}×${m.h}` : m.k === 'pdf' ? `${m.pages ? m.pages + '쪽' : 'PDF'}${m.kb ? ' · ' + mbTxt(m.kb) : ''}` : `글 ${nf(m.chars || 0)}자`;
   function knowCtx(p, m) {
     const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], know = (B && B.know) || [];
@@ -2352,11 +2363,43 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     let el = $('#ub'); if (!el) { el = document.createElement('div'); el.id = 'ub'; el.className = 'ub'; document.body.append(el); }
     document.body.classList.add('wf-open');
     el.innerHTML = `<div class="ub-box" role="dialog" aria-label="작업판 · ${esc(m.name)}"><div class="ub-h"></div>
-      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : `<div class="ub-vh"><span class="ub-mk is-${m.k}">${MKS[m.k]}</span><b>${esc(m.name)}</b><span class="num">${matMeta(m)}</span>${m.k === 'pdf' ? '<button type="button" class="ub-lx" data-act="ub-pdfw">새 창에서 열기</button>' : ''}</div>`}<div class="ub-pane${m.k === 'img' || m.k === 'doc' ? ' is-img' : m.k === 'pdf' ? ' is-pdf' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
+      <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : `<div class="ub-vh">${fic(m.k)}<b>${esc(m.name)}</b><span class="num">${matMeta(m)}</span>${m.k === 'pdf' ? '<button type="button" class="ub-lx" data-act="ub-pdfw">새 창에서 열기</button>' : ''}</div>`}<div class="ub-pane${m.k === 'img' || m.k === 'doc' ? ' is-img' : m.k === 'pdf' ? ' is-pdf' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
         <div class="ub-tip"><label class="ub-capb">${I.img}<span>캡처 올리기</span><input type="file" accept="image/*" data-ub-cap hidden></label>${m.k === 'img' ? `<button type="button" class="ub-capb" data-act="ub-pen">${VI.pen}<span>이 이미지에 펜으로</span></button>` : ''}
           <p>${m.k === 'page' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 요소를 눌러 바로 짚어요 · 끌면 영역 · 휠로 위아래' : m.k === 'img' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 이미지 위를 끌어 영역을 짚어요' : m.k === 'pdf' ? '보고 싶은 쪽을 캡처해 ⌘V로 붙이면 펜으로 표시해 물어볼 수 있어요 · 그냥 물어도 PDF 전체를 보고 답해요' : '글 전체를 AI가 함께 읽어요 · 고칠 부분을 적어 물어보세요'}</p></div></div>
         <aside class="ub-s"></aside></div></div>`;
     ubHead(); ubSide(); ubLoad(m);
+  }
+  // v221: 자료를 새 창에서 · 자료 지우기(7초 안에 되돌리기)
+  async function ubPop(mid) {
+    const p = P(), m = matOf(p, mid); if (!m) return;
+    const w = window.open('', '_blank'); if (!w) { toast('팝업이 막혀 있어요 · 브라우저에서 이 사이트 팝업을 허용해 주세요'); return; }
+    const go = (data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); w.location.href = u; setTimeout(() => URL.revokeObjectURL(u), 60000); };
+    const miss = t => { w.document.title = m.name; w.document.body.innerHTML = `<p style="font:14px sans-serif;padding:24px">${esc(t)}</p>`; };
+    try {
+      if (m.k === 'pdf') { const v = await fget(m.id + '-pdf'); if (!v || !v.pdf) return miss('이 기기에 PDF 사본이 없어요'); const bin = atob(v.pdf.slice(v.pdf.indexOf(',') + 1)), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); go(u8, 'application/pdf'); }
+      else if (m.k === 'doc') { const v = await fget(m.id + '-doc'); if (!v) return miss('글을 아직 받지 못했어요'); go(m.md ? `<!doctype html><meta charset="utf-8"><title>${esc(m.name)}</title><style>body{max-width:760px;margin:40px auto;padding:0 24px;font:15px/1.7 -apple-system,'Pretendard',sans-serif;color:#18181b}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 10px}blockquote{margin:0;padding-left:14px;border-left:3px solid #ddd;color:#555}pre{background:#f4f4f5;padding:12px;overflow:auto}</style>${mdDoc(v.text || '')}` : v.text || '', m.md ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8'); }
+      else if (m.k === 'page') { const h = await fget(m.id + '-html'); if (!h || !h.html) return miss('이 기기에 페이지 사본이 없어요'); const ims = await Promise.all(Array.from({ length: m.nv || 0 }, (_, i) => fget(`${m.id}-im${i}`))); go(h.html.replace(/dbd:(\d+)/g, (x, n) => (ims[+n] && ims[+n].img) || 'data:,'), 'text/html;charset=utf-8'); }
+      else { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (!v || !v.img) return miss('이미지를 아직 받지 못했어요'); const r = await fetch(v.img); go(await r.blob(), (v.img.match(/^data:([^;,]+)/) || [])[1] || 'image/jpeg'); }
+    } catch (e) { miss('열지 못했어요 · ' + (e.message || e)); }
+  }
+  function ubDel(mid) {
+    const p = P(), U = upOf(p), m = matOf(p, mid); if (!m) return; const B = bOf(p, m);
+    if (UB.del) ubDelGo();   // 앞서 지운 것은 이제 정리
+    const last = !B || B.mats.length <= 1;
+    UB.del = { p, m, bid: B && B.id, bi: B ? B.mats.indexOf(mid) : -1, mi: U.mats.indexOf(m), B: last ? B : null, Bi: last && B ? U.bundles.indexOf(B) : -1, cur: B && B.cur };
+    U.mats = U.mats.filter(x => x !== m);
+    if (last) { if (B) U.bundles = U.bundles.filter(x => x !== B); ubClose(); }
+    else { B.mats = B.mats.filter(x => x !== mid); if (B.cur === mid || UB.mid === mid) { const nx = B.mats[Math.max(0, UB.del.bi - 1)]; B.cur = nx; if (UB.mid === mid) { UB.mid = null; ubOpen(nx); } } else ubSide(); }
+    save(); render(); clearTimeout(UB.delT); UB.delT = setTimeout(ubDelGo, 7500);
+    toastUndo(last ? `‘${m.name}’ 자료와 묶음을 지웠어요` : `‘${m.name}’ 자료를 지웠어요`, 'ub-mdel-u');
+  }
+  function ubDelGo() { const d = UB.del; UB.del = null; clearTimeout(UB.delT); if (d) mkeys(d.m).forEach(k => fdel(k)); }
+  function ubDelUndo() {
+    const d = UB.del; if (!d) return; UB.del = null; clearTimeout(UB.delT); const U = upOf(d.p);
+    U.mats.splice(Math.max(0, Math.min(d.mi, U.mats.length)), 0, d.m);
+    if (d.B) { U.bundles.splice(Math.max(0, Math.min(d.Bi, U.bundles.length)), 0, d.B); }
+    else { const B = (U.bundles || []).find(x => x.id === d.bid); if (B) { B.mats.splice(Math.max(0, Math.min(d.bi, B.mats.length)), 0, d.m.id); } }
+    save(); render(); if (S.ui.board) ubSide(); toast('자료를 되살렸어요');
   }
   async function ubLoad(m) {
     const tok = ++UB.load, st = $('#ub .ub-stage'); if (!st) return;
@@ -2446,7 +2489,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubTurnH(p, m, t, last) {
     const run = last && !t.a && (busy('pin' + t.mat) || busy('read' + t.mat)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
     const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
-    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${MKS[mt.k]} · ${esc(mt.name)}</button>` : '';
+    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${fic(mt.k)}<span>${esc(mt.name)}</span></button>` : '';
     const me = t.kind === 'read' ? `<div class="ub-me">${mtag}<span class="ub-tag">${I.up}${mt ? '읽기' : '올림'}</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
       : `<div class="ub-me">${mtag}${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${snapsOf(t).length ? `<div class="ub-snaps">${snapsOf(t).map((x, i) => `<button type="button" class="ub-snap" data-act="ub-snap" data-t="${t.id}" data-i="${i}" title="캡처 크게 보기"><img data-fid="${x.key}" alt="캡처 ${i + 1}">${x.n ? `<i class="num">${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
     const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
@@ -2472,8 +2515,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           ${m.k === 'page' && (m.sec || []).length ? `<h5>구간</h5><ol class="ub-sl">${m.sec.map((x, i) => `<li><button type="button" data-act="ub-sec" data-i="${i}"><b><span class="num">${i + 1}</span>${esc(x.name)}</b>${x.gist ? `<small>${esc(x.gist)}</small>` : ''}</button></li>`).join('')}</ol>` : ''}</div>`
       : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
       : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}</button></div>`;
-    const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small><label class="ub-madd">${I.plus}<span>더하기</span><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label></div>
-        <div class="ub-ml">${ms.map(x => `<button type="button" class="ub-mc${x.id === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}"><span class="ub-mk is-${x.k}">${MKS[x.k]}</span><span class="ub-mt"><b>${esc(x.name)}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : matMeta(x)}</small></span></button>`).join('')}</div></div>`;
+    const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small></div><label class="ub-drop" title="zip · 이미지 · PDF · MD를 고르거나 끌어다 놓으세요"><img src="fi/upload.svg" width="160" height="18" alt="File or Data Upload" draggable="false"><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label>
+        <div class="ub-ml${ms.length > 1 ? ' is-multi' : ''}">${ms.map(x => { const sz = matSize(x), wh = matWhen(x); return `<div class="ub-mc${x.id === m.id ? ' is-on' : ''}"><button type="button" class="ub-mo" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}">${fic(x.k, 'is-mc')}<span class="ub-mt"><b>${esc(matFile(x))}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : sz || wh ? `${sz || matMeta(x)}${wh ? `<i></i>${wh}` : ''}` : matMeta(x)}</small></span></button><button type="button" class="ub-mx is-open" data-act="ub-mpop" data-id="${x.id}" title="새 창에서 열기" aria-label="${esc(x.name)} 새 창에서 열기">${MCI.open}</button><button type="button" class="ub-mx is-del" data-act="ub-mdel" data-id="${x.id}" title="자료 지우기" aria-label="${esc(x.name)} 지우기">${MCI.del}</button></div>`; }).join('')}</div></div>`;
     s.innerHTML = mats + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
@@ -2541,6 +2584,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     else if (a === 'ub-know-x') { const K = bOf(p, m) || m; K.know = (K.know || []).filter(x => x.id !== b.dataset.id); render(); }
     else if (a === 'ub-mat') ubSwitch(b.dataset.id);
+    else if (a === 'ub-mpop') ubPop(b.dataset.id);
+    else if (a === 'ub-mdel') ubDel(b.dataset.id);
+    else if (a === 'ub-mdel-u') ubDelUndo();
     else if (a === 'ub-pdfw') { if (UB.pdfu) window.open(UB.pdfu, '_blank', 'noopener'); }
     else return false;
     return true;
@@ -2588,13 +2634,17 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft) { if (UB.sel) { UB.sel = null; ubSecs(); ubSide(); ubMarks(); } else ubClose(); }
   });
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=title]')) { const p = P(), B = bOf(p, matOf(p, UB.mid)); if (B) { B.title = e.target.value.trim().slice(0, 60) || B.title; save(); render(); } } });
+  // v221: 자료 올리기 칸에 끌어다 놓기
+  document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
+  document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
+  document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); const fs = [...(e.dataTransfer && e.dataTransfer.files || [])]; if (fs.length) ubAdd(fs); });
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-add]')) { const fs = [...e.target.files]; e.target.value = ''; ubAdd(fs); } });
   // 묶음에 자료 더하기: zip · 이미지 · PDF · 글 → 자료 카드가 생기고 그 자료로 바뀐 뒤 AI가 짧게 읽어요
   async function ubAdd(files) {
     const p = P(), m0 = matOf(p, UB.mid), B = bOf(p, m0); if (!B || !files.length) return;
     const now = new Date(), at = iso(now), tm = hm(now), made = [];
     for (const f of files.slice(0, 6)) {
-      const a = { id: made.length + 1, name: f.name || '자료' }; toast(`${a.name} 읽는 중`);
+      const a = { id: made.length + 1, name: f.name || '자료', fkb: Math.round((f.size || 0) / 1024), ext: ((f.name || '').match(/\.([a-z0-9]{1,6})$/i) || [])[1] || '' }; toast(`${a.name} 읽는 중`);
       try {
         if (/\.zip$/i.test(f.name || '') || /zip/.test(f.type)) { await stZip(a, f); if (!a.view) throw new Error('이 zip에서 페이지를 띄우지 못했어요'); }
         else if (/^image\//.test(f.type) || IMG_EXT.test(f.name || '')) await stImg(a, f);
