@@ -2187,3 +2187,6 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .ub-mt b{font-size:14px;line-height:18px}
 .ub-mtag.is-all{cursor:default;color:var(--color-text-3)}
 .ub-mtag.is-all svg{width:11px;height:11px}
+
+/* v228: 모달 판(업무 추천 · 업무 insight · 순서 · Finish/Today)이 화면보다 길면 판 안에서 스크롤 — 격자 칸이 내용만큼 늘어나 max-height:100% 가 안 먹던 것 */
+.wk-aim .rc-p{max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);min-height:0}
