@@ -206,12 +206,16 @@
     return { days: lim - diff(t.due), by: nx.sort((a, b) => diff(a.start) - diff(b.start))[0] };
   }
   // 우선순위 Top 5 (v186): 막힘 → 마감 가까운 순, 뒤 업무를 붙잡고 있는 것 먼저 · 최대 5개
-  function pushList(p) {
-    // 곧 시작할(2일 안) 일을 먼저 채우고, 5개가 안 되면 그다음 시작할 일로 채워요
-    return p.tasks.filter(t => t.s !== 'done' && !t.repeat)
+  // 열린 업무 전체 순서: 곧 시작할(2일 안) 일 먼저 · 막힘 · 마감 · 뒤 일정 순. v223: 내가 정한 순서(p.order)가 있으면 그 순서가 먼저, 없는 업무는 자동 순서대로 뒤에
+  function openList(p, autoOnly) {
+    const L = p.tasks.filter(t => t.s !== 'done' && !t.repeat)
       .map(t => ({ t, sl: slack(p, t), later: diff(t.start) > 2, score: (t.s === 'block' ? -100 : 0) + diff(t.due) * 2 - nexts(p, t).length }))
-      .sort((a, b) => a.later - b.later || a.score - b.score).slice(0, 5);
+      .sort((a, b) => a.later - b.later || a.score - b.score);
+    const o = !autoOnly && p.order && p.order.length ? p.order : null; if (!o) return L;
+    const pos = x => { const i = o.indexOf(x.t.id); return i < 0 ? 1e6 : i; };
+    return L.map((x, i) => ({ x, i })).sort((a, b) => pos(a.x) - pos(b.x) || a.i - b.i).map(y => y.x);
   }
+  const pushList = p => openList(p).slice(0, 5);
   const blockedDays = t => t.block ? -diff(t.block.since) : 0;
 
   /* ---------- 그리기 ---------- */
@@ -226,7 +230,7 @@
   };
   const bandActs = fresh => [['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); poModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -369,7 +373,7 @@
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${stageStrip(p)}
       <div class="ck-grid">
-        <section class="sec ck-do"><div class="sec-h"><h2>지금 실행할 일</h2><span class="cap">Top 5 · 막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저</span></div>
+        <section class="sec ck-do"><div class="sec-h"><h2>지금 실행할 일</h2><span class="cap">${p.order && p.order.length ? 'Top 5 · 내가 정한 순서' : 'Top 5 · 막힌 일 · 뒤 일정을 붙잡고 있는 일 먼저'}</span><button class="po-ed" type="button" data-act="po-open" aria-label="순서 고치기" title="순서 고치기">${I.pen}</button></div>
         ${pl.length ? `<div class="push">${pl.map((x, i) => { const t = x.t, w = waitingOn(p, t);
           // 단계 이름은 위 단계 줄에 있어서, 막힘 · 여유 · 기다림처럼 이유가 있을 때만 한 줄 더
           const why = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}`
@@ -382,10 +386,10 @@
       </div>
       <section class="sec">
         <div class="vtabs" role="tablist">
-          ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['files', '작업물', (p.files || []).length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
+          ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['files', '작업물', (p.files || []).length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : ''], ['aih', 'AI 기록', aihItems(p).length || '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
-        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : flow(p)}</div>
+        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : S.sel.view === 'aih' ? aihView(p) : flow(p)}</div>
       </section>`}`}`;
     miniCheck(); upRefocus(uf); ckFit();
   }
@@ -687,7 +691,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
 [이번에 함께 해 줄 것]
 브리프의 가설마다 지금까지 기록으로 판정하고, 지난 점검과 비교해 달라진 점이 있으면 진행 상황 점검에 넣어 주세요. 작업물 기록이 있으면 작업물끼리 · 브리프와 메시지가 맞는지도 함께 봐 주세요. 쌓인 기록으로 보아 브리프(개요 · 방향성 · 가설)를 고칠 만하면 고친 안을 주세요.`;
   // 화면의 '우선순위 Top 5'(자동 계산)를 함께 보내, AI가 그대로 되풀이하지 않게 해요
-  const topCtx = p => { const L = pushList(p); return L.length ? '\n[화면의 우선순위 Top 5 · 막힘과 마감 순 자동 계산, 그대로 되풀이하지 말 것]\n' + L.map((x, i) => `${i + 1}. ${x.t.title}`).join('\n') : ''; };
+  const topCtx = p => { const L = pushList(p); return L.length ? (p.order && p.order.length ? '\n[화면의 우선순위 Top 5 · 사용자가 직접 정한 순서, 그대로 되풀이하지 말 것]\n' : '\n[화면의 우선순위 Top 5 · 막힘과 마감 순 자동 계산, 그대로 되풀이하지 말 것]\n') + L.map((x, i) => `${i + 1}. ${x.t.title}`).join('\n') : ''; };
   const STR = d => ({ type: 'string', description: d });
   const obj = (req, props) => ({ type: 'object', additionalProperties: false, required: req, properties: props });
   const SC = {
@@ -3211,7 +3215,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (old.length) L.push('지난 AI insight:\n' + old.slice(-3).map(x => `- ${md(x.at)} ${x.r.status}: ${x.r.state} / ${x.r.advice}`).join('\n'));
     TI.tid = t.id;
     runAI('ti', { id: t.id }, ctxOf(p, t) + L.join('\n') + `\n\n이 업무 하나를 살펴봐 주세요. 설명 · 할 일 · 진행 상태 · 기간을 보고 지금 상태를 확인하고, 프로젝트 목표 · 방향에 비춰 방향을 조언하고, 새로 하면 좋은 일을 제안해 주세요. 이미 있는 할 일 · 업무와 겹치는 제안은 빼고, 있는 것을 고치거나 지우자는 제안은 하지 말아 주세요.`,
-      x => { if (t.ti) t.tih = (t.tih || []).concat({ at: t.ti.at, r: { status: t.ti.r.status, state: t.ti.r.state, advice: t.ti.r.advice } }).slice(-5); t.ti = x; TI.ed = null; });
+      x => { if (t.ti) t.tih = (t.tih || []).concat({ at: t.ti.at, r: { status: t.ti.r.status, state: t.ti.r.state, advice: t.ti.r.advice, sugs: (t.ti.r.sugs || []).map(y => ({ kind: y.kind, title: y.title, desc: y.desc })) }, model: t.ti.model, usd: t.ti.usd }).slice(-5); t.ti = x; TI.ed = null; });
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (!/^ti-/.test(a)) return;
@@ -3237,6 +3241,86 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     tiModal();
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && TI.on && !DD.el) { TI.on = false; render(); } else if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-ti .rc-t,#wk-ti .rc-d')) { e.preventDefault(); e.target.blur(); } });
+
+  /* ---------- AI 기록 (v223): 프로젝트 AI insight(점검 p.checks, 최근 20) · 업무별 AI insight(t.ti + t.tih) 를 날짜순으로 ----------
+     직접 적는 '인사이트' 탭과 따로 · 읽기 전용 · 펼치면 그때의 진행 점검 · 집중할 것 · 놓친 것 · 방향 / 업무 조언 · 제안 */
+  function aihItems(p) {
+    const L = [];
+    (p.checks || []).filter(c => c && c.r && (!c.demo || S.sample)).forEach((c, i) => L.push({ k: 'pj', key: 'c' + i + c.at, at: c.at, a: c }));
+    p.tasks.forEach(t => (t.tih || []).concat(t.ti ? [t.ti] : []).forEach((x, i) => x && x.r && L.push({ k: 'tk', key: 't' + t.id + i, at: x.at, a: x, t, cur: x === t.ti })));
+    return L.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : (a.k === 'pj' ? -1 : 1));
+  }
+  function aihView(p) {
+    const f = S.sel.aihV || 'all', all = aihItems(p), xs = all.filter(x => f === 'all' || x.k === f), op = S.ui.aih || (S.ui.aih = {});
+    const li = (h, arr) => arr && arr.length ? `<div class="ah-s"><b>${h}</b><ul>${arr.map(v => `<li>${v}</li>`).join('')}</ul></div>` : '';
+    const para = (h, v) => v ? `<div class="ah-s"><b>${h}</b><p>${esc(v)}</p></div>` : '';
+    const row = x => { const R = x.a.r, o = !!op[x.key];
+      const head = x.k === 'pj' ? `<span class="ah-k">프로젝트 점검</span><span class="ti-st" data-c="${DIRCLS[R.status] || ''}">${esc(R.status || '')}</span>`
+        : `<span class="ah-k">업무</span><a class="ah-t" data-act="task" data-id="${x.t.id}">${esc(x.t.title)}</a><span class="ti-st" data-c="${TICLS[R.status] || ''}">${esc(R.status || '')}</span>`;
+      const body = x.k === 'pj' ? para('진행 점검', R.review) + li('집중할 것', (R.push || []).map(y => `<em>${esc(y.task)}</em> · ${esc(y.why)}`)) + li('놓치고 있는 것', (R.missing || []).map(esc)) + para('다음 방향', R.next)
+        : para('방향 조언', R.advice) + li('제안', (R.sugs || []).map(y => `<em>${esc(y.kind || '')}</em> ${esc(y.title)}${y.desc ? ` · ${esc(y.desc)}` : ''}`));
+      return `<div class="ins ah${o ? ' is-open' : ''}"><time>${mdw(x.at)}</time><div><div class="ah-h">${head}${x.cur || (x.k === 'pj' && p.ai === x.a) ? '<span class="ah-now">지금 화면</span>' : ''}</div>
+        <p>${esc(x.k === 'pj' ? R.summary : R.state)}</p>${o ? `<div class="ah-b">${body}${x.a.model ? `<p class="ah-f">${esc(x.a.model)}${x.a.usd != null ? ' · 약 ' + wonOf(x.a.usd) : ''}</p>` : ''}</div>` : ''}</div>
+        <div class="act"><button class="ah-o" type="button" data-act="aih-o" data-k="${x.key}" aria-expanded="${o}">${o ? '접기' : '펼치기'}${I.chD}</button></div></div>`; };
+    const n = k => all.filter(x => x.k === k).length;
+    return `<div class="ins-bar"><div class="seg fl-seg" role="group" aria-label="보기">${[['all', '전체', all.length], ['pj', '프로젝트 점검', n('pj')], ['tk', '업무별', n('tk')]].map(([v, l, c]) => `<button type="button" data-act="aih-v" data-v="${v}" aria-pressed="${f === v}">${l}<small>${c}</small></button>`).join('')}</div>
+      <p class="ah-hint">AI가 만든 점검과 업무 insight를 날짜순으로 모아요 · 직접 적은 기록은 인사이트 탭에</p></div>
+      <div class="ins-l">${xs.map(row).join('') || `<div class="ins"><time></time><p style="color:var(--color-text-5)">${f === 'tk' ? '아직 업무별 AI insight가 없어요 · 업무 상세의 인사이트 옆 AI insight로 만들어요' : '아직 AI 기록이 없어요 · 위쪽 AI insight에서 점검하면 여기에 쌓여요'}</p></div>`}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="aih-"]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.act === 'aih-v') S.sel.aihV = b.dataset.v; else { const o = S.ui.aih || (S.ui.aih = {}); o[b.dataset.k] = !o[b.dataset.k]; }
+    render();
+  }, true);
+
+  /* ---------- 지금 실행할 일 순서 고치기 (v223): 제목 옆 연필 → 모달에 열린 업무 전체 · 끌어서(또는 ↑↓) 순서 바꾸기 ----------
+     저장하면 p.order(업무 id 순서, 동기화)에 남고 Top 5 는 이 순서의 앞 5개. 순서에 없는 새 업무는 자동 순서대로 뒤에 붙어요.
+     '자동 순서로' 를 누르고 저장하면 p.order 를 지워 원래 계산(막힘 · 마감 · 뒤 일정)으로 돌아가요. 업무 내용은 바꾸지 않아요 */
+  const PO = { on: false, ids: null, drag: null };
+  function poBody(p) {
+    const all = openList(p), by = Object.fromEntries(all.map(x => [x.t.id, x])), ids = PO.ids.filter(id => by[id]), auto = PO.ids === null || PO.auto;
+    const rows = ids.map((id, i) => { const t = by[id].t;
+      return `${i === 5 ? '<li class="po-cut" aria-hidden="true"><span>여기까지 Top 5</span></li>' : ''}<li class="po-r${i < 5 ? ' is-top' : ''}" draggable="true" data-id="${id}">
+        <span class="po-g" aria-hidden="true">${PO_GRIP}</span><span class="po-n num">${i + 1}</span>
+        <span class="po-t"><b>${esc(t.title)}</b><small>${esc(msName(p, t))}</small></span>
+        <span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="po-d num${diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span>
+        <span class="po-mv"><button type="button" class="ib" data-act="po-up" data-i="${i}" aria-label="${esc(t.title)} 위로" ${i ? '' : 'disabled'}>${PO_UP}</button><button type="button" class="ib" data-act="po-dn" data-i="${i}" aria-label="${esc(t.title)} 아래로" ${i < ids.length - 1 ? '' : 'disabled'}>${PO_DN}</button></span></li>`; }).join('');
+    return `<div class="rc-h">${I.pen}<b>지금 실행할 일 순서</b><span class="cap">${PO.auto ? '자동 순서' : '내가 정한 순서'} · 열린 업무 ${ids.length}개</span><button class="ib rc-x" type="button" data-act="po-x" aria-label="닫기">${I.x}</button></div>
+      <div class="rc-b po-b"><p class="po-hint">끌어서 옮기거나 ↑ ↓ 로 순서를 바꿔요. 위의 5개가 ‘지금 실행할 일’에 보여요. 업무 내용은 그대로예요.</p><ol class="po-l">${rows || '<li class="rc-empty">열린 업무가 없어요</li>'}</ol></div>
+      <div class="rc-f"><button class="btn btn--line btn--sm" type="button" data-act="po-auto" ${PO.auto ? 'disabled' : ''}>${AIC.re}자동 순서로</button><span class="rc-sp"></span>
+        <button class="btn btn--line btn--sm" type="button" data-act="po-x">닫기</button><button class="btn btn--primary btn--sm" type="button" data-act="po-save">순서 저장</button></div>`;
+  }
+  const PO_GRIP = '<svg class="i s" viewBox="0 0 16 16"><path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const PO_UP = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg>', PO_DN = '<svg class="i s" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>';
+  function poModal() {
+    let d = $('#wk-po'); const p = P(), on = PO.on && p && !S.sel.col;
+    if (!on) { if (d) d.remove(); return; }
+    const sc = d ? d.querySelector('.rc-b').scrollTop : 0;
+    if (!d) { d = document.createElement('div'); d.id = 'wk-po'; d.className = 'wk-aim wk-rec wk-po'; document.body.append(d); }
+    d.innerHTML = `<div class="aim-scrim" data-act="po-x"></div><div class="rc-p po-p" role="dialog" aria-modal="true" aria-label="지금 실행할 일 순서">${poBody(p)}</div>`;
+    d.querySelector('.rc-b').scrollTop = sc;
+  }
+  const poAuto = p => openList(p, true).map(x => x.t.id);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="po-"]'); if (!b) return; e.stopPropagation();
+    const p = P(), a = b.dataset.act, i = +b.dataset.i;
+    if (a === 'po-open') { PO.on = true; PO.ids = openList(p).map(x => x.t.id); PO.auto = !(p.order && p.order.length); }
+    else if (a === 'po-x') PO.on = false;
+    else if (a === 'po-up' || a === 'po-dn') { const j = a === 'po-up' ? i - 1 : i + 1; if (j < 0 || j >= PO.ids.length) return; [PO.ids[i], PO.ids[j]] = [PO.ids[j], PO.ids[i]]; PO.auto = false; poModal(); const f = $(`#wk-po [data-act=${a}][data-i="${j}"]`); f && !f.disabled && f.focus(); return; }
+    else if (a === 'po-auto') { PO.ids = poAuto(p); PO.auto = true; poModal(); return; }
+    else if (a === 'po-save') { if (PO.auto) delete p.order; else p.order = PO.ids.slice(); PO.on = false; render(); toast(PO.auto ? '자동 순서로 되돌렸어요' : '지금 실행할 일 순서를 저장했어요'); return; }
+    render();
+  }, true);
+  // 끌어서 옮기기: 끄는 동안 목록 안에서 자리를 바로 옮겨 보여 주고, 놓으면 그 순서를 담아요
+  document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#wk-po .po-r'); if (!r) return; PO.drag = r; r.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.id); } catch (x) { } });
+  document.addEventListener('dragover', e => {
+    if (!PO.drag) return; const r = e.target.closest && e.target.closest('#wk-po .po-r'); e.preventDefault(); if (!r || r === PO.drag) return;
+    const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; r.parentNode.insertBefore(PO.drag, after ? r.nextSibling : r);
+  });
+  document.addEventListener('drop', e => { if (PO.drag) e.preventDefault(); });
+  document.addEventListener('dragend', () => { if (!PO.drag) return; const ids = [...document.querySelectorAll('#wk-po .po-r')].map(x => x.dataset.id); PO.drag = null;
+    if (ids.join() !== PO.ids.join()) { PO.ids = ids; PO.auto = false; } poModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PO.on && !DD.el) { PO.on = false; render(); } });
 
   /* ---------- 선택 상자 (v219): 운영체제 기본 목록 대신 앱 톤의 단순한 목록 ----------
      화면의 모든 <select>에 붙어요(마크업은 그대로). 고르면 select.value 를 바꾸고 change 를 보내서 기존 처리 그대로 동작해요.

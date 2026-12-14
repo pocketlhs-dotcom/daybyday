@@ -2002,3 +2002,58 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .ub-ml{padding-top:0;border-top:0;max-height:183px}
 [data-mode=dark] .ub-drop::after{background:var(--color-line-2)}
 .ub-mh{margin-left:-2px}
+
+/* v223: AI 기록 탭 · 인사이트 목록과 같은 줄 틀(날짜 · 내용 · 오른쪽 단추), 종류 · 상태 배지로 구분 */
+.ins-bar .seg button small{margin-left:5px;font-size:11px;font-weight:500;color:var(--color-text-5)}
+.ah-hint{margin-left:auto;font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.ah-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px}
+.ah-k{display:inline-flex;align-items:center;height:18px;padding:0 6px;border:1px solid var(--color-line-2);border-radius:3px;font:600 11px/1 var(--font-kr);color:var(--color-text-4);white-space:nowrap}
+.ah-t{font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-2);text-decoration:none;cursor:pointer}
+.ah-t:hover{color:var(--color-text-1);text-decoration:underline;text-underline-offset:3px}
+.ah-now{font:600 11px/1 var(--font-kr);color:var(--color-accent-text)}
+.ah-b{display:grid;gap:14px;margin-top:14px;padding:14px 16px;border-radius:var(--dd-r-m);background:color-mix(in srgb,var(--color-accent) 5%,var(--color-bg))}
+.ah-s b{display:block;margin-bottom:4px;font:700 var(--fs-w-meta) var(--font-kr);color:var(--color-text-3)}
+.ins .ah-s p,.ah-s li{font-size:var(--fs-w-tool);line-height:1.65;color:var(--color-text-2);word-break:keep-all}
+.ah-s ul{margin:0;padding:0 0 0 14px}
+.ah-s li+li{margin-top:2px}
+.ah-s em{font-style:normal;font-weight:600;color:var(--color-text-1)}
+.ins .ah-f{font-size:11px;color:var(--color-text-5)}
+.ah-o{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 4px;border:0;background:none;font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4);cursor:pointer}
+.ah-o:hover{color:var(--color-text-1)}
+.ah-o svg.i{width:10px;height:10px;transition:transform .15s}
+.ah.is-open .ah-o svg.i{transform:rotate(180deg)}
+[data-theme][data-mode=dark] .ah-b{background:color-mix(in srgb,var(--color-accent) 10%,var(--color-bg))}
+
+/* v223: 지금 실행할 일 순서 고치기 · 제목 줄 끝 작은 연필 + 모달(끌어서 · ↑↓) */
+.ck-do .sec-h{align-items:center}
+.po-ed{display:grid;place-items:center;width:24px;height:24px;margin-left:auto;padding:0;border:0;border-radius:3px;background:none;color:var(--color-text-5);cursor:pointer}
+.po-ed:hover{background:var(--color-row-hover);color:var(--color-text-1)}
+.po-ed svg.i{width:11px;height:11px}
+.po-p{width:min(640px,100%)}
+.wk-po .rc-h>svg.i{width:12px;height:12px;color:var(--color-text-3)}
+.po-b{padding-top:16px}
+.po-hint{margin-bottom:12px;font-size:var(--fs-w-meta);line-height:1.55;color:var(--color-text-5)}
+.po-l{margin:0;padding:0;list-style:none;border-top:1px solid var(--color-line-2)}
+.po-r{display:grid;grid-template-columns:14px 22px minmax(0,1fr) auto 48px auto;align-items:center;gap:12px;min-height:52px;padding:6px 4px 6px 2px;border-bottom:1px solid var(--color-line-3);background:var(--color-bg);cursor:grab}
+.po-r:hover{background:var(--color-row-hover)}
+.po-r.is-drag{opacity:.45}
+.po-g{display:grid;place-items:center;color:var(--color-text-off)}
+.po-g svg.i{width:12px;height:12px}
+.po-r:hover .po-g{color:var(--color-text-4)}
+.po-n{font:600 var(--fs-w-tool) var(--font-kr);color:var(--color-text-off);text-align:center}
+.po-r.is-top .po-n{color:var(--color-text-1)}
+.po-t{display:grid;gap:2px;min-width:0}
+.po-t b{font:600 var(--fs-w-table)/1.35 var(--font-kr);color:var(--color-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.po-t small{font-size:11px;color:var(--color-text-5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.po-r .st{font-size:var(--fs-w-meta)}
+.po-d{text-align:right;font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-3);white-space:nowrap}
+.po-d.hot{color:var(--wk-block)}
+.po-mv{display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.po-r:hover .po-mv,.po-r:focus-within .po-mv{opacity:1}
+.po-mv .ib{width:24px;height:24px}
+.po-mv .ib svg.i{width:11px;height:11px}
+.po-mv .ib:disabled{opacity:.3;cursor:default}
+.po-cut{display:flex;align-items:center;gap:10px;height:28px;font:600 11px/1 var(--font-kr);color:var(--color-accent-text)}
+.po-cut::before,.po-cut::after{content:'';flex:1;height:1px;background:color-mix(in srgb,var(--color-accent) 35%,transparent)}
+.po-cut::before{flex:0 0 10px}
+.rc-f .btn svg.bi{width:12px;height:12px}
