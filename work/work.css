@@ -2138,6 +2138,8 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .gl-t small{flex:none;font-size:11px;color:var(--color-text-5)}
 .gl-t:hover b{color:var(--color-accent-text)}
 .gl-r.is-done b{color:var(--color-text-4);text-decoration:line-through;text-decoration-color:var(--color-line-1)}
+.wk-gl .gl-r.is-done .st,.wk-gl .gl-r.is-done .gl-d{color:var(--color-accent-text)}
+.wk-gl .gl-r.is-done b{color:var(--color-accent-text);text-decoration-color:color-mix(in srgb,var(--color-accent) 45%,transparent)}
 .gl-d{flex:none;font:500 var(--fs-w-meta) var(--font-kr);color:var(--color-text-4);white-space:nowrap}
 .gl-d.hot{color:var(--wk-block)}
 .gl-r .td-tg{flex:none;opacity:1}
@@ -2190,3 +2192,38 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 
 /* v228: 모달 판(업무 추천 · 업무 insight · 순서 · Finish/Today)이 화면보다 길면 판 안에서 스크롤 — 격자 칸이 내용만큼 늘어나 max-height:100% 가 안 먹던 것 */
 .wk-aim .rc-p{max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);min-height:0}
+
+/* v230: Today 목록 · 오늘 몫 중 안 끝낸 업무는 바로 고치고(상태 · 이름) 끌어서 순서 · 끝낸 업무는 파랑 + 완료 시각 · 정할 만한 업무는 '오늘로 만들기' */
+.gl-ed{gap:8px;cursor:grab}
+.gl-ed:hover{background:var(--color-row-hover)}
+.gl-ed.is-drag{opacity:.45}
+.gl-ed .po-g{flex:none;width:14px}
+.gl-ed .gl-st{flex:none;width:76px;height:30px}
+.gl-ed .gl-ti{flex:1;min-width:0;margin-left:0;height:30px;font-weight:500}
+.gl-go,.gl-out{flex:none;width:26px;height:26px;color:var(--color-text-5)}
+.gl-go svg.i{width:5px;height:9px}
+.gl-out svg.i{width:10px;height:10px}
+.gl-go:hover,.gl-out:hover{color:var(--color-text-1)}
+.gl-open+.gl-l{margin-top:0}
+.gl-mk{flex:none;--bh:28px;gap:4px}
+.gl-mk svg.i{width:11px;height:11px}
+/* v230: Today 두 칸 · 왼쪽 전체 업무(단계별) → 오른쪽 오늘 몫. 좁은 화면은 위아래로 */
+.gl-p.gl-wide{width:min(1120px,100%)}
+.gl-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;padding:0;overflow:hidden}
+.gl-pane{min-height:0;overflow:auto;padding:16px 24px 24px}
+.gl-pane>h4{position:sticky;top:-16px;z-index:1;display:flex;align-items:baseline;gap:8px;margin:-16px -24px 0;padding:16px 24px 10px;background:var(--color-bg);border-bottom:1px solid var(--color-line-2);font:700 var(--fs-w-tool) var(--font-kr);color:var(--color-text-1)}
+.gl-pane>h4 small{margin-left:auto;font-weight:500;font-size:var(--fs-w-meta);color:var(--color-text-5)}
+.gl-all{border-right:1px solid var(--color-line-2);background:color-mix(in srgb,var(--color-surface) 40%,var(--color-bg))}
+.gl-all>h4{background:color-mix(in srgb,var(--color-surface) 40%,var(--color-bg))}
+.gl-sg{margin-top:14px}
+.gl-sg h5{display:flex;align-items:baseline;gap:6px;margin:0 0 2px;font:600 var(--fs-w-meta) var(--font-kr);color:var(--color-text-3)}
+.gl-sg h5 small{font-weight:500;color:var(--color-text-5)}
+.gl-pick{cursor:grab}
+.gl-pick.is-drag{opacity:.45}
+.gl-pick .gl-mk{opacity:.7}
+.gl-pick:hover .gl-mk{opacity:1}
+.gl-td{transition:background .12s}
+.gl-td.is-over{background:color-mix(in srgb,var(--color-accent) 6%,var(--color-bg))}
+.gl-td .gl-open{margin-top:6px}
+.gl-drop{margin-top:10px;padding:28px 12px;border:1px dashed var(--color-line-1);border-radius:var(--dd-r-m);text-align:center}
+@media (max-width:820px){ .gl-two{grid-template-columns:minmax(0,1fr);overflow:auto} .gl-pane{overflow:visible} .gl-all{border-right:0;border-bottom:1px solid var(--color-line-2)} .gl-td{order:-1} }
