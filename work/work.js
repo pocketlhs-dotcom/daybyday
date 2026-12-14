@@ -1362,7 +1362,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const bcard = (B, f) => { const ms = B.mats.map(id => matOf(p, id)).filter(Boolean), go = B.cur && matOf(p, B.cur) ? B.cur : (ms[0] || {}).id, nT = U.turns.filter(x => inB(x, B)).length, t = f && f.task && tk(p, f.task);
       const cnt = Object.entries(ms.reduce((o, m) => (o[MKS[m.k]] = (o[MKS[m.k]] || 0) + 1, o), {})).map(([k, n]) => `${k} ${n}`).join(' · '), line = (f && f.ai && f.ai.line) || ((B.know || [])[0] || {}).text || '';
       return `<article class="wp-c is-b${S.ui.wpHl === (f || {}).id ? ' is-hl' : ''}" data-id="${B.id}">
-        <button type="button" class="wp-im${f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => fic(m.k)).join('')}</span>`}
+        <button type="button" class="wp-im${!B.th && f && f.w && f.h && f.w / f.h > 2 ? ' is-wide' : ''}${B.th || f ? '' : ' is-ph'}" data-act="ub-open" data-id="${go}" aria-label="${esc(B.title)} 작업판 열기">${B.th ? `<img data-fid="${B.id}-th" alt="">` : f ? `<img data-fid="${f.id}-img" alt="">` : `<span class="wp-ph">${ms.slice(0, 4).map(m => fic(m.k)).join('')}</span>`}
           <span class="wp-tags"><em>${BI.files}자료 ${ms.length}</em>${f && f.star ? `<em title="중요">${I.star}</em>` : ''}</span></button>
         <div class="wp-m"><button type="button" class="wp-t" data-act="ub-open" data-id="${go}">${esc(B.title)}</button>
           <p class="wp-meta num">${B.tm || (f && f.tm) || ''}${cnt ? ' · ' + cnt : ''}</p>
@@ -1376,7 +1376,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
           <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
           ${t || conv ? `<div class="wp-ln">${t ? `<button type="button" data-act="task" data-id="${t.id}" title="업무 보기">${I.dep}<span>${esc(t.title)}</span></button>` : ''}${mt ? `<button type="button" data-act="ub-open" data-id="${mt.id}">${I.spark}<span>작업판${nT ? ` · 대화 ${nT}` : ''}</span></button><button type="button" data-act="wf-open" data-id="${f.id}"><span>크게 보기</span></button>` : conv ? `<button type="button" data-act="wp-up" data-id="${f.id}">${I.spark}<span>대화로</span></button>` : ''}</div>` : ''}</div></article>`; };
-    setTimeout(hydrate, 0);
+    setTimeout(hydrate, 0); setTimeout(() => thQueue(p), 300);
     const F = [['all', '전체', ents.length], ['star', '중요', ents.filter(e => e.f && e.f.star).length], ['up', 'Task Upload', ents.filter(e => e.B || (e.f && e.f.up)).length], ['task', '업무', ents.filter(e => e.f && e.f.task && tk(p, e.f.task)).length]];
     return `<section class="wp">
       <div class="wp-h"><button type="button" class="wp-back" data-act="wp-back">${I.lt}<span>프로젝트</span></button><h2>작업물</h2>
@@ -2395,6 +2395,52 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         <aside class="ub-s"></aside></div></div>`;
     ubHead(); ubSide(); ubLoad(m);
   }
+  // v222: 묶음 썸네일 · 자료 안의 그림을 먼저(이미지 자료 → zip 페이지 첫 화면 캡처 → zip 안 가장 큰 그림), 없으면 아이콘
+  const TH = { q: [], run: false, W: 1280, H: 960 };
+  function thQueue(p) {
+    ((p.up && p.up.bundles) || []).forEach(B => { if (B.th === undefined && !TH.q.some(x => x.B === B)) TH.q.push({ p, B }); });
+    if (!TH.run) thNext();
+  }
+  async function thNext() {
+    const j = TH.q.shift(); if (!j) { TH.run = false; return; } TH.run = true;
+    try { await bThumb(j.p, j.B); } catch (e) { }
+    setTimeout(thNext, 200);
+  }
+  const thFit = src => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d'), s = Math.max(960 / im.naturalWidth, 720 / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; x.fillStyle = '#fff'; x.fillRect(0, 0, 960, 720); x.imageSmoothingQuality = 'high'; x.drawImage(im, (960 - w) / 2, 0, w, h); try { let d = c.toDataURL('image/webp', .8); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', .82); ok(d); } catch (e) { ok(''); } }; im.onerror = () => ok(''); im.src = src; });
+  // zip 페이지 첫 화면(PC 1280 폭)을 그림으로: 숨은 판에 띄워 SVG로 옮겨 그려요 (안 되는 브라우저는 다음 방법으로)
+  function pageShot(html) {
+    return new Promise(ok => {
+      const fr = document.createElement('iframe'); let done = false; const fin = d => { if (done) return; done = true; fr.remove(); ok(d || ''); };
+      fr.setAttribute('sandbox', 'allow-same-origin'); fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+      fr.style.cssText = `position:fixed;left:-${TH.W + 200}px;top:0;width:${TH.W}px;height:${TH.H}px;border:0;visibility:hidden;pointer-events:none`;
+      fr.addEventListener('load', () => setTimeout(async () => {
+        try {
+          const d = fr.contentDocument, st = d.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}html,body{overflow:hidden!important}'; (d.head || d.documentElement).append(st);
+          d.querySelectorAll('script,link,iframe,noscript').forEach(x => x.remove());
+          d.querySelectorAll('video').forEach(v => { const im = d.createElement('div'); im.style.cssText = `width:${v.offsetWidth}px;height:${v.offsetHeight}px;background:#222 ${v.poster ? `url("${v.poster}") center/cover` : ''}`; v.replaceWith(im); });
+          const x = new XMLSerializer().serializeToString(d.documentElement);
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TH.W}" height="${TH.H}"><foreignObject x="0" y="0" width="${TH.W}" height="${TH.H}">${x}</foreignObject></svg>`;
+          fin(await thFit('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)));   // blob 주소는 그림판을 잠가서(taint) data 주소로
+        } catch (e) { fin(''); }
+      }, 900));
+      setTimeout(() => fin(''), 8000);
+      document.body.append(fr); fr.srcdoc = html;
+    });
+  }
+  async function bThumb(p, B) {
+    const ms = B.mats.map(id => matOf(p, id)).filter(m => m && m.keep !== 'none'); let d = '', src = null;
+    for (const m of ms.filter(m => m.k === 'img')) { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (v && v.img && (d = await thFit(v.img))) { src = m; break; } }
+    if (!d) for (const m of ms.filter(m => m.k === 'page')) {
+      const h = await fget(m.id + '-html'); if (!h || !h.html) continue;
+      const ims = await Promise.all(Array.from({ length: m.nv || 0 }, (_, i) => fget(`${m.id}-im${i}`)));
+      d = await pageShot(h.html.replace(/dbd:(\d+)/g, (x, n) => (ims[+n] && ims[+n].img) || 'data:,'));
+      if (!d) { const big = ims.filter(v => v && v.img).sort((a, b) => b.img.length - a.img.length)[0]; if (big) d = await thFit(big.img); }
+      if (d) { src = m; break; }
+    }
+    if (!(p.up.bundles || []).includes(B)) return;
+    if (!d) { B.th = 0; save(); return; }
+    await mput(src, B.id + '-th', { v: 1, img: d }); B.th = 1; B.thm = src.id; save(); render();
+  }
   // v221: 자료를 새 창에서 · 자료 지우기(7초 안에 되돌리기)
   async function ubPop(mid) {
     const p = P(), m = matOf(p, mid); if (!m) return;
@@ -2414,6 +2460,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const last = !B || B.mats.length <= 1;
     UB.del = { p, m, bid: B && B.id, bi: B ? B.mats.indexOf(mid) : -1, mi: U.mats.indexOf(m), B: last ? B : null, Bi: last && B ? U.bundles.indexOf(B) : -1, cur: B && B.cur };
     U.mats = U.mats.filter(x => x !== m);
+    if (B && B.thm === mid) { delete B.th; delete B.thm; fdel(B.id + '-th'); }
     if (last) { if (B) U.bundles = U.bundles.filter(x => x !== B); ubClose(); }
     else { B.mats = B.mats.filter(x => x !== mid); if (B.cur === mid || UB.mid === mid) { const nx = B.mats[Math.max(0, UB.del.bi - 1)]; B.cur = nx; if (UB.mid === mid) { UB.mid = null; ubOpen(nx); } } else ubSide(); }
     save(); render(); clearTimeout(UB.delT); UB.delT = setTimeout(ubDelGo, 7500);
@@ -2682,7 +2729,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       if (a.mini) { const id = 'f' + Date.now().toString(36) + a.id; fl = { id, at, tm, title: a.name, task: S.sel.task || '', star: false, memo: '', w: a.w, h: a.h, kb: kbOf(a.mini) + kbOf(a.prev), cloud: false };
         if (a.k === 'pack') fl.pack = { files: a.nFile, imgs: a.nImg, chars: a.chars };
         p.files = [fl].concat(p.files || []); Promise.all([fput(id, { v: 1, mini: a.mini }), fput(id + '-img', { v: 1, img: a.prev, sharp: false })]).then(r => { fl.cloud = r.every(Boolean); save(); }); }
-      const mt = matNew(p, fl, a, at, tm); mt.bid = B.id; B.mats.push(mt.id); if (!B.fid && fl) B.fid = fl.id; made.push(mt);
+      const mt = matNew(p, fl, a, at, tm); mt.bid = B.id; B.mats.push(mt.id); if (!B.th) delete B.th; if (!B.fid && fl) B.fid = fl.id; made.push(mt);
     }
     if (!made.length) return;
     save(); ubSwitch(made[made.length - 1].id); ubSide(); ubReadAll(made.map(x => x.id));
