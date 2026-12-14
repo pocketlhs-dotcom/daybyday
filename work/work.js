@@ -3513,17 +3513,50 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const GL = { v: null };
   function glRow(p, t, td) {
     return `<li class="gl-r${t.s === 'done' ? ' is-done' : ''}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b>${td ? `<small>${esc(msName(p, t))}</small>` : ''}</button>
-      <span class="gl-d num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${t.s === 'done' ? doneTxt(t) : t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>${td === 'sug' ? `<button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로 만들기</button>` : ''}</li>`;
+      ${t.s === 'done' ? `<span class="gl-d num">${doneTxt(t)}</span>` : glDue(t)}${td === 'sug' ? `<button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로 만들기</button>` : ''}</li>`;
   }
   // Today 의 오늘 몫 중 아직 안 끝낸 업무: 여기서 바로 고치고(이름 · 상태) · 끌어서 순서 바꾸고(p.tdOrd) · 오늘에서 빼기
   function glEdRow(p, t) {
     return `<li class="gl-r gl-ed" draggable="true" data-id="${t.id}"><span class="po-g" aria-hidden="true">${PO_GRIP}</span>
       <select class="dt-sel gl-st" data-gl="st" data-id="${t.id}" aria-label="${esc(t.title)} 상태">${Object.keys(ST).map(k => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${ST[k]}</option>`).join('')}</select>
       <input class="rc-t gl-ti" data-gl="title" data-id="${t.id}" value="${esc(t.title)}" maxlength="60" aria-label="업무 이름 고치기">
-      <span class="gl-d num${diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span>
+      ${glDue(t)}
       <button type="button" class="ib gl-go" data-act="gl-task" data-id="${t.id}" aria-label="${esc(t.title)} 자세히" title="자세히">${I.chR}</button>
       <button type="button" class="ib gl-out" data-act="today" data-id="${t.id}" aria-label="오늘에서 빼기" title="오늘에서 빼기">${I.x}</button></li>`;
   }
+  // 마감 고르기 (v231): 날짜를 누르면 달력이 떠요 · 고르면 그 업무의 마감으로 저장 (시작이 더 늦으면 시작도 맞춤)
+  const glDue = t => t.repeat ? '<span class="gl-d"></span>' : `<button type="button" class="gl-d gl-due num${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}${RP.id === t.id ? ' on' : ''}" data-act="rp-open" data-id="${t.id}" title="마감 바꾸기" aria-label="${esc(t.title)} 마감 ${md(t.due)} · 바꾸기">${md(t.due)} · ${dueTxt(t.due)}</button>`;
+  /* 마감 달력 (v231): 날짜를 누르면 그 자리에 작은 달력 · 오늘(또는 시작일)부터 마감까지 띠로 칠해 기간이 보여요 · 날을 누르면 마감으로 · 올리면 미리 보기 */
+  const RP = { id: null, m: null, hv: null, el: null };
+  function rpDraw() {
+    const p = P(), t = RP.id && tk(p, RP.id), a = RP.el && document.contains(RP.el) ? RP.el : null;
+    let d = $('#wk-rp'); if (!t || !a) { if (d) d.remove(); RP.id = null; return; }
+    if (!d) { d = document.createElement('div'); d.id = 'wk-rp'; d.className = 'wk-rp'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '마감 고르기'); document.body.append(d); }
+    const today = iso(T0), from = t.start > today ? t.start : today, end = RP.hv || t.due, m0 = RP.m ? pd(RP.m) : new Date(pd(t.due).getFullYear(), pd(t.due).getMonth(), 1);
+    const y = m0.getFullYear(), mo = m0.getMonth(), wd = (new Date(y, mo, 1).getDay() + 6) % 7, nd = new Date(y, mo + 1, 0).getDate(), cells = Math.ceil((wd + nd) / 7) * 7, s0 = new Date(y, mo, 1 - wd);
+    const lo = end < from ? end : from, hi = end < from ? from : end, n = Math.round((pd(end) - pd(today)) / DAY);
+    d.innerHTML = `<div class="rp-h"><button type="button" class="ib" data-act="rp-m" data-v="-1" aria-label="이전 달">${I.lt}</button><b class="num">${y}년 ${mo + 1}월</b><button type="button" class="ib" data-act="rp-m" data-v="1" aria-label="다음 달">${I.gt}</button></div>
+      <div class="rp-g">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<span class="rp-w">${w}</span>`).join('')}${Array.from({ length: cells }, (_, i) => { const dt = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + i), k = iso(dt), inR = k >= lo && k <= hi;
+        return `<button type="button" class="rp-c${dt.getMonth() !== mo ? ' out' : ''}${inR ? ' in' : ''}${k === lo ? ' lo' : ''}${k === hi ? ' hi' : ''}${k === today ? ' now' : ''}${k === end ? ' end' : ''}${k < today ? ' past' : ''}" data-act="rp-pick" data-d="${k}"><span>${dt.getDate()}</span></button>`; }).join('')}</div>
+      <p class="rp-f"><span>${md(from)}${from === today ? ' 오늘' : ' 시작'}</span><i></i><b>${mdw(end)} 마감</b><em class="num">${n === 0 ? '오늘까지' : n > 0 ? `${n + 1}일` : `${-n}일 지남`}</em></p>`;
+    const r = a.getBoundingClientRect(), w = 264, h = d.offsetHeight || 300;
+    let x = Math.min(window.innerWidth - w - 12, Math.max(12, r.right - w)), yy = r.bottom + 6; if (yy + h > window.innerHeight - 12) yy = Math.max(12, r.top - h - 6);
+    d.style.left = x + 'px'; d.style.top = yy + 'px';
+  }
+  function rpClose() { RP.id = null; RP.el = null; RP.hv = null; RP.m = null; const d = $('#wk-rp'); if (d) d.remove(); document.querySelectorAll('.gl-due.on').forEach(x => x.classList.remove('on')); }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="rp-"]');
+    if (!b) return;
+    e.stopPropagation(); const a = b.dataset.act, p = P();
+    if (a === 'rp-open') { if (RP.id === b.dataset.id) { rpClose(); return; } rpClose(); RP.id = b.dataset.id; RP.el = b; b.classList.add('on'); rpDraw(); }
+    else if (a === 'rp-m') { const t = tk(p, RP.id), m0 = RP.m ? pd(RP.m) : new Date(pd(t.due).getFullYear(), pd(t.due).getMonth(), 1); RP.m = iso(new Date(m0.getFullYear(), m0.getMonth() + +b.dataset.v, 1)); rpDraw(); }
+    else if (a === 'rp-pick') { const t = tk(p, RP.id); if (!t) return; t.due = b.dataset.d; if (t.start > t.due) t.start = t.due; rpClose(); render(); toast(`${t.title} · 마감 ${mdw(t.due)} · ${dueTxt(t.due)}`); }
+  }, true);
+  // 바깥을 누르면 달력만 닫혀요 (모달은 그대로) — window 에서 먼저 받아 다른 처리보다 앞서요
+  window.addEventListener('click', e => { if (!RP.id || (e.target.closest && e.target.closest('#wk-rp,[data-act^="rp-"]'))) return; rpClose(); e.stopPropagation(); e.preventDefault(); }, true);
+  document.addEventListener('mouseover', e => { if (!RP.id) return; const c = e.target.closest && e.target.closest('#wk-rp .rp-c'); const v = c ? c.dataset.d : null; if (v !== RP.hv) { RP.hv = v; rpDraw(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && RP.id) { e.stopImmediatePropagation(); rpClose(); } }, true);
+  document.addEventListener('scroll', e => { if (RP.id && !(e.target.closest && e.target.closest('#wk-rp'))) rpClose(); }, true);
   const tdSort = (p, ts) => { const o = p.tdOrd || []; const pos = t => { const i = o.indexOf(t.id); return i < 0 ? 1e6 : i; }; return ts.slice().sort((a, b) => pos(a) - pos(b)); };
   function glBody(p) {
     if (GL.v === 'fin') {
@@ -3542,7 +3575,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       <div class="rc-b gl-b gl-two">
         <section class="gl-pane gl-all"><h4>전체 업무<small>남은 ${nL}개 · 눌러서 또는 끌어서 오늘로</small></h4>
           ${left.map(({ m, ts: xs }) => `<div class="gl-sg"><h5>${esc(m.title)}<small>${xs.length}</small></h5><ol class="gl-l">${xs.map(t => `<li class="gl-r gl-pick" draggable="true" data-id="${t.id}"><button type="button" class="gl-t" data-act="gl-task" data-id="${t.id}"><span class="st" data-s="${t.s}">${ST[t.s]}</span><b>${esc(t.title)}</b></button>
-            <span class="gl-d num${diff(t.due) <= 1 ? ' hot' : ''}">${t.repeat ? '' : md(t.due) + ' · ' + dueTxt(t.due)}</span><button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로</button></li>`).join('')}</ol></div>`).join('') || '<p class="gl-empty">남은 업무가 모두 오늘 몫에 있어요</p>'}</section>
+            ${glDue(t)}<button type="button" class="btn btn--line btn--sm gl-mk" data-act="today" data-id="${t.id}">${I.today}오늘로</button></li>`).join('')}</ol></div>`).join('') || '<p class="gl-empty">남은 업무가 모두 오늘 몫에 있어요</p>'}</section>
         <section class="gl-pane gl-td"><h4>오늘 몫<small>${n ? `${d}/${n} 끝냄` : '비어 있어요'}</small></h4>
           ${open.length ? `<ol class="gl-l gl-open">${open.map(t => glEdRow(p, t)).join('')}</ol>` : ''}${done.length ? `<ol class="gl-l">${done.map(t => glRow(p, t, true)).join('')}</ol>` : ''}
           ${ts.length ? '' : '<p class="gl-empty gl-drop">왼쪽에서 ‘오늘로’를 누르거나 여기로 끌어 오세요</p>'}
@@ -3568,6 +3601,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('change', e => {
     const el = e.target; if (!el.dataset || !el.dataset.gl) return; const p = P(), t = tk(p, el.dataset.id); if (!t) return;
     if (el.dataset.gl === 'st') { stSet(t, el.value); render(); toast(`${t.title} · ${ST[t.s]}${t.s === 'done' ? ' · ' + ampm(Date.now()) : ''} · Today ${tdOf(p).d}/${tdOf(p).n}`); }
+    else if (el.dataset.gl === 'due') { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { t.due = el.value; if (t.start > t.due) t.start = t.due; render(); toast(`${t.title} · 마감 ${mdw(t.due)} · ${dueTxt(t.due)}`); } }
     else if (el.dataset.gl === 'title') { const v = el.value.replace(/\s+/g, ' ').trim(); if (v) { t.title = v; render(); } else el.value = t.title; }
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('#wk-gl .gl-ti')) { e.preventDefault(); e.target.blur(); } });
