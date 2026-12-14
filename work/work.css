@@ -1681,7 +1681,8 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-miss{display:grid;gap:14px;justify-items:center;padding:48px 24px;text-align:center}
 .ub-miss img{max-width:min(520px,100%);border:1px solid var(--color-line-2)}
 .ub-miss p{max-width:420px;font-size:var(--fs-w-meta);line-height:1.6;color:var(--color-text-4);word-break:keep-all}
-.ub-tip{padding:9px 16px;border-top:1px solid var(--color-line-2);font-size:11.5px;color:var(--color-text-5)}
+.ub-tip{display:flex;align-items:center;gap:6px;min-width:0;padding:8px 12px;border-top:1px solid var(--color-line-2)}
+.ub-tip p{flex:1;min-width:0;margin-left:6px;overflow:hidden;font-size:11.5px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
 .ub-s{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--color-bg)}
 .ub-tabs{display:flex;align-items:center;gap:2px;height:46px;padding:0 10px;border-bottom:1px solid var(--color-line-3)}
 .ub-tabs button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:0;border-radius:var(--dd-r-s);background:none;font:600 12px var(--font-kr);color:var(--color-text-4);cursor:pointer}
@@ -1742,3 +1743,37 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 /* v213: 접힌 왼쪽 메뉴 이름표 · 검은 띠 단추 이름표와 같은 모양, 아이콘 오른쪽에 바로 */
 .wk-rtip{position:fixed;z-index:60;padding:5px 8px;border-radius:3px;background:#111;box-shadow:inset 0 0 0 1px #2E2E33,0 6px 16px rgba(0,0,0,.18);font:500 11.5px/14px var(--font-kr);letter-spacing:-.01em;color:#fff;white-space:nowrap;opacity:0;transform:translate(-3px,-50%);pointer-events:none;transition:opacity .12s var(--wk-ease),transform .12s var(--wk-ease)}
 .wk-rtip.is-on{opacity:1;transform:translate(0,-50%)}
+
+/* v215 작업판 · 캡처 붙이고 펜으로 표시 */
+.ub-capb{display:inline-flex;flex:none;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 12px var(--font-kr);color:var(--color-text-2);cursor:pointer}
+.ub-capb .i{width:13px;height:13px}
+.ub-capb:hover{border-color:var(--color-line-hover);color:var(--color-text-1)}
+.ub-v.is-drop .ub-pane{box-shadow:inset 0 0 0 2px var(--color-accent)}
+.ub-lay{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--color-surface)}
+.ub-lbar{display:flex;align-items:center;gap:6px;min-width:0;height:44px;padding:0 12px;border-bottom:1px solid var(--color-line-2);background:var(--color-bg)}
+.ub-lbar .seg button{display:inline-flex;align-items:center;gap:5px}
+.ub-lbar .seg .i{width:13px;height:13px}
+.ub-lbar .ib{width:28px;height:28px}
+.ub-lbar .ib .i{width:14px;height:14px}
+.ub-bx{display:inline-block;width:11px;height:9px;border:1.5px solid currentColor;border-radius:1.5px}
+.ub-ln{margin-left:4px;font-size:11.5px;color:var(--color-text-5)}
+.ub-lsp{flex:1}
+.ub-lt{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--color-text-4)}
+.ub-lt b{font-weight:600;color:var(--color-text-1)}
+.ub-lt .i{width:13px;height:13px}
+.ub-lx{flex:none;height:28px;padding:0 10px;border:0;border-radius:var(--dd-r-m);background:none;font:600 12px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.ub-lx:hover{background:var(--color-row-hover);color:var(--color-text-1)}
+.ub-lsc{min-height:0;overflow:auto;padding:16px}
+.ub-lw{position:relative;width:100%;max-width:1100px;margin:0 auto;background:#fff;box-shadow:0 0 0 1px var(--color-line-2),0 6px 24px rgba(17,17,19,.06)}
+.ub-lw>img{display:block;width:100%;height:100%}
+.ub-lw>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ub-lov{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.ub-lh{min-width:0;overflow:hidden;margin-right:6px;font-size:11.5px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
+.ub-snap{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 10px 4px 4px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);font:600 11.5px var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.ub-snap img{width:56px;height:38px;border-radius:3px;object-fit:cover;object-position:top;background:var(--color-surface)}
+.ub-snap:hover,.ub-snap.is-on{border-color:var(--color-accent);color:var(--color-accent-text)}
+.wf-ub{display:grid;gap:6px;justify-items:start;margin-top:12px}
+.wf-ub .wf-up{margin-top:0}
+.wf-ub>p{font-size:12px;line-height:1.6;color:var(--color-text-4);word-break:keep-all}
+.wf-ub .wf-up.is-sub{font-weight:500;color:var(--color-text-4)}
+.wf-up .i{width:13px;height:13px}

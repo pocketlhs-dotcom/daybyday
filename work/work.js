@@ -1360,7 +1360,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
               ${A.gap.length ? `<div class="ai-mw"><b>보완할 점</b><ul>${A.gap.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}${S.ui.aiNeed === 'file' ? aiNeed() : ''}${aiFoot(A)}</div>`
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
-          ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>` : f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}Task Upload 대화로 가기${I.chR}</button>` : ''}
+          ${f.mat && matOf(p, f.mat) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}작업판에서 이어서 짚기${I.chR}</button>`
+            : f.pack ? `<div class="wf-ub"><label class="wf-up">${I.zip}같은 zip 다시 올려 작업판 열기${I.chR}<input type="file" accept=".zip,application/zip" data-wf-rezip hidden></label>
+                <p>페이지 사본을 남기지 않던 때 올린 항목이라 대표 이미지만 있어요. 같은 zip을 올리면 이 항목에 붙어 작업판에 페이지가 뜨고, 지금까지의 AI 파악도 이해 노트로 이어져요.</p>
+                ${f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up is-sub" data-act="wf-up">예전 Task Upload 대화 보기${I.chR}</button>` : ''}</div>`
+            : f.demo ? '' : `<button type="button" class="wf-up" data-act="wf-board">${I.spark}작업판에서 짚기${I.chR}</button>`}
           <div class="wf-foot">${S.ui.wfDel === f.id ? `<span>지울까요? 되돌릴 수 없어요</span><button class="btn btn--line btn--sm" type="button" data-act="wf-del-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="wf-del-go">지우기</button>`
             : `<button type="button" class="dt-del" data-act="wf-del">작업물 지우기</button>`}</div>`;
       if (box) { box.querySelector('.wf-side').innerHTML = side; return; }   // 보기 창은 그대로 두고 오른쪽만 (확대 · 펜 상태 유지)
@@ -1372,6 +1376,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (a === 'wf-open') { FS.view = b.dataset.id; S.ui.wfDel = null; modal(); }
     else if (a === 'wf-close') { FS.draft = null; FS.view = null; modal(); }
     else if (a === 'wf-save' || a === 'wf-save-ai') saveDraft(a === 'wf-save-ai');
+    else if (a === 'wf-board') { const f = fileOf(p, FS.view); if (f) imgBoard(p, f); }
     else if (a === 'wf-up') { const f = fileOf(p, FS.view); FS.view = null; modal(); if (f.mat && matOf(p, f.mat)) ubOpen(f.mat); else upGo(p, f.up); }
     else if (a === 'wp-back') { S.sel.pg = null; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'wp-fv') { S.sel.fv = b.dataset.v; render(); }
@@ -1392,6 +1397,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return true;
   }
   document.addEventListener('change', e => {
+    if (e.target.matches('[data-wf-rezip]')) { const f = e.target.files[0]; e.target.value = ''; rezip(f); return; }
     const w = e.target.dataset.wf; if (e.target.matches('[data-wf-file]')) { const f = e.target.files[0]; e.target.value = ''; takeImage(f); return; }
     if (!w || !FS.view) return; const f = fileOf(P(), FS.view); if (!f) return;
     if (w === 'title') f.title = e.target.value.trim() || f.title; else if (w === 'task') f.task = e.target.value; else if (w === 'memo') f.memo = e.target.value.trim();
@@ -1401,7 +1407,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (e.target.closest && e.target.closest('#up')) return;   // Task Upload 입력창에 붙인 것은 그쪽에서 받아요
     const it = [...(e.clipboardData && e.clipboardData.items || [])].find(x => x.kind === 'file' && /^image\//.test(x.type)); if (!it) return;
     e.preventDefault(); if (FS.draft) return;
-    if (S.ui.board) { toast('새 캡처는 작업판을 닫고 작업물 페이지 위 입력창에 올려 주세요'); return; }
+    if (S.ui.board) { ubEdit(it.getAsFile()); return; }   // 작업판: 붙인 캡처에 바로 펜으로 표시
     if (S.sel.pg === 'files' && !S.ui.board) { upTake([it.getAsFile()]); const i = $('.up-in'); i && i.focus({ preventScroll: true }); return; }   // v210: 작업물 페이지에선 Task Upload 로
     takeImage(it.getAsFile());
   });
@@ -1816,6 +1822,37 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     return L.join('\n');
   }
   const secTxt = (sec, max) => { let s = ''; sec.forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.text}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
+  // 올린 자료(zip 페이지 · 캡처) → 작업판 자료 하나 (작업물 f 와 짝)
+  function matNew(p, f, a, at, tm) {
+    const U = upOf(p), base = 'm' + f.id, mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : 'img', name: a.name, at, tm, fid: f.id, keep: 'cloud', sec: [], know: [] };
+    if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
+      mput(mt, mt.id + '-html', { v: 1, html: v.html }); mput(mt, mt.id + '-ktxt', { v: 1, sec: v.sec.map(x => ({ name: x.name, id: x.id, lines: x.lines })) }); v.imgs.forEach((d, i) => mput(mt, `${mt.id}-im${i}`, { v: 1, img: d })); }
+    else { mt.w = a.w; mt.h = a.h; if (a.full || a.prev) mput(mt, mt.id + '-full', { v: 1, img: a.full || a.prev }); }
+    f.mat = mt.id; U.mats = (U.mats || []).concat(mt); return mt;
+  }
+  // 예전 작업물(작업판 전)의 AI 파악을 이해 노트의 출발점으로
+  function seedKnow(mt, f) {
+    const A = f.ai; if (!A || A.demo) return; const at = A.at || iso(T0), L = [A.what].concat((A.gap || []).slice(0, 3).map(g => '앞서 짚은 보완점: ' + g)).filter(Boolean);
+    if (f.memo) L.push('내 메모: ' + f.memo);
+    mt.know = (mt.know || []).concat(L.map((t, i) => ({ id: 'n' + Date.now().toString(36) + i, at, text: String(t).slice(0, 200), by: 'ai' })));
+  }
+  // 예전 zip 항목: 같은 zip을 다시 올리면 그 항목에 붙여 작업판을 열어요
+  async function rezip(file) {
+    const p = P(), f = FS.view && fileOf(p, FS.view); if (!f || !file) return;
+    if (!/\.zip$/i.test(file.name || '') && !/zip/.test(file.type)) { toast('zip 파일을 골라 주세요'); return; }
+    toast('zip을 읽는 중이에요'); const a = { id: 0 };
+    try { await stZip(a, file); } catch (e) { toast(e.message || 'zip을 읽지 못했어요'); return; }
+    if (!a.view) { toast('이 zip에서 페이지를 띄우지 못했어요 · 짚을 곳을 캡처해 작업판에 붙여넣어 주세요'); return; }
+    const now = new Date(), mt = matNew(p, f, a, iso(now), hm(now)); mt.name = f.title; seedKnow(mt, f);
+    f.pack = { files: a.nFile, imgs: a.nImg, chars: a.chars };
+    FS.view = null; modal(); render(); ubOpen(mt.id);
+    if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); } else if (S.ui.busy) toast('AI가 다른 답을 만드는 중이에요 · 끝나면 ‘자료 읽기’를 눌러 주세요'); else ubAsk('read');
+  }
+  // 예전 캡처 항목: 남아 있는 이미지로 바로 작업판을 열어요 (AI는 짚을 때만)
+  function imgBoard(p, f) {
+    const now = new Date(), mt = matNew(p, f, { k: 'img', name: f.title, w: f.w, h: f.h }, iso(now), hm(now)); seedKnow(mt, f);
+    FS.view = null; modal(); render(); ubOpen(mt.id);
+  }
   async function upSend() {
     const p = P(), q = UP.text.trim(), A = UP.att.filter(a => a.st === 'ok'), k = 'up' + p.id;
     if (UP.att.some(a => a.st === 'busy')) { toast('파일을 아직 읽는 중이에요'); return; }
@@ -1835,13 +1872,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         p.files = [f].concat(p.files || []); m.fid = id;
         Promise.all([fput(id, { v: 1, mini: a.mini }), fput(id + '-img', { v: 1, img: a.prev, sharp: false })]).then(r => { f.cloud = r.every(Boolean); save(); });
         // v210: 페이지(zip) · 캡처는 작업판 자료로 (사본은 기본 클라우드 · 작업판 위에서 바꿔요)
-        if ((a.k === 'pack' && a.view) || a.k === 'img') {
-          const mt = { id: 'm' + id, k: a.k === 'pack' ? 'page' : 'img', name: a.name, at: turn.at, tm: turn.tm, fid: id, keep: 'cloud', sec: [], know: [] };
-          if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
-            mput(mt, mt.id + '-html', { v: 1, html: v.html }); mput(mt, mt.id + '-ktxt', { v: 1, sec: v.sec.map(x => ({ name: x.name, id: x.id, lines: x.lines })) }); v.imgs.forEach((d, i) => mput(mt, `${mt.id}-im${i}`, { v: 1, img: d })); }
-          else { mt.w = a.w; mt.h = a.h; mput(mt, mt.id + '-full', { v: 1, img: a.full || a.prev }); }
-          f.mat = mt.id; f.up = ''; U.mats = (U.mats || []).concat(mt); mats.push(mt);
-        }
+        if ((a.k === 'pack' && a.view) || a.k === 'img') { mats.push(matNew(p, f, a, turn.at, turn.tm)); f.up = ''; }
       }
       turn.att.push(m);
     }
@@ -1993,7 +2024,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
      캡처: 이미지 위에서 영역을 끌면 그 부분을 크게 잘라 함께 보내요. 핀은 이미지 안의 비율(x · y)로.
      사본(자료마다 고름 · 언제든 바꿈): 클라우드(기본, workfiles/<id>-html · -im<n> · -ktxt · -full) / 이 기기만(IndexedDB) / 남기지 않기(창을 닫으면 사라짐)
      데이터: p.up.mats = [{ id, k:'page'|'img', name, at, tm, fid, keep, nv, io, sec:[{name,gist,first}], know:[{id,at,text,by}] }] · 대화는 p.up.turns 에 mat 으로 묶어요 */
-  const UB = { mid: null, W: 1280, sc: 1, sy: 0, max: 0, hv: 0, doc: null, sel: null, hov: null, drag: null, text: '', load: 0, tab: 'talk', stick: true };
+  const UB = { mid: null, W: 1280, sc: 1, sy: 0, max: 0, hv: 0, doc: null, sel: null, hov: null, drag: null, text: '', load: 0, tab: 'talk', stick: true, ed: null, lay: null };
   const matOf = (p, id) => ((p && p.up && p.up.mats) || []).find(m => m.id === id);
   const KEEP = { cloud: ['클라우드', '어느 기기에서나 페이지를 띄워 짚을 수 있어요'], local: ['이 기기만', '다른 기기에서는 대표 이미지와 글만 보여요'], none: ['남기지 않기', '창을 닫으면 사본이 사라져요 · 다시 짚으려면 캡처를 올려 주세요'] };
   if (S && S.ui) S.ui.board = null;   // 새로 열 때 작업판은 닫힌 채로
@@ -2003,7 +2034,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (m.keep === 'local') { await idbDo('readwrite', s => s.put(v, k)); return; }
     await fput(k, v);
   }
-  const mkeys = m => [m.id + '-html', m.id + '-ktxt', m.id + '-full'].concat(Array.from({ length: m.nv || 0 }, (_, i) => `${m.id}-im${i}`));
+  const mkeys = m => [m.id + '-html', m.id + '-ktxt', m.id + '-full'].concat(Array.from({ length: m.nv || 0 }, (_, i) => `${m.id}-im${i}`), m.snaps || []);
   async function setKeep(p, m, to) {
     const from = m.keep || 'cloud'; if (from === to || !KEEP[to]) return;
     const ks = mkeys(m), vals = await Promise.all(ks.map(k => fget(k)));   // 지금 있는 사본을 먼저 모아 두고 옮겨요
@@ -2071,6 +2102,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
 - 지적이나 제안이 자료의 특정 위치에 해당하면 pins 로 짚어요. 페이지는 [k번호]를 k에 그대로(x · y는 -1), 캡처는 k를 빈 문자열로 두고 x · y(0–1, 왼쪽 위 기준, '전체 이미지' 기준). 답 글에서는 [1] [2]처럼 핀 번호를 적어 이어 줘요. 핀은 0–5개, 중요한 것만.
 - know: 이번 대화로 새로 알게 된 이 자료의 목적 · 타깃 · 사용자의 의도 · 정한 방향 0–3줄. 이해 노트에 이미 있는 것은 되풀이하지 마요.
 - 페이지는 화면을 직접 보지 못해요. 구조 · 글 · 스타일 값 · 첨부 이미지로 판단하고, 시각적인 판단은 짐작이라고 말해요.`;
+  const SNAPQ = `[이번엔 캡처를 함께 보냈어요]
+- 사용자가 직접 캡처해 빨간 펜 · 네모로 표시했어요. 빨간 표시가 짚은 곳이에요(표시가 없으면 캡처 전체). 표시 안의 글 · 숫자를 먼저 읽고 그 부분에 집중해요.
+- 이번 pins 는 k를 빈 문자열로 두고 x · y를 캡처 이미지 기준(0–1, 왼쪽 위 기준)으로 줘요. 빨간 표시와 겹치지 않게 그 옆을 짚어도 돼요.
+- 페이지 자료면 캡처가 [자료 전체]의 어느 구간인지 찾아 구간 이름으로 말해 줘요. 이번엔 화면을 직접 보니 시각 판단도 해도 돼요.`;
   const FULLQ = `[작업판 · 전체 훑어보기]
 사용자가 이 자료 전체를 훑어봐 달라고 했어요. 길게 나열하지 말고, 목표에 가장 영향이 큰 지점 3–5개만 골라 pins 로 짚고(페이지는 k, 캡처는 x · y), 답 글에서는 [1] [2]로 이어서 각 지점의 문제와 고친 안을 짧게 줘요. 마지막에 어디부터 함께 다듬을지 한 문장으로 물어요. know 는 새로 이해한 것 0–3줄.`;
   const READQ = `[작업판 · 처음 읽기]
@@ -2094,11 +2129,14 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const r = el.getBoundingClientRect();
       return `글자 ${Math.round(parseFloat(cs.fontSize))}px · 굵기 ${cs.fontWeight} · 색 ${cs.color} · 배경 ${bg} · 크기 ${Math.round(r.width)}×${Math.round(r.height)}`; } catch (e) { return ''; }
   }
-  async function ubPrompt(p, m, t, sel, kind) {
+  async function ubPrompt(p, m, t, sel, kind, snap) {
     const L = [ctxLite(p), knowCtx(m)], imgs = [], notes = [];
     const past = upOf(p).turns.filter(x => x.mat === m.id && x !== t && x.a && x.kind !== 'read').slice(-6);
     if (past.length) { L.push('\n[이 자료로 나눈 대화 · 오래된 순]'); past.forEach(x => L.push(`나: ${x.q || '(짚기만 함)'}${x.sel ? ` [짚은 곳: ${x.sel.label}${x.sel.ks ? ' · ' + x.sel.ks.slice(0, 8).join(' ') : ''}]` : ''}\nAI: ${x.a.reply.replace(/\s+/g, ' ').slice(0, 500)}${(x.a.pins || []).length ? ` (핀: ${x.a.pins.map(q => `[${q.n}] ${q.k || ''} ${q.note}`).join(' / ')})` : ''}`)); }
-    if (m.k === 'page') {
+    if (snap) {   // 사용자가 캡처해 펜 · 네모로 표시한 화면
+      tiles(snap).forEach((x, i, a) => { imgs.push(x.d); notes.push(`첨부 ${imgs.length}: 사용자가 캡처해 빨간 펜 · 네모로 표시한 화면${a.length > 1 ? ` (긴 캡처를 위에서부터 자른 ${i + 1}/${a.length} · 핀은 자르기 전 전체 기준)` : ''}`); });
+      if (m.k === 'page') { const kt = await fget(m.id + '-ktxt'); L.push('\n[자료 전체 · 참고용 · 캡처가 어느 부분인지 맞히는 데 써요 · [k번호]는 요소 번호]' + secLines((kt && kt.sec) || [], 12000)); }
+    } else if (m.k === 'page') {
       const kt = await fget(m.id + '-ktxt'), secs = (kt && kt.sec) || [];
       const pickImgs = async ns => { for (const x of ns) { if (imgs.length >= 8) break; const v = await fget(`${m.id}-im${x.n}`); if (v && v.img) { imgs.push(v.img); notes.push(`첨부 ${imgs.length}: 이미지 ${x.n + 1} (요소 [${x.k}])`); } } };
       if (kind === 'read' || kind === 'full') { L.push('\n[자료 전체 · [k번호]는 요소 번호]' + secLines(secs, 24000)); await pickImgs((m.io || []).slice(0, kind === 'read' ? 8 : 6)); }
@@ -2125,21 +2163,30 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     }
     L.push('\n[이번에 사용자가 한 말]\n' + (t.q || (kind === 'read' ? '(자료만 올림)' : kind === 'full' ? '전체를 훑어봐 주세요' : '(코멘트 없이 짚기만 함 · 짚은 곳을 보고 고칠 점을 제안해 주세요)')) + (t.sel ? `\n짚은 곳: ${t.sel.label}` : ''));
     if (notes.length) L.push('\n[첨부 이미지]\n' + notes.join('\n'));
-    L.push('\n' + (kind === 'read' ? READQ : kind === 'full' ? FULLQ : PINQ));
+    L.push('\n' + (kind === 'read' ? READQ : kind === 'full' ? FULLQ : PINQ) + (snap ? '\n' + SNAPQ : ''));
     return { user: L.join('\n'), imgs };
   }
   async function ubAsk(kind) {
     const p = P(), m = matOf(p, UB.mid); if (!m) return;
-    const q = UB.text.trim(), sel = kind === 'ask' ? UB.sel : null;
-    if (kind === 'ask' && !q && !sel) { toast('왼쪽에서 구간을 누르거나 영역을 끌어 짚고, 코멘트를 적어 주세요'); const i = $('.ub-ta'); i && i.focus(); return; }
+    const q = UB.text.trim(), ed = kind === 'ask' && UB.lay === 'ed' ? UB.ed : null, sel = kind === 'ask' && !ed ? UB.sel : null;
+    if (kind === 'ask' && !q && !sel && !ed) { toast('왼쪽에서 구간을 누르거나 영역을 끌어 짚고, 코멘트를 적어 주세요'); const i = $('.ub-ta'); i && i.focus(); return; }
     if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); return; }
     if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
     const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, kind };
     if (sel) t.sel = ubSelOut(m, sel);
+    let snap = null;
+    if (ed) {   // 표시를 구워 한 장으로: 대화에 남기고(사본 보관 설정을 따라요) AI에는 그 그림을
+      const c = await ubBake(ed), im = new Image(); im.src = c.toDataURL('image/png'); await im.decode().catch(() => { }); snap = im;
+      let d = enc(im, 2400, .82); for (let qq = .74; kbOf(d) > 700 && qq > .4; qq -= .08) d = enc(im, 2000, qq);
+      t.snap = { key: `${m.id}-s${t.id}`, w: ed.w, h: ed.h, n: ed.marks.length };
+      mput(m, t.snap.key, { v: 1, img: d }); m.snaps = (m.snaps || []).concat(t.snap.key).slice(-80);
+      UB.ed = null; UB.lay = t.id;
+    }
     const U = upOf(p); U.turns.push(t); if (U.turns.length > 120) U.turns = U.turns.slice(-120);
     if (kind !== 'read' || q) UB.text = '';
     UB.sel = null; UB.tab = 'talk'; UB.stick = true; S.ui.ubTurn = t.id; S.ui.aiNeed = null;
-    const { user, imgs } = await ubPrompt(p, m, t, sel, kind);
+    ubLay();
+    const { user, imgs } = await ubPrompt(p, m, t, sel, kind, snap);
     UP.retry = { tid: t.id, user, imgs, kind: kind === 'read' ? 'read' : 'pin' };
     ubRun(p.id, m.id, t.id, user, imgs, UP.retry.kind);
   }
@@ -2147,7 +2194,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     runAI(kind, { id: mid }, user, x => {
       const p = S.projects.find(q => q.id === pid), m = matOf(p, mid), t = p && upOf(p).turns.find(z => z.id === tid); if (!t || !m) return;
       const r = x.r || {}, F = r.file || {};
-      const pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' ? q.k : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
+      const pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' && !t.snap ? q.k : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
       t.a = { at: x.at, model: x.model, usd: x.usd, reply: String(r.reply || ''), pins, todo: (r.todo || []).slice(0, 3), ins: (r.ins || []).slice(0, 2), mem: r.mem || '' };
       const kn = (r.know || []).map(s => String(s).trim()).filter(s => s && !(m.know || []).some(y => y.text === s)).slice(0, 6);
       if (kn.length) { m.know = (m.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai' }))).slice(-40); t.a.know = kn.length; }
@@ -2159,7 +2206,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       if (r.mem) { const U = upOf(p); U.mem = U.mem.concat({ id: 'm' + Date.now().toString(36), at: x.at, text: r.mem }).slice(-30); }
       const f = m.fid && fileOf(p, m.fid); if (f && F.what && (kind === 'read' || !f.ai)) f.ai = { at: x.at, model: x.model, what: F.what, fit: F.fit || '', gap: F.gap || [], line: F.line || F.what.slice(0, 30) };
       if (UP.retry && UP.retry.tid === tid) UP.retry = null;
-      S.ui.ubTurn = tid; UB.stick = true;
+      S.ui.ubTurn = tid; UB.stick = true; if (t.snap && UB.mid === mid && (UB.lay === tid || !UB.lay)) UB.lay = tid;
     }, imgs.length ? imgs : null);
   }
   function ubEst(kind) {
@@ -2167,7 +2214,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const c = aiCfg(), pv = c.provider === 'gpt' ? 'gpt' : 'claude', model = (c.model || '').trim() || DEFM[pv];
     let ch = ctxLite(p).length + knowCtx(m).length + 1400, tk = 0;
     upOf(p).turns.filter(x => x.mat === m.id && x.a).slice(-6).forEach(x => { ch += (x.q || '').length + Math.min(500, x.a.reply.length) + 120; });
-    if (m.k === 'page') { if (kind === 'full') { ch += 24000; tk += 6 * 1600; } else if (UB.sel) ch += 5000 + UB.sel.ks.length * 160; else ch += 10000; }
+    if (kind === 'ask' && UB.lay === 'ed' && UB.ed) { tk += 1600 * Math.min(4, Math.max(1, Math.ceil(UB.ed.h * Math.min(1, 1200 / UB.ed.w) / 1500))); if (m.k === 'page') ch += 12000; }
+    else if (m.k === 'page') { if (kind === 'full') { ch += 24000; tk += 6 * 1600; } else if (UB.sel) ch += 5000 + UB.sel.ks.length * 160; else ch += 10000; }
     else tk += kind === 'full' || !UB.sel ? 1600 : 2400;
     const usd = window.DAYAI ? DAYAI.usdOf(model, { in: Math.round(ch / 1.3) + tk, out: 2500 }) : null;
     return usd != null ? '약 ' + wonOf(usd) : '';
@@ -2175,15 +2223,15 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   /* 작업판 화면 */
   function ubOpen(mid, tid) {
     const p = P(), m = matOf(p, mid); if (!m) { toast('자료를 찾지 못했어요'); return; }
-    S.ui.board = mid; UB.mid = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true;
+    S.ui.board = mid; UB.mid = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true; UB.ed = null; UB.lay = null;
     S.ui.ubTurn = tid || ((upOf(p).turns.filter(t => t.mat === mid && t.a && (t.a.pins || []).length).pop() || {}).id || null);
     ubBuild();
   }
-  function ubClose() { S.ui.board = null; UB.mid = null; UB.doc = null; UB.load++; const el = $('#ub'); if (el) el.remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); render(); }
+  function ubClose() { S.ui.board = null; UB.mid = null; UB.doc = null; UB.ed = null; UB.lay = null; UB.load++; const el = $('#ub'); if (el) el.remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); render(); }
   function ubSync() {
     if (!S.ui.board) { if ($('#ub')) { $('#ub').remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); } return; }
     if (!$('#ub') || UB.mid !== S.ui.board) { if (UB.mid !== S.ui.board) { UB.mid = S.ui.board; } ubBuild(); return; }
-    ubHead(); ubSide(); ubMarks();
+    ubHead(); ubSide(); ubMarks(); ubLay();
   }
   function ubHead() {
     const p = P(), m = matOf(p, UB.mid), h = $('#ub .ub-h'); if (!m || !h) return;
@@ -2199,7 +2247,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     document.body.classList.add('wf-open');
     el.innerHTML = `<div class="ub-box" role="dialog" aria-label="작업판 · ${esc(m.name)}"><div class="ub-h"></div>
       <div class="ub-b"><div class="ub-v">${m.k === 'page' ? '<div class="ub-secs"></div>' : ''}<div class="ub-pane${m.k === 'img' ? ' is-img' : ''}"><div class="ub-stage"><p class="ub-wait">자료를 불러오는 중이에요</p></div></div>
-        <p class="ub-tip">${m.k === 'page' ? '요소를 누르면 짚고(여러 개 가능), 끌면 영역 안 요소를 한꺼번에 짚어요 · 휠로 위아래' : '이미지 위를 끌어 영역을 짚어요 · 누르면 그 주변을 짚어요'}</p></div>
+        <div class="ub-tip"><label class="ub-capb">${I.img}<span>캡처 올리기</span><input type="file" accept="image/*" data-ub-cap hidden></label>${m.k === 'img' ? `<button type="button" class="ub-capb" data-act="ub-pen">${VI.pen}<span>이 이미지에 펜으로</span></button>` : ''}
+          <p>${m.k === 'page' ? '⌘V로 캡처를 붙여 펜으로 표시하거나, 요소를 눌러 바로 짚어요 · 끌면 영역 · 휠로 위아래' : '⌘V로 캡처를 붙여 펜으로 표시하거나, 이미지 위를 끌어 영역을 짚어요'}</p></div></div>
         <aside class="ub-s"></aside></div></div>`;
     ubHead(); ubSide(); ubLoad(m);
   }
@@ -2247,7 +2296,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubMarks() {
     const ov = $('#ub .ub-ov'); if (!ov) return;
     const p = P(), m = matOf(p, UB.mid); if (!m) return;
-    const t = S.ui.ubTurn && upOf(p).turns.find(x => x.id === S.ui.ubTurn), pins = (t && t.a && t.a.pins) || [];
+    const t = S.ui.ubTurn && upOf(p).turns.find(x => x.id === S.ui.ubTurn), pins = (t && !t.snap && t.a && t.a.pins) || [];
     let h = '';
     if (m.k === 'page') {
       const sc = UB.sc, box = (r, c) => `<i class="${c}" style="left:${r.left * sc}px;top:${r.top * sc}px;width:${r.width * sc}px;height:${r.height * sc}px"></i>`;
@@ -2269,7 +2318,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const run = last && !t.a && (busy('pin' + m.id) || busy('read' + m.id)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
     const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
     const me = t.kind === 'read' ? `<div class="ub-me"><span class="ub-tag">${I.up}올림</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
-      : `<div class="ub-me">${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
+      : `<div class="ub-me">${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${t.snap ? `<button type="button" class="ub-snap${UB.lay === t.id ? ' is-on' : ''}" data-act="ub-snap" data-t="${t.id}" title="캡처 다시 보기"><img data-fid="${t.snap.key}" alt=""><span>캡처${t.snap.n ? ` · 표시 ${t.snap.n}` : ''}</span></button>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
     const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
         ${(A.pins || []).length ? `<ol class="ub-pins">${A.pins.map(q => `<li><button type="button" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}">${PN(q.n)}<span>${esc(q.note)}</span></button></li>`).join('')}</ol>` : ''}
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
@@ -2295,9 +2344,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     s.innerHTML = `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${(m.know || []).length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small>${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
-      <div class="ub-in">${selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
-        <textarea class="ub-ta" rows="2" placeholder="${selO ? '이 부분을 어떻게 하고 싶은지 · 예: 숫자를 더 크게, 톤은 차분하게, 이 문장을 더 짧게' : '왼쪽에서 구간을 누르거나 영역을 끌어 짚고 코멘트해 주세요 · 그냥 물어봐도 돼요'}" aria-label="코멘트">${esc(UB.text)}</textarea>
-        <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · 짚은 곳과 이해 노트만 AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기"${UB.text.trim() || UB.sel ? '' : ' disabled'}>${I.send}</button></div>
+      <div class="ub-in">${UB.lay === 'ed' && UB.ed ? `<div class="ub-cur"><span>캡처</span><b>${UB.ed.marks.length ? `펜 · 네모 표시 ${UB.ed.marks.length}개` : '표시 없이 화면 전체'}</b><button type="button" class="up-x" data-act="ub-ed-x" aria-label="캡처 빼기">${I.x}</button></div>` : selO ? `<div class="ub-cur"><span>짚은 곳</span><b>${esc(selO.label)}</b><button type="button" class="up-x" data-act="ub-unsel" aria-label="짚기 풀기">${I.x}</button></div>` : ''}
+        <textarea class="ub-ta" rows="2" placeholder="${UB.lay === 'ed' && UB.ed ? '표시한 곳을 어떻게 하고 싶은지 · 예: 이 숫자를 더 눈에 띄게, 문장은 더 짧게' : selO ? '이 부분을 어떻게 하고 싶은지 · 예: 숫자를 더 크게, 톤은 차분하게, 이 문장을 더 짧게' : '왼쪽에서 구간을 누르거나 영역을 끌어 짚고 코멘트해 주세요 · 그냥 물어봐도 돼요'}" aria-label="코멘트">${esc(UB.text)}</textarea>
+        <div class="ub-ia"><span class="ub-est">${ubEst('ask')} · ${aiEta('pin')} · ${UB.lay === 'ed' && UB.ed ? '캡처와 이해 노트를' : '짚은 곳과 이해 노트만'} AI 회사로 보내요</span><button type="button" class="up-go${runAny ? ' is-busy' : ''}" data-act="ub-send" aria-label="보내기"${UB.text.trim() || UB.sel || (UB.lay === 'ed' && UB.ed) ? '' : ' disabled'}>${I.send}</button></div>
         ${S.ui.aiNeed === 'pin' ? aiNeed() : ''}</div>`;
     const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
     ubRefocus(f); setTimeout(hydrate, 0);
@@ -2307,10 +2356,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubPinGo(tid, n) {
     const p = P(), m = matOf(p, UB.mid), t = upOf(p).turns.find(x => x.id === tid); if (!t || !t.a) return;
     S.ui.ubTurn = tid; const q = (t.a.pins || []).find(x => String(x.n) === String(n));
-    if (q && m.k === 'page') ubTo(ubEl(q.k));
+    if (t.snap) { if (UB.lay !== tid) { UB.lay = tid; UB.ed = null; ubLay(); } const sc = $('#ub .ub-lsc'), w = $('#ub .ub-lw'); if (q && sc && w) sc.scrollTo({ top: Math.max(0, q.y * w.clientHeight - sc.clientHeight * .35), behavior: 'smooth' }); }
+    else if (UB.lay && UB.lay !== 'ed') { UB.lay = null; ubLay(); }
+    if (t.snap) { }
+    else if (q && m.k === 'page') ubTo(ubEl(q.k));
     else if (q) { const w = $('#ub .ub-pane'), im = $('#ub .ub-imw img'); if (w && im) w.scrollTo({ top: Math.max(0, q.y * im.clientHeight - w.clientHeight * .35), behavior: 'smooth' }); }
     ubSide(); ubMarks();
-    setTimeout(() => { const b = $(`#ub .ub-ov .ub-pin[data-n="${n}"]`); if (b) { b.classList.add('is-hl'); setTimeout(() => b.classList.remove('is-hl'), 1400); } const r = $(`#ub .ub-t[data-t="${tid}"]`); if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    setTimeout(() => { const b = $(`#ub ${t.snap ? '.ub-lay' : '.ub-ov'} .ub-pin[data-n="${n}"]`); if (b) { b.classList.add('is-hl'); setTimeout(() => b.classList.remove('is-hl'), 1400); } const r = $(`#ub .ub-t[data-t="${tid}"]`); if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
   }
   function ubAct(a, b, p) {
     const m = matOf(p, UB.mid);
@@ -2330,6 +2382,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       else if (s && s.first && ubEl(s.first)) ubTo(ubEl(s.first));
     }
     else if (a === 'ub-pin') ubPinGo(b.dataset.t, b.dataset.n);
+    else if (a === 'ub-snap') { const t = upOf(p).turns.find(x => x.id === b.dataset.t); if (!t) return true; if (UB.lay === t.id) { UB.lay = null; } else { UB.lay = t.id; UB.ed = null; S.ui.ubTurn = t.id; } ubLay(); ubSide(); ubMarks(); }
+    else if (a === 'ub-live') { UB.lay = null; ubLay(); ubSide(); }
+    else if (a === 'ub-ed-x') { UB.ed = null; UB.lay = null; ubLay(); ubSide(); }
+    else if (a === 'ub-tool') { if (UB.ed) { UB.ed.tool = b.dataset.v; ubLay(); } }
+    else if (a === 'ub-undo') { if (UB.ed && UB.ed.marks.length) { UB.ed.marks.pop(); ubLayDraw(); ubSide(); } }
+    else if (a === 'ub-clear') { if (UB.ed) { UB.ed.marks = []; ubLayDraw(); ubSide(); } }
+    else if (a === 'ub-pen') { (async () => { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (v && v.img) ubEdit(v.img); else toast('이미지를 아직 받지 못했어요'); })(); }
     else if (a === 'ub-turn') { if (S.ui.ubTurn !== b.dataset.t) { S.ui.ubTurn = b.dataset.t; ubSide(); ubMarks(); } }
     else if (a === 'ub-resel') {
       const t = upOf(p).turns.find(x => x.id === b.dataset.t); if (!t || !t.sel) return true;
@@ -2372,13 +2431,92 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     UB.tab = 'talk'; ubSecs(); ubSide(); ubMarks(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
   });
   document.addEventListener('wheel', e => { const ov = e.target.closest && e.target.closest('[data-ubov]'); if (!ov || !UB.doc || !$('#ub .ub-fr')) return; e.preventDefault(); UB.hov = null; ubScroll(UB.sy + e.deltaY / UB.sc); }, { passive: false });
-  document.addEventListener('input', e => { if (!e.target.classList || !e.target.classList.contains('ub-ta')) return; const had = !!UB.text.trim(); UB.text = e.target.value; if (had !== !!UB.text.trim()) { const g = $('#ub [data-act=ub-send]'); if (g) g.disabled = !UB.text.trim() && !UB.sel; } });
+  document.addEventListener('input', e => { if (!e.target.classList || !e.target.classList.contains('ub-ta')) return; const had = !!UB.text.trim(); UB.text = e.target.value; if (had !== !!UB.text.trim()) { const g = $('#ub [data-act=ub-send]'); if (g) g.disabled = !UB.text.trim() && !UB.sel && !(UB.lay === 'ed' && UB.ed); } });
   document.addEventListener('keydown', e => {
     if (e.target.classList && e.target.classList.contains('ub-ta') && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ubAsk('ask'); return; }
+    if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft && UB.lay) { if (UB.lay === 'ed' && UB.ed && UB.ed.marks.length) { UB.ed.marks.pop(); ubLayDraw(); } else { UB.lay = null; UB.ed = null; ubLay(); } ubSide(); return; }
     if (e.key === 'Escape' && S.ui.board && !FS.view && !FS.draft) { if (UB.sel) { UB.sel = null; ubSecs(); ubSide(); ubMarks(); } else ubClose(); }
   });
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=keep]')) { const p = P(), m = matOf(p, UB.mid); if (m) setKeep(p, m, e.target.value); } });
   document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; m.know = (m.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
+
+  /* 캡처 · 펜 표시 (v215): 작업판에 캡처를 붙이면(⌘V · 고르기 · 끌어 놓기) 자료 화면 위에 펼쳐져요.
+     빨간 펜 · 네모로 짚고 코멘트해 보내면, 표시를 구운 한 장을 대화에 남기고 AI에도 그 그림을 보내요(핀은 캡처 기준 x · y).
+     좌표는 캡처 픽셀 그대로, 캡처는 가로 1400px · 세로 9000px 안으로 줄여요 */
+  const RED = '#E5484D';
+  async function ubEdit(src) {
+    if (!S.ui.board) return;
+    const im = typeof src === 'string' ? await new Promise(r => { const x = new Image(); x.onload = () => r(x); x.onerror = () => r(null); x.src = src; }) : await imgOf(src);
+    if (!im || !im.naturalWidth) { toast('이미지를 읽지 못했어요'); return; }
+    const W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, 1400 / W, 9000 / H), c = document.createElement('canvas');
+    c.width = Math.round(W * s); c.height = Math.round(H * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+    UB.ed = { src: c.toDataURL('image/png'), w: c.width, h: c.height, marks: [], tool: 'pen', cur: null };
+    UB.lay = 'ed'; UB.sel = null; UB.tab = 'talk'; ubSecs(); ubLay(); ubSide(); ubMarks();
+    const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
+  }
+  const lw = ed => Math.max(3, Math.round(ed.w / 260));
+  function markSvg(ed) {
+    const all = ed.marks.concat(ed.cur ? [ed.cur] : []), w = lw(ed);
+    return all.map(k => k.t === 'box' ? (() => { const x = Math.min(k.x0, k.x), y = Math.min(k.y0, k.y); return `<rect x="${x}" y="${y}" width="${Math.abs(k.x - k.x0)}" height="${Math.abs(k.y - k.y0)}" rx="${w}" fill="rgba(229,72,77,.08)" stroke="${RED}" stroke-width="${w}"/>`; })()
+      : `<path d="${pathD(k.p)}" fill="none" stroke="${RED}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  }
+  function ubLayDraw() { const sv = $('#ub .ub-lw svg'); if (sv && UB.ed) sv.innerHTML = markSvg(UB.ed); const c = $('#ub .ub-lbar .ub-ln'); if (c && UB.ed) c.textContent = UB.ed.marks.length ? `표시 ${UB.ed.marks.length}` : '표시 없음'; }
+  async function ubBake(ed) {
+    const im = new Image(); im.src = ed.src; await im.decode().catch(() => { });
+    const c = document.createElement('canvas'); c.width = ed.w; c.height = ed.h; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, ed.w, ed.h);
+    g.strokeStyle = RED; g.lineWidth = lw(ed); g.lineCap = 'round'; g.lineJoin = 'round';
+    ed.marks.forEach(k => { if (k.t === 'box') { const x = Math.min(k.x0, k.x), y = Math.min(k.y0, k.y), w = Math.abs(k.x - k.x0), h = Math.abs(k.y - k.y0); g.fillStyle = 'rgba(229,72,77,.08)'; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); } else g.stroke(new Path2D(pathD(k.p))); });
+    return c;
+  }
+  // 자료 화면 위 층: 펜 표시 중(ed) · 보낸 캡처 보기(대화 id)
+  function ubLay() {
+    const pane = $('#ub .ub-pane'); if (!pane) return; let el = pane.querySelector('.ub-lay');
+    const p = P(), m = matOf(p, UB.mid), t = UB.lay && UB.lay !== 'ed' ? upOf(p).turns.find(x => x.id === UB.lay) : null;
+    if (!m || !UB.lay || (UB.lay === 'ed' && !UB.ed) || (UB.lay !== 'ed' && !(t && t.snap))) { if (el) el.remove(); UB.lay = UB.lay === 'ed' && UB.ed ? 'ed' : UB.lay && t && t.snap ? UB.lay : null; return; }
+    if (!el) { el = document.createElement('div'); el.className = 'ub-lay'; pane.append(el); }
+    const ed = UB.lay === 'ed' ? UB.ed : null, key = ed ? 'ed' : t.id;
+    if (ed) {
+      const bar = `<div class="ub-lbar"><div class="seg fl-seg" role="group" aria-label="표시 도구"><button type="button" data-act="ub-tool" data-v="pen" aria-pressed="${ed.tool === 'pen'}">${VI.pen}<span>펜</span></button><button type="button" data-act="ub-tool" data-v="box" aria-pressed="${ed.tool === 'box'}"><i class="ub-bx"></i><span>네모</span></button></div>
+        <button type="button" class="ib" data-act="ub-undo" title="되돌리기 · Esc" aria-label="되돌리기">${VI.undo}</button><button type="button" class="ib" data-act="ub-clear" title="표시 모두 지우기" aria-label="표시 모두 지우기">${VI.clear}</button>
+        <span class="ub-ln num"></span><span class="ub-lsp"></span><span class="ub-lh">짚을 곳에 동그라미 · 밑줄 · 네모를 그리고 오른쪽에 코멘트</span><button type="button" class="ub-lx" data-act="ub-ed-x">캡처 빼기</button></div>`;
+      if (el.dataset.k !== key || el.dataset.tool !== ed.tool) {
+        const y = el.dataset.k === key && el.querySelector('.ub-lsc') ? el.querySelector('.ub-lsc').scrollTop : 0;
+        el.innerHTML = bar + `<div class="ub-lsc"><div class="ub-lw" style="aspect-ratio:${ed.w}/${ed.h}"><img src="${ed.src}" alt="붙인 캡처"><svg viewBox="0 0 ${ed.w} ${ed.h}" preserveAspectRatio="none"></svg><div class="ub-lov is-${ed.tool}" data-ubed="1"></div></div></div>
+`;
+        el.dataset.k = key; el.dataset.tool = ed.tool; const sc = el.querySelector('.ub-lsc'); if (sc) sc.scrollTop = y;
+      }
+      ubLayDraw(); return;
+    }
+    const pins = (t.a && t.a.pins) || [], pc = v => (v * 100).toFixed(3) + '%';
+    const head = `<div class="ub-lbar"><span class="ub-lt">${I.img}<b>캡처</b><span class="num">${t.tm}${t.snap.n ? ` · 표시 ${t.snap.n}` : ''}${pins.length ? ` · 핀 ${pins.length}` : ''}</span></span><span class="ub-lsp"></span><button type="button" class="ub-lx" data-act="ub-live">${m.k === 'page' ? '페이지로 돌아가기' : '이미지로 돌아가기'}</button></div>`;
+    const sig = key + '|' + pins.length + '|' + (S.ui.ubTurn === t.id);
+    if (el.dataset.k === sig) return;
+    el.dataset.k = sig; el.dataset.tool = '';
+    el.innerHTML = head + `<div class="ub-lsc"><div class="ub-lw" style="aspect-ratio:${t.snap.w}/${t.snap.h}"><img data-fid="${t.snap.key}" alt="보낸 캡처">${pins.map(q => `<button type="button" class="ub-pin" data-act="ub-pin" data-t="${t.id}" data-n="${q.n}" style="left:${pc(q.x)};top:${pc(q.y)}" title="${esc(q.note)}">${q.n}</button>`).join('')}</div></div>`;
+    setTimeout(hydrate, 0);
+  }
+  const edPt = (e, ov) => { const r = ov.getBoundingClientRect(), ed = UB.ed; return [Math.max(0, Math.min(ed.w, (e.clientX - r.left) / r.width * ed.w)), Math.max(0, Math.min(ed.h, (e.clientY - r.top) / r.height * ed.h))]; };
+  document.addEventListener('pointerdown', e => {
+    const ov = e.target.closest && e.target.closest('[data-ubed]'); if (!ov || !UB.ed || e.button !== 0) return;
+    const [x, y] = edPt(e, ov); UB.ed.cur = UB.ed.tool === 'box' ? { t: 'box', x0: x, y0: y, x, y } : { t: 'pen', p: [x, y] }; UB.ed.ov = ov;
+    try { ov.setPointerCapture(e.pointerId); } catch (er) { } e.preventDefault(); ubLayDraw();
+  });
+  document.addEventListener('pointermove', e => {
+    const ed = UB.ed; if (!ed || !ed.cur) return; const [x, y] = edPt(e, ed.ov);
+    if (ed.cur.t === 'box') { ed.cur.x = x; ed.cur.y = y; } else { const a = ed.cur.p; if (Math.hypot(x - a[a.length - 2], y - a[a.length - 1]) < 2) return; a.push(x, y); }
+    ubLayDraw();
+  });
+  document.addEventListener('pointerup', () => {
+    const ed = UB.ed; if (!ed || !ed.cur) return; const k = ed.cur; ed.cur = null; ed.ov = null;
+    const ok = k.t === 'box' ? Math.abs(k.x - k.x0) > 6 && Math.abs(k.y - k.y0) > 6 : k.p.length >= 4;
+    if (ok) { if (k.t === 'pen' && k.p.length > 8) k.p = rdp(k.p, .8); ed.marks.push(k); }
+    ubLayDraw(); ubSide(); const ta = $('.ub-ta'); ta && ta.focus({ preventScroll: true });
+  });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-cap]')) { const f = e.target.files[0]; e.target.value = ''; if (f) ubEdit(f); } });
+  document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#ub .ub-v'); if (z && hasFiles(e)) { e.preventDefault(); z.classList.add('is-drop'); } });
+  document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#ub .ub-v'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('is-drop'); });
+  document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#ub .ub-v'); if (!z || !hasFiles(e)) return; e.preventDefault(); z.classList.remove('is-drop'); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type) || IMG_EXT.test(x.name)); if (f) ubEdit(f); else toast('캡처(이미지)를 놓아 주세요'); });
   window.addEventListener('resize', () => { if (S.ui.board) { ubFit(); ubMarks(); } });
 
   /* ---------- 저장: 이 기기(localStorage) + 클라우드(Firestore users/<uid>/docs/work) ----------
