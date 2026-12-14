@@ -1641,7 +1641,7 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 
 /* ---------- 작업판 (v210): 왼쪽 자료 · 오른쪽 대화 ---------- */
 .wp .up{margin-top:16px}
-.ub{position:fixed;inset:0;z-index:55;display:grid;place-items:center;padding:24px;background:rgba(10,10,12,.48);backdrop-filter:blur(2px)}
+.ub{position:fixed;inset:0;z-index:55;display:grid;place-items:center;padding:24px;background:rgba(10,10,12,.56)}
 .ub-box{display:grid;grid-template-rows:52px minmax(0,1fr);width:min(1680px,100%);height:100%;border-radius:var(--dd-r-l);background:var(--color-bg);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
 .ub-h{display:flex;align-items:center;gap:10px;min-width:0;padding:0 10px 0 18px;border-bottom:1px solid var(--color-line-2)}
 .ub-ic{display:grid;place-items:center;color:var(--color-text-4)}
@@ -1777,3 +1777,5 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .wf-ub>p{font-size:12px;line-height:1.6;color:var(--color-text-4);word-break:keep-all}
 .wf-ub .wf-up.is-sub{font-weight:500;color:var(--color-text-4)}
 .wf-up .i{width:13px;height:13px}
+.ub-secs button .num{flex:none}
+.ub-secs .ub-sn{min-width:0;overflow:hidden;text-overflow:ellipsis}
