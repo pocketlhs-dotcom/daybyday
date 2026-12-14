@@ -1230,3 +1230,10 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .pm-acts .pb-ic:last-child:is(:hover,:focus-visible,:active)::after{transform:none}
 @container mini (max-width:760px){ .pm-acts .pb-btn.pb-ic:not(.is-main){display:none} }
 [data-theme][data-mode=dark] .pb-ic::after{background:#1C1C20}
+/* 붙는 띠의 연필도 방향 드로어 (v196): 이름 = 맨 위로 · 이름 고치기, 연필 = 방향 */
+.pm-t{gap:2px}
+.pm-tn{display:flex;min-width:0;padding:0;border:0;background:none;color:#fff;cursor:pointer}
+.pm-pen{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:3px;background:none;color:#535353;cursor:pointer}
+.pm-pen:hover{background:rgba(255,255,255,.1);color:#fff}
+.pm-t .pm-pen svg.pen{width:10px;height:10px;color:inherit}
+.pm-t:hover svg.pen{color:inherit}

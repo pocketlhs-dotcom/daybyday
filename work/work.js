@@ -258,7 +258,7 @@
   function miniBar(p, g, plan, fresh) {
     const a = p.ai, R = a && a.r, on = SYNCMINI.on ? ' is-on' : '';
     return `<div class="pj-mini-w"><div class="pj-mini${on}" aria-hidden="${!SYNCMINI.on}">
-      <button class="pm-t" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b>${I.pen}</button><i class="pm-d"></i>
+      <span class="pm-t"><button class="pm-tn" type="button" data-act="mini-top" title="맨 위로 · 이름 고치기"><b>${esc(p.title)}</b></button><button class="pm-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></span><i class="pm-d"></i>
       <span class="pm-r fin"><em>Finish</em><i><s style="width:${g}%"></s></i><b class="num">${g}</b><small>%</small></span><i class="pm-d"></i>
       <span class="pm-r tdy"><em>Today</em><i><s style="width:${plan}%"></s></i><b class="num">${plan}</b><small>%</small></span>${fresh ? '' : '<i class="pm-d d3"></i>'}
       ${fresh ? '<span class="pm-ai"></span>' : `<button class="pm-ai" type="button" data-act="mini-ai" title="AI 방향 점검 보기">${I.spark}<b>AI</b>${R ? `<span>${esc(R.summary)}</span>` : '<span class="off">아직 방향 점검 전이에요</span>'}${I.chR}</button>`}
