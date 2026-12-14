@@ -333,6 +333,7 @@
     const p = P(), g = progress(p), plan = progress(p, true), gap = g - plan;
     const pl = pushList(p), fresh = !p.tasks.length;   // 업무가 아직 없는 새 프로젝트: 숫자 칸 · AI 점검 대신 브리프부터
     const uf = upFocus();
+    if (S.sel.view === 'files') S.sel.view = 'flow';   // v207: 작업물은 따로 페이지로 (예전 탭 상태는 흐름으로)
     $('#main').innerHTML = `${miniBar(p, g, plan, fresh)}
       <div class="pj-band">
         <div class="pb-id"><div class="pb-t"><input class="pj-title" data-pj="title" value="${esc(p.title)}" maxlength="40" aria-label="프로젝트 이름" spellcheck="false"><button class="pb-pen" type="button" data-act="dir-open" title="방향 보기 · 고치기" aria-label="방향 보기 · 고치기">${I.pen}</button></div>
@@ -344,7 +345,7 @@
           <dt>마감까지</dt><dd>${diff(p.end) >= 0 ? `${diff(p.end)}일 남음` : `${-diff(p.end)}일 지남`}</dd></dl>
         <div class="pb-acts">${bandActs(fresh)}</div>
       </div>
-      ${upBar(p)}
+      ${S.sel.pg === 'files' ? wpView(p) : `${upBar(p)}
       <div class="pj-sep"></div>
       ${fresh ? startView(p) : `${stageStrip(p)}
       <div class="ck-grid">
@@ -364,8 +365,8 @@
           ${[['flow', '흐름', p.tasks.length], ['gantt', '타임라인', ''], ['cal', '캘린더', ''], ['ins', '인사이트', p.ins.length], ['files', '작업물', (p.files || []).length], ['brief', '방향', (p.briefs || []).length ? 'v' + brief(p).v : '']].map(([v, n, c]) => `<button type="button" role="tab" data-act="tab" data-v="${v}" aria-selected="${S.sel.view === v}">${n}${c !== '' ? `<small>${c}</small>` : ''}</button>`).join('')}
           <div class="r">${S.sel.view === 'gantt' ? `<span class="legend">${['doing', 'block', 'wait', 'done'].map(k => `<span><i data-s="${k}"></i>${ST[k]}</span>`).join('')}</span>` : ''}</div>
         </div>
-        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : S.sel.view === 'files' ? filesView(p) : flow(p)}</div>
-      </section>`}`;
+        <div class="vbody">${S.sel.view === 'gantt' ? gantt(p) : S.sel.view === 'cal' ? calendar(p) : S.sel.view === 'ins' ? insights(p) : S.sel.view === 'brief' ? briefView(p) : flow(p)}</div>
+      </section>`}`}`;
     miniCheck(); upRefocus(uf);
   }
   const msName = (p, t) => (p.ms.find(m => m.id === t.ms) || NONE).title;
@@ -1177,7 +1178,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const now = new Date(), id = 'f' + now.getTime().toString(36), big = st && st.checked ? d.full : d.prev;
     const meta = { id, at: iso(now), tm: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, title: (f && f.value.trim()) || d.title, task: t ? t.value : d.task, star: !!(st && st.checked), memo: m ? m.value.trim() : '', w: d.w, h: d.h, kb: kbOf(d.mini) + kbOf(big), cloud: false };
     FS.draft = null; FS.view = null; modal();
-    p.files = [meta].concat(p.files || []); S.sel.view = 'files'; render();
+    p.files = [meta].concat(p.files || []); wpOpen(meta.id);
     const ok1 = await fput(id, { v: 1, mini: d.mini }), ok2 = await fput(id + '-img', { v: 1, img: big, sharp: meta.star });
     meta.cloud = ok1 && ok2; render();
     toast(meta.cloud ? `작업물을 남겼어요 · ${mbTxt(meta.kb)}` : SYNC.user ? '이 기기에 남겼어요 · 클라우드 저장은 권한을 확인해야 해요' : '이 기기에 남겼어요 · 로그인하면 클라우드로 올라가요');
@@ -1201,7 +1202,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   function hydrate() {
     document.querySelectorAll('img[data-fid]:not([src])').forEach(im => {
-      const k = im.dataset.fid; fget(k).then(v => { if (v) im.src = v.mini || v.img; else im.closest('.wf-th, .wf-big') && im.closest('.wf-th, .wf-big').classList.add('miss'); });
+      const k = im.dataset.fid; fget(k).then(v => { if (v) im.src = v.mini || v.img; else im.closest('.wf-th, .wf-big, .wp-im') && im.closest('.wf-th, .wf-big, .wp-im').classList.add('miss'); });
     });
   }
   const fileOf = (p, id) => (p.files || []).find(f => f.id === id);
@@ -1221,6 +1222,45 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         <span class="wf-use">${FS.err === 'permission-denied' ? '<b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b> · ' : !SYNC.user ? '로그인 전이라 이 기기에만 있어요 · ' : ''}이 프로젝트 ${all.length}개 · 약 ${mbTxt(kb)}</span></div>
       ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wf-day"><h4>${mdw(d)}<small>${byDay[d].length}</small></h4><div class="wf-g">${byDay[d].map(card).join('')}</div></div>`).join('')
         : `<p class="wf-empty">${fv === 'task' ? '고른 업무에 붙은 작업물이 없어요. 업무를 고른 채로 붙여넣으면 그 업무에 붙어요.' : fv === 'star' ? '중요로 표시한 작업물이 없어요.' : '아직 작업물이 없어요. 랜딩 시안 · 광고 소재 · 성과 화면을 캡처해 붙여넣어 보세요.'}</p>`}`;
+  }
+  /* ---------- 작업물 페이지 (v207): 프로젝트 헤더 아래를 통째로 넓은 갤러리로 ----------
+     헤더의 '작업물' · 탭의 '작업물' · Task Upload 의 '작업물에 저장됨 · 보기'로 열어요. 날짜별로 이미지를 크게 훑고,
+     누르면 지금의 보기 창(확대 · 펜 표시 · AI 파악 · 업무 연결). Task Upload 로 올린 것은 '대화로'로 돌아가요 */
+  function wpOpen(id, fv) {
+    S.sel.pg = 'files'; S.sel.col = null; S.sel.fv = fv || 'all'; S.ui.wpHl = id || null; render();
+    const c = id && $(`.wp-c[data-id="${id}"]`);
+    if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); else $('#main').scrollTo({ top: 0, behavior: 'smooth' });
+    if (id) setTimeout(() => { S.ui.wpHl = null; const x = $(`.wp-c[data-id="${id}"]`); x && x.classList.remove('is-hl'); }, 2000);
+  }
+  // 작업물을 올린 Task Upload 대화로: 페이지를 닫고 대화를 펼쳐 그 차례를 보여 줘요
+  function upGo(p, tid) {
+    const U = p.up || { turns: [] }, last = U.turns[U.turns.length - 1];
+    S.sel.pg = null; S.ui.upOpen = true; S.ui.upT = last && last.id === tid ? null : tid; render();
+    $('#main').scrollTo({ top: 0, behavior: 'smooth' });   // Task Upload 는 헤더 바로 아래라 맨 위로
+  }
+  function wpView(p) {
+    const all = p.files || [], fv = ['all', 'star', 'up', 'task'].includes(S.sel.fv) ? S.sel.fv : 'all', U = p.up || { turns: [] };
+    const list = all.filter(f => fv === 'star' ? f.star : fv === 'up' ? f.up : fv === 'task' ? f.task && tk(p, f.task) : true);
+    const kb = all.reduce((a, f) => a + (f.kb || 0), 0), byDay = {}; list.forEach(f => (byDay[f.at] = byDay[f.at] || []).push(f));
+    const card = f => { const t = f.task && tk(p, f.task), conv = f.up && U.turns.some(x => x.id === f.up);
+      return `<article class="wp-c${S.ui.wpHl === f.id ? ' is-hl' : ''}" data-id="${f.id}">
+        <button type="button" class="wp-im" data-act="wf-open" data-id="${f.id}" aria-label="${esc(f.title)} 크게 보기"><img data-fid="${f.id}-img" alt="">
+          <span class="wp-tags">${f.pack ? `<em>${I.zip}zip</em>` : ''}${f.up ? `<em>${I.spark}Task Upload</em>` : ''}${f.star ? `<em title="중요">${I.star}</em>` : ''}${f.mk ? `<em title="펜 표시">${I.pen}</em>` : ''}</span></button>
+        <div class="wp-m"><button type="button" class="wp-t" data-act="wf-open" data-id="${f.id}">${esc(f.title)}</button>
+          <p class="wp-meta num">${f.tm}${f.pack ? ` · 이미지 ${f.pack.imgs} · 글 ${nf(f.pack.chars)}자` : f.w ? ` · ${f.w}×${f.h}` : ''}</p>
+          <p class="wp-ai${f.ai ? '' : ' none'}">${f.ai ? `${I.spark}<span>${esc(f.ai.line)}</span>` : `<span>${f.memo ? esc(f.memo) : 'AI 파악 전'}</span>`}</p>
+          ${t || conv ? `<div class="wp-ln">${t ? `<button type="button" data-act="task" data-id="${t.id}" title="업무 보기">${I.dep}<span>${esc(t.title)}</span></button>` : ''}${conv ? `<button type="button" data-act="wp-up" data-id="${f.id}">${I.spark}<span>대화로</span></button>` : ''}</div>` : ''}</div></article>`; };
+    setTimeout(hydrate, 0);
+    const F = [['all', '전체', all.length], ['star', '중요', all.filter(f => f.star).length], ['up', 'Task Upload', all.filter(f => f.up).length], ['task', '업무', all.filter(f => f.task && tk(p, f.task)).length]];
+    return `<section class="wp" data-drop="1">
+      <div class="wp-h"><button type="button" class="wp-back" data-act="wp-back">${I.lt}<span>프로젝트</span></button><h2>작업물</h2>
+        <span class="wp-use">${all.length}개 · 약 ${mbTxt(kb)}${FS.err === 'permission-denied' ? ' · <b class="bad">클라우드 저장 권한이 없어 이 기기에만 있어요</b>' : !SYNC.user ? ' · 로그인 전이라 이 기기에만 있어요' : ''}</span>
+        <div class="wp-r"><div class="seg fl-seg" role="group" aria-label="거르기">${F.map(([v, n, c]) => `<button type="button" data-act="wp-fv" data-v="${v}" aria-pressed="${fv === v}">${n}<small class="num">${c}</small></button>`).join('')}</div>
+          <label class="btn btn--line btn--sm wf-pick">${I.plus}캡처 올리기<input type="file" accept="image/*" data-wf-file hidden></label></div></div>
+      <p class="wp-hint">⌘V로 캡처를 붙이거나 여기로 끌어다 놓아요 · zip · 글은 위 프로젝트 화면의 Task Upload로 올리면 AI가 정리해 여기에 남겨요</p>
+      ${list.length ? Object.keys(byDay).sort().reverse().map(d => `<div class="wp-day"><h4>${mdw(d)}<small class="num">${byDay[d].length}</small></h4><div class="wp-g">${byDay[d].map(card).join('')}</div></div>`).join('')
+        : `<p class="wp-empty">${fv === 'all' ? '아직 작업물이 없어요. 랜딩 시안 · 광고 소재 · 성과 화면을 캡처해 붙여넣거나, Task Upload로 결과물을 올려 보세요.' : '여기에 해당하는 작업물이 없어요.'}</p>`}
+    </section>`;
   }
   // 업무 상세 안: 그 업무의 작업물 썸네일
   function taskFiles(p, t) {
@@ -1254,10 +1294,11 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
             <button type="button" class="wf-st" data-act="wf-star" aria-pressed="${!!f.star}">${I.star}${f.star ? '중요' : '중요 표시'}</button></div>
           <label class="wf-f"><span>메모</span><textarea class="inp" data-wf="memo" rows="2" placeholder="메모">${esc(f.memo || '')}</textarea></label>
           ${A ? `<div class="ai wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b>${f.demo ? '<span class="ai-tag">예시</span>' : ''}<button class="ai-re${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">다시 파악</button></div>
-              <p class="ai-guess">${esc(A.what)}</p><div class="ai-mw"><b>브리프와</b><p>${esc(A.fit)}</p></div>
+              <p class="ai-guess">${esc(A.what)}</p>${A.fit ? `<div class="ai-mw"><b>브리프와</b><p>${esc(A.fit)}</p></div>` : ''}
               ${A.gap.length ? `<div class="ai-mw"><b>보완할 점</b><ul>${A.gap.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}${S.ui.aiNeed === 'file' ? aiNeed() : ''}${aiFoot(A)}</div>`
             : `<div class="ai ai-empty wf-ai"><div class="ai-h">${I.spark}<b>AI 파악</b></div><p>무엇인지, 브리프의 목표 · 가설과 맞는지, 보완할 점을 짧게 정리해요. 한 번에 수십 원 정도예요.</p>
               <button class="btn btn--secondary btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="wf-ai">${I.spark}AI로 파악</button>${S.ui.aiNeed === 'file' ? aiNeed() : ''}</div>`}
+          ${f.up && (p.up || { turns: [] }).turns.some(t => t.id === f.up) ? `<button type="button" class="wf-up" data-act="wf-up">${I.spark}Task Upload 대화로 가기${I.chR}</button>` : ''}
           <div class="wf-foot">${S.ui.wfDel === f.id ? `<span>지울까요? 되돌릴 수 없어요</span><button class="btn btn--line btn--sm" type="button" data-act="wf-del-no">취소</button><button class="btn btn--sm sd-del-go" type="button" data-act="wf-del-go">지우기</button>`
             : `<button type="button" class="dt-del" data-act="wf-del">작업물 지우기</button>`}</div>`;
       if (box) { box.querySelector('.wf-side').innerHTML = side; return; }   // 보기 창은 그대로 두고 오른쪽만 (확대 · 펜 상태 유지)
@@ -1269,8 +1310,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (a === 'wf-open') { FS.view = b.dataset.id; S.ui.wfDel = null; modal(); }
     else if (a === 'wf-close') { FS.draft = null; FS.view = null; modal(); }
     else if (a === 'wf-save' || a === 'wf-save-ai') saveDraft(a === 'wf-save-ai');
+    else if (a === 'wf-up') { const f = fileOf(p, FS.view); FS.view = null; modal(); upGo(p, f.up); }
+    else if (a === 'wp-back') { S.sel.pg = null; render(); $('#main').scrollTo({ top: 0 }); }
+    else if (a === 'wp-fv') { S.sel.fv = b.dataset.v; render(); }
+    else if (a === 'wp-up') { const f = fileOf(p, b.dataset.id); upGo(p, f.up); }
     else if (a === 'wf-fv') { S.sel.fv = b.dataset.v; render(); }
-    else if (a === 'wf-task') { S.sel.view = 'files'; S.sel.fv = 'task'; render(); }
+    else if (a === 'wf-task') wpOpen(null, 'task');
     else if (a === 'wf-star') {
       const f = fileOf(p, FS.view); f.star = !f.star; render(); modal();
       if (!f.star && !f.demo) fget(f.id + '-img').then(async r => { if (r && r.sharp && r.img) { const im = new Image(); im.src = r.img; await im.decode().catch(() => { }); const s = enc(im, 1440, .72); await fput(f.id + '-img', { v: 1, img: s, sharp: false }); const m = await fget(f.id); f.kb = (m && m.mini ? kbOf(m.mini) : 8) + kbOf(s); render(); modal(); } });
@@ -1771,6 +1816,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         ${A.todo.length || A.ins.length ? `<div class="up-next">${A.todo.map((x, i) => `<div class="up-nx"><span class="up-nk">업무</span><p><b>${esc(x.title)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</p>${made['t' + i] ? '<em>업무로 만듦</em>' : `<button type="button" class="ai-mk" data-act="up-task" data-t="${t.id}" data-i="${i}">${I.up}업무로</button>`}</div>`).join('')}
           ${A.ins.map((x, i) => `<div class="up-nx"><span class="up-nk is-ins">인사이트</span><p>${esc(x)}</p>${made['i' + i] ? '<em>인사이트로 남김</em>' : `<button type="button" class="ai-mk" data-act="up-ins" data-t="${t.id}" data-i="${i}">${I.ins}인사이트로</button>`}</div>`).join('')}</div>` : ''}
         ${A.mem ? `<p class="up-mem">${I.spark}<span>기억 노트에 남겼어요 · ${esc(A.mem)}</span></p>` : ''}
+        ${(() => { const fm = t.att.find(m => m.fid && fileOf(p, m.fid)); return fm ? `<p class="up-saved">${I.img}<span>작업물에 저장됨</span><button type="button" data-act="up-file" data-id="${fm.fid}">보기${I.chR}</button></p>` : ''; })()}
         <div class="ai-f"><span>${mdw(A.at)} · ${esc(A.model)}${A.usd != null ? ' · 약 ' + wonOf(A.usd) : ''}</span></div>`
       : run ? `<p class="ai-run"><i></i>확인하는 중 · <b class="ai-clock">${Math.round((Date.now() - BUSYT.at) / 1000)}초</b> · 보통 ${aiEta('up')}</p>`
       : `<p class="ai-err">${esc(err || '답을 받지 못했어요')}</p><div class="up-re">${UP.retry && UP.retry.tid === t.id ? `<button type="button" class="aid-btn is-on" data-act="up-retry">다시 보내기</button>` : ''}<button type="button" class="aid-btn" data-act="up-drop" data-t="${t.id}">이 대화 지우기</button></div>`;
@@ -1813,6 +1859,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'up-x') { UP.att = UP.att.filter(x => x.id !== +b.dataset.i); upDraw(); }
     else if (a === 'up-tg') { S.ui.upOpen = !S.ui.upOpen; upDraw(); }
     else if (a === 'up-t') { S.ui.upT = S.ui.upT === b.dataset.id ? null : b.dataset.id; upDraw(); }
+    else if (a === 'up-file') {   // 작업물 탭으로 내려가 그 카드를 잠깐 짚어 줘요 (대화는 그대로)
+      wpOpen(b.dataset.id);
+    }
     else if (a === 'up-mem') { S.ui.upMem = !S.ui.upMem; upDraw(); }
     else if (a === 'up-mem-x') { U.mem = U.mem.filter(m => m.id !== b.dataset.id); render(); toast('기억 노트에서 지웠어요'); }
     else if (a === 'up-retry' && UP.retry) { const r = UP.retry; S.ui.aiErr = null; upRun(p.id, r.tid, r.user, r.imgs); }
@@ -1916,12 +1965,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, p = P();
-    if (a === 'proj') { S.sel.col = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
+    if (a === 'proj') { S.sel.col = null; S.sel.pg = null; S.sel.p = b.dataset.id; S.sel.task = (P().tasks.find(t => t.s === 'block') || P().tasks.find(t => t.s === 'doing') || {}).id; render(); }
     else if (a === 'side-fold') sideFold();
     else if (a === 'col') { S.sel.col = S.sel.col === b.dataset.v ? null : b.dataset.v; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-go') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = b.dataset.id; S.sel.view = 'flow'; render(); $('#main').scrollTo({ top: 0 }); }
     else if (a === 'col-ins') { S.sel.col = null; S.sel.p = b.dataset.p; S.sel.task = null; S.sel.view = 'ins'; render(); const v = $('.vtabs'); v && v.scrollIntoView({ block: 'start' }); }
     else if (a === 'task') { S.sel.task = b.dataset.id; render(); }
+    else if (a === 'tab' && b.dataset.v === 'files') wpOpen();
     else if (a === 'tab') { S.sel.view = b.dataset.v; render(); if (b.classList.contains('pj-wf')) { const v = $('.vtabs') || $('.st-v'); v && v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } if (b.dataset.v === 'ins') setTimeout(() => { const i = $('.ins-add .inp'); i && i.focus(); }, 0); }
     else if (a === 'close') { S.sel.task = null; render(); }
     else if (a === 'dir-open') dirOpen(true);
