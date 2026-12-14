@@ -1735,3 +1735,6 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-est{flex:1;min-width:0;font-size:11px;line-height:1.4;color:var(--color-text-5)}
 .ub-in .ai-need{margin-top:8px}
 @media (max-width:1180px){ .ub{padding:0} .ub-box{border-radius:0} .ub-b{grid-template-columns:minmax(0,1fr) 360px} }
+/* v212 · Finish · Today 막대 높이 통일 (사용자 디렉션): 두 막대의 중간 높이로 같게. 붙는 띠는 이미 둘 다 7px */
+.pb-gauge i.fin,.pb-gauge i.tdy{height:8px;border-radius:4px}
+@container wmain (max-width:900px){ .pb-gauge i.fin,.pb-gauge i.tdy{height:6px;border-radius:3px} }
