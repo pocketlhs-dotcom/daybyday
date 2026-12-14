@@ -1843,15 +1843,6 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-madd{display:inline-flex;align-items:center;gap:4px;margin-left:auto;height:24px;padding:0 8px;border-radius:var(--dd-r-s);font:600 11.5px var(--font-kr);color:var(--color-text-3);cursor:pointer}
 .ub-madd:hover{background:var(--color-row-hover);color:var(--color-text-1)}
 .ub-madd .i{width:11px;height:11px}
-.ub-ml{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:142px;overflow-y:auto}
-.ub-mc{display:flex;align-items:center;gap:8px;min-width:0;height:42px;padding:0 10px;border:1px solid var(--color-line-1);border-radius:var(--dd-r-m);background:var(--color-bg);text-align:left;cursor:pointer}
-.ub-mc:hover{border-color:var(--color-line-hover)}
-.ub-mc.is-on{border-color:var(--color-accent);background:var(--color-accent-soft)}
-.ub-mt{display:grid;min-width:0}
-.ub-mt b{overflow:hidden;font:600 12px/16px var(--font-kr);color:var(--color-text-1);white-space:nowrap;text-overflow:ellipsis}
-.ub-mt small{overflow:hidden;font-size:10.5px;line-height:14px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
-.ub-mtag{display:inline-flex;align-items:center;max-width:100%;height:20px;padding:0 6px;border:0;border-radius:3px;background:var(--color-surface);overflow:hidden;font:600 10.5px var(--font-kr);color:var(--color-text-4);white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
-.ub-mtag:hover,.ub-mtag.is-on{color:var(--color-text-1)}
 .ub-pane.is-pdf{padding:0}
 .ub-pane.is-pdf .ub-stage{width:100%;height:100%;box-shadow:none}
 .ub-pdf{display:block;width:100%;height:100%;border:0;background:#fff}
@@ -1967,12 +1958,47 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 /* v221 파일 종류 아이콘 · 사용자 시안 그대로 (work/fi/*.svg) */
 .fi{display:block;flex:none;width:24px;height:24px;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .fi.is-xs{display:inline-block;width:14px;height:14px;vertical-align:-2px}
-.ub-mc .fi{width:26px;height:26px}
 .ub-vh .fi{width:22px;height:22px}
-.ub-mtag{gap:5px}
-.ub-mtag .fi{width:14px;height:14px}
-.ub-mtag span{overflow:hidden;text-overflow:ellipsis}
 .wp-ph{gap:10px}
 .wp-ph .fi{width:48px;height:48px}
 .up-chip>img.fi{width:32px;height:32px;margin:0 2px;border-radius:0;background:none;object-fit:contain}
 .up-ta>img.fi{width:28px;height:28px;margin:0 1px;border-radius:0;background:none;object-fit:contain}
+/* v221 자료 카드 1줄 · 시안(style.svg) 값 그대로: 높이 57 · 모서리 5 · 왼쪽 13 · 아이콘 30 · 간격 12 · 이름 15/600 · 정보 11 #8E8E8E · 구분선 #CACACA · 지우기 23 흰 상자 */
+.ub-mats{padding:12px 16px}
+.ub-ml{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:183px;overflow-y:auto}
+.ub-mc{position:relative;display:flex;align-items:center;gap:0;height:57px;padding:0 13px 0 0;border:0;border-radius:5px;background:#F2F2F2}
+.ub-mc:hover{background:#ECECEC}
+.ub-ml.is-multi .ub-mc.is-on{box-shadow:inset 0 0 0 1px var(--color-accent)}
+.ub-mo{display:flex;flex:1;align-items:center;gap:12px;min-width:0;height:100%;padding:0 0 0 13px;border:0;background:none;text-align:left;cursor:pointer}
+.fi.is-mc{width:30px;height:30px}
+.ub-mt{display:grid;gap:3px;min-width:0}
+.ub-mt b{overflow:hidden;font:600 15px/19px var(--font-kr);letter-spacing:-.01em;color:#000;white-space:nowrap;text-overflow:ellipsis}
+.ub-mt small{display:flex;align-items:center;gap:6px;overflow:hidden;font-size:11px;line-height:14px;color:#8E8E8E;white-space:nowrap}
+.ub-mt small i{flex:none;width:1px;height:6px;border-radius:1px;background:#CACACA}
+.ub-mx{display:grid;flex:none;place-items:center;width:23px;height:23px;padding:0;border:0;border-radius:5px;background:none;color:#A5A5A5;cursor:pointer}
+.ub-mx.is-open{margin-right:5px}
+.ub-mx.is-del{background:#fff;color:#B3B3B3}
+.ub-mx:hover{color:#3B3B3B}
+.ub-mx.is-del:hover{color:#D93F37}
+[data-mode=dark] .ub-mc{background:var(--color-surface)}
+[data-mode=dark] .ub-mc:hover{background:var(--color-surface-2, var(--color-surface))}
+[data-mode=dark] .ub-mt b{color:var(--color-text-1)}
+[data-mode=dark] .ub-mt small{color:var(--color-text-5)}
+[data-mode=dark] .ub-mt small i{background:var(--color-line-1)}
+[data-mode=dark] .ub-mx.is-del{background:var(--color-bg)}
+[data-mode=dark] .ub-mx:hover{color:var(--color-text-1)}
+/* v221 시안 2(style2.svg): 머리줄은 '자료 n'만 · 올리기 칸 388×37 #F3F9FF 0.5px 점선 #007CFD · 아래 10 · 구분선 #F4F4F4 · 아래 12 · 카드 모서리 3 */
+.ub-mh{margin-bottom:12px}
+.ub-drop{display:flex;align-items:center;justify-content:center;height:37px;margin-bottom:10px;border-radius:3px;background:#F3F9FF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 388 37' preserveAspectRatio='none'%3E%3Crect x='.25' y='.25' width='387.5' height='36.5' rx='2.75' fill='none' stroke='%23007CFD' stroke-width='.5' stroke-dasharray='3.1 3.1'/%3E%3C/svg%3E") center/100% 100% no-repeat;cursor:pointer}
+.ub-drop img{display:block;width:160px;height:18px;pointer-events:none}
+.ub-drop:hover,.ub-drop.is-over{background-color:#E8F3FF}
+.ub-ml{padding-top:12px;border-top:1px solid #F4F4F4;max-height:196px}
+.ub-mc{border-radius:3px}
+[data-mode=dark] .ub-drop{background-color:rgba(0,124,253,.10)}
+[data-mode=dark] .ub-drop:hover,[data-mode=dark] .ub-drop.is-over{background-color:rgba(0,124,253,.16)}
+[data-mode=dark] .ub-ml{border-top-color:var(--color-line-2)}
+.ub-drop{position:relative;margin-bottom:23px}
+.ub-drop::after{content:'';position:absolute;left:0;right:0;bottom:-11px;height:1px;background:#F4F4F4;pointer-events:none}
+.ub-ml{padding-top:0;border-top:0;max-height:183px}
+[data-mode=dark] .ub-drop::after{background:var(--color-line-2)}
+.ub-mh{margin-left:-2px}
