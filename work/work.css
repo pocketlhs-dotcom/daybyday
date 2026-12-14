@@ -1549,3 +1549,9 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .aim-p .aid-push .act,.aim-p .aid-rd{gap:10px}
 @media (max-width:1366px){ .aim-p .aid-top{grid-template-columns:minmax(0,1fr) 320px;gap:40px} }
 @media (max-width:1100px){ .aim-p .aid-top{grid-template-columns:1fr;gap:20px} .aim-p .aid-pg{max-width:480px} }
+/* AI insight 카드 줄글 (v206): 한 줄 진단은 줄바꿈해서 전부, 그 아래 줄글은 여섯 줄까지 · 나머지는 전체 보기 */
+.ck-ai .aid-sum{height:auto;align-items:flex-start}
+.ck-ai .aid-sum>span{white-space:normal;overflow:visible;text-overflow:clip;font-size:var(--fs-w-body);line-height:1.5}
+.ck-ai .aid-cv{margin-top:2px}
+.aid-prose{margin:12px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.9);font-size:var(--fs-w-table);line-height:1.75;color:var(--color-text-2);word-break:keep-all;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+[data-theme][data-mode=dark] .aid-prose{border-top-color:rgba(255,255,255,.08)}
