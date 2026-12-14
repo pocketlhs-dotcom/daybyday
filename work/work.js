@@ -810,12 +810,12 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const verdOf = h => last && (last.r.hyp || []).find(x => x.text === h);
     const card = ed ? `<form class="bf bf-ed" data-form="brief">
         <div class="bf-h"><h3>${b ? `브리프 고치기 <small>v${b.v + 1}로 남아요</small>` : '브리프 적기'}</h3></div>
-        ${b ? '' : '<p class="bf-lead">목표 · 개요 · 방향성 · 가설부터 적어요. AI가 여기서 분석을 시작하고, 진행하면서 함께 고쳐 가요.</p>'}
-        <label class="bf-f"><span>목표</span><input class="inp" name="goal" value="${esc(b ? b.goal : p.goal || '')}" placeholder="숫자로 · 예: 1월 말까지 월 판매 1,000개" maxlength="60"></label>
-        <label class="bf-f"><span>개요</span><textarea class="inp" name="about" rows="2" placeholder="무엇을 왜 하는지 · 예: 신제품 파우치를 자사몰에서 키우는 프로젝트">${esc(b ? b.about : '')}</textarea></label>
-        <label class="bf-f"><span>방향성</span><textarea class="inp" name="dir" rows="2" placeholder="어떤 길로 갈지 · 예: 인플루언서 협찬으로 알리고 후기로 판매 연결">${esc(b ? b.dir : '')}</textarea></label>
-        <label class="bf-f"><span>가설</span><textarea class="inp" name="hyp" rows="3" placeholder="한 줄에 하나 · 맞는지 확인해 갈 것&#10;예: 20–30대 여성은 &quot;꺼내기 쉬움&quot;에 돈을 쓴다">${esc(b ? (b.hyp || []).join('\n') : '')}</textarea></label>
-        ${b ? `<label class="bf-f"><span>바꾸는 이유</span><input class="inp" name="why" placeholder="나중에 돌아볼 때 가장 중요해요 · 예: 협찬 2건이 구매로 거의 안 이어짐" maxlength="120"></label>` : ''}
+        ${b ? '' : '<p class="bf-lead">적어 두면 AI가 이걸 기준으로 함께 점검해요.</p>'}
+        <label class="bf-f"><span>목표</span><input class="inp" name="goal" value="${esc(b ? b.goal : p.goal || '')}" placeholder="숫자로 · 예: 월 판매 1,000개" maxlength="60"></label>
+        <label class="bf-f"><span>개요</span><textarea class="inp" name="about" rows="1" placeholder="무엇을 왜 · 예: 자사몰에서 파우치 키우기">${esc(b ? b.about : '')}</textarea></label>
+        <label class="bf-f"><span>방향성</span><textarea class="inp" name="dir" rows="1" placeholder="어떻게 · 예: 협찬 → 후기 → 판매">${esc(b ? b.dir : '')}</textarea></label>
+        <label class="bf-f"><span>가설</span><textarea class="inp" name="hyp" rows="2" placeholder="한 줄에 하나 · 예: 20–30대는 &quot;꺼내기 쉬움&quot;에 돈을 쓴다">${esc(b ? (b.hyp || []).join('\n') : '')}</textarea></label>
+        ${b ? `<label class="bf-f"><span>이유</span><input class="inp" name="why" placeholder="돌아볼 때 중요해요 · 예: 협찬이 구매로 안 이어짐" maxlength="120"></label>` : ''}
         <div class="bf-acts">${b ? '<button class="btn btn--line btn--sm" type="button" data-act="bf-cancel">취소</button>' : ''}<button class="btn btn--primary btn--sm">${b ? `v${b.v + 1}로 남기기` : '브리프 남기기'}</button></div></form>`
       : `<div class="bf"><div class="bf-h"><h3>브리프 <small>v${b.v} · ${mdw(b.at)}${b.by === 'ai' ? ' · AI 제안 반영' : ''}</small></h3><button class="ai-re" type="button" data-act="bf-edit">고치기</button></div>
         <dl class="bf-dl">${BF.map(([k, n]) => `<dt>${n}</dt><dd>${k === 'hyp' ? ((b.hyp || []).length ? `<ol class="bf-hyp">${b.hyp.map(h => { const v = verdOf(h); return `<li><span>${esc(h)}</span>${v ? `<em class="vd ${VERD[v.verdict] || ''}" title="${esc(v.why)}">${esc(v.verdict)}</em>` : ''}</li>`; }).join('')}</ol>` : '<i>없음</i>')
