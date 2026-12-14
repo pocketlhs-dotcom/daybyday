@@ -1683,7 +1683,7 @@ button.up-ta:hover{border-color:var(--color-line-hover)}
 .ub-miss p{max-width:420px;font-size:var(--fs-w-meta);line-height:1.6;color:var(--color-text-4);word-break:keep-all}
 .ub-tip{display:flex;align-items:center;gap:6px;min-width:0;padding:8px 12px;border-top:1px solid var(--color-line-2)}
 .ub-tip p{flex:1;min-width:0;margin-left:6px;overflow:hidden;font-size:11.5px;color:var(--color-text-5);white-space:nowrap;text-overflow:ellipsis}
-.ub-s{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;background:var(--color-bg)}
+.ub-s{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;min-height:0;background:var(--color-bg)}
 .ub-tabs{display:flex;align-items:center;gap:2px;height:46px;padding:0 10px;border-bottom:1px solid var(--color-line-3)}
 .ub-tabs button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:0;border-radius:var(--dd-r-s);background:none;font:600 12px var(--font-kr);color:var(--color-text-4);cursor:pointer}
 .ub-tabs button small{font-size:11px;color:var(--color-text-5)}
@@ -2143,6 +2143,50 @@ button.ti-c:hover{background:color-mix(in srgb,var(--color-accent) 10%,var(--col
 .gl-r .td-tg{flex:none;opacity:1}
 .gl-empty{padding:12px 0;font-size:var(--fs-w-meta);color:var(--color-text-5)}
 .gl-note{margin-top:18px;font-size:11px;color:var(--color-text-5)}
+/* v228 대화 속 자료 태그 (v221에서 빠졌던 줄 되살림) */
+.ub-mtag{display:inline-flex;align-items:center;gap:5px;max-width:100%;height:22px;padding:0 7px 0 5px;border:0;border-radius:3px;background:var(--color-surface);overflow:hidden;font:600 11px var(--font-kr);color:var(--color-text-4);white-space:nowrap;cursor:pointer;vertical-align:top}
+.ub-mtag .fi{flex:none;width:14px;height:14px}
+.ub-mtag span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ub-mtag:hover,.ub-mtag.is-on{color:var(--color-text-1)}
+/* v228 자료 설명: 카드 안 한 줄 · 고치기 칸 · 올리기 전 설명 칸 */
+.ub-mc.has-d{height:auto;min-height:57px;padding-top:10px;padding-bottom:10px}
+.ub-mt .ub-md{overflow:hidden;font:500 12px/16px var(--font-kr);color:#5E5E5E;white-space:nowrap;text-overflow:ellipsis}
+.ub-mdi,.ub-sd{width:100%;min-width:0;height:28px;padding:0 9px;border:1px solid var(--color-line-1);border-radius:4px;background:#fff;font:500 12px var(--font-kr);color:var(--color-text-1);outline:0}
+.ub-mdi:focus,.ub-sd:focus{border-color:var(--color-accent)}
+.ub-mdi::placeholder,.ub-sd::placeholder{color:var(--color-text-5)}
+.ub-mx.is-ed{margin-right:1px}
+.ub-stg{display:grid;gap:6px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #F4F4F4}
+.ub-sr{display:flex;align-items:center;gap:12px;padding:10px 13px 10px 13px;border-radius:3px;background:#F2F2F2}
+.ub-sm{display:grid;flex:1;gap:6px;min-width:0}
+.ub-sm b{overflow:hidden;font:600 13.5px/18px var(--font-kr);color:#000;white-space:nowrap;text-overflow:ellipsis}
+.ub-sr .ub-mx{align-self:flex-start}
+.ub-sr .ub-mx .i{width:10px;height:10px}
+.ub-sf{display:flex;align-items:center;gap:6px;margin-top:4px}
+.ub-sf small{flex:1;min-width:0;font-size:11px;color:var(--color-text-5)}
+[data-mode=dark] .ub-mt .ub-md{color:var(--color-text-3)}
+[data-mode=dark] .ub-mdi,[data-mode=dark] .ub-sd{background:var(--color-bg)}
+[data-mode=dark] .ub-sr{background:var(--color-surface)}
+[data-mode=dark] .ub-sm b{color:var(--color-text-1)}
+[data-mode=dark] .ub-stg{border-bottom-color:var(--color-line-2)}
+.ub-mo .ub-mt{flex:1}
+/* v228 대화 범위 탭: 전체 › 자료별 (밑줄 탭 · 넘치면 옆으로 밀기) · 아래 대화/이해 노트는 그 범위 안에서 */
+.ub-scp{display:flex;gap:2px;height:42px;padding:0 10px;border-bottom:1px solid var(--color-line-2);overflow-x:auto;scrollbar-width:none}
+.ub-scp::-webkit-scrollbar{display:none}
+.ub-scp button{position:relative;display:inline-flex;flex:none;align-items:center;gap:6px;max-width:180px;height:42px;padding:0 10px;border:0;background:none;font:600 12.5px var(--font-kr);color:var(--color-text-4);cursor:pointer}
+.ub-scp button span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ub-scp button small{flex:none;font-size:11px;color:var(--color-text-5)}
+.ub-scp button .fi{flex:none;width:15px;height:15px}
+.ub-scp button:hover{color:var(--color-text-1)}
+.ub-scp button[aria-selected=true]{color:var(--color-text-1)}
+.ub-scp button[aria-selected=true]::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--color-text-1)}
+.ub-scp button:first-child{padding-right:12px}
+.ub-scp button:first-child::before{content:'';position:absolute;right:-1px;top:13px;bottom:13px;width:1px;background:var(--color-line-1)}
+.ub-scp button:nth-child(2){margin-left:4px}
+/* v228 사용자 요청: 올리기 글자 · 자료 제목 한 단계 작게 */
+.ub-drop img{width:134px;height:15px}
+.ub-mt b{font-size:14px;line-height:18px}
+.ub-mtag.is-all{cursor:default;color:var(--color-text-3)}
+.ub-mtag.is-all svg{width:11px;height:11px}
 
 /* v228: 모달 판(업무 추천 · 업무 insight · 순서 · Finish/Today)이 화면보다 길면 판 안에서 스크롤 — 격자 칸이 내용만큼 늘어나 max-height:100% 가 안 먹던 것 */
 .wk-aim .rc-p{max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);min-height:0}

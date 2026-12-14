@@ -1917,7 +1917,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const secTxt = (sec, max) => { let s = ''; sec.forEach((x, i) => { s += `\n## 구간 ${i + 1} · ${x.name}${x.id ? ` (#${x.id})` : ''}\n${x.text}\n`; }); return s.length > max ? s.slice(0, max) + '\n…(길어서 뒤는 줄였어요)' : s; };
   // 올린 자료(zip 페이지 · 캡처) → 작업판 자료 하나 (작업물 f 와 짝)
   function matNew(p, f, a, at, tm) {
-    const U = upOf(p), base = 'm' + (f ? f.id : Date.now().toString(36) + (a.id || '')), mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : a.k === 'pdf' ? 'pdf' : a.k === 'text' ? 'doc' : 'img', name: a.name, at, tm, fid: f ? f.id : '', keep: 'cloud', sec: [], bid: null }; if (a.fkb) mt.fkb = a.fkb; if (a.ext) mt.ext = a.ext.toLowerCase();
+    const U = upOf(p), base = 'm' + (f ? f.id : Date.now().toString(36) + (a.id || '')), mt = { id: matOf(p, base) ? base + Date.now().toString(36) : base, k: a.k === 'pack' ? 'page' : a.k === 'pdf' ? 'pdf' : a.k === 'text' ? 'doc' : 'img', name: a.name, at, tm, fid: f ? f.id : '', keep: 'cloud', sec: [], bid: null }; if (a.fkb) mt.fkb = a.fkb; if (a.desc) mt.desc = a.desc.slice(0, 200); if (a.ext) mt.ext = a.ext.toLowerCase();
     if (a.k === 'pdf') { mt.pages = a.pages; mt.kb = a.kb; if (kbOf(a.pdf) > 900) mt.keep = 'local'; mput(mt, mt.id + '-pdf', { v: 1, pdf: a.pdf }); U.mats = (U.mats || []).concat(mt); return mt; }   // 큰 PDF는 이 기기에만 (클라우드 문서 1MB 안)
     if (a.k === 'text') { mt.chars = a.chars; mt.md = !!a.md; mput(mt, mt.id + '-doc', { v: 1, text: a.raw || '' }); U.mats = (U.mats || []).concat(mt); return mt; }
     if (a.k === 'pack') { const v = a.view; mt.nv = v.imgs.length; mt.io = v.io; mt.sec = v.sec.map(x => ({ name: x.name, gist: '', first: x.first }));
@@ -2215,14 +2215,15 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const matWhen = m => { const d = (m.at || '').split('-').map(Number), t = (m.tm || '').split(':').map(Number); if (d.length < 3 || !d[1]) return ''; const h = t[0] || 0; return `${d[1]}월 ${d[2]}일${m.tm ? ` ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(t[1] || 0).padStart(2, '0')}` : ''}`; };
   const matSize = m => { const kb = m.fkb || m.kb; return !kb ? '' : kb < 100 ? kb + 'kb' : kb >= 1024 ? (kb / 1024).toFixed(1) + 'mb' : (kb / 1024).toFixed(2).replace(/0$/, '') + 'mb'; };
   const MCI = {
+    ed: '<svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M6.6 1.6 8.4 3.4 3.4 8.4H1.6V6.6Z"/><path d="M5.4 2.8l1.8 1.8"/></svg>',
     open: '<svg viewBox="0 0 8 8" width="8" height="8" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M1.5 1.5h5M6.5 1.5v5M1.5 6.5l5-5"/></svg>',
     del: '<svg viewBox="1612 146 11 13" width="11" height="13"><path fill="currentColor" d="M1622.13 148.513H1620.41L1620.18 147.602C1620.11 147.309 1619.94 147.048 1619.69 146.862C1619.45 146.676 1619.15 146.575 1618.84 146.576H1616.15C1615.85 146.575 1615.55 146.675 1615.31 146.858C1615.06 147.041 1614.89 147.297 1614.82 147.586L1614.58 148.513H1612.87C1612.72 148.518 1612.57 148.582 1612.46 148.691C1612.35 148.799 1612.29 148.944 1612.29 149.095C1612.29 149.246 1612.35 149.392 1612.46 149.5C1612.57 149.609 1612.72 149.673 1612.87 149.678H1613.18V157.469C1613.18 157.594 1613.2 157.718 1613.25 157.833C1613.3 157.949 1613.37 158.054 1613.46 158.142C1613.55 158.231 1613.66 158.301 1613.78 158.349C1613.9 158.397 1614.03 158.421 1614.16 158.421H1620.84C1620.97 158.421 1621.1 158.397 1621.22 158.349C1621.34 158.301 1621.45 158.231 1621.54 158.142C1621.63 158.054 1621.7 157.949 1621.75 157.833C1621.8 157.718 1621.82 157.594 1621.82 157.469V149.679H1622.13C1622.21 149.682 1622.29 149.669 1622.36 149.641C1622.44 149.613 1622.51 149.571 1622.57 149.516C1622.62 149.462 1622.67 149.396 1622.7 149.324C1622.73 149.252 1622.75 149.175 1622.75 149.096C1622.75 149.018 1622.73 148.94 1622.7 148.868C1622.67 148.796 1622.62 148.731 1622.57 148.676C1622.51 148.622 1622.44 148.579 1622.36 148.551C1622.29 148.523 1622.21 148.51 1622.13 148.513ZM1616 155.436C1616 155.552 1615.95 155.663 1615.86 155.745C1615.78 155.827 1615.66 155.873 1615.54 155.873C1615.42 155.873 1615.31 155.827 1615.23 155.745C1615.14 155.663 1615.09 155.552 1615.09 155.436V151.428C1615.09 151.312 1615.14 151.201 1615.23 151.119C1615.31 151.037 1615.42 150.991 1615.54 150.991C1615.66 150.991 1615.78 151.037 1615.86 151.119C1615.95 151.201 1616 151.312 1616 151.428V155.436ZM1617.95 155.436C1617.95 155.552 1617.9 155.663 1617.82 155.745C1617.73 155.827 1617.62 155.873 1617.5 155.873C1617.38 155.873 1617.27 155.827 1617.18 155.745C1617.1 155.663 1617.05 155.552 1617.05 155.436V151.428C1617.05 151.312 1617.1 151.201 1617.18 151.119C1617.27 151.037 1617.38 150.991 1617.5 150.991C1617.62 150.991 1617.73 151.037 1617.82 151.119C1617.9 151.201 1617.95 151.312 1617.95 151.428V155.436ZM1619.91 155.436C1619.91 155.552 1619.86 155.663 1619.77 155.745C1619.69 155.827 1619.57 155.873 1619.46 155.873C1619.34 155.873 1619.22 155.827 1619.14 155.745C1619.05 155.663 1619 155.552 1619 155.436V151.428C1619 151.312 1619.05 151.201 1619.14 151.119C1619.22 151.037 1619.34 150.991 1619.46 150.991C1619.57 150.991 1619.69 151.037 1619.77 151.119C1619.86 151.201 1619.91 151.312 1619.91 151.428V155.436ZM1615.85 147.838C1615.87 147.772 1615.91 147.713 1615.96 147.671C1616.02 147.629 1616.08 147.606 1616.15 147.606H1618.84C1618.91 147.606 1618.98 147.629 1619.03 147.671C1619.09 147.713 1619.13 147.772 1619.14 147.838L1619.31 148.509H1615.67L1615.85 147.838Z"/></svg>' };
   const matMeta = m => m.k === 'page' ? `구간 ${(m.sec || []).length}` : m.k === 'img' ? `${m.w}×${m.h}` : m.k === 'pdf' ? `${m.pages ? m.pages + '쪽' : 'PDF'}${m.kb ? ' · ' + mbTxt(m.kb) : ''}` : `글 ${nf(m.chars || 0)}자`;
   function knowCtx(p, m) {
     const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], know = (B && B.know) || [];
-    return `\n[묶음 · ${B ? B.title : m.name} · 자료 ${ms.length}개]\n` + ms.map((x, i) => `${i + 1}. ${x.name} (${MK[x.k] || x.k} · ${matMeta(x)})${x === m ? ' ← 지금 보는 자료' : ''}${x !== m && (x.sec || []).some(s => s.gist) ? ' · ' + x.sec.filter(s => s.gist).slice(0, 6).map(s => `${s.name}: ${s.gist}`).join(' / ') : ''}`).join('\n')
+    return `\n[묶음 · ${B ? B.title : m.name} · 자료 ${ms.length}개]\n` + ms.map((x, i) => `${i + 1}. ${x.name} (${MK[x.k] || x.k} · ${matMeta(x)})${x.desc ? ` · 내 설명: ${x.desc}` : ''}${x === m ? ' ← 지금 보는 자료' : ''}${x !== m && (x.sec || []).some(s => s.gist) ? ' · ' + x.sec.filter(s => s.gist).slice(0, 6).map(s => `${s.name}: ${s.gist}`).join(' / ') : ''}`).join('\n')
       + (know.length ? '\n[이해 노트 · 이 묶음에 대해 지금까지 이해한 것]\n' + know.map(x => `- ${x.text}`).join('\n') : '\n[이해 노트] 아직 없음')
-      + `\n[지금 보는 자료 · ${m.name} · ${MK[m.k] || m.k}]` + ((m.sec || []).length ? '\n[구간]\n' + m.sec.map((s, i) => `${i + 1}. ${s.name}${s.gist ? ' · ' + s.gist : ''}${s.first ? ` (첫 요소 ${s.first})` : ''}`).join('\n') : '');
+      + `\n[지금 보는 자료 · ${m.name} · ${MK[m.k] || m.k}]` + (m.desc ? `\n[내가 적은 이 자료 설명] ${m.desc}` : '') + ((m.sec || []).length ? '\n[구간]\n' + m.sec.map((s, i) => `${i + 1}. ${s.name}${s.gist ? ' · ' + s.gist : ''}${s.first ? ` (첫 요소 ${s.first})` : ''}`).join('\n') : '');
   }
   const PINQ = `[작업판 · 자료를 함께 보며 짚은 곳을 고도화해요]
 - 사용자가 짚은 곳(고른 요소 · 영역)과 코멘트에 집중해요. 자료 전체 총평은 하지 마요.
@@ -2260,7 +2261,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   }
   async function ubPrompt(p, m, t, sel, kind, snaps) {
     const L = [ctxLite(p), knowCtx(p, m)], imgs = [], notes = [];
-    const B = bOf(p, m), past = upOf(p).turns.filter(x => (B ? inB(x, B) : x.mat === m.id) && x !== t && x.a && x.kind !== 'read').slice(-6);
+    const B = bOf(p, m), past = upOf(p).turns.filter(x => (B ? inB(x, B) : x.mat === m.id) && (t.all || (x.mat === m.id && !x.all) || !B || B.mats.length < 2) && x !== t && x.a && x.kind !== 'read').slice(-6);
+    if (t.all) L.push(`\n[이번 질문은 묶음 전체(자료 ${B ? B.mats.length : 1}개)에 대한 거예요 · 지금 보는 자료만이 아니라 자료들을 아울러 답해 주세요]`);
     if (past.length) { L.push('\n[이 묶음으로 나눈 대화 · 오래된 순]'); past.forEach(x => L.push(`나${x.mat !== m.id && matOf(p, x.mat) ? ` (자료: ${matOf(p, x.mat).name})` : ''}: ${x.q || '(짚기만 함)'}${x.sel ? ` [짚은 곳: ${x.sel.label}${x.sel.ks ? ' · ' + x.sel.ks.slice(0, 8).join(' ') : ''}]` : ''}\nAI: ${x.a.reply.replace(/\s+/g, ' ').slice(0, 500)}${(x.a.pins || []).length ? ` (핀: ${x.a.pins.map(q => `[${q.n}] ${q.k || ''} ${q.note}`).join(' / ')})` : ''}`)); }
     if (snaps && snaps.length) {   // 사용자가 캡처해 펜 · 네모로 표시한 화면 (여러 장이면 c1 · c2 …)
       snaps.forEach((im, c) => tiles(im).slice(0, snaps.length > 2 ? 2 : 4).forEach((x, i, a) => { imgs.push(x.d); notes.push(`첨부 ${imgs.length}: 캡처 c${c + 1} · 사용자가 캡처해 빨간 펜 · 네모로 표시한 화면${a.length > 1 ? ` (긴 캡처를 위에서부터 자른 ${i + 1}/${a.length} · 핀은 자르기 전 전체 기준)` : ''}`); }));
@@ -2307,7 +2309,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     if (kind === 'ask' && !q && !sel && !caps.length) { toast('왼쪽에서 구간을 누르거나 영역을 끌어 짚고, 코멘트를 적어 주세요'); const i = $('.ub-ta'); i && i.focus(); return; }
     if (!aiReady()) { S.ui.aiNeed = 'pin'; render(); return; }
     if (S.ui.busy) { toast('AI가 다른 답을 만드는 중이에요. 끝난 뒤 보내 주세요.'); return; }
-    const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' && mid ? '' : kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, bid: m.bid || '', kind };
+    const now = new Date(), t = { id: 'u' + now.getTime().toString(36), at: iso(now), tm: hm(now), q: kind === 'read' && mid ? '' : kind === 'read' ? q : q.slice(0, 4000), att: [], mat: m.id, bid: m.bid || '', kind }; if (kind !== 'read' && ubSc(bOf(p, m)) === 'all') t.all = true;
     if (sel) t.sel = ubSelOut(m, sel);
     const snaps = [];
     if (caps.length) {   // 표시를 구워 한 장씩: 대화에 남기고(사본 보관 설정을 따라요) AI에는 그 그림을
@@ -2334,7 +2336,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const B = bOf(p, m), sn = snapsOf(t).length, pins = (r.pins || []).slice(0, 6).map((q, i) => ({ n: +q.n || i + 1, k: sn ? (/^c\d+$/.test(q.k || '') && +q.k.slice(1) <= sn ? q.k : 'c1') : /^k\d+$/.test(q.k || '') ? q.k : '', x: +q.x, y: +q.y, note: String(q.note || '').slice(0, 200) })).filter(q => m.k === 'page' && !sn ? q.k : (m.k === 'pdf' || m.k === 'doc') && !sn ? false : q.x >= 0 && q.y >= 0 && q.x <= 1 && q.y <= 1);
       t.a = { at: x.at, model: x.model, usd: x.usd, reply: String(r.reply || ''), pins, todo: (r.todo || []).slice(0, 3), ins: (r.ins || []).slice(0, 2), mem: r.mem || '' };
       const K = B || m, kn = (r.know || []).map(s => String(s).trim()).filter(s => s && !(K.know || []).some(y => y.text === s)).slice(0, 6);
-      if (kn.length) { K.know = (K.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai' }))).slice(-40); t.a.know = kn.length; }
+      if (kn.length) { K.know = (K.know || []).concat(kn.map((s, i) => ({ id: 'n' + Date.now().toString(36) + i, at: x.at, text: s.slice(0, 200), by: 'ai', mat: t.all ? '' : mid }))).slice(-40); t.a.know = kn.length; }
       if ((r.sections || []).length) {   // 페이지는 실제 구간(순서 · 첫 요소)을 그대로 두고 요지만 붙여요 · 캡처는 AI가 본 영역 그대로
         const rs = r.sections.slice(0, 20).map(s => ({ name: String(s.name || '').slice(0, 60), gist: String(s.gist || '').slice(0, 120) }));
         if (m.k === 'page' && (m.sec || []).length) m.sec.forEach((s, i) => { const hit = rs.find(x => x.name && (s.name.includes(x.name) || x.name.includes(s.name))) || (rs.length === m.sec.length ? rs[i] : null); if (hit) s.gist = hit.gist; });
@@ -2371,13 +2373,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubOpen(mid, tid) {
     const p = P(), m = matOf(p, mid); if (!m) { toast('자료를 찾지 못했어요'); return; }
     const B = bOf(p, m); if (B) B.cur = mid;
-    S.ui.board = mid; UB.mid = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true; ubCapsClear();
+    S.ui.board = mid; UB.mid = mid; UB.scope = 'all'; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.tab = 'talk'; UB.stick = true; ubCapsClear();
     S.ui.ubTurn = tid || ((upOf(p).turns.filter(t => t.mat === mid && t.a && (t.a.pins || []).length).pop() || {}).id || null); UB.bid = B ? B.id : null;
     ubBuild();
   }
   function ubSwitch(mid) {
     const p = P(), m = matOf(p, mid); if (!m || mid === UB.mid) return; const B = bOf(p, m); if (B) B.cur = mid;
-    UB.mid = mid; S.ui.board = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.stick = false; ubBuild(); save();
+    UB.mid = mid; S.ui.board = mid; UB.sel = null; UB.hov = null; UB.sy = 0; UB.doc = null; UB.stick = UB.scope === mid; ubBuild(); save();
   }
   function ubClose() { S.ui.board = null; UB.mid = null; UB.doc = null; ubCapsClear(); UB.load++; const el = $('#ub'); if (el) el.remove(); if (!FS.view && !FS.draft) document.body.classList.remove('wf-open'); render(); }
   function ubSync() {
@@ -2405,9 +2407,10 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     ubHead(); ubSide(); ubLoad(m);
   }
   // v222: 묶음 썸네일 · 자료 안의 그림을 먼저(이미지 자료 → zip 페이지 첫 화면 캡처 → zip 안 가장 큰 그림), 없으면 아이콘
-  const TH = { q: [], run: false, W: 1280, H: 960 };
+  const TH = { q: [], run: false, W: 1280, H: 960, tried: new Set() };
   function thQueue(p) {
-    ((p.up && p.up.bundles) || []).forEach(B => { if (B.th === undefined && !TH.q.some(x => x.B === B)) TH.q.push({ p, B }); });
+    ((p.up && p.up.bundles) || []).forEach(B => { if (B.th === 0 && B.thv !== 2) { delete B.th; B.thv = 2; }   // v228: 예전에 '그림 없음'으로 끝난 묶음도 한 번 더
+      if (B.th === undefined && !TH.tried.has(B.id) && !TH.q.some(x => x.B === B)) TH.q.push({ p, B }); });
     if (!TH.run) thNext();
   }
   async function thNext() {
@@ -2416,6 +2419,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     setTimeout(thNext, 200);
   }
   const thFit = src => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d'), s = Math.max(960 / im.naturalWidth, 720 / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; x.fillStyle = '#fff'; x.fillRect(0, 0, 960, 720); x.imageSmoothingQuality = 'high'; x.drawImage(im, (960 - w) / 2, 0, w, h); try { let d = c.toDataURL('image/webp', .8); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', .82); ok(d); } catch (e) { ok(''); } }; im.onerror = () => ok(''); im.src = src; });
+  // 캡처가 하얗게(또는 한 색으로)만 나오면 실패로 봐요 (일부 브라우저는 그림 속 페이지를 그리지 않아요)
+  const thBlank = d => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 32, 24); try { const a = x.getImageData(0, 0, 32, 24).data; let mn = 765, mx = 0; for (let i = 0; i < a.length; i += 4) { const v = a[i] + a[i + 1] + a[i + 2]; if (v < mn) mn = v; if (v > mx) mx = v; } ok(mx - mn < 30); } catch (e) { ok(false); } }; im.onerror = () => ok(true); im.src = d; });
   // zip 페이지 첫 화면(PC 1280 폭)을 그림으로: 숨은 판에 띄워 SVG로 옮겨 그려요 (안 되는 브라우저는 다음 방법으로)
   function pageShot(html) {
     return new Promise(ok => {
@@ -2429,7 +2434,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           d.querySelectorAll('video').forEach(v => { const im = d.createElement('div'); im.style.cssText = `width:${v.offsetWidth}px;height:${v.offsetHeight}px;background:#222 ${v.poster ? `url("${v.poster}") center/cover` : ''}`; v.replaceWith(im); });
           const x = new XMLSerializer().serializeToString(d.documentElement);
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TH.W}" height="${TH.H}"><foreignObject x="0" y="0" width="${TH.W}" height="${TH.H}">${x}</foreignObject></svg>`;
-          fin(await thFit('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)));   // blob 주소는 그림판을 잠가서(taint) data 주소로
+          const out = await thFit('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); fin(out && !(await thBlank(out)) ? out : '');   // blob 주소는 그림판을 잠가서(taint) data 주소로
         } catch (e) { fin(''); }
       }, 900));
       setTimeout(() => fin(''), 8000);
@@ -2437,19 +2442,28 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     });
   }
   async function bThumb(p, B) {
-    const ms = B.mats.map(id => matOf(p, id)).filter(m => m && m.keep !== 'none'); let d = '', src = null;
-    for (const m of ms.filter(m => m.k === 'img')) { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (v && v.img && (d = await thFit(v.img))) { src = m; break; } }
+    TH.tried.add(B.id); const ms = B.mats.map(id => matOf(p, id)).filter(m => m && m.keep !== 'none'); let d = '', src = null, miss = false;
+    for (const m of ms.filter(m => m.k === 'img')) { const v = (await fget(m.id + '-full')) || (m.fid && await fget(m.fid + '-img')); if (!v || !v.img) { miss = true; continue; } if ((d = await thFit(v.img))) { src = m; break; } }
     if (!d) for (const m of ms.filter(m => m.k === 'page')) {
-      const h = await fget(m.id + '-html'); if (!h || !h.html) continue;
+      const h = await fget(m.id + '-html'); if (!h || !h.html) { miss = true; continue; }
       const ims = await Promise.all(Array.from({ length: m.nv || 0 }, (_, i) => fget(`${m.id}-im${i}`)));
       d = await pageShot(h.html.replace(/dbd:(\d+)/g, (x, n) => (ims[+n] && ims[+n].img) || 'data:,'));
       if (!d) { const big = ims.filter(v => v && v.img).sort((a, b) => b.img.length - a.img.length)[0]; if (big) d = await thFit(big.img); }
       if (d) { src = m; break; }
     }
     if (!(p.up.bundles || []).includes(B)) return;
-    if (!d) { B.th = 0; save(); return; }
+    if (!d) { if (!miss) { B.th = 0; save(); } return; }   // 사본을 아직 못 받았으면 다음에 다시
     await mput(src, B.id + '-th', { v: 1, img: d }); B.th = 1; B.thm = src.id; save(); render();
   }
+  // v228: 대화 영역을 '전체 › 자료별' 탭으로 · 전체 = 묶음의 모든 대화, 자료 탭 = 그 자료의 대화 · 이해 노트만
+  const ubSc = B => B && B.mats.length > 1 && UB.scope && UB.scope !== 'all' && B.mats.includes(UB.scope) ? UB.scope : B && B.mats.length > 1 ? 'all' : null;
+  // v228: 자료를 넣을 때 파일마다 설명(선택) · 비워 둬도 바로 올라가요 · AI가 읽을 때 함께 봐요
+  const stKind = f => /\.zip$/i.test(f.name || '') || /zip/.test(f.type) ? 'page' : /^image\//.test(f.type) || IMG_EXT.test(f.name || '') ? 'img' : /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf' ? 'pdf' : 'doc';
+  const ubStageH = () => `<div class="ub-stg">${UB.stage.map((x, i) => `<div class="ub-sr">${fic(stKind(x.f), 'is-mc')}<span class="ub-sm"><b>${esc(x.f.name || '자료')}</b><input class="ub-sd" data-i="${i}" value="${esc(x.desc)}" maxlength="200" placeholder="설명 (선택) · 무엇인지, 무엇을 봐 주면 좋을지" aria-label="${esc(x.f.name || '자료')} 설명"></span><button type="button" class="ub-mx" data-act="ub-stg-x" data-i="${i}" title="빼기" aria-label="빼기">${I.x}</button></div>`).join('')}
+    <div class="ub-sf"><small>설명은 AI가 자료를 읽을 때 함께 봐요</small><button type="button" class="btn btn--line btn--sm" data-act="ub-stg-no">취소</button><button type="button" class="btn btn--primary btn--sm" data-act="ub-stg-go">올리기${UB.stage.length > 1 ? ` ${UB.stage.length}개` : ''}</button></div></div>`;
+  function ubStage(files) { if (!files.length) return; UB.stage = (UB.stage || []).concat(files.map(f => ({ f, desc: '' }))).slice(0, 6); ubSide(); setTimeout(() => { const el = $('#ub .ub-sd'); if (el) el.focus({ preventScroll: true }); }, 0); }
+  function ubStageGo() { const st = UB.stage || []; UB.stage = null; if (st.length) ubAdd(st.map(x => x.f), st.map(x => x.desc.trim())); else ubSide(); }
+  function ubDescSave(mid, v) { const p = P(), m = matOf(p, mid); UB.dEdit = null; if (m && v != null) { v = v.trim().slice(0, 200); if (v) m.desc = v; else delete m.desc; save(); } ubSide(); }
   // v221: 자료를 새 창에서 · 자료 지우기(7초 안에 되돌리기)
   async function ubPop(mid) {
     const p = P(), m = matOf(p, mid); if (!m) return;
@@ -2571,7 +2585,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubTurnH(p, m, t, last) {
     const run = last && !t.a && (busy('pin' + t.mat) || busy('read' + t.mat)), err = last && !t.a && !run && S.ui.aiErr && (S.ui.aiErr.kind === 'pin' || S.ui.aiErr.kind === 'read') ? S.ui.aiErr.m : '';
     const A = t.a, made = (A && A.made) || {}, on = S.ui.ubTurn === t.id;
-    const B = bOf(p, m), mt = B && B.mats.length > 1 && matOf(p, t.mat), mtag = mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${fic(mt.k)}<span>${esc(mt.name)}</span></button>` : '';
+    const B = bOf(p, m), mt = B && B.mats.length > 1 && ubSc(B) === 'all' && matOf(p, t.mat), mtag = mt && t.all ? `<span class="ub-mtag is-all">${BI.files}<span>자료 전체</span></span>` : mt ? `<button type="button" class="ub-mtag${t.mat === m.id ? ' is-on' : ''}" data-act="ub-mat" data-id="${mt.id}">${fic(mt.k)}<span>${esc(mt.name)}</span></button>` : '';
     const me = t.kind === 'read' ? `<div class="ub-me">${mtag}<span class="ub-tag">${I.up}${mt ? '읽기' : '올림'}</span>${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : '<p class="ub-dim">자료를 올렸어요</p>'}</div>`
       : `<div class="ub-me">${mtag}${t.kind === 'full' ? `<span class="ub-tag">${I.spark}전체 훑어보기</span>` : ''}${t.sel ? `<button type="button" class="ub-chip" data-act="ub-resel" data-t="${t.id}" title="짚은 곳 다시 보기">${esc(t.sel.label)}</button>` : ''}${snapsOf(t).length ? `<div class="ub-snaps">${snapsOf(t).map((x, i) => `<button type="button" class="ub-snap" data-act="ub-snap" data-t="${t.id}" data-i="${i}" title="캡처 크게 보기"><img data-fid="${x.key}" alt="캡처 ${i + 1}">${x.n ? `<i class="num">${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}${t.q ? `<p>${esc(t.q).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
     const body = A ? `<div class="up-md">${ubMd(A.reply, t.id)}</div>
@@ -2587,8 +2601,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   function ubSide() {
     const s = $('#ub .ub-s'), p = P(), m = matOf(p, UB.mid); if (!s || !m) return;
     const f = ubFocus(), list = s.querySelector('.ub-list'), keepY = list && !UB.stick ? list.scrollTop : null;
-    const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], know = (B ? B.know : m.know) || [];
-    const ts = upOf(p).turns.filter(t => B ? inB(t, B) : t.mat === m.id), last = ts[ts.length - 1], runAny = ms.some(x => busy('pin' + x.id) || busy('read' + x.id));
+    const B = bOf(p, m), ms = B ? B.mats.map(id => matOf(p, id)).filter(Boolean) : [m], sc = ubSc(B), know = ((B ? B.know : m.know) || []).filter(k => !sc || sc === 'all' || k.mat === sc);
+    const ts = upOf(p).turns.filter(t => (B ? inB(t, B) : t.mat === m.id) && (!sc || sc === 'all' || (t.mat === sc && !t.all))), last = ts[ts.length - 1], runAny = ms.some(x => busy('pin' + x.id) || busy('read' + x.id));
     const selO = UB.sel ? ubSelOut(m, UB.sel) : null;
     const body = UB.tab === 'know'
       ? `<div class="ub-know"><p class="cap">AI가 이 자료에 대해 이해한 것이에요. 대화할 때마다 함께 보내고, 틀린 줄은 지우거나 직접 더할 수 있어요.</p>
@@ -2596,14 +2610,17 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
           <form class="ub-kadd" data-form="ub-know"><input class="inp" name="t" maxlength="200" placeholder="AI가 알았으면 하는 것 · 예: 타깃은 프랜차이즈 본사 담당자" autocomplete="off"><button class="btn btn--line btn--sm">더하기</button></form>
           ${m.k === 'page' && (m.sec || []).length ? `<h5>구간</h5><ol class="ub-sl">${m.sec.map((x, i) => `<li><button type="button" data-act="ub-sec" data-i="${i}"><b><span class="num">${i + 1}</span>${esc(x.name)}</b>${x.gist ? `<small>${esc(x.gist)}</small>` : ''}</button></li>`).join('')}</ol>` : ''}</div>`
       : ts.length ? ts.map(t => ubTurnH(p, m, t, t === last)).join('')
-      : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}<small class="ai-won">${ubEst('read')}</small></button></div>`;
-    const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small></div><label class="ub-drop" title="zip · 이미지 · PDF · MD를 고르거나 끌어다 놓으세요"><img src="fi/upload.svg" width="160" height="18" alt="File or Data Upload" draggable="false"><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label>
-        <div class="ub-ml${ms.length > 1 ? ' is-multi' : ''}">${ms.map(x => { const sz = matSize(x), wh = matWhen(x); return `<div class="ub-mc${x.id === m.id ? ' is-on' : ''}"><button type="button" class="ub-mo" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}">${fic(x.k, 'is-mc')}<span class="ub-mt"><b>${esc(matFile(x))}</b><small class="num">${busy('read' + x.id) ? '읽는 중' : sz || wh ? `${sz || matMeta(x)}${wh ? `<i></i>${wh}` : ''}` : matMeta(x)}</small></span></button><button type="button" class="ub-mx is-open" data-act="ub-mpop" data-id="${x.id}" title="새 창에서 열기" aria-label="${esc(x.name)} 새 창에서 열기">${MCI.open}</button><button type="button" class="ub-mx is-del" data-act="ub-mdel" data-id="${x.id}" title="자료 지우기" aria-label="${esc(x.name)} 지우기">${MCI.del}</button></div>`; }).join('')}</div></div>`;
-    s.innerHTML = mats + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
+      : sc === 'all' ? `<div class="ub-empty"><p>자료 ${ms.length}개를 아울러 물어보세요. 자료 하나만 깊게 보려면 위 탭에서 고르면 돼요.</p></div>` : `<div class="ub-empty"><p>아직 이 자료로 나눈 이야기가 없어요.</p><button type="button" class="btn btn--line btn--sm" data-act="ub-read">${I.spark}자료 읽기 · ${aiEta('read')}<small class="ai-won">${ubEst('read')}</small></button></div>`;
+    const mats = `<div class="ub-mats"><div class="ub-mh"><b>자료</b><small class="num">${ms.length}</small></div><label class="ub-drop" title="zip · 이미지 · PDF · MD를 고르거나 끌어다 놓으세요"><img src="fi/upload.svg" width="134" height="15" alt="File or Data Upload" draggable="false"><input type="file" multiple accept=".zip,application/zip,image/*,.pdf,application/pdf,.md,.markdown,.txt,.html,.htm,text/*" data-ub-add hidden></label>
+        ${UB.stage ? ubStageH() : ''}<div class="ub-ml${ms.length > 1 ? ' is-multi' : ''}">${ms.map(x => { const sz = matSize(x), wh = matWhen(x); const ed = UB.dEdit === x.id, dsc = ed ? `<input class="ub-mdi" data-i="${x.id}" value="${esc(x.desc || '')}" maxlength="200" placeholder="설명 · 무엇인지, 무엇을 봐 주면 좋을지" aria-label="자료 설명">` : x.desc ? `<span class="ub-md">${esc(x.desc)}</span>` : '';
+        return `<div class="ub-mc${x.id === m.id ? ' is-on' : ''}${dsc ? ' has-d' : ''}">${ed ? '<div class="ub-mo">' : `<button type="button" class="ub-mo" data-act="ub-mat" data-id="${x.id}" aria-pressed="${x.id === m.id}">`}${fic(x.k, 'is-mc')}<span class="ub-mt"><b>${esc(matFile(x))}</b>${dsc}<small class="num">${busy('read' + x.id) ? '읽는 중' : sz || wh ? `${sz || matMeta(x)}${wh ? `<i></i>${wh}` : ''}` : matMeta(x)}</small></span>${ed ? '</div>' : '</button>'}<button type="button" class="ub-mx is-ed" data-act="ub-mdesc" data-id="${x.id}" title="설명 ${x.desc ? '고치기' : '쓰기'}" aria-label="${esc(x.name)} 설명 ${x.desc ? '고치기' : '쓰기'}">${MCI.ed}</button><button type="button" class="ub-mx is-open" data-act="ub-mpop" data-id="${x.id}" title="새 창에서 열기" aria-label="${esc(x.name)} 새 창에서 열기">${MCI.open}</button><button type="button" class="ub-mx is-del" data-act="ub-mdel" data-id="${x.id}" title="자료 지우기" aria-label="${esc(x.name)} 지우기">${MCI.del}</button></div>`; }).join('')}</div></div>`;
+    const scp = sc ? `<div class="ub-scp" role="tablist" aria-label="대화 범위"><button type="button" role="tab" data-act="ub-scope" data-v="all" aria-selected="${sc === 'all'}"><span>전체</span><small class="num">${upOf(p).turns.filter(t => inB(t, B)).length}</small></button>${ms.map(x => `<button type="button" role="tab" data-act="ub-scope" data-v="${x.id}" aria-selected="${sc === x.id}" title="${esc(matFile(x))}">${fic(x.k, 'is-xs')}<span>${esc(x.name)}</span><small class="num">${upOf(p).turns.filter(t => inB(t, B) && t.mat === x.id && !t.all).length}</small></button>`).join('')}</div>` : '<div class="ub-scp0"></div>';
+    s.innerHTML = mats + scp + `<div class="ub-tabs"><button type="button" data-act="ub-tab" data-v="talk" aria-pressed="${UB.tab === 'talk'}">대화<small class="num">${ts.length}</small></button><button type="button" data-act="ub-tab" data-v="know" aria-pressed="${UB.tab === 'know'}">이해 노트<small class="num">${know.length}</small></button>
         <button type="button" class="ub-full" data-act="ub-full" title="목표에 가장 영향이 큰 지점 3–5개를 자료 위에 짚어요">${I.spark}전체 훑어보기<small class="ai-won">${ubEst('full')}</small></button></div>
       <div class="ub-list">${body}</div>
       ${ubInH(m, selO, runAny)}`;
     const ML = s.querySelector('.ub-ml'), on = ML && ML.querySelector('.is-on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    const SP = s.querySelector('.ub-scp [aria-selected=true]'); if (SP) SP.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const L = s.querySelector('.ub-list'); if (L) { if (UB.stick && UB.tab === 'talk') { L.scrollTop = L.scrollHeight; UB.stick = false; } else if (keepY != null) L.scrollTop = keepY; }
     ubRefocus(f); setTimeout(hydrate, 0);
   }
@@ -2616,8 +2633,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const el = $('#ub .ub-in'), p = P(), m = matOf(p, UB.mid); if (!el || !m || UB.tab !== 'talk') { ubSide(); return; }
     const f = ubFocus(), runAny = busy('pin' + m.id) || busy('read' + m.id); el.outerHTML = ubInH(m, UB.sel ? ubSelOut(m, UB.sel) : null, runAny); ubRefocus(f);
   }
-  const ubFocus = () => { const el = document.activeElement; return el && el.classList && el.classList.contains('ub-ta') ? [el.selectionStart, el.selectionEnd] : null; };
-  function ubRefocus(f) { const el = $('.ub-ta'); if (!f || !el) return; el.focus({ preventScroll: true }); try { el.setSelectionRange(f[0], f[1]); } catch (e) { } }
+  const ubFocus = () => { const el = document.activeElement, k = el && el.classList && ['ub-ta', 'ub-sd', 'ub-mdi'].find(c => el.classList.contains(c)); return k ? { k, i: el.dataset.i, s: el.selectionStart, e: el.selectionEnd } : null; };
+  function ubRefocus(f) { if (!f) return; const el = $(`#ub .${f.k}${f.i != null ? `[data-i="${f.i}"]` : ''}`); if (!el) return; el.focus({ preventScroll: true }); try { el.setSelectionRange(f.s, f.e); } catch (e) { } }
   function ubPinGo(tid, n) {
     const p0 = P(), t0 = upOf(p0).turns.find(x => x.id === tid); if (t0 && t0.mat && t0.mat !== UB.mid && !snapsOf(t0).length && matOf(p0, t0.mat)) { ubSwitch(t0.mat); S.ui.ubTurn = tid; setTimeout(() => ubPinGo(tid, n), 700); return; }
     const p = P(), m = matOf(p, UB.mid), t = upOf(p).turns.find(x => x.id === tid); if (!t || !t.a) return;
@@ -2665,8 +2682,13 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       if (t.sel.ks) ubTo(ubEl(t.sel.ks[0])); ubSecs(); ubSide(); ubMarks();
     }
     else if (a === 'ub-know-x') { const K = bOf(p, m) || m; K.know = (K.know || []).filter(x => x.id !== b.dataset.id); render(); }
-    else if (a === 'ub-mat') ubSwitch(b.dataset.id);
+    else if (a === 'ub-mat') { UB.scope = b.dataset.id; UB.stick = true; if (b.dataset.id === UB.mid) ubSide(); else ubSwitch(b.dataset.id); }
+    else if (a === 'ub-scope') { UB.scope = b.dataset.v; UB.stick = true; if (b.dataset.v !== 'all' && b.dataset.v !== UB.mid) ubSwitch(b.dataset.v); else ubSide(); }
     else if (a === 'ub-mpop') ubPop(b.dataset.id);
+    else if (a === 'ub-mdesc') { UB.dEdit = UB.dEdit === b.dataset.id ? null : b.dataset.id; ubSide(); const el = $('#ub .ub-mdi'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+    else if (a === 'ub-stg-go') ubStageGo();
+    else if (a === 'ub-stg-no') { UB.stage = null; ubSide(); }
+    else if (a === 'ub-stg-x') { UB.stage.splice(+b.dataset.i, 1); if (!UB.stage.length) UB.stage = null; ubSide(); }
     else if (a === 'ub-mdel') ubDel(b.dataset.id);
     else if (a === 'ub-mdel-u') ubDelUndo();
     else if (a === 'ub-pdfw') { if (UB.pdfu) window.open(UB.pdfu, '_blank', 'noopener'); }
@@ -2719,14 +2741,23 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   // v221: 자료 올리기 칸에 끌어다 놓기
   document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
   document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
-  document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); const fs = [...(e.dataTransfer && e.dataTransfer.files || [])]; if (fs.length) ubAdd(fs); });
-  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-add]')) { const fs = [...e.target.files]; e.target.value = ''; ubAdd(fs); } });
+  document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('.ub-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); const fs = [...(e.dataTransfer && e.dataTransfer.files || [])]; if (fs.length) ubStage(fs); });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub-add]')) { const fs = [...e.target.files]; e.target.value = ''; ubStage(fs); } });
+  document.addEventListener('input', e => { const t = e.target; if (t.classList && t.classList.contains('ub-sd') && UB.stage && UB.stage[+t.dataset.i]) UB.stage[+t.dataset.i].desc = t.value; });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.classList || e.isComposing || e.keyCode === 229) return;
+    if (t.classList.contains('ub-sd') && e.key === 'Enter') { e.preventDefault(); const nx = $(`#ub .ub-sd[data-i="${+t.dataset.i + 1}"]`); if (nx) nx.focus(); else ubStageGo(); }
+    else if (t.classList.contains('ub-sd') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); UB.stage = null; ubSide(); }
+    else if (t.classList.contains('ub-mdi') && e.key === 'Enter') { e.preventDefault(); ubDescSave(t.dataset.i, t.value); }
+    else if (t.classList.contains('ub-mdi') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); UB.dEdit = null; ubSide(); }
+  }, true);
+  document.addEventListener('focusout', e => { const t = e.target; if (t.classList && t.classList.contains('ub-mdi') && UB.dEdit === t.dataset.i) setTimeout(() => { if (UB.dEdit === t.dataset.i && !(e.relatedTarget && e.relatedTarget.dataset && e.relatedTarget.dataset.act === 'ub-mdesc')) ubDescSave(t.dataset.i, t.value); }, 0); });
   // 묶음에 자료 더하기: zip · 이미지 · PDF · 글 → 자료 카드가 생기고 그 자료로 바뀐 뒤 AI가 짧게 읽어요
-  async function ubAdd(files) {
+  async function ubAdd(files, descs) {
     const p = P(), m0 = matOf(p, UB.mid), B = bOf(p, m0); if (!B || !files.length) return;
     const now = new Date(), at = iso(now), tm = hm(now), made = [];
-    for (const f of files.slice(0, 6)) {
-      const a = { id: made.length + 1, name: f.name || '자료', fkb: Math.round((f.size || 0) / 1024), ext: ((f.name || '').match(/\.([a-z0-9]{1,6})$/i) || [])[1] || '' }; toast(`${a.name} 읽는 중`);
+    for (const [fi, f] of files.slice(0, 6).entries()) {
+      const a = { id: made.length + 1, desc: (descs && descs[fi]) || '', name: f.name || '자료', fkb: Math.round((f.size || 0) / 1024), ext: ((f.name || '').match(/\.([a-z0-9]{1,6})$/i) || [])[1] || '' }; toast(`${a.name} 읽는 중`);
       try {
         if (/\.zip$/i.test(f.name || '') || /zip/.test(f.type)) { await stZip(a, f); if (!a.view) throw new Error('이 zip에서 페이지를 띄우지 못했어요'); }
         else if (/^image\//.test(f.type) || IMG_EXT.test(f.name || '')) await stImg(a, f);
@@ -2744,7 +2775,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     save(); ubSwitch(made[made.length - 1].id); ubSide(); ubReadAll(made.map(x => x.id));
   }
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-ub=keep]')) { const p = P(), m = matOf(p, UB.mid); if (m) setKeep(p, m, e.target.value); } });
-  document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; const K = bOf(p, m) || m; K.know = (K.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
+  document.addEventListener('submit', e => { const f = e.target.closest('[data-form=ub-know]'); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return; const p = P(), m = matOf(p, UB.mid); if (!m) return; const K = bOf(p, m) || m; const sc = ubSc(bOf(p, m)); K.know = (K.know || []).concat({ id: 'n' + Date.now().toString(36), at: iso(T0), text: v.slice(0, 200), by: 'me', mat: sc && sc !== 'all' ? sc : '' }); render(); const i = $('.ub-kadd .inp'); i && i.focus(); });
 
   /* 캡처 · 펜 표시 (v217): 작업판에 캡처를 붙이면(⌘V · 고르기 · 끌어 놓기) 보던 페이지는 그대로 두고 모달에서 표시해요.
      빨간 펜 · 네모로 짚고 '완료'하면 입력칸에 작은 썸네일로 붙어요(여러 장 · 눌러서 고치기 · 빼기). 코멘트와 함께 보내면
