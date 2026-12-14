@@ -2554,6 +2554,13 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .ask2-it+.ask2-it{padding-top:var(--space-4);border-top:1px dashed var(--color-line-2)}
 .ai-sec .ask2-q{margin:0;padding:10px var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface);font:500 15px/1.6 var(--font-kr);color:var(--color-text-2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .ai-sec .ask2-m{margin:-4px 0 0;font:500 12px/1 var(--font-num);color:var(--color-text-5)}
+/* v238: 남긴 글 아래 'AI 답 받기' — 누를 때만 AI */
+.ai-sec .ask2-own{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:-4px 0 0}
+.ask2-own .num{font:500 12px/1 var(--font-num);color:var(--color-text-5)}
+.ask2-ai{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s,6px);background:var(--color-bg);font:600 12.5px/1 var(--font-kr);color:var(--color-accent);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ask2-ai svg{width:10px;height:10px;fill:currentColor}
+.ask2-ai:active{transform:scale(var(--press-scale))}
+.ask2-ai:disabled{color:var(--color-text-5);cursor:default}
 .ai-sec .ask2-wait{display:flex;align-items:center;gap:6px;margin:0;font:600 13px/1 var(--font-kr);color:var(--color-text-4);font-variant-numeric:tabular-nums}
 .ask2-wait .ai-ico{width:11px;height:11px;fill:var(--color-accent);animation:ai-spin 1.6s linear infinite}
 .ask2-in{display:flex;align-items:flex-end;gap:var(--space-2)}

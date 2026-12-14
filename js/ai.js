@@ -980,7 +980,7 @@ ${KO_STYLE}`;
       const res = { at: Date.now(), model: r.model, provider: c.provider, usage: r.usage, ctx: String(c.about || '').trim().length, enough: o.enough !== false, core: tx(o.core) || '아직 새 인사이트를 찾을 만큼 기록이 쌓이지 않았어요.',
         sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: tx(x && x.h), body: tx(x && x.body) })).filter(x => x.body).slice(0, 3), ref: tx(o.ref), refNote: tx(o.refNote), ask: strs(o.ask).slice(0, 2), basis: tx(o.basis) };
       delete tabBusy[date + tab];
-      commit(() => { const d = D.getDay(date); const u = logCost(D.getDay(D.today()), r, 'tab-' + tab); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; d.tabIns = Object.assign({}, d.tabIns, { [tab]: res }); d.tabInsN = Object.assign({}, d.tabInsN, { [tab]: n + 1 }); });
+      commit(() => { const d = D.getDay(date); const u = logCost(D.getDay(D.today()), r, 'tab-' + tab); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const keepN = mine(d.tabIns && d.tabIns[tab]); if (keepN) res.ask2 = keepN; d.tabIns = Object.assign({}, d.tabIns, { [tab]: res }); d.tabInsN = Object.assign({}, d.tabInsN, { [tab]: n + 1 }); });
       openTab(date, tab);
     } catch (e) {
       delete tabBusy[date + tab]; paintTabBtn(date, tab);
@@ -1155,7 +1155,7 @@ ${KO_STYLE}`;
       if (!res.preview) res.preview = plain(res.body).split(/\n+/)[0].slice(0, 100);
       if (!res.body) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
       delete memoBusy[id];
-      commit(() => { const u = logCost(D.getDay(D.today()), r, 'memo'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const m = (D.getDay(date).notes || []).find(x => x.id === id); if (m) m.ai = res; });
+      commit(() => { const u = logCost(D.getDay(D.today()), r, 'memo'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const m = (D.getDay(date).notes || []).find(x => x.id === id); if (m) { const keepN = mine(m.ai); if (keepN) res.ask2 = keepN; m.ai = res; } });
       openMemo(date, id);
     } catch (e) {
       delete memoBusy[id]; paintMemo(date, id);
@@ -1282,8 +1282,8 @@ ${KO_STYLE}`;
       commit(() => {
         const u = logCost(D.getDay(D.today()), r, 'entry'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6;
         const d = D.getDay(date), j = d.journal || {};
-        if (key.startsWith('L:')) { const it = (Array.isArray(j['log-' + e.tab]) ? j['log-' + e.tab] : []).find(x => x && x.id === key.slice(2)); if (it) it.ai = res; }
-        else d.jIns = Object.assign({}, d.jIns, { [key]: res });
+        if (key.startsWith('L:')) { const it = (Array.isArray(j['log-' + e.tab]) ? j['log-' + e.tab] : []).find(x => x && x.id === key.slice(2)); if (it) { const keepN = mine(it.ai); if (keepN) res.ask2 = keepN; it.ai = res; } }
+        else { const keepN = mine(d.jIns && d.jIns[key]); if (keepN) res.ask2 = keepN; d.jIns = Object.assign({}, d.jIns, { [key]: res }); }
       });
       paintEnt(date, key); A.jInsMark && A.jInsMark(key);
       openEnt(date, key);
@@ -1296,6 +1296,7 @@ ${KO_STYLE}`;
 
   /* ---------- 더 질문하기 (v184): 인사이트 시트에서 대화를 이어 가기 ----------
      · 메모 · 회고 글 · 회고 전체 인사이트 시트의 '생각해 볼 질문' 아래, 금액 위. 궁금한 점이나 그 질문에 대한 내 생각을 적어 보내면
+       (v238) 적은 글은 AI 없이 그대로 남고, 글 아래 'AI 답 받기'를 누를 때만 AI가 답해요. 재생성해도 답 없는 내 글은 남아요
        AI가 원래 글 · 인사이트 · 앞선 대화를 이어받아 답해요. 누를 때만 부르고, 주고받은 것은 그 인사이트(x.ask2)에 쌓여 동기화돼요
      · 인사이트를 재생성하면 새 인사이트라 대화도 새로 시작돼요
      · 비용: 앞선 대화는 최근 6번까지만 다시 보내요(길어질수록 읽는 양이 늘어서). 답마다 그 금액을 작게 · aiLog kind 'ask'
@@ -1315,15 +1316,31 @@ ${KO_STYLE}`;
     else if (k === 'tab') { if (d.tabIns && d.tabIns[id]) fn(d.tabIns[id]); }
   }
   const ASK_SEND = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12.5V2M2.5 6.5 7 2l4.5 4.5"/></svg>';
+  const ASK_AI = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0.5 7.3 4.7 11.5 6 7.3 7.3 6 11.5 4.7 7.3 0.5 6 4.7 4.7Z"/></svg>';
   function askBlock(ref) {
     const g = askGet(ref); if (!g || !cfg().on) return '';
     const list = Array.isArray(g.x.ask2) ? g.x.ask2 : [], on = askBusy[ref];
-    return `<section class="ai-sec ai-ask2" data-ref="${esc(ref)}">${secH('ASK MORE', '더 질문하기')}
-      ${list.map(m => `<div class="ask2-it"><p class="ask2-q">${esc(m.q)}</p><div class="ai-p ask2-a">${paras(m.a)}</div><p class="ask2-m num">${hm(m.at)}${m.usd != null ? ' · ' + won(m.usd) : ''}</p></div>`).join('')}
-      ${on ? `<div class="ask2-it"><p class="ask2-q">${esc(on.q)}</p><p class="ask2-wait" role="status">${SPARK}<span data-mai-since="${on.at}">생각 정리 중 · ${since(on.at)}</span></p></div>` : ''}
-      <div class="ask2-in${on ? ' is-busy' : ''}"><textarea class="ask2-ta" rows="1" data-ref="${esc(ref)}" placeholder="${list.length ? '이어서 물어보기' : '궁금한 점이나 위 질문에 대한 내 생각'}" aria-label="더 질문하기"${on ? ' disabled' : ''}>${esc(askDraft[ref] || '')}</textarea>
-        <button type="button" class="ask2-go" data-act="ai-ask2" data-ref="${esc(ref)}" aria-label="질문 보내기"${on ? ' disabled' : ''}>${ASK_SEND}</button></div>
-      <p class="ask2-hint">누를 때만 답해요 · 한 번에 수십 원${list.length >= 4 ? ' · 대화가 길어질수록 조금씩 늘어요' : ''}</p></section>`;
+    const item = m => {
+      const busy = on && on.at === m.at, ans = String(m.a || '').trim();
+      const foot = ans ? `<p class="ask2-m num">${hm(m.aAt || m.at)}${m.usd != null ? ' · ' + won(m.usd) : ''}</p>`
+        : busy ? `<p class="ask2-wait" role="status">${SPARK}<span data-mai-since="${on.t}">생각 정리 중 · ${since(on.t)}</span></p>`
+        : `<p class="ask2-m ask2-own"><span class="num">${hm(m.at)} · 남김</span><button type="button" class="ask2-ai" data-act="ai-ask2-run" data-ref="${esc(ref)}" data-at="${m.at}"${on ? ' disabled' : ''}>${ASK_AI}<span>AI 답 받기</span></button></p>`;
+      return `<div class="ask2-it"><p class="ask2-q">${esc(m.q)}</p>${ans ? `<div class="ai-p ask2-a">${paras(ans)}</div>` : ''}${foot}</div>`;
+    };
+    return `<section class="ai-sec ai-ask2" data-ref="${esc(ref)}">${secH('MY THOUGHTS', '내 생각 · 더 질문하기')}
+      ${list.map(item).join('')}
+      <div class="ask2-in"><textarea class="ask2-ta" rows="1" data-ref="${esc(ref)}" placeholder="${list.length ? '이어서 적기' : '위 질문에 대한 내 생각이나 궁금한 점'}" aria-label="내 생각 적기">${esc(askDraft[ref] || '')}</textarea>
+        <button type="button" class="ask2-go" data-act="ai-ask2" data-ref="${esc(ref)}" aria-label="남기기">${ASK_SEND}</button></div>
+      <p class="ask2-hint">적은 글은 그대로 남아요 · AI 답은 'AI 답 받기'를 누를 때만 (한 번에 수십 원)</p></section>`;
+  }
+  const mine = x => { const L = x && Array.isArray(x.ask2) ? x.ask2.filter(m => m && !String(m.a || '').trim()) : []; return L.length ? L : null; };   // 재생성해도 AI 답이 없는 내 글은 남겨요
+  // 남기기: AI 를 부르지 않고 글만 저장 (v238)
+  function saveAsk(ref) {
+    const t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`), q = String((t && t.value) || askDraft[ref] || '').trim();
+    if (!q) { if (t) t.focus(); return toast('남길 내용을 적어 주세요'); }
+    if (!askGet(ref)) return;
+    commit(() => askSet(ref, x => { x.ask2 = (Array.isArray(x.ask2) ? x.ask2 : []).concat([{ q, at: Date.now() }]).slice(-30); }));
+    askDraft[ref] = ''; askPaint(ref);
   }
   const askPaint = ref => { const w = document.querySelector(`.ai-ask2[data-ref="${CSS.escape(ref)}"]`); if (w) { w.outerHTML = askBlock(ref); const t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`); if (t) askGrow(t); } };
   const askGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
@@ -1344,34 +1361,35 @@ ${tab && TSYS_TAB[tab] ? '\n' + TSYS_TAB[tab].split('\n').filter(l => !/^섹션/
 
 ${KO_STYLE}`;
   const ASCHEMA = { type: 'object', additionalProperties: false, required: ['answer'], properties: { answer: STR('답 (문단 사이 빈 줄, 가장 중요한 구절 하나만 **굵게**)') } };
-  async function runAsk(ref, force) {
-    const c = cfg(), key = getKey(c.provider), t = document.querySelector(`.ask2-ta[data-ref="${CSS.escape(ref)}"]`);
-    const q = String((t && t.value) || askDraft[ref] || '').trim();
+  // AI 답 받기: 남긴 글 하나(at)에 답해요. 그 앞의 글 · 답이 앞선 대화로 함께 가요
+  async function runAsk(ref, at, force) {
+    const c = cfg(), key = getKey(c.provider);
     if (!c.on) return askOn();
     if (!key) { toast('이 기기에 키를 먼저 넣어 주세요'); return openPrefs(); }
     if (askBusy[ref]) return;
-    if (!q) { if (t) t.focus(); return toast('물어볼 내용을 적어 주세요'); }
-    if (navigator.onLine === false) return toast('인터넷에 연결되면 물어볼 수 있어요');
+    if (navigator.onLine === false) return toast('인터넷에 연결되면 AI 답을 받을 수 있어요');
     const g = askGet(ref); if (!g) return;
-    if (!force && Math.round(spentMonth() * fxOf()) >= capWon()) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${capWon().toLocaleString('ko-KR')}을 넘었어요. 그래도 이 질문 하나만 물어볼까요? (수십 원)`, '그래도 묻기', () => runAsk(ref, true));
-    askBusy[ref] = { q, at: Date.now() }; askDraft[ref] = ''; askPaint(ref);
+    const all = Array.isArray(g.x.ask2) ? g.x.ask2 : [], i = all.findIndex(m => m && m.at === at); if (i < 0) return;
+    const q = String(all[i].q || '').trim(); if (!q) return;
+    if (!force && Math.round(spentMonth() * fxOf()) >= capWon()) return confirmBox('이번 달 상한에 닿았어요', `이번 달 AI에 쓴 금액이 ₩${capWon().toLocaleString('ko-KR')}을 넘었어요. 그래도 이 글 하나만 답을 받을까요? (수십 원)`, '그래도 받기', () => runAsk(ref, at, true));
+    askBusy[ref] = { at, t: Date.now() }; askPaint(ref);
     try {
-      const prev = (Array.isArray(g.x.ask2) ? g.x.ask2 : []).slice(-6);
+      const prev = all.slice(0, i).slice(-6);
       const P = ['# 원래 글과 AI 인사이트\n' + cut(plain(g.ctx), 6000)];
-      if (prev.length) P.push('# 앞선 대화\n' + prev.map(m => `사용자: ${cut(m.q, 800)}\nAI: ${cut(plain(m.a), 1200)}`).join('\n\n'));
-      P.push('# 지금 물은 것\n' + cut(q, 2000));
+      if (prev.length) P.push('# 앞선 대화\n' + prev.map(m => `사용자: ${cut(m.q, 800)}` + (String(m.a || '').trim() ? `\nAI: ${cut(plain(m.a), 1200)}` : '')).join('\n\n'));
+      P.push('# 지금 물은 것 (질문이거나, 인사이트를 읽고 적은 자기 생각)\n' + cut(q, 2000));
       if (String(c.about || '').trim()) P.push('# 개인 컨텍스트 (배경지식 · 그 안의 해석은 정답이 아님)\n' + cut(c.about, 4000));
       const opt = { schema: ASCHEMA, effort: 'medium', max: 8000, ms: 180000, name: 'ask_more' };
       const r = c.provider === 'gpt' ? await callGPT(key, modelOf(c), ASYS(g.tab), P.join('\n\n'), opt) : await callClaude(key, modelOf(c), ASYS(g.tab), P.join('\n\n'), false, opt);
       let o; try { o = JSON.parse(r.text); } catch (er) { throw new AiErr('답을 읽지 못했어요. 다시 해 주세요.'); }
       const a = String(o.answer || '').trim(); if (!a) throw new AiErr('답이 비어 있었어요. 다시 해 주세요.');
       delete askBusy[ref];
-      commit(() => { const u = logCost(D.getDay(D.today()), r, 'ask'); const m = { q, a, at: Date.now(), model: r.model, usd: u == null ? null : Math.round(u * 1e6) / 1e6 }; askSet(ref, x => { x.ask2 = (Array.isArray(x.ask2) ? x.ask2 : []).concat([m]).slice(-30); }); });
+      commit(() => { const u = logCost(D.getDay(D.today()), r, 'ask'); askSet(ref, x => { const m = (Array.isArray(x.ask2) ? x.ask2 : []).find(y => y && y.at === at); if (m) Object.assign(m, { a, aAt: Date.now(), model: r.model, usd: u == null ? null : Math.round(u * 1e6) / 1e6 }); }); });
       askPaint(ref);
     } catch (er) {
-      delete askBusy[ref]; askDraft[ref] = q; askPaint(ref);
+      delete askBusy[ref]; askPaint(ref);
       toast(er instanceof AiErr ? er.message : '답하지 못했어요. 잠시 뒤 다시 해 주세요.', null, 6000);
-      if (!(er instanceof AiErr)) console.warn('더 질문하기', er);
+      if (!(er instanceof AiErr)) console.warn('AI 답 받기', er);
     }
   }
 
@@ -1867,7 +1885,8 @@ ${KO_STYLE}`;
     'ai-ent-run': el => runEnt(el.dataset.date, el.dataset.key),
     'ai-ent-re': el => confirmBox('다시 만들까요?', '이 글로 인사이트를 새로 써요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(백 원 안팎) 쓰여요.', '재생성', () => runEnt(el.dataset.date, el.dataset.key)),
     'ai-ent-open': el => openEnt(el.dataset.date, el.dataset.key),
-    'ai-ask2': el => runAsk(el.dataset.ref),
+    'ai-ask2': el => saveAsk(el.dataset.ref),
+    'ai-ask2-run': el => runAsk(el.dataset.ref, +el.dataset.at),
     'ai-ent-copy': async el => { const t = entText(el.dataset.date, el.dataset.key); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-memo-copy': async el => { const t = memoText(el.dataset.date, el.dataset.id); if (t) toast(await copyText(t) ? '인사이트 전체를 복사했어요' : '복사하지 못했어요'); },
     'ai-tab-open': el => openTab(el.dataset.date, el.dataset.tab),
