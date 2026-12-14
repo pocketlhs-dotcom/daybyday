@@ -1237,3 +1237,16 @@ svg.i.ch{stroke-width:1.5;fill:none}
 .pm-pen:hover{background:rgba(255,255,255,.1);color:#fff}
 .pm-t .pm-pen svg.pen{width:10px;height:10px;color:inherit}
 .pm-t:hover svg.pen{color:inherit}
+/* 브리프 적기 · 고치기 정돈 (v197): 안내 한 줄 · 라벨 열 좁게 · 칸 사이 · 높이 줄임 */
+.bf{padding:18px 20px 18px}
+.bf-lead{margin:6px 0 2px;line-height:1.5}
+.bf-ed{gap:8px}
+.bf-ed .bf-h+.bf-f{margin-top:6px}
+.bf-f{grid-template-columns:44px minmax(0,1fr);gap:12px}
+.bf-f>span{padding-top:0;line-height:36px;white-space:nowrap}
+.bf-f .inp{min-height:36px;padding:7px 10px;line-height:1.5;field-sizing:content;resize:none}
+.bf-f input.inp{height:36px;padding:0 10px}
+.bf-acts{margin-top:2px}
+.bf-dl{grid-template-columns:56px minmax(0,1fr);margin-top:12px}
+.bf-dl dt,.bf-dl dd{padding:10px 0}
+.dr-b .bf-ed textarea{min-height:36px}
