@@ -2699,10 +2699,11 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .qb-tot{min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 12px/1 var(--font-kr);color:var(--dd-fl-dim)}
 .qbar-w[data-run=false] .qb-dot{animation:none;background:var(--dd-fl-dim)}
 .qbar-w[data-run=false] .qb-clk{color:var(--dd-fl-dim)}
-.qb-btns{flex:none;display:flex;gap:5px}
-.qb-b{position:relative;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:3px;background:var(--dd-fl-tile);color:#ACACAC;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background var(--dur-a, .12s) var(--ease),color var(--dur-a, .12s) var(--ease)}
-.qb-b::before{content:'';position:absolute;inset:-7px -2.5px}              /* 보이는 단추는 26 · 누르는 자리는 31 × 40 */
-.qb-b svg{display:block;width:10px;height:10px;fill:currentColor}
+.qb-btns{flex:none;display:flex;gap:6px}
+.qb-b{position:relative;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:3px;background:var(--dd-fl-tile);color:#ACACAC;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background var(--dur-a, .12s) var(--ease),color var(--dur-a, .12s) var(--ease)}
+.qb-b::before{content:'';position:absolute;inset:-6px -3px}              /* 보이는 단추는 28 · 누르는 자리는 34 × 40 */
+.qb-b svg{display:block;width:12px;height:12px;fill:currentColor}   /* v254: 10 → 12, 세 아이콘 눈 크기 맞춤 */
+.qb-b--pray svg{width:13px;height:13px}                                    /* 십자는 가늘어서 1px 더 */
 .qb-b:active{color:#fff;background:#2C2C2E}
 .qbar-w[data-pray=true] .qb-b--pray{background:var(--dd-fl-on);color:#fff}   /* 기도 중: 가운데 단추가 파랑 */
 .qbar button:focus-visible{outline:2px solid var(--color-focus);outline-offset:1px}
