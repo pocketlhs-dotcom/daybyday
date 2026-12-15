@@ -7,7 +7,7 @@
       · 도는 중인 타이머는 state.pray = { startAt, pausedAt, pausedMs, date } (다른 기기에서도 이어서 보임)
       · 화면이 꺼져도 시각으로 계산하므로 그대로 흘러요 (기도 중엔 화면 켜 두기를 하지 않아요) */
 (function () {
-  const { D, st, ui, acts, esc, $, $$, commit, openSheet, sheetHead, confirmBox, toast } = A;
+  const { D, st, ui, acts, esc, $, $$, commit, openSheet, sheetHead, confirmBox, toast, dateLabel } = A;
   const GOALS = [10, 20, 30, 60];
   const goal = () => Math.max(1, +(st().settings.prayGoal) || 30);
   const p2 = n => String(n).padStart(2, '0');
@@ -28,26 +28,44 @@
   const STOP = '<svg class="ico24 s16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
   const XS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 
-  /* ---------- 기도 카드 (오늘 화면 · 시트가 같은 몸통을 써요) ---------- */
-  function body(date, inSheet) {
+  const MIC = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.5a4.75 4.75 0 0 0 9.5 0M8 12.25v2"/></svg>';
+  const MODES = [['voice', '육성 기도'], ['silent', '묵도']];
+  const modeOf = () => st().settings.prayMode === 'voice' ? 'voice' : 'silent';
+  const modeName = m => m === 'voice' ? '육성 기도' : '묵도';
+
+  /* ---------- 기도 시트 (v249): 모든 조작은 시트에서. 오늘 화면엔 70px 남짓한 요약 카드만 ---------- */
+  // 기록 한 줄: 시각 · 분 · 육성/묵도 · 어떤 기도였는지 한 줄 (적으면 바로 저장)
+  function recRow(date, x) {
+    return `<li class="pr-rec"><span class="pr-at num">${esc(x.at || '')}</span><b class="num">${x.min}분</b>${x.mode ? `<span class="pr-md" data-m="${x.mode}">${modeName(x.mode)}</span>` : ''}
+      <input class="pr-note" data-date="${date}" data-id="${x.id}" value="${esc(x.note || '')}" placeholder="어떤 기도를 드렸나요" aria-label="${esc(x.at || '')} 기도 내용 한 줄" maxlength="200" enterkeyhint="done" autocomplete="off">
+      <button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${esc(x.at || '')} ${x.min}분 기록 지우기">${XS}</button></li>`;
+  }
+  function body(date) {
     const t = st().pray, on = !!(t && t.date === date), run = on && !t.pausedAt, isT = date === D.today();
     const g = goal(), tot = totalMs(date), done = tot >= g * 60000;
     const list = ((st().days[date] || {}).pray || []);
-    const recs = list.length ? `<ul class="pr-recs" aria-label="기도 기록">${list.map(x => `<li><span class="num">${esc(x.at || '')}</span><b class="num">${x.min}분</b><button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${esc(x.at || '')} ${x.min}분 기록 지우기">${XS}</button></li>`).join('')}</ul>` : '';
+    const recs = list.length ? `<ul class="pr-recs" aria-label="기도 기록">${list.slice().reverse().map(x => recRow(date, x)).join('')}</ul>` : '';
     const sum = `<div class="pr-sum"><p class="pr-tot num">${on ? '<em>오늘</em>' : ''}<b data-pray="tot">${minTxt(tot)}</b><small>분</small><span>/ ${g}분</span></p><span class="pr-badge" data-pray="ok"${done ? '' : ' hidden'}>목표 채움</span></div>
       <div class="prog pr-prog"><i data-pray="bar" style="--v:${pctOf(date)}%"></i></div>`;
-    if (on) return `<div class="kcard timer on pray" data-run="${run}" role="timer" aria-live="off">
+    if (on) {
+      const voice = t.mode === 'voice', lis = !!VO.rec;
+      return `<div class="kcard timer on pray" data-run="${run}" role="timer" aria-live="off">
         <div class="face"><span class="clk num" data-pray="clk">${clock(elapsed(t))}</span>
-          <span class="lab"><b class="st"><i class="pulse" aria-hidden="true"></i>${run ? '기도하는 중' : '잠시 멈춤'}</b><span class="nm">이번 기도</span></span></div>
+          <span class="lab"><b class="st"><i class="pulse" aria-hidden="true"></i>${run ? '기도하는 중' : '잠시 멈춤'}</b><span class="nm">${modeName(t.mode)}</span></span></div>
         ${sum}
+        ${voice ? `<div class="pr-voice" data-on="${lis}"><button type="button" class="pr-mic" data-act="pray-mic" aria-pressed="${lis}" aria-label="${lis ? '받아쓰기 멈추기' : '받아쓰기 시작'}">${MIC}</button>
+          <p class="pr-vt" id="pr-vt">${t.text ? esc(t.text) : `<span class="pr-vh">${lis ? '듣고 있어요…' : '마이크를 누르면 기도를 글로 받아 적어요'}</span>`}</p></div>` : ''}
         <div class="acts"><button class="btn btn--tint btn--sm" data-act="pray-pause">${run ? PAUSE + '일시정지' : PLAY + '다시 시작'}</button><button class="btn btn--primary btn--sm" data-act="pray-stop">${STOP}끝내고 기록</button><button class="btn btn--ghost btn--sm" data-act="pray-cancel">취소</button></div>
-        ${inSheet ? topics() : ''}${recs}
+        ${topics()}${recs}
       </div>`;
+    }
+    const md = modeOf();
     return `<div class="kcard timer pray">
         ${sum}
-        ${isT ? `<div class="pr-goal"><span>오늘 목표</span><div class="seg" role="group" aria-label="오늘 기도 목표">${GOALS.map(m => `<button aria-pressed="${g === m}" data-act="pray-goal" data-m="${m}">${m}분</button>`).join('')}${custom(g)}</div></div>
-        ${ui.prayGoalEdit ? `<form class="pr-gin" data-form="pray-goal"><input class="inp num" name="m" type="number" inputmode="numeric" min="1" max="600" step="1" value="${g}" aria-label="오늘 기도 목표(분)" data-af><span>분</span><button class="btn btn--tint btn--sm" type="submit">정하기</button><button class="btn btn--ghost btn--sm" type="button" data-act="pray-goal-edit">취소</button></form>` : ''}
-        <button class="btn btn--tint btn--block" data-act="pray-start">${PLAY}기도 시작</button>` : ''}
+        ${isT ? `<div class="pr-goal"><span>기도 방식</span><div class="seg" role="group" aria-label="기도 방식">${MODES.map(([k, n]) => `<button aria-pressed="${md === k}" data-act="pray-mode" data-m="${k}">${n}</button>`).join('')}</div></div>
+        <div class="pr-goal"><span>오늘 목표</span><div class="seg" role="group" aria-label="오늘 기도 목표">${GOALS.map(m => `<button aria-pressed="${g === m}" data-act="pray-goal" data-m="${m}">${m}분</button>`).join('')}${custom(g)}</div></div>
+        ${ui.prayGoalEdit ? picker(g) : ''}
+        <button class="btn btn--tint btn--block" data-act="pray-start">${PLAY}${modeName(md)} 시작</button>` : ''}
         ${recs || (isT ? '' : '<p class="muted">이날은 기도 기록이 없어요</p>')}
       </div>`;
   }
@@ -59,20 +77,30 @@
     const ps = (st().faith.prayers || []).filter(p => p.status === 'praying').slice(0, 8);
     return ps.length ? `<div class="pr-topics"><p>기도 제목</p><ul>${ps.map(p => `<li>${esc(p.title)}</li>`).join('')}</ul></div>` : '';
   }
+  // 오늘 화면: 요약 카드 하나(높이 약 76px). 누르면 기도 시트가 열려요
   A.prayCard = function (date, day) {
-    const t = st().pray, isT = date === D.today();
-    if (!isT && !(day.pray || []).length && !(t && t.date === date)) return '';
-    return `<section class="sec" id="pray-live" aria-labelledby="h-pray"><header><h2 id="h-pray">기도</h2><span class="meta num">${isT ? '오늘' : '이날'} <span data-pray="min">${minTxt(totalMs(date))}</span>분 · 목표 ${goal()}분</span></header>${body(date, false)}</section>`;
+    const t = st().pray, isT = date === D.today(), on = !!(t && t.date === date);
+    const list = day.pray || [];
+    if (!isT && !list.length && !on) return '';
+    const g = goal(), tot = totalMs(date), last = list[list.length - 1];
+    const right = on ? `<span class="pm-run" data-run="${!t.pausedAt}"><i class="pulse" aria-hidden="true"></i><b class="num" data-pray="clk">${clock(elapsed(t))}</b></span>`
+      : isT ? `<span class="pm-go">${PLAY}<span>${modeName(modeOf())}</span></span>` : '';
+    const sub = on ? (t.pausedAt ? '잠시 멈춤' : modeName(t.mode) + ' 중') : last ? `${last.at} · ${last.min}분${last.note ? ' · ' + last.note : ''}` : '';
+    return `<section class="sec" id="pray-live" aria-labelledby="h-pray"><header><h2 id="h-pray">기도</h2><span class="meta num">${isT ? '오늘' : '이날'} <span data-pray="min">${minTxt(tot)}</span>분 · 목표 ${g}분</span></header>
+      <button type="button" class="kcard pr-mini" data-act="pray-open" data-date="${date}" data-on="${on}" aria-label="기도 ${minTxt(tot)}분 · 목표 ${g}분${on ? ' · 기도하는 중' : ''}. 눌러서 열기">
+        <span class="pm-top"><span class="pm-tot num"><b data-pray="tot">${minTxt(tot)}</b><small>분</small><span>/ ${g}분</span></span>${sub ? `<span class="pm-sub">${esc(sub)}</span>` : ''}${right}</span>
+        <span class="prog pr-prog"><i data-pray="bar" style="--v:${pctOf(date)}%"></i></span>
+      </button></section>`;
   };
-  // 시트: 빠른 바의 기도 단추
-  function openPray() {
-    const T = D.today();
-    openSheet(`${sheetHead('기도', '오늘 기도한 시간을 쌓아요')}<div id="pray-sh">${body(T, true)}</div>`);
+  // 시트: 오늘 화면 요약 카드 · 빠른 바의 기도 단추
+  function openPray(date) {
+    const T = date || D.today();
+    openSheet(`${sheetHead('기도', T === D.today() ? '오늘 기도한 시간을 쌓아요' : dateLabel(T))}<div id="pray-sh" data-date="${T}">${body(T)}</div>`, () => { if (VO.rec) paintVoice(); });
   }
   // 상태가 바뀌면 화면 · 열린 시트를 다시 그려요
   function refresh() {
     commit(null);
-    const sh = $('#pray-sh'); if (sh) sh.innerHTML = body(D.today(), true);
+    const sh = $('#pray-sh'); if (sh) sh.innerHTML = body(sh.dataset.date || D.today());
     tick();
   }
 
@@ -80,32 +108,39 @@
   function start() {
     const T = D.today();
     if (st().pray) return;
-    st().pray = { startAt: Date.now(), pausedAt: null, pausedMs: 0, date: T };
+    st().pray = { startAt: Date.now(), pausedAt: null, pausedMs: 0, date: T, mode: modeOf(), text: '' };
     ui.prayHit = totalMs(T) >= goal() * 60000;   // 이미 채운 날이면 '목표 채움' 알림을 다시 띄우지 않게
     refresh();
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) { }
   }
   function pause() {
     const t = st().pray; if (!t) return;
+    if (!t.pausedAt) micOff();
     if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; } else t.pausedAt = Date.now();
     refresh();
   }
   function stop() {
+    micOff();
     const t = st().pray; if (!t) return;
     const ms = elapsed(t), min = Math.round(ms / 60000);
     const d = D.getDay(t.date || D.today());
     if (min >= 1) {
       const at = new Date(t.startAt);
-      (d.pray = d.pray || []).push({ id: D.uid('p'), at: p2(at.getHours()) + ':' + p2(at.getMinutes()), min });
+      const rec = { id: D.uid('p'), at: p2(at.getHours()) + ':' + p2(at.getMinutes()), min, mode: t.mode || 'silent' };
+      if ((t.text || '').trim()) rec.note = t.text.trim();   // 육성 기도: 받아 적은 글이 그 기록의 한 줄이 돼요
+      (d.pray = d.pray || []).push(rec); ui.prayNew = rec.id;
       d.prayGoal = goal();   // 그날의 목표를 함께 남겨 두면, 나중에 목표를 바꿔도 지난 날은 그대로 보여요
     }
     st().pray = null;
     refresh();
     toast(min >= 1 ? `${min}분 기도를 기록했어요 · 오늘 ${recMin(d.date)}분` : '1분이 안 돼서 기록하지 않았어요');
+    // 방금 남긴 기록의 한 줄 칸으로 (묵도면 어떤 기도였는지 바로 적게)
+    if (min >= 1 && ui.prayNew) requestAnimationFrame(() => { const i = $(`#pray-sh .pr-note[data-id="${ui.prayNew}"]`); ui.prayNew = null; if (i && !i.value) i.focus(); });
   }
   function cancel() {
     const t = st().pray; if (!t) return;
     const ms = elapsed(t);
+    micOff();
     if (ms < 60000) { st().pray = null; refresh(); return; }
     confirmBox('이번 기도를 지울까요?', `${clock(ms)} 동안의 기도 시간이 기록되지 않아요.`, '지우기', () => { st().pray = null; refresh(); }, true);
   }
@@ -115,14 +150,70 @@
     refresh();
     toast(`${x.at} ${x.min}분 기록을 지웠어요`, () => { const dd = D.getDay(date); (dd.pray = dd.pray || []).splice(i, 0, x); refresh(); });
   }
-  A.forms['pray-goal'] = f => {
-    const m = Math.round(+f.m.value);
-    if (!(m >= 1 && m <= 600)) { toast('1분에서 600분 사이로 적어 주세요'); f.m.focus(); return; }
-    ui.prayGoalEdit = false; st().settings.prayGoal = m; f.m.blur(); refresh();
-    toast(`오늘 기도 목표를 ${m}분으로 정했어요`);
-  };
+  /* ---------- 목표 타임피커 (v249): 시간 0–5 · 분 0–55(5분 단위)를 돌려서 골라요 ---------- */
+  const PK_H = 36;
+  const goalTxt = m => m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분';
+  function picker(g) {
+    g = Math.round(g / 5) * 5;
+    const col = (k, n, step, sel) => `<div class="pk-col" data-k="${k}" tabindex="0" aria-label="${k === 'h' ? '시간' : '분'}">${Array.from({ length: n }, (_, i) => `<span data-v="${i * step}"${i * step === sel ? ' data-sel' : ''}>${i * step}</span>`).join('')}</div>`;
+    return `<div class="pr-pick" role="group" aria-label="오늘 기도 목표 고르기"><div class="pk-cols">${col('h', 6, 1, Math.min(5, Math.floor(g / 60)))}<span class="pk-u">시간</span>${col('m', 12, 5, g % 60)}<span class="pk-u">분</span></div>
+      <div class="pk-acts"><button class="btn btn--ghost btn--sm" type="button" data-act="pray-goal-edit">취소</button><button class="btn btn--tint btn--sm" type="button" data-act="pray-goal-set">정하기</button></div></div>`;
+  }
+  function pickInit(root) {
+    $$('.pk-col', root).forEach(c => {
+      const s = $('[data-sel]', c); if (s) c.scrollTop = [...c.children].indexOf(s) * PK_H;
+      c.addEventListener('scroll', () => { const i = Math.round(c.scrollTop / PK_H); [...c.children].forEach((x, j) => x.toggleAttribute('data-sel', j === i)); }, { passive: true });
+      c.addEventListener('click', e => { const x = e.target.closest('[data-v]'); if (x) c.scrollTo({ top: [...c.children].indexOf(x) * PK_H, behavior: 'smooth' }); });
+      c.addEventListener('keydown', e => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); c.scrollBy({ top: e.key === 'ArrowUp' ? -PK_H : PK_H, behavior: 'smooth' }); });
+    });
+  }
+  const pickVal = root => $$('.pk-col', root).reduce((a, c) => { const x = c.children[Math.round(c.scrollTop / PK_H)]; return a + (x ? +x.dataset.v * (c.dataset.k === 'h' ? 60 : 1) : 0); }, 0);
+
+  /* ---------- 육성 기도 받아쓰기 (v249): 마이크는 직접 눌러요. 소리는 저장하지 않고 글만 남겨요 ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const VO = { rec: null, interim: '' };
+  function paintVoice() {
+    const el = $('#pr-vt'), t = st().pray; if (!el || !t) return;
+    const txt = (t.text || '') + (VO.interim ? (t.text ? ' ' : '') + VO.interim : '');
+    el.innerHTML = txt ? esc(txt) : `<span class="pr-vh">${VO.rec ? '듣고 있어요…' : '마이크를 누르면 기도를 글로 받아 적어요'}</span>`;
+    const box = el.closest('.pr-voice'); if (box) box.dataset.on = !!VO.rec;
+    const b = $('.pr-mic'); if (b) { b.setAttribute('aria-pressed', !!VO.rec); b.setAttribute('aria-label', VO.rec ? '받아쓰기 멈추기' : '받아쓰기 시작'); }
+    el.scrollTop = el.scrollHeight;
+  }
+  function micOff() { const r = VO.rec; VO.rec = null; VO.interim = ''; if (r) try { r.stop(); } catch (e) { } paintVoice(); }
+  function micOn() {
+    const t = st().pray; if (!t) return;
+    if (!SR) return toast('이 기기에서는 받아쓰기를 쓸 수 없어요');
+    if (t.pausedAt) { t.pausedMs += Date.now() - t.pausedAt; t.pausedAt = null; refresh(); }
+    const r = new SR(); r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true;
+    r.onresult = e => {
+      let fin = '', mid = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) fin += x[0].transcript; else mid += x[0].transcript; }
+      const p = st().pray; if (!p) return;
+      if (fin.trim()) { p.text = ((p.text || '') + ' ' + fin.trim()).trim(); A.S.save(); }
+      VO.interim = mid.trim(); paintVoice();
+    };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('마이크 권한을 허용해 주세요'); };
+    r.onend = () => { if (VO.rec === r) { VO.rec = null; VO.interim = ''; paintVoice(); } };   // 기기가 스스로 멈추면 다시 누르면 이어 적어요
+    try { r.start(); VO.rec = r; paintVoice(); } catch (e) { toast('받아쓰기를 시작하지 못했어요. 다시 눌러 주세요'); }
+  }
+  // 기록 한 줄 적기: 칸에서 나가거나 엔터를 누르면 저장 (다시 그리지 않아 커서가 튀지 않아요)
+  document.addEventListener('change', e => {
+    const i = e.target.closest && e.target.closest('.pr-note'); if (!i) return;
+    const x = ((st().days[i.dataset.date] || {}).pray || []).find(r => r.id === i.dataset.id); if (!x) return;
+    const v = i.value.trim(); if (v) x.note = v; else delete x.note; A.S.save();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-note')) { e.preventDefault(); e.target.blur(); } });
   Object.assign(acts, {
-    'pray-open': () => openPray(),
+    'pray-open': el => openPray(el.dataset.date),
+    'pray-mode': el => { st().settings.prayMode = el.dataset.m; refresh(); },
+    'pray-mic': () => VO.rec ? micOff() : micOn(),
+    'pray-goal-set': () => {
+      const pk = $('#pray-sh .pr-pick') || $('.pr-pick'), m = pk ? pickVal(pk) : 0;
+      if (m < 5) return toast('5분 이상으로 골라 주세요');
+      ui.prayGoalEdit = false; st().settings.prayGoal = m; refresh();
+      toast(`오늘 기도 목표를 ${goalTxt(m)}으로 정했어요`);
+    },
     'pray-start': () => start(),
     'pray-pause': () => pause(),
     'pray-stop': () => stop(),
@@ -131,7 +222,7 @@
     'pray-goal': el => { ui.prayGoalEdit = false; st().settings.prayGoal = +el.dataset.m; refresh(); },
     'pray-goal-edit': () => {
       ui.prayGoalEdit = !ui.prayGoalEdit; refresh();
-      if (ui.prayGoalEdit) requestAnimationFrame(() => { const i = $('#pray-sh .pr-gin input') || $('.pr-gin input'); if (i) { i.focus(); i.select(); } });
+      if (ui.prayGoalEdit) requestAnimationFrame(() => { const pk = $('#pray-sh .pr-pick'); if (pk) pickInit(pk); });
     },
     // 빠른 바
     'qb-top': () => { const c = $('.aifill'); if (st().pray && (!c || ui.view !== 'today')) return openPray(); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
