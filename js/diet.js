@@ -55,7 +55,7 @@
     ex: k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); }, exMark: '운동한 날' };
 
   /* ---------- 화면 ---------- */
-  const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['diet', '식단']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+  const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['diet', '식단&amp;운동']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;
   const base = views.planner;
   views.planner = function () {
     const html = base();
@@ -63,7 +63,7 @@
     if (i < 0) return html;   // 프리셋 편집 화면
     const head = html.slice(0, i);
     if (ui.planTab !== 'diet') return head + tabsHTML('sched') + html.slice(i);
-    const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, `<button class="btn btn--primary btn--sm" data-act="dt-add">식단 기록</button>`).replace('시간표와 일정', '식단과 영양');
+    const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, `<button class="btn btn--primary btn--sm" data-act="dt-add">식단 기록</button>`).replace('시간표와 일정', '식단과 운동');
     return h + tabsHTML('diet') + dateBar('diet').replace(/<div class="week">[\s\S]*?<\/div>/, dtWeek()) + dietBody() + '</div>';
   };
 
@@ -150,6 +150,9 @@
     return `${md(w.ws)} 주(${w.cur ? `${w.past}일째` : '지난 주'}) 운동 목표 · 유산소 ${w.cMin}/${G.cardio}분 이상 · 근력 ${w.sDays}/${rng(G.str)}회` + (w.per.length ? ' · 운동별 ' + w.per.map(({ y, n, m }) => `${y.n} ${n}${y.per ? '/' + rng(y.per) : ''}회${m ? ' ' + m + '분' : ''}${y.m ? ` (한 번 ${rng(y.m)}분)` : ''}${y.note ? ` [${y.note}]` : ''}`).join(', ') : '');
   }
   const rng = a => !a ? '' : a[0] === a[1] || !a[1] ? `${a[0]}` : `${a[0]}–${a[1]}`;
+  // v259: 운동별 줄을 누르면 그 운동으로 바로 적기. 고른 날이 앞날이면 오늘에
+  const exDay = () => ui.date > D.today() ? D.today() : ui.date;
+  const CHEV = '<svg class="eg-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
   const EXG_OPEN = 'dbd-exg-open';
   const exgOpen = () => { try { return localStorage.getItem(EXG_OPEN) === '1'; } catch (e) { return false; } };
   function exGoalCard() {
@@ -157,11 +160,12 @@
     const cOk = w.cMin >= G.cardio, sOk = w.sDays >= G.str[0];
     const pips = (n, of, lo) => `<span class="eg-pips" aria-hidden="true">${[...Array(Math.max(1, of))].map((_, i) => `<i data-on="${i < n}"${i >= lo ? ' data-opt="true"' : ''}></i>`).join('')}</span>`;
     const head = w.cur ? '이번 주 운동' : `${md(w.ws)} 주 운동`;
+    const logDay = exDay();
     const rows = w.per.map(({ y, n, m }) => {
       const hi = y.per ? (y.per[1] || y.per[0]) : 0, lo = y.per ? y.per[0] : 0, ok = hi && n >= lo;
       const tgt = [y.per ? `주 ${rng(y.per)}회` : '', y.m && y.m[0] ? `${rng(y.m)}분` : '', y.note].filter(Boolean).join(' · ');
-      return `<li data-ok="${!!ok}"><span class="eg-in"><b>${esc(y.n)}</b><small class="num">${esc(tgt)}</small></span>
-        <span class="eg-iv num">${hi ? pips(n, Math.max(hi, n), lo) : ''}<span class="eg-ic">${hi ? `<span><b>${n}</b>/${rng(y.per)}회</span>` : n ? `<span><b>${n}</b>회</span>` : '<span class="eg-z">–</span>'}${m ? `<small>${m}분</small>` : ''}</span></span></li>`;
+      return `<li data-ok="${!!ok}"><button type="button" class="eg-row" data-act="eg-log" data-g="${esc(y.id)}" aria-label="${esc(y.n)} ${md(logDay)} 기록하기"><span class="eg-in"><b>${esc(y.n)}</b><small class="num">${esc(tgt)}</small></span>
+        <span class="eg-iv num">${hi ? pips(n, Math.max(hi, n), lo) : ''}<span class="eg-ic">${hi ? `<span><b>${n}</b>/${rng(y.per)}회</span>` : n ? `<span><b>${n}</b>회</span>` : '<span class="eg-z">–</span>'}${m ? `<small>${m}분</small>` : ''}</span></span>${CHEV}</button></li>`;
     }).join('');
     return `<section class="kcard eg" aria-label="${head}">
       <div class="eg-h"><b>${head}</b><button type="button" class="eg-set" data-act="eg-goal">목표 ${ICON.edit.replace('ico24', 'ico24 s16')}</button></div>
@@ -442,7 +446,7 @@
   }
   // 운동 적기 (v174): 덤벨을 누르면 짧은 시트. 무슨 운동 · 얼마나(분)만. 비워 두고 저장하면 '운동함' 표시만
   // v258: 하루에 여러 운동 (걷기 + 웨이트). 목표 운동을 칩으로 먼저 보여 주고, 고르면 종류(유산소 · 근력) · 시간도 채워요
-  function exSheet(k, at) {
+  function exSheet(k, at, pre) {
     const hl = st().life.health, on = exOn(k), list = exList(k), G = exGoal();
     const cur = at != null && list[at] ? list[at] : null;
     // 목표에 없는 최근 운동 (가까운 날부터, 겹치지 않게 4개)
@@ -468,6 +472,7 @@
       const syncM = () => el.querySelectorAll('[data-ex-m]').forEach(b => b.setAttribute('aria-pressed', String(+f.m.value === +b.dataset.exM)));
       const syncG = () => el.querySelectorAll('[data-ex-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.exG === gid)));
       f.m.addEventListener('input', syncM);
+      if (pre && !cur) { const pb = el.querySelector(`[data-ex-g="${pre}"]`); if (pb) setTimeout(() => pb.click(), 0); }
       // 직접 적으면: 목표 운동 이름과 다르면 연결을 풀고, 종류는 이름으로 짐작 (직접 고른 뒤에는 그대로)
       f.t.addEventListener('input', () => {
         const y = G.items.find(x => x.id === gid); if (y && nm(f.t.value) !== nm(y.n)) { gid = ''; syncG(); }
@@ -1152,6 +1157,7 @@
     'dt-ai-open': el => openAi(el.dataset.date || ui.date),
     'dt-ex': el => exSheet(el.dataset.d),
     'eg-goal': () => exGoalSheet(),
+    'eg-log': el => exSheet(exDay(), null, el.dataset.g),
     'eg-fold': () => { try { localStorage.setItem(EXG_OPEN, exgOpen() ? '0' : '1'); } catch (e) { } render(); },
     'dt-add': el => mealSheet(null, el.dataset.slot),
     'dt-foods': () => foodsSheet(),

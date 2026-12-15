@@ -29,6 +29,17 @@ with sync_playwright() as p:
         ok(f'[{scheme}] 운동별은 처음엔 접힘', pg.locator('.eg-rows[hidden]').count() == 1)
         pg.click('[data-act=eg-fold]'); pg.wait_for_timeout(200)
         ok(f'[{scheme}] 펼치면 운동 4개', pg.locator('.eg-rows:not([hidden]) li').count() == 4)
+        # v259: 운동별 줄을 누르면 그 운동으로 바로 적기
+        ok(f'[{scheme}] 줄마다 화살표', pg.locator('.eg-row .eg-chev').count() == 4)
+        pg.click('.eg-row[data-g=bike]'); pg.wait_for_timeout(500)
+        ok(f'[{scheme}] 줄 누르면 자전거 · 30분 · 유산소로 시트', pg.input_value('#ex-t') == '실내 자전거' and pg.input_value('#ex-m') == '30' and pg.locator('.app-sheet [data-ex-g=bike][aria-pressed=true]').count() == 1)
+        pg.click('.app-sheet .sh-foot .btn--primary'); pg.wait_for_timeout(400)
+        ok(f'[{scheme}] 바로 저장 → 자전거 1회', pg.evaluate(f"A.diet.exList('{T}').some(e => e.g === 'bike' && e.m === 30)") and '1회' in pg.inner_text('.eg-row[data-g=bike]'))
+        if OUT:
+            pg.locator('.datebar').scroll_into_view_if_needed(); ce = pg.locator('.eg').bounding_box()
+            pg.screenshot(path=f'{OUT}/v259-운동별줄-{scheme}.png', clip={'x': 0, 'y': ce['y'] - 12, 'width': 402, 'height': ce['height'] + 24})
+        pg.click(f'.dtw-x[data-d="{T}"]'); pg.wait_for_timeout(400)
+        pg.click('.app-sheet [data-ex-del="0"]'); pg.wait_for_timeout(400)
         # 오늘 운동: 목표 칩 → 이름 · 종류 · 시간 채움
         pg.click(f'.dtw-x[data-d="{T}"]'); pg.wait_for_timeout(400)
         pg.click('.app-sheet [data-ex-g=walk]'); pg.wait_for_timeout(100)
