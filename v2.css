@@ -2611,3 +2611,32 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 @media (hover:hover){.moodf-it:hover{background:var(--color-row-hover)}.moodf-it[aria-pressed=true]:hover{background:var(--color-surface)}}
 .moodf+.row{margin-top:var(--space-3)}
 .mood-sum .mf{width:26px;height:26px;margin-right:calc(var(--space-1) * -1)}
+/* 빈 시간 코치 (v239): 플래너 스케줄 오른쪽 아래에 떠 있는 3D 캐릭터 → 현황 · 바라는 것 → AI 진단 + 빈 시간 추천 */
+.gc-fab{position:fixed;right:calc(var(--frame-x) + 14px);bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:grid;place-items:center;width:60px;height:60px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle at 50% 38%,var(--color-bg) 0 55%,var(--color-surface) 100%);box-shadow:0 6px 18px rgba(30,40,80,.16),0 0 0 1px var(--color-line-3);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s}
+.gc-fab img{display:block;width:46px;height:46px;filter:drop-shadow(0 3px 3px rgba(40,30,90,.22));animation:gc-bob 3.2s ease-in-out infinite}
+.gc-fab:active{transform:scale(.92)}
+.gc-spark{position:absolute;top:5px;right:5px;width:11px;height:11px;background:var(--color-accent);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+body:has(.mini-timer) .gc-fab{bottom:calc(var(--tabbar-h) + var(--space-3) + 56px + env(safe-area-inset-bottom))}
+body.voicing .gc-fab{display:none}
+@keyframes gc-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.gc-fab img{animation:none}}
+[data-mode=dark] .gc-fab{box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px var(--color-line-2)}
+.gc-head{align-items:center;gap:var(--space-3)}
+.gc-head>div{flex:1;min-width:0}
+.gc-head .muted{margin:2px 0 0;font-size:var(--fs-caption)}
+.gc-av{flex:none;width:40px;height:40px}
+.gc-body{display:grid;gap:var(--space-3);padding-bottom:var(--space-2)}
+.gc-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--color-line-3);border-radius:var(--dd-r-m)}
+.gc-stat span{display:grid;gap:2px;padding:var(--space-2) var(--space-3)}
+.gc-stat span+span{border-left:1px solid var(--color-line-3)}
+.gc-stat small{font:500 11px/1.4 var(--font-kr);color:var(--color-text-4)}
+.gc-stat b{font-size:15px;font-weight:700;color:var(--color-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-lbl{margin:var(--space-1) 0 calc(var(--space-2) * -1);font:600 13px var(--font-kr);color:var(--color-text-2)}
+.gc-lbl .muted{font-weight:500;font-size:12px}
+.gc-ask{min-height:84px;line-height:var(--dd-ta-lh)}
+.gc-note{margin:0;font-size:var(--fs-caption);line-height:1.5}
+.gc-brief{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);background:var(--color-surface);box-shadow:inset 3px 0 0 var(--color-accent);font-size:15px;font-weight:600;line-height:1.6;color:var(--color-text-1);word-break:keep-all;text-wrap:pretty}
+.gc-asked{margin:calc(var(--space-1) * -1) 0 0;font-size:var(--fs-caption);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gc-cat{display:inline-block;width:7px;height:7px;margin:0 7px 2px 0;border-radius:1px;background:var(--c);vertical-align:middle}
+.gc-done{width:22px;height:22px;display:grid;place-items:center;font:700 13px var(--font-num);color:var(--color-success-text,var(--color-accent))}
+.gc-list .chk:disabled{opacity:.35}
