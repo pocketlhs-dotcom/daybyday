@@ -2896,3 +2896,33 @@ body.ja-backing .topbar .brand{display:none}
 .pr-pen[aria-pressed=true]{background:#F9F9F9;color:var(--pr-ink)}
 [data-mode=dark] .pr-pen[aria-pressed=true]{background:#2C2C2E}
 @media (max-width:380px){.pr-gseg{justify-content:space-between}}
+/* v252: 막대 줄과 기도 방식 사이 옅은 선 + 줄 간격 넓힘 */
+.pray{gap:20px}
+.pr-sh{gap:22px}
+.pr-hr--soft{border-top-color:#F0F0F2}
+[data-mode=dark] .pr-hr--soft{border-top-color:#2C2C2E}
+.pray .pr-badge{margin-top:-8px}
+/* 기도문 도움 받기 (v252): 무엇을 위해 + AI 기도문 · 내 기도 메모 · 기도 제목 */
+.pr-help{gap:var(--space-3);padding:var(--space-4)}
+.pr-ask{display:flex;gap:var(--space-2)}
+.pr-ask .inp{flex:1;min-width:0;height:42px;font-size:16px;background:var(--color-bg)}
+.pr-aib{flex:none;height:42px;gap:5px;padding:0 12px;font-weight:600}
+.pr-aib .ai-ico{width:13px;height:13px;fill:currentColor}
+.pa-box{display:grid;gap:var(--space-2);padding:var(--space-4);border-radius:var(--dd-r-m);background:var(--color-bg);box-shadow:inset 0 0 0 1px var(--color-line-2)}
+.pa-h{display:flex;align-items:center;gap:6px;font-size:var(--fs-caption);font-weight:700;color:var(--color-accent-text)}
+.pa-h .ai-ico{width:12px;height:12px;fill:currentColor}
+.pa-h em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-weight:500;color:var(--color-text-4)}
+.pa-x{margin-left:auto;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:none;color:#ACACAC;cursor:pointer}
+.pa-x svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.pa-t{display:grid;gap:10px;font-size:15px;line-height:1.7;color:var(--color-text-1);word-break:keep-all}
+.pa-t p{margin:0}
+.pr-refs,.pr-cost{margin:0;font-size:var(--fs-caption);color:var(--color-text-4)}
+.pr-memo{min-height:76px;resize:none;font-size:16px;line-height:1.5;background:var(--color-bg)}
+label.pr-hl{display:block}
+/* 기도 순서 고치기 (v252): 글자처럼 보이다가 누르면 칸 */
+.pr-acts4 li{align-items:center;gap:6px}
+.pr-ak,.pr-av{height:30px;padding:0 6px;border:0;border-radius:4px;background:none;font:inherit;color:inherit;-webkit-appearance:none}
+.pr-ak{flex:none;width:52px;margin-left:-6px;font-weight:700;color:var(--color-text-1)}
+.pr-av{flex:1;min-width:0;color:var(--color-text-3)}
+.pr-ak:focus,.pr-av:focus{outline:0;background:var(--color-bg);box-shadow:inset 0 0 0 1px var(--color-line-2)}
+.pr-aisec{display:grid;gap:var(--space-3);margin-top:var(--space-2);padding-top:var(--space-4);border-top:1px solid var(--color-line-2)}
