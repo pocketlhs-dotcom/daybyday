@@ -2645,3 +2645,33 @@ body.voicing .gc-fab{display:none}
 /* 더보기 › 업무 버전 (v243): 앱 안 메뉴와 줄을 나눠 '다른 화면으로 넘어감'을 보여요 */
 .more-work{margin-top:var(--space-2)}
 .more-work .more-ar{width:16px;height:16px;color:var(--color-text-5)}
+/* 인사이트 모아보기 (v246): 머리 오른쪽 '하루 | 모아보기' · 갈래(메모 · 신앙 · 배우자 · 인사이트)마다 날짜 상관없이 쭉.
+   날 머리(날짜 · 요일 · 개수) 아래 기록을 카드 없이 선으로 나눠 글처럼. 누르면 그날 그 자리로 */
+.phead .ja-seg{flex:none;margin-bottom:2px}
+.phead .ja-seg button{height:30px;padding:0 12px;font-size:var(--fs-caption)}
+.ja-tabs .tab b{font-weight:600}
+.ja{display:grid;gap:var(--space-5,20px);margin-top:var(--space-4)}
+.ja-f{gap:6px}
+.ja-f .chip{height:32px;padding:0 12px;font-size:var(--fs-caption);gap:5px}
+.ja-f .chip .num{font-weight:500;font-size:12px;color:var(--color-text-off)}
+.ja-f .chip[aria-pressed=true] .num{color:inherit;opacity:.6}
+.ja-days{display:grid;gap:var(--space-6,24px)}
+.ja-d{display:flex;align-items:baseline;gap:6px;margin:0 0 var(--space-1);padding-bottom:var(--space-2);border-bottom:1px solid var(--color-line-2);font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--color-text-1)}
+.ja-d small{font-size:var(--fs-caption);font-weight:500;color:var(--color-text-5)}
+.ja-d>span{margin-left:auto;font-size:12px;font-weight:500;color:var(--color-text-off)}
+.ja-list{list-style:none;margin:0;padding:0}
+.ja-it+.ja-it{border-top:1px solid var(--color-line-3)}
+.ja-b{display:grid;gap:4px;width:100%;margin:0;padding:var(--space-3) 0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:6px}
+.ja-b:active{background:var(--color-surface)}
+@media (hover:hover){.ja-b:hover{background:var(--color-surface)}}
+.ja-m{display:flex;align-items:center;gap:6px;min-height:18px;font-size:12px;font-weight:500;color:var(--color-text-5)}
+.ja-m:empty{display:none}
+.ja-m .badge{height:20px;padding:0 6px;font-size:11px}
+.ja-m time{font:500 12px var(--font-num);color:var(--color-text-5)}
+.ja-pin{display:inline-grid}.ja-pin svg{width:11px;height:11px;fill:var(--color-accent)}
+.ja-q{font-size:var(--fs-caption);font-weight:600;line-height:1.4;letter-spacing:-.01em;color:var(--color-text-4);word-break:keep-all}
+.ja-h{font-size:16px;font-weight:700;line-height:1.4;letter-spacing:-.02em;color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere}
+.ja-t{font-size:15px;font-weight:400;line-height:1.55;letter-spacing:-.005em;color:var(--color-text-2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+.ja-more{justify-self:center;gap:6px}
+.ja-more .num{color:var(--color-text-5);font-weight:500}
+.ja-none{padding:var(--space-4) 0}
