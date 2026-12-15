@@ -89,7 +89,7 @@
     const L = [`## ${title} · ${k} (${wd(k)})`];
     if (!d) { L.push('기록 없음'); return L.join('\n'); }
     const stt = D.dayStats(d);
-    L.push(`실행률 ${stt.rate == null ? '–' : stt.rate + '%'} · 완료 ${stt.doneCount}/${stt.count} · 집중 ${stt.focus}분${d.mood ? ' · 마음 ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}${d.closedAt ? ' · 하루 마무리 함' : ''}`);
+    L.push(`실행률 ${stt.rate == null ? '–' : stt.rate + '%'} · 완료 ${stt.doneCount}/${stt.count} · 집중 ${stt.focus}분${stt.pray ? " · 기도 " + stt.pray + "분" : ""}${d.mood ? ' · 마음 ' + d.mood : ''}${d.condition ? ' · 컨디션 ' + d.condition + '/5' : ''}${d.closedAt ? ' · 하루 마무리 함' : ''}`);
     const g = d.goals.filter(x => x.text);
     if (g.length) L.push('핵심 목표: ' + g.map(x => `${x.text}${x.done ? '(완료)' : '(미완)'}`).join(' / '));
     if (d.events.length) { L.push('일정:'); d.events.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${e.cx ? (e.cxk === 'adj' ? '조정됨' : '캔슬됨') : e.done ? '완료' : '안 함'}${e.done && e.act != null ? ` (실제 ${e.act}분)` : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo ? ' 메모: ' + cut(e.memo, 120) : ''}`)); }

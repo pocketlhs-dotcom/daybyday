@@ -534,7 +534,7 @@ window.DBD = (function () {
   /* ---------- 집계 (리포트 · 오늘 실행률이 같이 씀) ---------- */
   function dur(e) { return Math.max(0, toMin(e.end) - toMin(e.start)); }
   function dayStats(day) {
-    const o = { planned: 0, done: 0, count: 0, doneCount: 0, cx: 0, focus: 0, cat: {}, rate: null };
+    const o = { planned: 0, done: 0, count: 0, doneCount: 0, cx: 0, focus: 0, pray: 0, cat: {}, rate: null };
     if (!day) return o;
     day.events.forEach(e => {
       if (e.cx) { o.cx++; return; }   // 취소된 일정은 계획 · 실행 어느 쪽에도 넣지 않아요
@@ -545,6 +545,7 @@ window.DBD = (function () {
       if (e.done) { o.done += d; o.doneCount++; c.actual += (e.act != null ? e.act : d); }
     });
     o.focus = (day.focus || []).reduce((a, f) => a + (f.min || 0), 0);
+    o.pray = (day.pray || []).reduce((a, f) => a + (f.min || 0), 0);   // 기도 타이머 기록 (v247 · js/pray.js)
     o.rate = o.planned ? Math.round(o.done / o.planned * 100) : null;
     return o;
   }
