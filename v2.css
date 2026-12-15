@@ -2743,3 +2743,52 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .pr-gin input::-webkit-outer-spin-button,.pr-gin input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pr-gin input{-moz-appearance:textfield;appearance:textfield}
 @media (max-width:370px){.pr-goal .seg button{padding:0 6px}.pr-goal .seg .pr-own{min-width:30px;padding:0 7px}}
+/* 기도 요약 카드 (v249): 오늘 화면엔 한 장(약 76px)만. 누르면 기도 시트 */
+.pr-mini{display:grid;gap:10px;width:100%;padding:var(--space-4) var(--space-4) var(--space-4) var(--space-l20);border:1px solid var(--color-line-2);background:var(--color-bg);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--dur-s) var(--ease)}
+.pr-mini:active{transform:scale(var(--press-scale, .99))}
+.pr-mini[data-on=true]{border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent) inset}
+.pm-top{display:flex;align-items:center;gap:var(--space-3);min-width:0;min-height:28px}
+.pm-tot{flex:none;display:flex;align-items:baseline;gap:2px;font-family:var(--font-num);color:var(--color-text-1)}
+.pm-tot b{font-size:22px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.pm-tot small{font:600 13px/1 var(--font-kr);color:var(--color-text-3)}
+.pm-tot span{margin-left:6px;font:500 13px/1 var(--font-num);color:var(--color-text-4)}
+.pm-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-caption);color:var(--color-text-4)}
+.pm-go,.pm-run{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border-radius:var(--dd-r-m);font-size:var(--fs-caption);font-weight:600}
+.pm-go{background:var(--color-accent-soft);color:var(--color-accent-text)}
+.pm-go .ico24{width:12px;height:12px;stroke-width:2}
+.pm-run{padding:0;color:var(--color-accent-text)}
+.pm-run b{font:700 17px/1 var(--font-num);font-variant-numeric:tabular-nums;color:var(--color-text-1)}
+.pm-run .pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
+.pm-run[data-run=false] .pulse{animation:none;opacity:.4}
+.pm-run[data-run=false] b{color:var(--color-text-4)}
+.pr-mini .pr-prog{display:block;margin:0;height:5px}
+/* 기도 기록 한 줄 (v249): 시각 · 분 · 방식 · 어떤 기도였는지 */
+.pr-recs{display:grid;gap:0;flex-wrap:nowrap}
+.pr-recs .pr-rec{display:flex;align-items:center;gap:var(--space-2);height:44px;padding:0;border-radius:0;background:none;border-top:1px solid var(--color-line-2)}
+.pr-rec .pr-at{flex:none;width:40px;color:var(--color-text-4)}
+.pr-rec>b{flex:none;min-width:30px;font-weight:600;color:var(--color-text-1)}
+.pr-md{flex:none;padding:2px 6px;border-radius:3px;background:var(--color-surface-strong);font-size:var(--fs-micro);color:var(--color-text-3)}
+.pr-md[data-m=voice]{background:var(--color-accent-soft);color:var(--color-accent-text)}
+.pr-note{flex:1;min-width:0;height:32px;padding:0 6px;border:0;border-radius:var(--dd-r-m);background:none;font:500 16px/1 var(--font-kr);color:var(--color-text-1);text-overflow:ellipsis}
+.pr-note::placeholder{color:var(--color-text-5)}
+.pr-note:focus{outline:0;background:var(--color-surface-strong)}
+/* 육성 기도: 마이크 (직접 누름) + 받아 적은 글 */
+.pr-voice{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3);border-radius:var(--dd-r-m);background:var(--color-surface-strong)}
+.pr-mic{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--color-bg);color:var(--color-text-2);cursor:pointer;box-shadow:0 0 0 1px var(--color-line-2) inset}
+.pr-mic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.pr-voice[data-on=true] .pr-mic{background:#FF3B30;color:#fff;box-shadow:0 0 0 4px rgba(255,59,48,.18)}
+.pr-vt{flex:1;min-width:0;max-height:96px;margin:0;padding-top:8px;overflow:auto;font-size:var(--fs-body-s, 14px);line-height:1.5;color:var(--color-text-2);word-break:keep-all}
+.pr-vh{color:var(--color-text-4)}
+/* 목표 타임피커 (v249): 돌려서 고르기 · 가운데 줄이 고른 값 */
+.pr-pick{display:grid;gap:var(--space-3);padding:var(--space-3);border-radius:var(--dd-r-l, 7px);background:var(--color-surface-strong)}
+.pk-cols{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--space-2);height:108px}
+.pk-cols::before{content:'';position:absolute;left:0;right:0;top:36px;height:36px;border-radius:var(--dd-r-m);background:var(--color-bg);pointer-events:none}
+.pk-col{position:relative;width:64px;height:108px;padding:36px 0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);outline:0}
+.pk-col::-webkit-scrollbar{display:none}
+.pk-col span{display:grid;place-items:center;height:36px;scroll-snap-align:center;font:600 18px/1 var(--font-num);font-variant-numeric:tabular-nums;color:var(--color-text-4);cursor:pointer}
+.pk-col span[data-sel]{color:var(--color-text-1);font-weight:700}
+.pk-u{position:relative;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3)}
+.pk-acts{display:grid;grid-template-columns:auto 1fr;gap:var(--space-2)}
+/* 빠른 바 연필 → 빠른 메모 시트 (v249) */
+.qm-form{display:grid;gap:var(--space-3)}
+.qm-ta{min-height:112px;resize:none;font-size:16px;line-height:1.5}
