@@ -2612,15 +2612,17 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .moodf+.row{margin-top:var(--space-3)}
 .mood-sum .mf{width:26px;height:26px;margin-right:calc(var(--space-1) * -1)}
 /* 빈 시간 코치 (v239): 플래너 스케줄 오른쪽 아래에 떠 있는 3D 캐릭터 → 현황 · 바라는 것 → AI 진단 + 빈 시간 추천 */
-.gc-fab{position:fixed;right:calc(var(--frame-x) + 14px);bottom:calc(var(--tabbar-h) + var(--space-3) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:grid;place-items:center;width:60px;height:60px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle at 50% 38%,var(--color-bg) 0 55%,var(--color-surface) 100%);box-shadow:0 6px 18px rgba(30,40,80,.16),0 0 0 1px var(--color-line-3);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s}
-.gc-fab img{display:block;width:54px;height:54px;filter:drop-shadow(0 3px 3px rgba(60,50,110,.18));animation:gc-bob 3.2s ease-in-out infinite}
-.gc-fab:active{transform:scale(.92)}
-.gc-spark{position:absolute;top:5px;right:5px;width:11px;height:11px;background:var(--color-accent);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
-body:has(.mini-timer) .gc-fab{bottom:calc(var(--tabbar-h) + var(--space-3) + 56px + env(safe-area-inset-bottom))}
+.gc-fab{position:fixed;right:calc(var(--frame-x) + 8px);bottom:calc(var(--tabbar-h) + var(--space-2) + env(safe-area-inset-bottom));z-index:var(--z-sticky-head);display:block;width:80px;height:84px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gc-fab img{position:absolute;left:4px;top:0;display:block;width:72px;height:72px;filter:drop-shadow(0 4px 6px rgba(70,60,130,.22));animation:gc-float 3s ease-in-out infinite;transition:scale .16s}
+.gc-fab::after{content:"";position:absolute;left:50%;bottom:2px;width:40px;height:7px;margin-left:-20px;border-radius:50%;background:radial-gradient(closest-side,rgba(40,40,90,.28),rgba(40,40,90,0));animation:gc-shadow 3s ease-in-out infinite}
+.gc-fab:active img{scale:.92}
+body:has(.mini-timer) .gc-fab{bottom:calc(var(--tabbar-h) + var(--space-2) + 56px + env(safe-area-inset-bottom))}
 body.voicing .gc-fab{display:none}
-@keyframes gc-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@media (prefers-reduced-motion:reduce){.gc-fab img{animation:none}}
-[data-mode=dark] .gc-fab{box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px var(--color-line-2)}
+@keyframes gc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+@keyframes gc-shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.72);opacity:.55}}
+@media (prefers-reduced-motion:reduce){.gc-fab img,.gc-fab::after{animation:none}}
+[data-mode=dark] .gc-fab::after{background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0))}
+[data-mode=dark] .gc-fab img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
 .gc-head{align-items:center;gap:var(--space-3)}
 .gc-head>div{flex:1;min-width:0}
 .gc-head .muted{margin:2px 0 0;font-size:var(--fs-caption)}
