@@ -151,21 +151,29 @@
   function helpBox() {
     if (!ui.prayHelp) return '';
     const s = st(), x = (s.days[D.today()] || {}).prayAi, ai = A.aiCore, busy = PRAY_BUSY.on;
-    const ps = (s.faith.prayers || []).filter(p => p.status === 'praying').slice(0, 8);
+    const ps = (s.faith.prayers || []).filter(p => p.status === 'praying').slice(0, 12);
     const out = x ? `<div class="pa-box"><div class="pa-h">${ai ? ai.SPARK : ''}<span>AI 기도문</span>${x.what ? `<em>${esc(x.what)}</em>` : ''}<button type="button" class="pa-x" data-act="pray-ai-clear" aria-label="AI 기도문 지우기">${XS}</button></div>
         <div class="pa-t">${String(x.prayer).split(/\n{1,}/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
         ${x.points.length ? `<p class="pr-hl">이어서 기도할 것</p><ul class="pr-tps">${x.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
         ${x.refs.length ? `<p class="pr-refs">함께 볼 말씀 · ${x.refs.map(esc).join(' · ')}</p>` : ''}
         ${ai && x.usd != null ? `<p class="pr-cost">이번 기도문 ${ai.money(x.usd)} · 이번 달 ${ai.money(ai.spentMonth())}</p>` : ''}</div>` : '';
-    const acts = actsOf();
+    const acts = actsOf(), ed = ui.prayEdit || '';
+    // 칸 머리: 이름 + 오른쪽 '고치기 / 완료' (v253: 고칠 수 있다는 게 보이게)
+    const head = (k, lbl, forId) => `<div class="ph-h">${forId ? `<label class="ph-l" for="${forId}">${lbl}</label>` : `<span class="ph-l">${lbl}</span>`}${k ? `<button type="button" class="ph-e" data-act="pray-edit" data-k="${k}" aria-pressed="${ed === k}">${ed === k ? '완료' : IC_EDIT + '고치기'}</button>` : ''}</div>`;
+    const actsHtml = ed === 'acts'
+      ? `<ol class="ph-list ph-edit">${acts.map(([k, v], i) => `<li><input class="inp pr-ak" data-i="${i}" data-f="0" value="${esc(k)}" maxlength="6" aria-label="${i + 1}번째 순서 이름" autocomplete="off"><input class="inp pr-av" data-i="${i}" data-f="1" value="${esc(v)}" maxlength="40" aria-label="${esc(k)} 설명" autocomplete="off"></li>`).join('')}</ol>`
+      : `<ol class="ph-list ph-acts">${acts.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ol>`;
+    const topicsHtml = ed === 'topics'
+      ? `<ul class="ph-list ph-edit">${ps.map(p => `<li><input class="inp pr-tp" data-id="${p.id}" value="${esc(p.title)}" maxlength="80" aria-label="기도 제목" autocomplete="off"><button type="button" class="ph-x" data-act="pray-tp-del" data-id="${p.id}" aria-label="${esc(p.title)} 지우기">${XS}</button></li>`).join('')}
+          <li><input class="inp pr-tp-new" id="pr-tp-new" maxlength="80" placeholder="새 기도 제목" aria-label="새 기도 제목" enterkeyhint="done" autocomplete="off"><button type="button" class="ph-add" data-act="pray-tp-add">더하기</button></li></ul>`
+      : ps.length ? `<ul class="ph-list ph-tps">${ps.map(p => `<li>${esc(p.title)}</li>`).join('')}</ul>` : '<p class="ph-empty">아직 기도 제목이 없어요. 고치기를 눌러 더해 보세요.</p>';
     return `<div class="pr-help">
-      <ol class="pr-acts4" aria-label="기도 순서 (눌러서 고치기)">${acts.map(([k, v], i) => `<li><input class="pr-ak" data-i="${i}" data-f="0" value="${esc(k)}" maxlength="6" aria-label="${i + 1}번째 순서 이름" autocomplete="off"><input class="pr-av" data-i="${i}" data-f="1" value="${esc(v)}" maxlength="40" aria-label="${esc(k)} 설명" autocomplete="off"></li>`).join('')}</ol>
-      ${ps.length ? `<p class="pr-hl">기도 제목</p><ul class="pr-tps">${ps.map(p => `<li>${esc(p.title)}</li>`).join('')}</ul>` : ''}
-      <label class="pr-hl" for="pr-memo">내 기도 메모</label>
-      <textarea class="inp pr-memo" id="pr-memo" rows="3" placeholder="오늘 마음에 둔 기도, 늘 드리는 제목을 적어 두세요">${esc(s.settings.prayMemo || '')}</textarea>
-      <div class="pr-aisec"><div class="pr-ask"><input class="inp" id="pr-what" maxlength="80" value="${esc(ui.prayWhat || '')}" placeholder="오늘 무엇을 위해 기도할까요? (비워도 돼요)" aria-label="오늘 무엇을 위해 기도할까요" enterkeyhint="go" autocomplete="off">
-        <button type="button" class="btn btn--tint pr-aib" data-act="pray-ai"${busy ? ' disabled' : ''}>${ai ? ai.SPARK : ''}<span>${busy ? '쓰는 중…' : x ? '다시 쓰기' : 'AI 기도문'}</span></button></div>
-      ${out}</div>
+      <section class="ph-sec">${head('acts', '기도 순서')}${actsHtml}</section>
+      <section class="ph-sec">${head('topics', '기도 제목')}${topicsHtml}</section>
+      <section class="ph-sec">${head('', '내 기도 메모', 'pr-memo')}<textarea class="inp pr-memo" id="pr-memo" rows="3" placeholder="오늘 마음에 둔 기도, 늘 드리는 제목을 적어 두세요">${esc(s.settings.prayMemo || '')}</textarea></section>
+      <section class="ph-sec ph-ai">${head('', 'AI 기도문')}<div class="pr-ask"><input class="inp" id="pr-what" maxlength="80" value="${esc(ui.prayWhat || '')}" placeholder="무엇을 위해 기도할까요? (비워도 돼요)" aria-label="오늘 무엇을 위해 기도할까요" enterkeyhint="go" autocomplete="off">
+        <button type="button" class="btn btn--tint pr-aib" data-act="pray-ai"${busy ? ' disabled' : ''}>${ai ? ai.SPARK : ''}<span>${busy ? '쓰는 중…' : x ? '다시 쓰기' : '만들기'}</span></button></div>
+      ${out}</section>
     </div>`;
   }
   // 기도 순서: 이름 · 설명을 눌러 바로 고쳐요 (settings.prayActs · 비우면 처음 문구로)
@@ -178,6 +186,24 @@
     st().settings.prayActs = a; A.S.save();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-ak,.pr-av')) { e.preventDefault(); e.target.blur(); } });
+  // 기도 제목 (신앙 탭 '기도 중'과 같은 목록): 고치기 · 더하기 · 지우기
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.matches || !el.matches('.pr-tp')) return;
+    const p = (st().faith.prayers || []).find(x => x.id === el.dataset.id), v = el.value.trim(); if (!p) return;
+    if (!v) { el.value = p.title; return; }
+    p.title = v; A.S.save();
+  });
+  function addTopic() {
+    const i = $('#pr-tp-new'), v = i ? i.value.trim() : ''; if (!v) { if (i) i.focus(); return; }
+    st().faith.prayers = st().faith.prayers || [];
+    st().faith.prayers.unshift({ id: D.uid('r'), title: v, detail: '', cat: '', createdAt: D.today(), status: 'praying' });
+    commit(null); paintHelp(); requestAnimationFrame(() => { const n = $('#pr-tp-new'); if (n) n.focus(); });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches) return;
+    if (e.target.matches('#pr-tp-new')) { e.preventDefault(); addTopic(); }
+    else if (e.target.matches('.pr-tp')) { e.preventDefault(); e.target.blur(); }
+  });
   // 내 기도 메모: 칸에서 나가면 저장
   document.addEventListener('change', e => { if (e.target.id === 'pr-memo') { const v = e.target.value.trim(); if (v) st().settings.prayMemo = v; else delete st().settings.prayMemo; A.S.save(); } });
   document.addEventListener('input', e => { if (e.target.id === 'pr-what') ui.prayWhat = e.target.value; });
@@ -198,7 +224,7 @@
   // 시트: 오늘 화면 카드 · 빠른 바의 기도 단추
   function openPray(date) {
     const T = date || D.today();
-    ui.prayGoalOpen = false; ui.prayGoalEdit = false;
+    ui.prayGoalOpen = false; ui.prayGoalEdit = false; ui.prayEdit = "";
     openSheet(`<div class="pr-sh">${sheetTop(T)}<div id="pray-help">${helpBox()}</div><div id="pray-sh" data-date="${T}">${body(T)}</div></div>`, () => { if (VO.rec) paintVoice(); });
   }
   // 상태가 바뀌면 화면 · 열린 시트를 다시 그려요
@@ -345,6 +371,13 @@
     'pray-goal-open': () => { ui.prayGoalOpen = !ui.prayGoalOpen; ui.prayGoalEdit = false; refresh(); },
     'pray-help': () => { ui.prayHelp = !ui.prayHelp; paintHelp(); },
     'pray-ai': () => runPrayAi(),
+    'pray-edit': el => { const k = el.dataset.k; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.prayEdit = ui.prayEdit === k ? '' : k; paintHelp(); },
+    'pray-tp-add': () => addTopic(),
+    'pray-tp-del': el => {
+      const L = st().faith.prayers || [], i = L.findIndex(x => x.id === el.dataset.id); if (i < 0) return;
+      const [x] = L.splice(i, 1); commit(null); paintHelp();
+      toast(`'${x.title.slice(0, 16)}' 기도 제목을 지웠어요`, () => { (st().faith.prayers = st().faith.prayers || []).splice(i, 0, x); commit(null); paintHelp(); });
+    },
     'pray-ai-clear': () => { const d = D.getDay(D.today()); if (!d.prayAi) return; const x = d.prayAi; delete d.prayAi; commit(null); paintHelp(); toast('AI 기도문을 지웠어요', () => { D.getDay(D.today()).prayAi = x; commit(null); paintHelp(); }); },
     'pray-goal-edit': () => {
       ui.prayGoalEdit = !ui.prayGoalEdit; refresh();
