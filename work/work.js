@@ -232,7 +232,7 @@
   };
   const bandActs = fresh => [['cal', '기록 달력', 'data-act="lc-open"', 'pj-cal'], ['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); lcDrawer(); glModal(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); lcDrawer(); glModal(); mobile(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -2914,9 +2914,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const dataOf = () => ({ projects: S.projects, link: S.link || {}, sample: !!S.sample });
   const jsonOf = () => JSON.stringify(dataOf());
   function setSt(s) {
-    SYNC.st = s; const el = $('#wk-sync'); if (!el) return;
+    SYNC.st = s;
     const L = { local: '이 기기에만 저장', signin: '로그인하면 동기화', busy: '저장 중', cloud: '동기화됨', offline: '오프라인 · 기기에 저장', denied: '저장 권한 없음' };
-    el.dataset.s = s; el.querySelector('span').textContent = L[s] || s;
+    document.querySelectorAll('#wk-sync,#wm-sync').forEach(el => { el.dataset.s = s; el.querySelector('span').textContent = L[s] || s; });   // v245: 폰 세로 화면 위 띠도 같이
   }
   function cloudSave(now) {
     if (!SYNC.ad) return;
@@ -3701,6 +3701,127 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     S.sel.task = null; setTimeout(() => { if (!S.sel.task && document.body.classList.contains('wk-has-task')) render(); }, 0);
   }); });
   if (narrow()) S.sel.task = null;
+
+  /* ---------- 폰 세로 화면 (v245): 보기 위주 + 최소한의 쓰기 ----------
+     업무는 PC에서 만들고 고치고, 폰에서는 지금 할 일 · 진척 · 막힌 일을 보고 바로 체크해요.
+     폰에서 되는 쓰기: 완료 체크 · 상태 바꾸기 · 오늘로 정하기 · 막힌 이유 · 할 일 체크 · 업무 빠르게 추가 · 메모(인사이트) 한 줄
+     그 밖의 만들기 · 고치기(단계 · 기간 · 순서 · 선행 업무 · AI 점검 · 작업물)는 PC(또는 폰 가로)에서 해요 */
+  const phone = () => matchMedia('(max-width:767px) and (orientation:portrait),(max-width:559px)').matches;   // work.css 의 폰 세로 조건과 같아요
+  const M = { tab: 'top', sheet: null, add: false };
+  const mTask = (pid, id) => { const p = S.projects.find(x => x.id === pid); return p && { p, t: tk(p, id) }; };
+  const M_CK = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 8.4 2.6 2.6L12 5.4"/></svg>';
+  function mRow(p, t, i, opt = {}) {
+    const dn = t.s === 'done', w = waitingOn(p, t);
+    const sub = t.s === 'block' ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ''}`
+      : opt.pj ? `<i class="pdot" style="background:${p.color}"></i>${esc(p.title)}` : w.length && !dn ? `${esc(w[0].title)} 끝나야 시작` : esc(msName(p, t));
+    return `<div class="wm-r${dn ? ' is-done' : ''}" data-p="${p.id}">
+      <button class="wm-ck" type="button" data-act="m-done" data-p="${p.id}" data-id="${t.id}" aria-pressed="${dn}" aria-label="${dn ? '완료 취소' : '완료로 체크'}">${M_CK}</button>
+      <button class="wm-rb" type="button" data-act="m-open" data-p="${p.id}" data-id="${t.id}">
+        <span class="tt"><b>${esc(t.title)}</b><small>${sub}</small></span>
+        <span class="wm-rr">${opt.k != null && !dn ? `<span class="st" data-s="${t.s}">${ST[t.s]}</span>` : ''}<span class="due${!dn && diff(t.due) <= 1 ? ' hot' : ''}">${dn ? doneTxt(t).replace(/^\S+ /, '').replace(' 완료', '') || '완료' : dueTxt(t.due)}</span></span>
+      </button></div>`;
+  }
+  function mobile() {
+    const root = $('#wm'); if (!root) return;
+    if (!phone()) { if (root.innerHTML) root.innerHTML = ''; return; }
+    const p = P(), g = progress(p), plan = progress(p, true), left = diff(p.end), { n, d } = tdOf(p), td = M.tab === 'tdy';
+    const tdL = (() => { const ts = p.tasks.filter(t => isTd(t) || doneOn(t) === iso(T0)); return tdSort(p, ts.filter(t => t.s !== 'done')).concat(ts.filter(t => t.s === 'done')); })();
+    const top = pushList(p).map(x => x.t), L = td ? tdL : top;
+    const blocks = S.projects.flatMap(q => q.tasks.filter(t => t.s === 'block').map(t => ({ p: q, t }))).sort((a, b) => blockedDays(b.t) - blockedDays(a.t));
+    const R = p.ai && p.ai.r, sc = root.scrollTop;
+    root.innerHTML = `
+      <header class="wm-top">
+        <a class="wm-brand" href="./" aria-label="DAY by DAY 업무 버전">${$('.wk-brand .logo') ? $('.wk-brand .logo').outerHTML : ''}<span class="wk-tag">WORK</span></a>
+        <button class="wk-sync" id="wm-sync" type="button" data-act="sync" data-s="${SYNC.st || 'local'}"><span>${$('#wk-sync span') ? esc($('#wk-sync span').textContent) : ''}</span></button>
+        <span class="wm-sp"></span>
+        <button class="ib" type="button" data-act="mode" aria-label="화면 밝기 바꾸기"><svg class="i" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg></button>
+        <a class="wm-home" href="../#today">개인</a>
+      </header>
+      <nav class="wm-pj" aria-label="프로젝트">${S.projects.map(q => `<button type="button" data-act="m-pj" data-id="${q.id}" aria-current="${q.id === p.id}"><i class="pdot" style="background:${q.color}"></i>${esc(q.title)}</button>`).join('')}</nav>
+      <section class="wm-band">
+        <div class="wm-bt"><h1>${esc(p.title)}</h1><span class="num">${left >= 0 ? `D-${left}` : `${-left}일 지남`}</span></div>
+        ${p.goal ? `<p class="wm-goal">목표 : ${esc(p.goal)}</p>` : ''}
+        <div class="wm-g"><em>Finish</em><i class="fin"><s style="width:${g}%"></s></i><b class="num">${g}<small>%</small></b>
+          <em>Today</em><i class="tdy"><s style="width:${n ? Math.round(d / n * 100) : 0}%"></s></i><b class="num">${n ? `${d}<small>/${n}</small>` : '–'}</b></div>
+        <p class="wm-plan">계획상 오늘까지 ${plan}% · ${g - plan >= 0 ? `<span class="ok">${g - plan ? `${g - plan}%p 앞서요` : '계획대로예요'}</span>` : `<span class="bad">${plan - g}%p 늦어요</span>`}</p>
+      </section>
+      ${blocks.length ? `<button class="wm-alert" type="button" data-act="m-jump" data-v="wm-block"><i></i><b>막힌 일 ${blocks.length}건</b> · 가장 오래된 게 ${blockedDays(blocks[0].t)}일째예요${I.chR}</button>` : ''}
+      <section class="wm-sec">
+        <div class="wm-h"><div class="gl-tabs" role="tablist"><button type="button" role="tab" data-act="m-tab" data-v="top" aria-selected="${!td}">Top 5</button><button type="button" role="tab" data-act="m-tab" data-v="tdy" aria-selected="${td}">Today${n ? `<small class="num">${d}/${n}</small>` : ''}</button></div>
+          <button class="wm-add" type="button" data-act="m-add" aria-expanded="${M.add}" aria-label="업무 빠르게 추가">${I.plus}<span>추가</span></button></div>
+        ${M.add ? `<form class="wm-addf" data-form="m-add"><input name="t" placeholder="업무 이름 · 오늘 할 일로 들어가요" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="btn btn--primary btn--sm">넣기</button></form>` : ''}
+        <div class="wm-list">${L.length ? L.map((t, i) => mRow(p, t, i, { k: i })).join('') : `<p class="wm-none">${td ? '오늘로 정한 업무가 없어요 · 업무를 눌러 ‘오늘로’를 켜요' : '열린 업무가 없어요'}</p>`}</div>
+      </section>
+      ${R && R.summary ? `<section class="wm-ai"><div class="wm-aih">${I.spark}<b>AI insight</b>${p.ai.demo ? '<small>예시</small>' : ''}<small>${p.ai.at ? md(p.ai.at) + ' 점검' : ''}</small></div><p>${esc(R.summary)}</p>${(R.push || []).slice(0, 2).map(x => `<p class="wm-push"><b>${esc(x.task)}</b>${esc(x.action || '')}</p>`).join('')}</section>` : ''}
+      <section class="wm-sec">
+        <div class="wm-h"><h2>프로젝트</h2><span class="cap">${S.projects.length}개</span></div>
+        <div class="wm-pl">${S.projects.map(q => { const qg = progress(q), qp = progress(q, true), qb = q.tasks.filter(t => t.s === 'block').length, ql = diff(q.end), qo = q.tasks.filter(t => t.s !== 'done' && !t.repeat).length;
+          return `<button class="wm-pr" type="button" data-act="m-pj" data-id="${q.id}" aria-current="${q.id === p.id}">
+            <span class="wm-prt"><i class="pdot" style="background:${q.color}"></i><b>${esc(q.title)}</b><span class="num">${qg}%</span></span>
+            <span class="wm-bar"><s style="width:${qg}%"></s><u style="left:${qp}%"></u></span>
+            <small>남은 업무 ${qo}개${qb ? ` · <em>막힘 ${qb}</em>` : ''} · ${ql >= 0 ? `마감까지 ${ql}일` : `마감 ${-ql}일 지남`}</small></button>`; }).join('')}</div>
+      </section>
+      <section class="wm-sec" id="wm-block">
+        <div class="wm-h"><h2>막힌 일</h2><span class="cap">모든 프로젝트 · ${blocks.length}건</span></div>
+        <div class="wm-list">${blocks.length ? blocks.map(x => mRow(x.p, x.t, null, { pj: true })).join('') : '<p class="wm-none">막힌 일이 없어요</p>'}</div>
+      </section>
+      <p class="wm-foot">단계 · 기간 · 순서 고치기와 AI 점검은 PC에서 해요<br>폰을 가로로 돌리면 PC 화면이 열려요</p>
+      ${mSheet()}`;
+    root.scrollTop = sc;
+    document.body.classList.toggle('wm-sheet-on', !!M.sheet);
+  }
+  // 업무 시트: 상태 · 오늘로 · 막힌 이유 · 할 일 체크 · 메모 한 줄 (제목 · 기간 · 단계는 보기만)
+  function mSheet() {
+    const x = M.sheet && mTask(M.sheet.p, M.sheet.id); if (!x || !x.t) { M.sheet = null; return ''; }
+    const { p, t } = x, w = waitingOn(p, t), nx = nexts(p, t).filter(y => y.s !== 'done'), ins = p.ins.filter(n => n.task === t.id).slice(-3).reverse();
+    return `<div class="wm-scrim" data-act="m-close"></div>
+      <section class="wm-sh" role="dialog" aria-modal="true" aria-label="${esc(t.title)}">
+        <i class="wm-grip" aria-hidden="true"></i>
+        <header class="wm-shh"><small><i class="pdot" style="background:${p.color}"></i>${esc(p.title)} › ${esc(msName(p, t))}</small><button class="ib" type="button" data-act="m-close" aria-label="닫기">${I.x}</button></header>
+        <h3>${esc(t.title)}</h3>
+        <p class="wm-meta"><span>${mdw(t.start)} – ${mdw(t.due)}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span>${t.repeat ? `<span>${esc(t.repeat)}</span>` : ''}</p>
+        ${t.desc ? `<p class="wm-desc">${esc(t.desc)}</p>` : ''}
+        <div class="wm-st"><div class="dt-seg" role="group" aria-label="상태">${Object.keys(ST).map(k => `<button type="button" data-act="m-st" data-s="${k}" aria-pressed="${t.s === k}">${ST[k]}</button>`).join('')}</div>
+          <button class="wm-td${isTd(t) ? ' on' : ''}" type="button" data-act="m-today" aria-pressed="${isTd(t)}">${I.today}<span>오늘로</span></button></div>
+        ${t.s === 'block' && t.block ? `<label class="wm-why"><b>${blockedDays(t)}일째</b><input data-m="why" value="${esc(t.block.why)}" placeholder="왜 막혔는지 · 누구를 기다리는지" aria-label="막힌 이유" enterkeyhint="done"></label>` : ''}
+        ${w.length || nx.length ? `<dl class="wm-dep">${w.length ? `<dt>먼저 끝낼 일</dt><dd>${w.map(y => esc(y.title)).join(' · ')}</dd>` : ''}${nx.length ? `<dt>이 일을 기다리는 일</dt><dd>${nx.map(y => esc(y.title)).join(' · ')}</dd>` : ''}</dl>` : ''}
+        ${t.check.length ? `<div class="wm-cl"><h4>할 일 <span class="num">${t.check.filter(c => c[1]).length}/${t.check.length}</span></h4>${t.check.map((c, i) => `<label class="wm-ci"><input type="checkbox" data-m="ck" data-i="${i}"${c[1] ? ' checked' : ''}><span>${esc(c[0])}</span></label>`).join('')}</div>` : ''}
+        <div class="wm-memo"><h4>메모 한 줄 <small>인사이트로 남아요</small></h4>
+          <form class="wm-addf" data-form="m-ins"><input name="t" placeholder="일하다 떠오른 것 바로 적기" autocomplete="off" enterkeyhint="send"><button class="btn btn--line btn--sm">남기기</button></form>
+          ${ins.map(n => `<p class="wm-in"><time class="num">${md(n.date)}</time>${esc(n.text)}</p>`).join('')}</div>
+      </section>`;
+  }
+  const mDone = (p, t) => { stSet(t, t.s === 'done' ? 'doing' : 'done'); render(); toast(`${t.title} · ${t.s === 'done' ? '완료' : '완료 취소'} · 진척도 ${progress(p)}%`); };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act^="m-"]'); if (!b || !b.closest('#wm')) return;
+    const a = b.dataset.act, x = b.dataset.id && b.dataset.p ? mTask(b.dataset.p, b.dataset.id) : null, s = M.sheet && mTask(M.sheet.p, M.sheet.id);
+    if (a === 'm-pj') { S.sel.p = b.dataset.id; S.sel.col = null; M.add = false; render(); $('#wm').scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (a === 'm-tab') { M.tab = b.dataset.v; render(); }
+    else if (a === 'm-add') { M.add = !M.add; render(); if (M.add) { const i = $('#wm [data-form=m-add] input'); i && i.focus(); } }
+    else if (a === 'm-jump') { const el = $('#' + b.dataset.v); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 'm-done' && x) mDone(x.p, x.t);
+    else if (a === 'm-open' && x) { M.sheet = { p: x.p.id, id: x.t.id }; render(); }
+    else if (a === 'm-close') { M.sheet = null; render(); }
+    else if (a === 'm-st' && s) { stSet(s.t, b.dataset.s); render(); toast(`${s.t.title} · ${ST[s.t.s]} · 진척도 ${progress(s.p)}%`); }
+    else if (a === 'm-today' && s) { const on = !isTd(s.t); if (on) s.t.today = iso(T0); else delete s.t.today; render(); toast(`${s.t.title} · ${on ? '오늘 할 일로 정했어요' : '오늘에서 뺐어요'}`); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  document.addEventListener('change', e => {
+    const el = e.target; if (!el.closest || !el.closest('#wm .wm-sh')) return; const s = M.sheet && mTask(M.sheet.p, M.sheet.id); if (!s) return;
+    if (el.dataset.m === 'ck') { s.t.check[+el.dataset.i][1] = el.checked ? 1 : 0; render(); }
+    else if (el.dataset.m === 'why' && s.t.block) { s.t.block.why = el.value.trim() || s.t.block.why; render(); toast('막힌 이유를 고쳤어요'); }
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target.closest && e.target.closest('#wm [data-form^="m-"]'); if (!f) return; e.preventDefault(); e.stopPropagation();
+    const v = f.t.value.trim(); if (!v) return;
+    if (f.dataset.form === 'm-add') {
+      const p = P(), cur = p.ms.find(m => p.tasks.some(t => t.ms === m.id && t.s !== 'done')) || p.ms[0];   // 아직 안 끝난 첫 단계에 넣어요
+      p.tasks.push({ id: 't' + Date.now(), ms: cur ? cur.id : null, title: v.slice(0, 60), s: 'wait', start: iso(T0), due: at(3), today: iso(T0), after: [], notes: [], check: [] });
+      M.tab = 'tdy'; render(); const i = $('#wm [data-form=m-add] input'); i && i.focus(); toast(`‘${v}’ · 오늘 할 일로 넣었어요`);
+    } else { const s = M.sheet && mTask(M.sheet.p, M.sheet.id); if (!s) return; s.p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: s.t.id }); render(); toast('인사이트로 남겼어요'); }
+  }, true);
+  { let mw = phone(); matchMedia('(max-width:767px) and (orientation:portrait),(max-width:559px)').addEventListener('change', () => { const on = phone(); if (on !== mw) { mw = on; M.sheet = null; render(); } }); }
 
   /* v236 자정 넘김: 창을 열어 둔 채 날짜가 바뀌면 '오늘' · D-day · Today 가 어제 기준으로 남아 있었어요
      → 화면으로 돌아오거나 1분마다 확인해, 쓰는 중(입력 · AI 응답 기다림 · 창)이 아니면 새로 열어요. 기록은 늘 바로 저장돼 있어요 */

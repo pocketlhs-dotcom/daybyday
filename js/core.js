@@ -1800,7 +1800,7 @@ window.A = (function () {
     more: (el, e) => {
       e.preventDefault();
       openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}
-        <a class="lrow more-work" href="work/" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr) auto;align-items:center"><span class="av">${ICON.work.replace('<svg', '<svg class="ico24"')}</span><div><b>업무 버전</b><p>회사 업무 화면 · 휴대폰은 가로로 돌려서</p></div>${ICON.right.replace('ico24', 'ico24 more-ar')}</a></div>`);   // v243: 휴대폰에서 업무 버전으로 가는 길
+        <a class="lrow more-work" href="work/" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr) auto;align-items:center"><span class="av">${ICON.work.replace('<svg', '<svg class="ico24"')}</span><div><b>업무 버전</b><p>회사 업무 화면 · 휴대폰에선 보기 · 간단한 체크</p></div>${ICON.right.replace('ico24', 'ico24 more-ar')}</a></div>`);   // v243: 휴대폰에서 업무 버전으로 가는 길
     },
     'goal-sched': () => goalSched(),
     'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsSel(pick, null); gsCheck(pick);
