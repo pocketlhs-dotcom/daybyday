@@ -139,7 +139,7 @@
         points: (Array.isArray(o.points) ? o.points : []).map(tx).filter(Boolean).slice(0, 4), refs: (Array.isArray(o.refs) ? o.refs : []).map(tx).filter(Boolean).slice(0, 2) };
       if (!res.prayer) throw new ai.AiErr('답이 비어 있었어요. 다시 해 주세요.');
       PRAY_BUSY.on = 0;
-      commit(() => { const d = D.getDay(T), u = ai.logCost(d, r, 'prayai'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; d.prayAi = res; });
+      commit(() => { const d = D.getDay(T), u = ai.logCost(d, r, 'prayai'); res.usd = u == null ? null : Math.round(u * 1e6) / 1e6; const it = bookItem(T, res); res.bid = it.id; book().unshift(it); d.prayAi = res; });
       paintHelp();
     } catch (e) {
       PRAY_BUSY.on = 0; paintHelp();
@@ -147,7 +147,14 @@
       if (!(e instanceof ai.AiErr)) console.warn('기도문 도움', e);
     }
   }
-  const paintHelp = () => { const h = $('#pray-help'); if (h) h.innerHTML = helpBox(); const b = $('.pr-helpb'); if (b) b.setAttribute('aria-pressed', !!ui.prayHelp); };
+  const paintHelp = () => { const h = $('#pray-help'); if (h) h.innerHTML = helpBox(); const b = $('.pr-helpb'); if (b) b.setAttribute('aria-pressed', !!ui.prayHelp); foldTick(); };
+  /* 접기 바 (v255): 도움 패널이 길어 시트를 내려 읽는 동안, 패널 머리가 위로 지나가면 시트 위에 얇은 바가 붙어요 → 눌러서 바로 접기 */
+  function foldTick() {
+    const sh = $('.app-sheet'), w = $('.pr-sh'), h = $('#pray-help .pr-help'); if (!sh || !w || $('#pb-sh')) return;
+    let on = false;
+    if (ui.prayHelp && h) { const t = sh.getBoundingClientRect().top, r = h.getBoundingClientRect(); on = r.top < t - 4 && r.bottom > t + 72; }
+    if (w.dataset.fold !== String(on)) { w.dataset.fold = on; const f = $('.ph-fold', w); if (f) f.tabIndex = on ? 0 : -1; }
+  }
   function helpBox() {
     if (!ui.prayHelp) return '';
     const s = st(), x = (s.days[D.today()] || {}).prayAi, ai = A.aiCore, busy = PRAY_BUSY.on;
@@ -156,7 +163,8 @@
         <div class="pa-t">${String(x.prayer).split(/\n{1,}/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>
         ${x.points.length ? `<p class="pr-hl">이어서 기도할 것</p><ul class="pr-tps">${x.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
         ${x.refs.length ? `<p class="pr-refs">함께 볼 말씀 · ${x.refs.map(esc).join(' · ')}</p>` : ''}
-        ${ai && x.usd != null ? `<p class="pr-cost">이번 기도문 ${ai.money(x.usd)} · 이번 달 ${ai.money(ai.spentMonth())}</p>` : ''}</div>` : '';
+        ${ai && x.usd != null ? `<p class="pr-cost">이번 기도문 ${ai.money(x.usd)} · 이번 달 ${ai.money(ai.spentMonth())}</p>` : ''}
+        ${x.bid ? '<p class="pr-cost"><button type="button" class="pa-kept" data-act="pb-book">모아보기에 담았어요<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.75 2L6.75 5l-3 3"/></svg></button></p>' : ''}</div>` : '';
     const acts = actsOf(), ed = ui.prayEdit || '';
     // 칸 머리: 이름 + 오른쪽 '고치기 / 완료' (v253: 고칠 수 있다는 게 보이게)
     const head = (k, lbl, forId) => `<div class="ph-h">${forId ? `<label class="ph-l" for="${forId}">${lbl}</label>` : `<span class="ph-l">${lbl}</span>`}${k ? `<button type="button" class="ph-e" data-act="pray-edit" data-k="${k}" aria-pressed="${ed === k}">${ed === k ? '완료' : IC_EDIT + '고치기'}</button>` : ''}</div>`;
@@ -167,7 +175,7 @@
       ? `<ul class="ph-list ph-edit">${ps.map(p => `<li><input class="inp pr-tp" data-id="${p.id}" value="${esc(p.title)}" maxlength="80" aria-label="기도 제목" autocomplete="off"><button type="button" class="ph-x" data-act="pray-tp-del" data-id="${p.id}" aria-label="${esc(p.title)} 지우기">${XS}</button></li>`).join('')}
           <li><input class="inp pr-tp-new" id="pr-tp-new" maxlength="80" placeholder="새 기도 제목" aria-label="새 기도 제목" enterkeyhint="done" autocomplete="off"><button type="button" class="ph-add" data-act="pray-tp-add">더하기</button></li></ul>`
       : ps.length ? `<ul class="ph-list ph-tps">${ps.map(p => `<li>${esc(p.title)}</li>`).join('')}</ul>` : '<p class="ph-empty">아직 기도 제목이 없어요. 고치기를 눌러 더해 보세요.</p>';
-    return `<div class="pr-help">
+    return `<div class="ph-fold-w"><button type="button" class="ph-fold" data-act="pray-help-fold" tabindex="-1" aria-label="기도문 도움 접기"><span>기도문 도움</span><span class="ph-fold-r">접기<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5"/></svg></span></button></div><div class="pr-help">
       <section class="ph-sec">${head('acts', '기도 순서')}${actsHtml}</section>
       <section class="ph-sec">${head('topics', '기도 제목')}${topicsHtml}</section>
       <section class="ph-sec">${head('', '내 기도 메모', 'pr-memo')}<textarea class="inp pr-memo" id="pr-memo" rows="3" placeholder="오늘 마음에 둔 기도, 늘 드리는 제목을 적어 두세요">${esc(s.settings.prayMemo || '')}</textarea></section>
@@ -208,7 +216,66 @@
   document.addEventListener('change', e => { if (e.target.id === 'pr-memo') { const v = e.target.value.trim(); if (v) st().settings.prayMemo = v; else delete st().settings.prayMemo; A.S.save(); } });
   document.addEventListener('input', e => { if (e.target.id === 'pr-what') ui.prayWhat = e.target.value; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'pr-what') { e.preventDefault(); runPrayAi(); } });
+  /* ---------- 기도문 모아보기 (v255) ----------
+     faith.prayBook = [{ id, d:'YYYY-MM-DD', at, ai, title, text, points?, refs? }] (최신이 앞 · 동기화)
+     · AI 기도문은 만들 때마다 저절로 담겨요(AI 태그). 오늘 상자에서 지워도 모아보기에는 남아요.
+     · 내가 쓴 기도문은 '직접 쓰기'로 담고, 고치기 · 지우기(되돌리기) · 복사 */
+  const IC_BOOK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5h6.5a1.5 1.5 0 0 1 1.5 1.5v7.5H3.5A1.5 1.5 0 0 1 2 9z"/><path d="M2 9a1.5 1.5 0 0 1 1.5-1.5H10M4.5 4h3"/></svg>';
+  const book = () => { const f = st().faith; return f.prayBook || (f.prayBook = []); };
+  const bookItem = (d, x) => ({ id: D.uid('pb'), d, at: x.at || Date.now(), ai: true, title: x.what || '', text: x.prayer, points: x.points || [], refs: x.refs || [] });
+  // 모아보기 전에 만든 AI 기도문(그날 day.prayAi)도 한 번 담아요
+  function bookSync() {
+    const s = st(); let n = 0;
+    Object.keys(s.days).forEach(k => { const x = (s.days[k] || {}).prayAi; if (x && x.prayer && !x.bid) { const it = bookItem(k, x); book().push(it); x.bid = it.id; n++; } });
+    if (n) { book().sort((a, b) => (b.at || 0) - (a.at || 0)); A.S.save(); }
+  }
+  const BK_F = [['all', '전체'], ['ai', 'AI'], ['me', '내 기도문']];
+  const firstLine = t => String(t || '').trim().split(/\n/)[0].slice(0, 40);
+  function bookForm(it) {
+    return `<div class="pb-form"><input class="inp" id="pb-title" maxlength="60" value="${esc(it ? it.title : '')}" placeholder="제목 (비워도 돼요)" aria-label="기도문 제목" autocomplete="off">
+      <textarea class="inp" id="pb-text" rows="7" placeholder="기도문을 적어 두세요" aria-label="기도문">${esc(it ? it.text : '')}</textarea>
+      <div class="pb-fa"><button type="button" class="btn btn--line" data-act="pb-cancel">취소</button><button type="button" class="btn btn--primary" data-act="pb-save" data-id="${it ? it.id : ''}">저장</button></div></div>`;
+  }
+  function bookHtml() {
+    const L = book(), f = ui.bookF || 'all', ed = ui.bookEdit || '', op = ui.bookOpen || '';
+    const cnt = { all: L.length, ai: L.filter(x => x.ai).length, me: L.filter(x => !x.ai).length };
+    const list = L.filter(x => f === 'all' || (f === 'ai' ? x.ai : !x.ai));
+    const item = x => {
+      if (ed === x.id) return `<li class="pb-it" data-open="true">${bookForm(x)}</li>`;
+      const open = op === x.id, t = x.title || firstLine(x.text);
+      return `<li class="pb-it" data-open="${open}">
+        <button type="button" class="pb-top" data-act="pb-open" data-id="${x.id}" aria-expanded="${open}">
+          <span class="pb-meta">${x.ai ? '<span class="badge info pb-tag">AI</span>' : '<span class="badge pb-tag">내 기도문</span>'}<span class="num">${esc(dateLabel(x.d, { noWd: true }))}</span></span>
+          <b class="pb-t">${esc(t)}</b>
+          <span class="pb-tx">${open ? String(x.text || '').trim().split(/\n+/).filter(Boolean).map(q => `<span>${esc(q.trim())}</span>`).join('') : esc(String(x.text || '').trim().replace(/\s+/g, ' '))}</span></button>
+        ${open ? `<div class="pb-more">
+          ${(x.points || []).length ? `<p class="pb-l">이어서 기도할 것</p><ul class="ph-list ph-tps">${x.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+          ${(x.refs || []).length ? `<p class="pb-refs">함께 볼 말씀 · ${x.refs.map(esc).join(' · ')}</p>` : ''}
+          <div class="pb-acts"><button type="button" data-act="pb-copy" data-id="${x.id}">복사</button><button type="button" data-act="pb-edit" data-id="${x.id}">고치기</button><button type="button" data-act="pb-del" data-id="${x.id}">지우기</button></div></div>` : ''}</li>`;
+    };
+    const empty = !L.length ? '<p class="pb-empty">아직 담긴 기도문이 없어요.<br>AI 기도문은 만들 때마다 여기 모이고, 내 기도문은 직접 쓰기로 담을 수 있어요.</p>'
+      : !list.length ? `<p class="pb-empty">${f === 'ai' ? 'AI로 만든 기도문이 아직 없어요.' : '직접 쓴 기도문이 아직 없어요.'}</p>` : '';
+    return `<div class="pr-head"><button type="button" class="pb-back" data-act="pb-back" aria-label="기도로 돌아가기"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></button><h4>기도문 모아보기</h4><i class="pr-bar-sep" aria-hidden="true"></i><span class="pr-sub num">${L.length}개</span>
+        <button type="button" class="pr-helpb" data-act="pb-new" aria-pressed="${ed === 'new'}">직접 쓰기</button></div>
+      <div class="pb-seg" role="group" aria-label="보기">${BK_F.map(([k, l]) => `<button type="button" data-act="pb-f" data-f="${k}" aria-pressed="${f === k}">${l}<span class="num">${cnt[k]}</span></button>`).join('')}</div>
+      ${ed === 'new' ? bookForm(null) : ''}
+      ${list.length ? `<ul class="pb-list">${list.map(item).join('')}</ul>` : empty}`;
+  }
+  const paintBook = () => { const b = $('#pb-sh'); if (b) b.innerHTML = bookHtml(); };
+  function openBook() {
+    bookSync(); ui.bookEdit = ''; ui.bookOpen = '';
+    openSheet(`<div class="pr-sh pb-sh" id="pb-sh">${bookHtml()}</div>`);
+  }
+  function bookSave(id) {
+    const t = $('#pb-title'), x = $('#pb-text'), title = t ? t.value.trim() : '', text = x ? x.value.trim() : '';
+    if (!text) { toast('기도문을 적어 주세요'); if (x) x.focus(); return; }
+    let it = id && book().find(b => b.id === id);
+    if (it) { it.title = title; it.text = text; it.edited = Date.now(); }
+    else { it = { id: D.uid('pb'), d: D.today(), at: Date.now(), ai: false, title, text }; book().unshift(it); if (ui.bookF === 'ai') ui.bookF = 'all'; }
+    commit(null); ui.bookEdit = ''; ui.bookOpen = it.id; paintBook(); toast('기도문을 저장했어요');
+  }
   const sheetTop = T => `<div class="pr-head"><h4>기도</h4><i class="pr-bar-sep" aria-hidden="true"></i><span class="pr-sub">${T === D.today() ? '짧은 기도라도 전심으로' : esc(dateLabel(T))}</span>
+      <button type="button" class="pr-bookb" data-act="pb-book" title="기도문 모아보기" aria-label="기도문 모아보기${book().length ? ' · ' + book().length + '개' : ''}">${IC_BOOK}<span>모아보기</span></button>
       <button type="button" class="pr-helpb" data-act="pray-help" aria-pressed="${!!ui.prayHelp}">기도문 도움 받기</button></div>`;
   // 오늘 화면: 회색 한 줄 카드. 누르면(상세) 기도 시트
   A.prayCard = function (date, day) {
@@ -225,7 +292,7 @@
   function openPray(date) {
     const T = date || D.today();
     ui.prayGoalOpen = false; ui.prayGoalEdit = false; ui.prayEdit = "";
-    openSheet(`<div class="pr-sh">${sheetTop(T)}<div id="pray-help">${helpBox()}</div><div id="pray-sh" data-date="${T}">${body(T)}</div></div>`, () => { if (VO.rec) paintVoice(); });
+    openSheet(`<div class="pr-sh">${sheetTop(T)}<div id="pray-help">${helpBox()}</div><div id="pray-sh" data-date="${T}">${body(T)}</div></div>`, el => { if (VO.rec) paintVoice(); el.addEventListener('scroll', foldTick, { passive: true }); });
   }
   // 상태가 바뀌면 화면 · 열린 시트를 다시 그려요
   function refresh() {
@@ -370,7 +437,30 @@
     'pray-goal': el => { ui.prayGoalEdit = false; ui.prayGoalOpen = false; st().settings.prayGoal = +el.dataset.m; refresh(); toast(`오늘 기도 목표를 ${goalTxt(+el.dataset.m)}으로 정했어요`); },
     'pray-goal-open': () => { ui.prayGoalOpen = !ui.prayGoalOpen; ui.prayGoalEdit = false; refresh(); },
     'pray-help': () => { ui.prayHelp = !ui.prayHelp; paintHelp(); },
+    'pray-help-fold': () => {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      ui.prayHelp = false; paintHelp(); const sh = $('.app-sheet'); if (sh) sh.scrollTo({ top: 0, behavior: 'smooth' });
+    },
     'pray-ai': () => runPrayAi(),
+    'pb-book': () => openBook(),
+    'pb-back': () => openPray(),
+    'pb-f': el => { ui.bookF = el.dataset.f; ui.bookOpen = ''; if (ui.bookEdit !== 'new') ui.bookEdit = ''; paintBook(); },
+    'pb-open': el => { ui.bookOpen = ui.bookOpen === el.dataset.id ? '' : el.dataset.id; paintBook(); },
+    'pb-new': () => { ui.bookEdit = ui.bookEdit === 'new' ? '' : 'new'; paintBook(); if (ui.bookEdit) requestAnimationFrame(() => { const x = $('#pb-text'); if (x) x.focus(); }); },
+    'pb-edit': el => { ui.bookEdit = el.dataset.id; paintBook(); requestAnimationFrame(() => { const x = $('#pb-text'); if (x) x.focus(); }); },
+    'pb-cancel': () => { ui.bookEdit = ''; paintBook(); },
+    'pb-save': el => bookSave(el.dataset.id),
+    'pb-copy': el => {
+      const x = book().find(b => b.id === el.dataset.id); if (!x) return;
+      const txt = (x.title ? x.title + '\n\n' : '') + x.text;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast('기도문을 복사했어요'), () => toast('복사하지 못했어요'));
+      else toast('여기서는 복사할 수 없어요');
+    },
+    'pb-del': el => {
+      const L = book(), i = L.findIndex(b => b.id === el.dataset.id); if (i < 0) return;
+      const [x] = L.splice(i, 1); commit(null); paintBook();
+      toast('기도문을 지웠어요', () => { book().splice(i, 0, x); commit(null); paintBook(); });
+    },
     'pray-edit': el => { const k = el.dataset.k; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.prayEdit = ui.prayEdit === k ? '' : k; paintHelp(); },
     'pray-tp-add': () => addTopic(),
     'pray-tp-del': el => {

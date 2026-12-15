@@ -2954,3 +2954,55 @@ label.pr-hl{display:block}
 .pr-help .pa-t{font-size:15px;line-height:1.65}
 .pr-help .pa-box .pr-hl{margin:4px 0 0;font:600 13px/1.2 var(--font-kr);color:var(--color-text-4)}
 .pr-help .pa-box .pr-tps{gap:4px;font-size:14px;line-height:1.5}
+
+/* 기도 시트 머리줄 '모아보기' (v255): 도움 받기 옆 30px 네모 단추(책 아이콘). 넓은 화면에선 글자도 */
+.pr-bookb{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:30px;height:30px;padding:0;border:1px solid var(--color-line-2);border-radius:3px;background:none;font:500 13px/1 var(--font-kr);color:var(--color-text-3);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.pr-bookb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
+.pr-bookb span{display:none}
+.pr-bookb:active{background:var(--pr-bg)}
+.pr-head .pr-bookb+.pr-helpb{margin-left:-4px}
+@media (min-width:440px){.pr-bookb{padding:0 10px}.pr-bookb span{display:inline}}
+/* 도움 패널 접기 바: 높이 0 자리에 붙어 있다가 패널 머리가 지나가면 보여요 */
+.ph-fold-w{position:sticky;top:-12px;z-index:3;height:0}              /* 시트 위 여백 12 만큼 올려 맨 위에 붙게 */
+.ph-fold{position:absolute;left:0;right:0;top:8px;display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 12px 0 var(--space-4);border:0;border-radius:var(--dd-r-m);background:var(--dd-fl-bg);color:#fff;font:600 13px/1 var(--font-kr);box-shadow:0 -8px 0 var(--color-bg),0 4px 7px rgba(0,0,0,.18);opacity:0;transform:translateY(-4px);pointer-events:none;cursor:pointer;transition:opacity var(--dur-s, .18s) var(--ease),transform var(--dur-s, .18s) var(--ease);-webkit-tap-highlight-color:transparent}
+[data-mode=dark] .ph-fold{box-shadow:0 -8px 0 var(--color-bg),inset 0 0 0 1px var(--color-line-2),0 4px 10px rgba(0,0,0,.5)}
+.pr-sh[data-fold=true] .ph-fold{opacity:1;transform:none;pointer-events:auto}
+.ph-fold-r{display:inline-flex;align-items:center;gap:5px;font-weight:500;color:var(--dd-fl-dim, #ACACAC)}
+.ph-fold-r svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.ph-fold{transition:none}}
+/* AI 기도문 상자 아래: 모아보기에 담김 */
+.pa-kept{display:inline-flex;align-items:center;gap:3px;padding:0;border:0;background:none;font:600 13px/1.4 var(--font-kr);color:var(--color-accent-text);cursor:pointer}
+.pa-kept svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* 기도문 모아보기 시트 */
+.pb-sh{gap:var(--space-4)}
+.pb-back{flex:none;display:grid;place-items:center;width:28px;height:30px;margin-left:-6px;padding:0;border:0;background:none;color:var(--color-text-2);cursor:pointer}
+.pb-back svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pb-sh .pr-head{gap:8px}
+.app-sheet .pb-sh .pr-head h4{font-size:20px;white-space:nowrap}
+.pb-seg{display:flex;gap:2px;padding:3px;border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pb-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 6px;border:0;border-radius:5px;background:none;font:500 14px/1 var(--font-kr);color:#828282;cursor:pointer;white-space:nowrap}
+.pb-seg button span{font-size:12px;color:var(--color-text-4)}
+.pb-seg button[aria-pressed=true]{background:var(--color-bg);color:var(--color-text-1);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.pb-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.pb-it{border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pb-top{display:grid;gap:6px;width:100%;padding:14px var(--space-4) 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pb-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-text-4)}
+.pb-tag{height:20px;padding:0 6px;font-size:11px}
+.pb-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:700;line-height:1.4;color:var(--color-text-1)}
+.pb-tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:1.6;color:var(--color-text-3)}
+.pb-it[data-open=true] .pb-tx{display:grid;gap:10px;-webkit-line-clamp:unset;margin-top:2px;font-size:15px;line-height:1.7;color:var(--color-text-2)}
+.pb-more{display:grid;gap:10px;padding:0 var(--space-4) 12px}
+.pb-l{margin:4px 0 0;font-size:13px;font-weight:600;color:var(--color-text-4)}
+.pb-more .ph-tps li{font-size:14px}
+.pb-refs{margin:0;font-size:13px;color:var(--color-text-4)}
+.pb-acts{display:flex;justify-content:flex-end;gap:2px;margin-top:2px;padding-top:8px;border-top:1px solid var(--color-line-2)}
+.pb-acts button{height:32px;padding:0 10px;border:0;border-radius:3px;background:none;font:500 13px/1 var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.pb-acts button:active{background:var(--color-bg)}
+.pb-acts [data-act=pb-del]{color:var(--color-bad-text, #D93025)}
+.pb-form{display:grid;gap:var(--space-2);padding:var(--space-4);border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pb-form .inp{font-size:15px;background:var(--color-bg)}
+.pb-form #pb-title{height:42px;font-weight:600}
+.pb-form textarea{min-height:150px;line-height:1.6;resize:vertical}
+.pb-fa{display:flex;justify-content:flex-end;gap:var(--space-2)}
+.pb-fa .btn{height:38px;min-width:68px}
+.pb-empty{margin:var(--space-5) 0;text-align:center;font-size:14px;line-height:1.6;color:var(--color-text-4)}
