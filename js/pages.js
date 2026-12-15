@@ -816,7 +816,7 @@
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
     const jt = jTabOk(ui.journalTab), qs = jDayQs(j), aq = A.aiQs ? A.aiQs(date) : [];
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
-    return `<div class="page"><div class="phead"><div><h1>Journal</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
+    return `<div class="page"><div class="phead"><div><h1>Insight</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
       ${dateBar('journal')}
       <div class="subtabs jtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num${jTabOver(t, j, date) ? ' over' : ''}" data-jt-n="${t.id}">${jTabCount(t, j, date)}</b></button>`).join('')}</div>
         <button type="button" class="jt-edit" data-act="jq-edit" aria-label="질문 편집 · 추가 · 옮기기">${QE_ICON.list}</button></div>
