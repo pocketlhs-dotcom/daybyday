@@ -2642,3 +2642,6 @@ body.voicing .gc-fab{display:none}
 .gc-cat{display:inline-block;width:7px;height:7px;margin:0 7px 2px 0;border-radius:1px;background:var(--c);vertical-align:middle}
 .gc-done{width:22px;height:22px;display:grid;place-items:center;font:700 13px var(--font-num);color:var(--color-success-text,var(--color-accent))}
 .gc-list .chk:disabled{opacity:.35}
+/* 더보기 › 업무 버전 (v243): 앱 안 메뉴와 줄을 나눠 '다른 화면으로 넘어감'을 보여요 */
+.more-work{margin-top:var(--space-2)}
+.more-work .more-ar{width:16px;height:16px;color:var(--color-text-5)}

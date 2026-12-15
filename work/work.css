@@ -495,11 +495,13 @@ svg.spk{fill:currentColor;stroke:none}
   body.wk-has-task .wk-aside{transform:none}
   .kpis{grid-template-columns:1fr 1fr}
 }
-@media (max-width:767px){
+@media (max-width:767px) and (orientation:portrait),(max-width:559px){   /* 휴대폰은 세로일 때만 안내 화면, 가로로 돌리면 업무 화면 (v243) */
   .wk{display:none}
   body.kit{overflow:auto}
   .wk-small{display:grid;place-items:center;align-content:center;gap:12px;min-height:100vh;padding:24px;text-align:center;color:var(--color-text-3)}
   .wk-small b{font-size:17px;color:var(--color-text-1)}
+  .wk-small p{line-height:1.6}
+  .wk-small .wk-rot{width:36px;height:36px;margin-bottom:4px;fill:none;stroke:var(--color-text-2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 }
 svg.i.spk{width:12px;height:12px}
 

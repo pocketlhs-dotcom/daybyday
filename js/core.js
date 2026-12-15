@@ -30,6 +30,7 @@ window.A = (function () {
     prefs: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
     cost: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12.5" rx="2.5"/><path d="M3.5 10h17M7 14.5h3.5"/></svg>',
     insight: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 9.5h8M8 13h3.5M8 16.5h3.5"/><rect x="13.5" y="13" width="2.5" height="3.5" rx=".5"/></svg>',
+    work: '<svg viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3.5 12.5h17"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>',
     plus: '<svg class="ico24" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     close: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -1798,7 +1799,8 @@ window.A = (function () {
     },
     more: (el, e) => {
       e.preventDefault();
-      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}</div>`);
+      openSheet(`${sheetHead('더보기')}<div class="stack-sm">${['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'].map(id => NAV.find(n => n[0] === id)).map(([id, en, ko]) => `<a class="lrow" href="#${id}" data-act="close-sheet" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr);align-items:center"><span class="av">${ICON[id].replace('<svg', '<svg class="ico24"')}</span><div><b>${ko}</b><p>${{ projects: '회사 업무와 개인 프로젝트', growth: '독서 · 학습 · 통찰 기록', life: '습관 · 건강 · 가정', reports: '날마다 쓴 것 · 보낸 하루 정리 · AI 종합 분석', report: '주간 · 월간 · 연간 리포트', cost: '날짜별 · 이번 달 · 지금까지 AI에 쓴 금액', prefs: '프리셋 · 테마 · 백업' }[id]}</p></div></a>`).join('')}
+        <a class="lrow more-work" href="work/" style="text-decoration:none;color:inherit;grid-template-columns:44px minmax(0,1fr) auto;align-items:center"><span class="av">${ICON.work.replace('<svg', '<svg class="ico24"')}</span><div><b>업무 버전</b><p>회사 업무 화면 · 휴대폰은 가로로 돌려서</p></div>${ICON.right.replace('ico24', 'ico24 more-ar')}</a></div>`);   // v243: 휴대폰에서 업무 버전으로 가는 길
     },
     'goal-sched': () => goalSched(),
     'goal-sched-slot': el => { const pick = el.closest('.gs-pick'); if (!pick) return; $('[name=start]', pick).value = D.fromMin(+el.dataset.m); gsSel(pick, null); gsCheck(pick);
