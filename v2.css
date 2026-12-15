@@ -2803,3 +2803,96 @@ body.ja-backing .topbar .brand{display:none}
 .ja-back::after{content:'';position:absolute;inset:-8px -4px}
 .ja-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
 .ja-back:active{background:var(--color-surface)}
+/* 기도 (v251 · 시안 111 · 222): 오늘 화면 회색 한 줄 카드 + 상세 시트 */
+.pray{--pr-ink:#080300;--pr-tr:#E2E2E2;--pr-sep:#DBDBDB;--pr-bg:#F5F5F7}
+[data-mode=dark] .pray,[data-mode=dark] .pr-card,[data-mode=dark] .pr-sh{--pr-ink:#F5F5F7;--pr-tr:#3A3A3C;--pr-sep:#48484A;--pr-bg:#1C1C1E}
+.pr-card,.pr-sh{--pr-ink:#080300;--pr-tr:#E2E2E2;--pr-sep:#DBDBDB;--pr-bg:#F5F5F7}
+[data-mode=dark] .pr-card,[data-mode=dark] .pr-sh{--pr-ink:#F5F5F7;--pr-tr:#3A3A3C;--pr-sep:#48484A;--pr-bg:#1C1C1E}
+.pr-bar-sep{flex:none;width:1px;height:9px;border-radius:1px;background:var(--pr-sep)}
+.pr-st{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pr-done{font:600 14px/1 var(--font-kr);color:#828282}
+.pr-done b{font:600 15px/1 var(--font-num);margin-right:1px}
+.pr-goalv{font:400 15px/1 var(--font-num);color:var(--color-text-1)}
+.pr-goalv b{font-weight:800;font-size:20px;letter-spacing:-.02em}
+.pr-goalv.is-big b{font-size:24px}
+.pr-goalv.is-big{font-size:17px}
+/* 오늘 화면 카드: 높이 47 · 회색 면 */
+.pr-card{display:flex;align-items:center;gap:var(--space-3);width:100%;height:47px;padding:0 11px 0 var(--space-4);border:0;border-radius:var(--dd-r-m);background:var(--pr-bg);color:var(--color-text-1);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-card:active{filter:brightness(.97)}
+.pr-card[data-on=true]{box-shadow:inset 0 0 0 1px var(--color-accent)}
+.pc-l{flex:none;display:inline-flex;align-items:center;gap:6px;font:500 15px/1 var(--font-kr);letter-spacing:-.01em;white-space:nowrap}
+.pc-l b{font-weight:700}
+.pr-cross{width:7px;height:11px;margin-right:2px;fill:none;stroke:var(--pr-ink);stroke-width:1.4}
+.pc-run{color:var(--color-accent-text)}
+.pc-run b{font:700 16px/1 var(--font-num);font-variant-numeric:tabular-nums;color:var(--color-text-1)}
+.pc-run .pulse,.pr-stt .pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:tm-pulse 1.6s var(--ease) infinite}
+.pc-run[data-run=false] .pulse{animation:none;opacity:.4}
+.pc-bar{flex:1 1 58px;min-width:30px;max-width:58px;height:8px;padding:2px 3px;border-radius:4px;background:var(--pr-tr)}
+.pc-bar i{display:block;height:4px;width:var(--v,0%);min-width:4px;border-radius:2px;background:var(--pr-ink)}
+.pr-card .pr-st{margin-left:auto}
+.pc-more{flex:none;display:grid;place-items:center;height:25px;padding:0 9px;border-radius:3px;background:var(--color-bg);font:500 13px/1 var(--font-kr);color:var(--color-text-1)}
+@media (max-width:370px){.pc-bar{display:none}}
+/* 상세 시트 */
+.pr-sh{display:grid;gap:var(--space-4)}
+.pr-head{display:flex;align-items:center;gap:10px;min-height:30px}
+.pr-head h4{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.pr-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-body-s, 14px);color:#828282}
+.pr-helpb{flex:none;height:30px;padding:0 10px;border:1px solid var(--color-line-2);border-radius:3px;background:none;font:500 13px/1 var(--font-kr);color:var(--color-text-3);cursor:pointer}
+.pr-helpb[aria-pressed=true]{border-color:var(--color-accent);color:var(--color-accent-text)}
+#pray-help:empty{display:none}
+.pr-help{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pr-acts4{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.pr-acts4 li{display:flex;gap:10px;font-size:var(--fs-body-s, 14px);line-height:1.4}
+.pr-acts4 b{flex:none;width:28px;font-weight:700;color:var(--color-text-1)}
+.pr-acts4 span{color:var(--color-text-3)}
+.pr-hl{margin:var(--space-2) 0 0;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
+.pr-tps{display:grid;gap:4px;margin:0;padding:0 0 0 1.1em;font-size:var(--fs-body-s, 14px);line-height:1.45;color:var(--color-text-2)}
+.pray{display:grid;gap:var(--space-4)}
+.pr-top{display:flex;align-items:center;gap:var(--space-4)}
+.pr-big{position:relative;flex:1;min-width:0;max-width:185px;height:11px;border-radius:5.5px;background:var(--pr-tr);overflow:hidden}
+.pr-big i{position:absolute;inset:0 auto 0 0;width:var(--v,0%);min-width:11px;border-radius:5.5px;background:var(--pr-ink);transition:width var(--dur-s) var(--ease)}
+.pr-top .pr-st{margin-left:auto}
+.pr-pen{flex:none;display:grid;place-items:center;width:23px;height:23px;padding:0;border:0;border-radius:5px;background:#F9F9F9;color:#ACACAC;cursor:pointer;position:relative}
+.pr-pen::before{content:'';position:absolute;inset:-9px}
+.pr-pen svg{width:11px;height:11px;fill:currentColor}
+.pr-pen[aria-pressed=true]{background:var(--pr-ink);color:var(--color-bg)}
+[data-mode=dark] .pr-pen{background:#2C2C2E}
+.pray .pr-badge{justify-self:start;margin-top:calc(var(--space-2) * -1)}
+.pray .pr-badge[hidden]{display:none}
+.pr-grow{display:flex;align-items:center;gap:6px;height:45px;padding:0 10px 0 var(--space-4);border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pr-gl{flex:1;min-width:0;font:500 15px/1 var(--font-kr);white-space:nowrap;overflow:hidden}
+.pr-gl b{font-weight:700}
+.pr-gseg{flex:none;display:flex;align-items:center;gap:2px}
+.pr-gseg button{height:33px;padding:0 8px;border:0;border-radius:5px;background:none;font:500 14px/1 var(--font-num);color:#828282;cursor:pointer;white-space:nowrap}
+.pr-gseg button[aria-pressed=true]{background:var(--color-bg);color:var(--color-text-1);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.pr-gseg .pr-own{padding:0 7px;color:var(--color-text-3)}
+.pr-gx{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:none;color:#ACACAC;cursor:pointer}
+.pr-gx svg,.pr-del svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+@media (max-width:380px){.pr-gl{display:none}.pr-grow{padding-left:6px}.pr-gseg{flex:1;justify-content:space-between}}
+.pr-mode{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.pr-mode>span{font:500 15px/1 var(--font-kr);color:var(--color-text-1)}
+.pr-go{height:50px;font-size:16px;font-weight:600}
+.pr-hr{margin:0;border:0;border-top:1px solid #EAEAEA}
+[data-mode=dark] .pr-hr{border-color:var(--color-line-2)}
+.pray .pr-recs{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.pray .pr-recs .pr-rec{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 var(--space-4);border:0;border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.pr-rec .pr-at{flex:none;width:auto;font:500 14px/1 var(--font-kr);color:#828282}
+.pr-rec>b{flex:none;min-width:0;font:700 14px/1 var(--font-kr);color:var(--color-text-1)}
+.pr-rec .pr-note{flex:1;min-width:0;height:30px;padding:0 4px;border:0;border-radius:4px;background:none;font:500 16px/1 var(--font-kr);color:var(--color-text-1)}
+.pr-rec .pr-note::placeholder{color:#ACACAC;font-size:14px}
+.pr-rec .pr-note:focus{outline:0;background:var(--color-bg)}
+.pr-rec .pr-del{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:none;color:#ACACAC;cursor:pointer}
+/* 기도하는 중 */
+.pr-face{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-3)}
+.pr-clk{font:700 clamp(40px,11vw,52px)/1 var(--font-num);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pr-stt{display:inline-flex;align-items:center;gap:6px;padding-bottom:4px;font-size:var(--fs-caption);font-weight:600;color:var(--color-accent-text)}
+.pr-on[data-run=false] .pr-clk,.pr-on[data-run=false] .pr-stt{color:var(--color-text-4)}
+.pr-on[data-run=false] .pulse{animation:none}
+.pr-acts{display:grid;grid-template-columns:1fr 1fr auto;gap:var(--space-2)}
+.app-sheet .pr-head h4{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.pr-gl{flex:none}
+.pr-gseg{flex:1;justify-content:flex-end;min-width:0}
+.pr-gseg button{height:32px;min-width:38px;padding:0 5px;font-size:14px}
+.pr-pen[aria-pressed=true]{background:#F9F9F9;color:var(--pr-ink)}
+[data-mode=dark] .pr-pen[aria-pressed=true]{background:#2C2C2E}
+@media (max-width:380px){.pr-gseg{justify-content:space-between}}
