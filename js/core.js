@@ -260,6 +260,7 @@ window.A = (function () {
           ${(() => { const c = window.A && A.aiCard ? A.aiCard(T) : '', r = window.A && A.aiPasteRow ? A.aiPasteRow(T) : ''; return r ? `<div class="ai-wrap">${c}${r}</div>` : c; })()}
           ${isT && st().timer ? timerCard(day) : ''}
           ${verseCard(day)}
+          ${window.A && A.prayCard ? A.prayCard(T, day) : ''}
           ${moodCard(day, ofDay)}
           ${memoCard(day)}
           ${goalsCard(T, day, ofDay)}
@@ -1917,5 +1918,5 @@ window.A = (function () {
 
   return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
     commit, quiet, render, go, openSheet, closeSheet, kbFit, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt, pickLine, syncPickLine, bindPickLine,
-    applyMode, tickClock, tickTimer, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal, CAL };   // CAL: 다른 화면(인사이트)도 달력 종류를 더해 써요
+    applyMode, tickClock, tickTimer, fillStat, fillGo, homeDate, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal, CAL };   // CAL: 다른 화면(인사이트)도 달력 종류를 더해 써요
 })();
