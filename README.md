@@ -815,4 +815,5 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
 - AI가 짧은 현황 진단(브리프) 한두 문장과 빈 시간에 넣을 일 최대 6개를 줘요. 빈 시간 밖 · 서로 겹치는 추천은 앱이 버려요. 고른 것만 그 시간 그대로 넣고, 되돌리기가 있어요.
 - 결과는 그날 기록 `day.aiGap`(동기화), 금액은 `day.aiLog` kind `gap`('빈 시간 추천'). 설정한 모델 · effort low.
 - v240: 캐릭터를 로봇에서 직접 그린 '말랑이'(하늘색 → 분홍 말랑한 몸 · 늘어진 귀 · 볼터치)로 바꿨어요.
-- 파일: `js/gapai.js`, `icons/coach-mallang.webp`(직접 그림 · 원본 셰이더 `tools-src/coach/mallang.html`), `v2.css` 끝. 시험: `tools-src/qa/gapcoach_test.py` 22/22.
+- v241: 버튼의 흰 원 · 별을 없애고 캐릭터를 72px로 키움. 위아래로 둥둥 뜨고 바닥 그림자가 따라 줄었다 커져요 (움직임 줄이기 설정이면 멈춤).
+- 파일: `js/gapai.js`, `icons/coach-mallang-l.webp`(직접 그림 · 원본 셰이더 `tools-src/coach/mallang.html`), `v2.css` 끝. 시험: `tools-src/qa/gapcoach_test.py` 22/22.
