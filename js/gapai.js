@@ -1,4 +1,4 @@
-/* DAY BY DAY · 빈 시간 코치 (v239)
+/* DAY BY DAY · 빈 시간 코치 (v239 · v243 업무 기록 함께)
    플래너 '스케줄' 화면 오른쪽 아래에 떠 있는 3D 캐릭터 버튼 → 시트
    1) 현황: 남은 일정 · 빈 시간(곳 · 합계) · 안 끝난 핵심 목표를 바로 셈 (AI 안 부름, 무료)
    2) 바라는 것: 직접 적는 칸 (선택 · 예: 오후엔 피곤해서 가볍게, 운동 30분 넣고 싶어)
@@ -48,7 +48,7 @@
       brief: STR('지금 이날의 현황을 짧게 진단한 브리프. 두 문장 이내 (90자 안팎). 무엇이 잘 되고 있고, 남은 빈 시간을 어디에 쓰면 좋은지'),
       items: { type: 'array', description: '빈 시간에 넣을 추천 1–6개, 시간 순', items: { type: 'object', additionalProperties: false, required: ['start', 'end', 'title', 'cat', 'why'], properties: {
         start: STR('HH:MM (24시간, 반드시 주어진 빈 시간 안)'), end: STR('HH:MM (24시간, 같은 빈 시간 안)'),
-        title: STR('일정에 그대로 넣을 짧은 이름 (동사로 끝나게, 20자 안팎)'),
+        title: STR('일정에 그대로 넣을 이름. 업무는 "업무 이름: 한 걸음" (30자 안팎), 그 밖은 동사로 끝나게 (20자 안팎)'),
         cat: { type: 'string', enum: CATS },
         why: STR('왜 이 시간에 이 일인지 한 줄 (35자 안팎)') } } }
     }
@@ -58,9 +58,45 @@
 - 먼저 안 끝난 핵심 목표, 그다음 사용자가 적은 바람, 그다음 요즘 부족한 영역(최근 7일) 순으로 채워요.
 - 빈 시간을 다 채우지 말고 쉼 · 이동 · 식사 자리를 남겨요. 긴 빈 시간은 집중 일 하나(최대 2시간)와 쉼으로 나눠요. 점심 · 저녁 시간대가 비어 있으면 식사를 먼저 생각해요.
 - 사용자가 적은 바람(예: 피곤함, 운동하고 싶음)이 있으면 가장 먼저 따라요.
+- 업무 자리는 '업무 · 프로젝트' 목록에서 실제 업무를 골라요. 오늘 몫(Today) → 막힌 일 풀기 → 마감 가까운 일 순. 이름은 '업무 이름: 이번에 할 한 걸음'처럼 구체적으로(남은 체크 항목이 있으면 그중 하나, 막힌 일이면 막힌 이유를 푸는 행동). 시간 길이는 그 한 걸음에 맞게. why 에는 어느 프로젝트 · 왜 지금인지.
+- 업무 목록이 없거나 일정에 있는 미팅을 준비할 때만 '미팅 준비' 같은 일반 이름을 쓰되, 무엇을 준비할지 한 가지를 붙여요.
 - cat: 신앙 faith · 업무 work · 미팅 meet · 사업 · 디벨롭 biz · 공부 · 성장 growth · 가정 family · 건강 health · 휴식 rest · 생활 life.
 - brief 는 사람에게 말하듯 짧고 따뜻하게. 숫자는 꼭 필요한 것만. 기록에 없는 마음을 지어내지 않아요. 한국어로.`;
   const cut = (v, n) => { const t = String(v == null ? '' : v).trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+
+  /* ---------- 업무 기록 (v243) ----------
+     업무 버전(work/)은 같은 주소라 이 기기 저장소(daybyday.work.v1)를 그대로 읽을 수 있어요. 업무 버전을 열 때 클라우드에서 받아 오므로,
+     이 기기에서 업무 버전을 연 적이 없으면 비어 있거나 예전 것일 수 있어요. 예시 데이터(sample)는 보내지 않아요.
+     보내는 것: 프로젝트 목표 · Today 몫 · 우선순위(내가 정한 순서 → 막힘 · 마감 순) 앞 6개 · 상태 · 마감 · 막힌 이유 · 남은 체크 항목 · 최근 AI 점검의 '지금 밀 일' */
+  const WK_KEY = 'daybyday.work.v1';
+  function workText(date) {
+    let W = null; try { W = JSON.parse(localStorage.getItem(WK_KEY) || 'null'); } catch (e) { }
+    const L = [];
+    const dd = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return ''; const n = Math.round((D.parseD(s) - D.parseD(date)) / 864e5); return n === 0 ? '오늘 마감' : n === 1 ? '내일 마감' : n < 0 ? `마감 ${-n}일 지남` : `마감 D-${n}`; };
+    const ST = { wait: '대기', doing: '진행', block: '막힘' };
+    if (W && !W.sample && Array.isArray(W.projects)) W.projects.forEach(p => {
+      const open = (p.tasks || []).filter(t => t && t.s !== 'done' && !t.repeat); if (!open.length) return;
+      const ms = id => { const m = (p.ms || []).find(x => x.id === id); return m ? m.title : ''; };
+      const o = Array.isArray(p.order) ? p.order : [], pos = t => { const i = o.indexOf(t.id); return i < 0 ? 1e6 : i; };
+      const sc = t => (t.s === 'block' ? -100 : 0) + (/^\d{4}/.test(t.due || '') ? Math.round((D.parseD(t.due) - D.parseD(date)) / 864e5) : 99) * 2;
+      const td = open.filter(t => t.today === date), rest = open.filter(t => t.today !== date).sort((a, b) => pos(a) - pos(b) || sc(a) - sc(b));
+      const line = t => {
+        const left = (t.check || []).filter(c => c && !c[1]).map(c => cut(c[0], 30)).slice(0, 3);
+        return `- ${cut(t.title, 50)} [${ST[t.s] || t.s}${ms(t.ms) ? ' · ' + cut(ms(t.ms), 20) : ''}${dd(t.due) ? ' · ' + dd(t.due) : ''}]${t.s === 'block' && t.block && t.block.why ? ` 막힌 이유: ${cut(t.block.why, 60)}` : ''}${left.length ? ` · 남은 체크: ${left.join(' / ')}` : ''}`;
+      };
+      L.push(`### ${cut(p.title, 40)}${p.goal ? ' · 목표: ' + cut(p.goal, 60) : ''}`);
+      if (td.length) L.push('오늘 몫(Today):\n' + td.map(line).join('\n'));
+      if (rest.length) L.push('우선순위 순:\n' + rest.slice(0, 6).map(line).join('\n'));
+      const R = p.ai && !p.ai.demo && p.ai.r, push = R && Array.isArray(R.push) ? R.push.filter(x => x && x.task).slice(0, 2) : [];
+      if (push.length) L.push('최근 AI 점검의 지금 밀 일: ' + push.map(x => `${cut(x.task, 40)}${x.action ? ' → ' + cut(x.action, 70) : ''}`).join(' / '));
+    });
+    const s = st();
+    if (!(s.meta && s.meta.sample)) (s.projects || []).filter(p => p.status !== 'done' && p.status !== 'archived').forEach(p => {
+      const open = (p.tasks || []).filter(t => t && !t.done); if (!open.length) return;
+      L.push(`### ${cut(p.title, 40)} (프로젝트 탭)${p.goal ? ' · 목표: ' + cut(p.goal, 60) : ''}\n` + open.slice(0, 5).map(t => `- ${cut(t.title, 50)}${t.est ? ` · 예상 ${t.est}분` : ''}`).join('\n'));
+    });
+    return L.length ? '## 업무 · 프로젝트 (업무 추천은 여기서 고르기)\n' + L.join('\n') : '';
+  }
   function input(date, ask) {
     const s = st(), d = D.getDay(date), T = D.today(), ai = A.aiCore, c = ai.cfg();
     const wd = k => D.WEEKDAYS[D.parseD(k).getDay()], catL = x => (D.CAT[x] || D.CAT.life).label;
@@ -75,6 +111,7 @@
     // 최근 7일 영역별 실제로 끝낸 시간 → 부족한 영역
     const tot = {}; for (let i = 1; i <= 7; i++) { const x = s.days[D.addDays(date, -i)]; if (x) x.events.forEach(e => { if (e.done && !e.cx) tot[e.cat] = (tot[e.cat] || 0) + (e.act || D.toMin(e.end) - D.toMin(e.start)); }); }
     L.push('## 최근 7일 끝낸 시간 (영역별)\n' + CATS.map(k => `${catL(k)} ${Math.round((tot[k] || 0) / 6) / 10}시간`).join(' · '));
+    const wk = workText(date); if (wk) L.push(wk);
     if (ask) L.push('## 사용자가 적은 바람\n' + cut(ask, 800));
     return L.join('\n\n');
   }
@@ -87,7 +124,7 @@
       a = Math.round(a / 5) * 5; b = Math.round(b / 5) * 5; if (b - a < 10) return;
       if (!gs.some(([p, q]) => a >= p && b <= q)) return;
       if (out.some(y => y.a < b && a < y.b)) return;
-      const title = cut(String(x.title || ''), 40); if (!title) return;
+      const title = cut(String(x.title || ''), 50); if (!title) return;
       out.push({ a, b, start: D.fromMin(a), end: D.fromMin(b), title, cat: CATS.includes(x.cat) ? x.cat : 'life', why: cut(String(x.why || ''), 70) });
     });
     return out.sort((x, y) => x.a - y.a).slice(0, 6).map(({ a, b, ...r }) => r);
