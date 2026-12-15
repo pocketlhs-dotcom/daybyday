@@ -24,7 +24,7 @@ with sync_playwright() as p:
     for scheme in ['light', 'dark']:
         ctx = b.new_context(viewport={'width': 402, 'height': 874}, service_workers='block', color_scheme=scheme, device_scale_factor=2, timezone_id='Asia/Seoul')
         ctx.add_init_script("localStorage.setItem('dbd-ai-key-claude','sk-ant-api03-' + 'a'.repeat(90))")
-        # v243: 업무 버전 기록 (같은 주소의 daybyday.work.v1)
+        # v244: 업무 버전 기록 (같은 주소의 daybyday.work.v1)
         ctx.add_init_script("""{ const T = '2026-12-15'; localStorage.setItem('daybyday.work.v1', JSON.stringify({ projects: [{ id: 'p1', title: '가비온 제휴', goal: '1월 계약', ms: [{ id: 'm1', title: '제안' }], order: [],
           tasks: [{ id: 'a', ms: 'm1', title: '제안서 수정', s: 'doing', start: T, due: '2026-12-16', today: T, check: [['가격표 반영', 0], ['표지', 1]] },
                   { id: 'b', ms: 'm1', title: 'AISK 데모 계정', s: 'block', start: T, due: '2026-12-15', block: { since: '2026-12-13', why: '담당자 답 없음' }, check: [] },
@@ -40,7 +40,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(400)
         ok(f'[{scheme}] 스케줄에 캐릭터 버튼', pg.locator('.gc-fab').is_visible())
         pg.evaluate("document.querySelector('.tl') && document.querySelector('.tl').scrollIntoView({block:'start'}); window.scrollBy(0, 560)"); pg.wait_for_timeout(300)
-        if OUT: pg.screenshot(path=f'{OUT}/v243-빈시간코치-버튼-{scheme}.png')
+        if OUT: pg.screenshot(path=f'{OUT}/v244-빈시간코치-버튼-{scheme}.png')
         pg.click('[data-act=pl-tab][data-v=diet]'); pg.wait_for_timeout(300)
         ok(f'[{scheme}] 식단 탭엔 안 보임', pg.locator('.gc-fab').count() == 0)
         pg.click('[data-act=pl-tab][data-v=sched]'); pg.wait_for_timeout(300)
@@ -48,7 +48,7 @@ with sync_playwright() as p:
         st = pg.inner_text('.gc-stat')
         ok(f'[{scheme}] 시트: 현황(남은 일정 · 빈 시간 · 남은 목표)', '남은 일정' in st and '빈 시간 3곳' in st and '1개' in st, st.replace('\n', ' '))
         pg.fill('#gc-ask', '오후엔 피곤해서 가볍게 · 운동 30분은 꼭 넣고 싶어')
-        if OUT: pg.screenshot(path=f'{OUT}/v243-빈시간코치-입력-{scheme}.png')
+        if OUT: pg.screenshot(path=f'{OUT}/v244-빈시간코치-입력-{scheme}.png')
         pg.click('[data-gc=run]'); pg.wait_for_timeout(900)
         body = seen[-1]['messages'][0]['content'] if seen else ''
         ok(f'[{scheme}] 업무 기록(Today · 막힘 · 남은 체크)을 보냄', '오늘 몫(Today)' in body and '제안서 수정' in body and '가격표 반영' in body and '표지' not in body and '담당자 답 없음' in body and '끝난 일' not in body)
@@ -56,7 +56,7 @@ with sync_playwright() as p:
         its = pg.locator('.gc-list .tp-it').count()
         ok(f'[{scheme}] 겹치는 추천은 버리고 4개', its == 4, str(its))
         ok(f'[{scheme}] 브리프 보임', pg.locator('.gc-brief').is_visible())
-        if OUT: pg.screenshot(path=f'{OUT}/v243-빈시간코치-추천-{scheme}.png')
+        if OUT: pg.screenshot(path=f'{OUT}/v244-빈시간코치-추천-{scheme}.png')
         pg.click('.gc-list .tp-it:nth-child(2) [data-gc=pick]'); pg.wait_for_timeout(200)
         ok(f'[{scheme}] 하나 빼면 3개 넣기', '3개 일정에 넣기' in pg.inner_text('[data-gc=add]'))
         pg.click('[data-gc=add]'); pg.wait_for_timeout(600)
