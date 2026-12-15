@@ -24,12 +24,12 @@ window.A = (function () {
     projects: '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/></svg>',
     growth: '<svg viewBox="0 0 24 24"><path d="M12 20V10M12 10c0-3 2-5 6-5 0 3.5-2 5-6 5zM12 13c0-2.5-1.8-4.5-5.5-4.5 0 3 1.8 4.5 5.5 4.5zM8 20h8"/></svg>',
     life: '<svg viewBox="0 0 24 24"><path d="M12 19s-7-4.3-7-9.5A3.8 3.8 0 0 1 12 7.3a3.8 3.8 0 0 1 7 2.2C19 14.7 12 19 12 19z"/></svg>',
-    journal: '<svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="M13 7l4 4"/></svg>',
+    journal: '<svg viewBox="0 0 24 24"><path d="M12 4.2l2.2 5.6 6 .3-4.7 3.8 1.6 5.9-5.1-3.3-5.1 3.3 1.6-5.9-4.7-3.8 6-.3z"/></svg>',
     reports: '<svg viewBox="0 0 24 24"><path d="M6.5 5.5A2.5 2.5 0 0 1 9 3h5l4 4v11.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M14 3v4h4M9.5 12h5.5M9.5 15.5h3.5"/></svg>',
     report: '<svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V5M15 20v-7M20 20v-4"/></svg>',
     prefs: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
     cost: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12.5" rx="2.5"/><path d="M3.5 10h17M7 14.5h3.5"/></svg>',
-    insight: '<svg viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M5 15.5l4.5-4.5 3 3 6.5-6.5"/><path d="M15 7.5h4v4"/></svg>',
+    insight: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 9.5h8M8 13h3.5M8 16.5h3.5"/><rect x="13.5" y="13" width="2.5" height="3.5" rx=".5"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>',
     plus: '<svg class="ico24" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     close: '<svg class="ico24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -52,7 +52,7 @@ window.A = (function () {
   };
   const NAV = [
     ['today', 'Today', '오늘'], ['planner', 'Planner', '플래너'], ['faith', 'Daily Bread', '신앙'], ['projects', 'Projects', '프로젝트'],
-    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Journal', '회고'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음'], ['cost', 'Cost', '비용'], ['insight', 'Insight', '인사이트']
+    ['growth', 'Growth', '성장'], ['life', 'Life', '생활'], ['journal', 'Insight', '인사이트'], ['report', 'Report', '리포트'], ['prefs', 'Settings', '설정'], ['reports', 'Reports', '리포트 모음'], ['cost', 'Cost', '비용'], ['insight', 'News', '뉴스']
   ];
 
   /* ---------- 저장 · 다시 그리기 ---------- */
@@ -187,7 +187,7 @@ window.A = (function () {
       <div class="grp">살펴보기</div>${navLink(NAV[11])}
       <div style="height:12px"></div>${navLink(NAV[8])}
       <p class="foot">${s.meta.sample ? '예시 데이터로 보고 있어요. 설정에서 비우고 시작할 수 있어요.' : '하루를 주도적으로 설계하고, 다시 시작할 수 있게.'}</p>`;
-    const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '회고'], ['insight', '인사이트'], ['more', '더보기']];
+    const tabs = [['today', '오늘'], ['planner', '플래너'], ['faith', '신앙'], ['journal', '인사이트'], ['insight', '뉴스'], ['more', '더보기']];
     const moreViews = ['reports', 'projects', 'growth', 'life', 'report', 'cost', 'prefs'];
     $('#tabbar').innerHTML = tabs.map(([id, l]) => {
       const cur = id === 'more' ? moreViews.includes(ui.view) : ui.view === id;

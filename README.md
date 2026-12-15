@@ -817,3 +817,9 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
 - v240: 캐릭터를 로봇에서 직접 그린 '말랑이'(하늘색 → 분홍 말랑한 몸 · 늘어진 귀 · 볼터치)로 바꿨어요.
 - v241: 버튼의 흰 원 · 별을 없애고 캐릭터를 72px로 키움. 위아래로 둥둥 뜨고 바닥 그림자가 따라 줄었다 커져요 (움직임 줄이기 설정이면 멈춤).
 - 파일: `js/gapai.js`, `icons/coach-mallang-l.webp`(직접 그림 · 원본 셰이더 `tools-src/coach/mallang.html`), `v2.css` 끝. 시험: `tools-src/qa/gapcoach_test.py` 22/22.
+
+## 하단 탭 이름: 회고 → 인사이트 · 인사이트 → 뉴스 (2026-12-15 · dbd-v242)
+
+- 하단 탭 · 옆 메뉴 · 창 제목에서 `#journal`은 **인사이트**(별 아이콘, 머리 제목 Insight), `#insight`는 **뉴스**(플래너처럼 둥근 사각 틀의 신문 아이콘, 머리 제목 News)로 불러요.
+- 주소(`#journal`, `#insight`)와 저장 데이터는 그대로라 기록 · 북마크에 영향 없어요.
+- 파일: `js/core.js`(ICON · NAV · 탭), `js/pages.js`, `js/news.js` 머리 제목.

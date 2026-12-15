@@ -346,7 +346,7 @@
     // 이미 받은 브리핑에서도 막히는 매체는 숨겨요 (서버가 다음 수집부터 아예 빼요)
     const ok = a => (a || []).filter(x => !walled(x)), r = r0 && r0.g ? Object.assign({}, r0, { must: ok(r0.must), g: Object.fromEntries(CATS.map(([c]) => [c, ok(r0.g[c])])), more: Object.fromEntries(CATS.map(([c]) => [c, ok(r0.more && r0.more[c])])) }) : r0;
     index(r);
-    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>Insight</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><span class="nw-tools"><button type="button" class="ibtn nw-set" data-act="nw-cal" aria-label="날짜별 브리핑 보기">${CALI}</button><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></span></div>
+    const head = (stamp = '') => `<div class="phead nw-phead"><div><h1>News</h1><p>시장 변화 브리핑 · 매일 오전 7시 · 오후 6시</p>${stamp}</div><span class="nw-tools"><button type="button" class="ibtn nw-set" data-act="nw-cal" aria-label="날짜별 브리핑 보기">${CALI}</button><button type="button" class="ibtn nw-set" data-act="nw-prefs" aria-label="기사 설정">${GEAR}</button></span></div>
       <div class="nw-tabs" role="tablist" aria-label="보기">${[['all', '전체', ''], ['saved', '저장', savedN()]].map(([t, l, n]) => `<button type="button" role="tab" data-act="nw-tab" data-t="${t}" aria-selected="${tab === t}">${l}${n ? `<span class="num">${n}</span>` : ''}</button>`).join('')}</div>${dateRow}`;
     if (tab === 'saved') return `<div class="page nw-page">${head()}${savedView()}</div>`;
     if ((!r || !r.g) && day !== today()) return `<div class="page nw-page">${head()}<div class="kcard soft nw-empty"><b>이날은 보관된 브리핑이 없어요</b><p class="muted">지난 브리핑은 12월 10일부터 날짜별로 보관돼요(60일).</p></div></div>`;
