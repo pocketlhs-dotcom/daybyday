@@ -83,10 +83,146 @@
   }
   // 적은 날 (v180): 주간 칸 바로 아래, 왼쪽 정렬 목록. '12월 7일 : 20분 • 유산소'. 누르면 그날 운동 시트
   function exRow(week) {
-    // v182: 고른 날 것만 한 줄 (기록 없으면 줄 없음)
-    const xs = week.filter(k => k === ui.date).map(k => { const h = st().life.health[k] || {}; return { k, mn: +h.exMin || 0, ty: (h.exType || '').trim() }; }).filter(x => x.mn || x.ty);
+    // v182: 고른 날 것만 한 줄 (기록 없으면 줄 없음) · v258: 여러 운동이면 '빠르게 걷기 35분 • 웨이트 40분'
+    const k = week.find(d => d === ui.date); if (!k) return '';
+    const xs = exList(k).filter(e => e.t || e.m);
     if (!xs.length) return '';
-    return `<ul class="dtw-ex">${xs.map(x => `<li><button type="button" data-act="dt-ex" data-d="${x.k}"><b class="num">${md(x.k)}</b><span class="dtw-ex-s">:</span><span class="num">${[x.mn ? x.mn + '분' : '', esc(x.ty)].filter(Boolean).join('<i aria-hidden="true">•</i>')}</span></button></li>`).join('')}</ul>`;
+    return `<ul class="dtw-ex"><li><button type="button" data-act="dt-ex" data-d="${k}"><b class="num">${md(k)}</b><span class="dtw-ex-s">:</span><span class="num">${xs.map(e => [esc(e.t), e.m ? e.m + '분' : ''].filter(Boolean).join(' ')).join('<i aria-hidden="true">•</i>')}</span></button></li></ul>`;
+  }
+
+  /* ---------- 주간 운동 목표 (v258) ----------
+     · 기본값: 유산소 주 150분 이상 · 근력 주 2–3회 + 운동별(빠르게 걷기 주 5회 30–40분 · 가벼운 러닝 · 실내 자전거 · 웨이트 주 2–3회). 목표 시트에서 고쳐요
+     · 저장: 목표는 state.diet.exGoal(동기화). 운동 기록은 그날 life.health[날짜].exs = [{ t 이름, m 분, k 'c' 유산소 · 's' 근력 · 'o' 기타, g 목표 운동 id }]
+       예전 기록(exType · exMin 한 줄)도 그대로 읽어요. 다른 화면이 읽는 exType · exMin · ex 는 합계로 같이 맞춰 둬요
+     · 주 = 고른 날짜가 있는 주(월–일). 유산소는 분 합계, 근력은 근력 운동을 한 날 수 */
+  const EXG_DEF = { cardio: 150, str: [2, 3], items: [
+    { id: 'walk', n: '빠르게 걷기', k: 'c', per: [5, 5], m: [30, 40], note: '' },
+    { id: 'run', n: '가벼운 러닝', k: 'c', per: null, m: [20, 30], note: '회복 후 선택' },
+    { id: 'bike', n: '실내 자전거', k: 'c', per: null, m: [30, 40], note: '유산소 대체' },
+    { id: 'wt', n: '웨이트 트레이닝', k: 's', per: [2, 3], m: [30, 40], note: '' }
+  ] };
+  const exGoal = () => { const g = diet().exGoal; return g && Array.isArray(g.items) ? g : EXG_DEF; };
+  const KIND = { c: '유산소', s: '근력', o: '기타' };
+  const RX_S = /웨이트|근력|헬스|덤벨|바벨|케틀벨|스쿼트|데드|벤치|하체|상체|등\s?운동|가슴|어깨|PT|턱걸이|푸시업|팔굽|머신/i;
+  const RX_C = /걷|워킹|러닝|런닝|달리|조깅|자전거|사이클|스피닝|수영|등산|줄넘기|로잉|유산소|일립|트레드|계단|에어로|댄스|배드민턴|테니스|축구|농구/;
+  const kindOf = t => RX_S.test(t || '') ? 's' : RX_C.test(t || '') ? 'c' : 'o';
+  const nm = t => String(t || '').replace(/\s+/g, '');
+  // 기록 한 줄 → 목표 운동. 고를 때 붙은 id → 이름(전체나 마지막 낱말) → 근력 운동이 하나뿐이면 근력 기록은 그것으로
+  function itemOf(e, items) {
+    if (e.g) { const y = items.find(x => x.id === e.g); if (y) return y; }
+    const t = nm(e.t); if (!t) return null;
+    const y = items.find(x => { const w = x.n.trim().split(/\s+/); return t.includes(nm(x.n)) || nm(x.n).includes(t) && t.length >= 2 || t.includes(w[w.length - 1]); });
+    if (y) return y;
+    const ks = items.filter(x => x.k === (e.k || kindOf(e.t)));
+    return ks.length === 1 && ks[0].k === 's' ? ks[0] : null;
+  }
+  function exList(k) {
+    const h = st().life.health[k] || {};
+    if (Array.isArray(h.exs)) return h.exs.map(e => ({ t: e.t || '', m: +e.m || 0, k: e.k || kindOf(e.t), g: e.g || '' }));
+    const t = (h.exType || '').trim(), m = +h.exMin || 0;
+    return t || m ? [{ t, m, k: kindOf(t), g: '' }] : [];
+  }
+  // 하루 운동 목록 저장 + 다른 화면용 합계(ex · exMin · exType)
+  function putEx(s, k, list) {
+    const h = Object.assign({}, s.life.health[k] || {});
+    if (list.length) { h.exs = list.map(e => Object.assign({ t: e.t, m: e.m, k: e.k }, e.g ? { g: e.g } : {})); h.ex = true; h.exMin = list.reduce((a, e) => a + (+e.m || 0), 0); const ty = [...new Set(list.map(e => e.t).filter(Boolean))].join(' · '); if (ty) h.exType = ty.slice(0, 80); else delete h.exType; }
+    else { delete h.exs; delete h.exType; h.exMin = 0; }
+    s.life.health[k] = h;
+  }
+  function exWeek(date) {
+    const G = exGoal(), T = D.today(), ws = D.weekStart(date), days = [...Array(7)].map((_, i) => D.addDays(ws, i));
+    const per = G.items.map(y => ({ y, n: 0, m: 0 }));
+    let cMin = 0, sDays = 0, other = 0;
+    days.forEach(k => {
+      const xs = exList(k); let s0 = false; const seen = new Set();
+      xs.forEach(e => {
+        if (e.k === 'c') cMin += e.m; else if (e.k === 's') s0 = true; else other += e.m;
+        const y = itemOf(e, G.items); if (!y) return;
+        const r = per.find(z => z.y === y); r.m += e.m; if (!seen.has(y.id)) { seen.add(y.id); r.n++; }
+      });
+      if (s0) sDays++;
+    });
+    return { G, ws, days, cur: days.includes(T), past: days[0] > T ? 0 : days.filter(k => k <= T).length, cMin, sDays, other, per };
+  }
+  // AI 분석에 넣는 한 줄 요약
+  function exLine(date) {
+    const w = exWeek(date), G = w.G;
+    return `${md(w.ws)} 주(${w.cur ? `${w.past}일째` : '지난 주'}) 운동 목표 · 유산소 ${w.cMin}/${G.cardio}분 이상 · 근력 ${w.sDays}/${rng(G.str)}회` + (w.per.length ? ' · 운동별 ' + w.per.map(({ y, n, m }) => `${y.n} ${n}${y.per ? '/' + rng(y.per) : ''}회${m ? ' ' + m + '분' : ''}${y.m ? ` (한 번 ${rng(y.m)}분)` : ''}${y.note ? ` [${y.note}]` : ''}`).join(', ') : '');
+  }
+  const rng = a => !a ? '' : a[0] === a[1] || !a[1] ? `${a[0]}` : `${a[0]}–${a[1]}`;
+  const EXG_OPEN = 'dbd-exg-open';
+  const exgOpen = () => { try { return localStorage.getItem(EXG_OPEN) === '1'; } catch (e) { return false; } };
+  function exGoalCard() {
+    const w = exWeek(ui.date), G = w.G, sMax = G.str[1] || G.str[0], open = exgOpen();
+    const cOk = w.cMin >= G.cardio, sOk = w.sDays >= G.str[0];
+    const pips = (n, of, lo) => `<span class="eg-pips" aria-hidden="true">${[...Array(Math.max(1, of))].map((_, i) => `<i data-on="${i < n}"${i >= lo ? ' data-opt="true"' : ''}></i>`).join('')}</span>`;
+    const head = w.cur ? '이번 주 운동' : `${md(w.ws)} 주 운동`;
+    const rows = w.per.map(({ y, n, m }) => {
+      const hi = y.per ? (y.per[1] || y.per[0]) : 0, lo = y.per ? y.per[0] : 0, ok = hi && n >= lo;
+      const tgt = [y.per ? `주 ${rng(y.per)}회` : '', y.m && y.m[0] ? `${rng(y.m)}분` : '', y.note].filter(Boolean).join(' · ');
+      return `<li data-ok="${!!ok}"><span class="eg-in"><b>${esc(y.n)}</b><small class="num">${esc(tgt)}</small></span>
+        <span class="eg-iv num">${hi ? pips(n, Math.max(hi, n), lo) : ''}<span class="eg-ic">${hi ? `<span><b>${n}</b>/${rng(y.per)}회</span>` : n ? `<span><b>${n}</b>회</span>` : '<span class="eg-z">–</span>'}${m ? `<small>${m}분</small>` : ''}</span></span></li>`;
+    }).join('');
+    return `<section class="kcard eg" aria-label="${head}">
+      <div class="eg-h"><b>${head}</b><button type="button" class="eg-set" data-act="eg-goal">목표 ${ICON.edit.replace('ico24', 'ico24 s16')}</button></div>
+      <div class="eg-n">
+        <div data-ok="${cOk}"><span>유산소${cOk ? '' : ` <small class="num">${G.cardio - w.cMin}분 남음</small>`}</span><p class="num"><b>${w.cMin}</b><small>/ ${G.cardio}분 이상</small>${cOk ? '<i class="eg-done">달성</i>' : ''}</p>${bar(w.cMin, G.cardio, 'eg-bar eg-bar--c')}</div>
+        <div data-ok="${sOk}"><span>근력${sOk ? '' : ` <small class="num">${G.str[0] - w.sDays}회 더</small>`}</span><p class="num"><b>${w.sDays}</b><small>/ ${rng(G.str)}회</small>${sOk ? '<i class="eg-done">달성</i>' : ''}</p>${pips(w.sDays, Math.max(sMax, w.sDays), G.str[0])}</div>
+      </div>
+      ${G.items.length ? `<ul class="eg-rows" ${open ? '' : 'hidden'}>${rows}</ul>
+      <button type="button" class="eg-fold" data-act="eg-fold" aria-expanded="${open}">${open ? '운동별 접기' : '운동별 보기'}${(open ? ICON.up : ICON.down).replace('ico24', 'ico24 s16')}</button>` : ''}
+    </section>`;
+  }
+  // 목표 고치기 시트: 유산소 분 · 근력 횟수 + 운동 목록(이름 · 유산소/근력 · 주 몇 회 · 몇 분 · 메모)
+  function exGoalSheet() {
+    const G = JSON.parse(JSON.stringify(exGoal()));
+    const numIn = (name, v, ph, lb) => `<input class="inp num eg-ni" name="${name}" type="number" inputmode="numeric" min="0" max="999" value="${v == null || v === 0 && name !== 'cardio' ? '' : v}" placeholder="${ph}" aria-label="${lb}">`;
+    const itemHTML = (y, i) => `<li class="eg-it" data-i="${i}">
+        <div class="eg-r1"><input class="inp" name="n" maxlength="30" value="${esc(y.n)}" placeholder="운동 이름" aria-label="운동 이름"><div class="seg eg-k" role="group" aria-label="종류">${['c', 's'].map(k => `<button type="button" data-k="${k}" aria-pressed="${y.k === k}">${KIND[k]}</button>`).join('')}</div><button type="button" class="ibtn eg-del" data-del aria-label="${esc(y.n || '운동')} 빼기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>
+        <div class="eg-r2"><span class="eg-u">주</span>${numIn('p0', y.per ? y.per[0] : '', '–', '주 최소 횟수')}<span class="eg-t">~</span>${numIn('p1', y.per && y.per[1] !== y.per[0] ? y.per[1] : '', '–', '주 최대 횟수')}<span class="eg-u">회</span><i class="eg-sp" aria-hidden="true"></i>${numIn('m0', y.m ? y.m[0] : '', '30', '한 번 최소 분')}<span class="eg-t">~</span>${numIn('m1', y.m && y.m[1] !== y.m[0] ? y.m[1] : '', '40', '한 번 최대 분')}<span class="eg-u">분</span></div>
+        <input class="inp eg-note" name="note" maxlength="30" value="${esc(y.note || '')}" placeholder="메모 (예: 회복 후 선택)" aria-label="메모">
+      </li>`;
+    openSheet(`${sheetHead('주간 운동 목표', '한 주에 채울 양을 정해요. 운동을 적으면 저절로 채워져요')}
+      <form class="form eg-f" id="eg-f" autocomplete="off">
+        <div class="eg-tg">
+          <label class="eg-tc"><span>유산소</span><span class="eg-tv">${numIn('cardio', G.cardio, '150', '주간 유산소 분')}<em>분 이상</em></span></label>
+          <label class="eg-tc"><span>근력</span><span class="eg-tv">${numIn('s0', G.str[0], '2', '근력 최소 횟수')}<i>~</i>${numIn('s1', G.str[1] !== G.str[0] ? G.str[1] : '', '3', '근력 최대 횟수')}<em>회</em></span></label>
+        </div>
+        <section class="eg-ls"><header><h6>운동별 목표</h6><small>횟수를 비우면 대체 · 선택 운동이에요</small></header><ul class="eg-its">${G.items.map(itemHTML).join('')}</ul>
+          <button type="button" class="btn btn--line btn--sm eg-add" data-add>${ICON.plus.replace('ico24', 'ico24 s16')}운동 더하기</button></section>
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-reset>권장값으로</button><button class="btn btn--primary">저장</button></div>
+      </form>`, el => {
+      const f = $('#eg-f', el), ul = $('.eg-its', el);
+      const read = () => [...ul.children].map(li => {
+        const v = n => { const x = li.querySelector(`[name=${n}]`).value; return x === '' ? null : Math.max(0, Math.min(999, Math.round(+x))); };
+        const p0 = v('p0'), p1 = v('p1'), m0 = v('m0'), m1 = v('m1'), y0 = G.items[+li.dataset.i] || {};
+        const pr = p0 || p1 ? [p0 || p1, Math.max(p0 || p1, p1 || p0)] : null, mr = m0 || m1 ? [m0 || m1, Math.max(m0 || m1, m1 || m0)] : null;
+        return { id: y0.id || 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: li.querySelector('[name=n]').value.trim().slice(0, 30), k: li.querySelector('.eg-k [aria-pressed=true]').dataset.k, per: pr, m: mr, note: li.querySelector('[name=note]').value.trim().slice(0, 30) };
+      }).filter(y => y.n);
+      el.addEventListener('click', e => {
+        const kb = e.target.closest('.eg-k button'), del = e.target.closest('[data-del]');
+        if (kb) { kb.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === kb))); return; }
+        if (del) { del.closest('li').remove(); return; }
+        if (e.target.closest('[data-add]')) {
+          const i = G.items.length; G.items.push({ id: '', n: '', k: 'c', per: null, m: null, note: '' });
+          ul.insertAdjacentHTML('beforeend', itemHTML(G.items[i], i)); ul.lastElementChild.querySelector('[name=n]').focus(); return;
+        }
+        if (e.target.closest('[data-reset]')) {
+          const s0 = snapshot(); closeSheet();
+          commit(s => { s.diet = Object.assign({ profile: null }, s.diet || {}); delete s.diet.exGoal; });
+          toast('운동 목표를 권장값으로 되돌렸어요', () => restore(s0));
+        }
+      });
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        const c = Math.max(0, Math.min(3000, Math.round(+f.cardio.value || 0))), a = Math.round(+f.s0.value || 0), b = Math.round(+f.s1.value || 0);
+        const g = { cardio: c, str: [a || b || 0, Math.max(a || b || 0, b || a || 0)], items: read() };
+        closeSheet();
+        commit(s => { s.diet = Object.assign({ profile: null }, s.diet || {}, { exGoal: g }); });
+        toast('주간 운동 목표를 저장했어요');
+      });
+      return el;
+    });
   }
 
   function bar(v, max, cls = '') { const r = max ? Math.min(1, v / max) : 0; return `<span class="dt-bar ${cls}${max && v > max * 1.05 ? ' is-over' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`; }
@@ -114,7 +250,7 @@
     const mx = Math.max(P ? P.kcal * 1.2 : 0, ...ks, 1), logged = ks.filter(Boolean);
     const week = `<section class="sec"><header><h2>최근 7일</h2>${logged.length ? `<span class="meta">평균 <b class="num">${n0(logged.reduce((a, b) => a + b, 0) / logged.length)}</b> kcal</span>` : ''}</header>
         <div class="kcard tight dt-week">${logged.length ? `<div class="vbars" style="--n:7">${last.map((k, i) => `<div><b>${ks[i] ? n0(ks[i] / 100) / 10 + 'k' : ''}</b><span class="col">${P ? `<u style="bottom:${(P.kcal / mx * 100).toFixed(1)}%"></u>` : ''}<i data-z="${!ks[i]}" data-over="${!!(P && ks[i] > P.kcal * 1.05)}" style="height:${Math.max(2, ks[i] / mx * 100)}%"></i></span><span class="l">${D.WEEKDAYS[D.parseD(k).getDay()]}</span></div>`).join('')}</div>${P ? '<p class="dt-legend"><u></u>권장 칼로리</p>' : ''}` : `<div class="dt-wd">${last.map(k => `<span>${D.WEEKDAYS[D.parseD(k).getDay()]}</span>`).join('')}</div>`}</div></section>`;
-    return `<div class="dt">${setup}${A.health ? A.health.card(date) : ''}${sumCard}${goalSeg}${aiCard(date)}
+    return `<div class="dt">${exGoalCard()}${setup}${A.health ? A.health.card(date) : ''}${sumCard}${goalSeg}${aiCard(date)}
       <section class="sec dt-meals"><header><h2>${date === D.today() ? '오늘 식단' : '이날 식단'}</h2><span class="dt-mh"><span class="meta">${list.length ? `${list.length}개` : '끼니 옆 + 로 적어요'}</span>${myFoods().length ? `<button type="button" class="dt-myf" data-act="dt-foods">내 음식 <b class="num">${myFoods().length}</b></button>` : ''}</span></header>${SLOTS.map(slotHTML).join('')}</section>
       ${clean}${week}
       <p class="dt-note">기초대사량은 인바디 측정값, 없으면 체지방률(Katch-McArdle)이나 Mifflin-St Jeor 공식으로 계산하고, 음식 칼로리는 일반적인 1인분 기준 추정치예요. 의료 조언이 아니니 질환 · 임신 · 약 복용 중이라면 전문가와 상의해 주세요.</p></div>`;
@@ -164,7 +300,7 @@
 - 단백질이 모자란 날: 남은 끼니에 몇 g을 무엇으로 채울지. 감량 중 단백질은 근육을 지키고 포만감을 준다는 이유를 붙입니다.
 - 외식 · 구이(갈비 · 삼겹살)가 원인이면: 양을 줄이고 밥 · 냉면 대신 쌈 채소, 고를 수 있으면 수육 · 회 · 샤브샤브처럼 지방 적은 메뉴.
 - 라면 · 면 · 떡처럼 칼로리에 비해 단백질이 적은 음식: 계란 · 두부를 더하고 국물은 남기기 같은 보완법.
-- 운동: 넘친 칼로리를 운동으로 '태워 갚기'는 효율이 낮다고 숫자로 보여 줍니다(예: 지방 30g ≈ 270kcal ≈ 빠르게 걷기 1시간). 운동은 감량 중 근육을 지키는 용도(주 3회 근력 + 걷기)로 권하고, 운동한 날은 단백질을 꼭 채우게 합니다. 운동 기록(종류 · 분)이 있으면 그 종류와 분을 짚습니다.
+- 운동: 넘친 칼로리를 운동으로 '태워 갚기'는 효율이 낮다고 숫자로 보여 줍니다(예: 지방 30g ≈ 270kcal ≈ 빠르게 걷기 1시간). 운동은 감량 중 근육을 지키는 용도(주 3회 근력 + 걷기)로 권하고, 운동한 날은 단백질을 꼭 채우게 합니다. 운동 기록(종류 · 분)이 있으면 그 종류와 분을 짚습니다. 주간 운동 목표가 주어지면 그 목표를 기준으로, 이번 주 남은 날에 채울 유산소 분 · 근력 횟수를 구체적으로 짚습니다.
 - 하루가 아니라 일주일 평균으로 목표 근처면 충분하다는 기준을 '이번 주'로 알려 줍니다(기록이 있을 때).
 - next · plan 과 숫자가 어긋나지 않게 씁니다.`;
   function dietInput(date) {
@@ -184,6 +320,7 @@
     const wd = wk.concat(date).map(k => sum(meals(k))).filter(s0 => s0.kcal);
     if (wd.length > 1) { const av = f => Math.round(wd.reduce((a, s0) => a + s0[f], 0) / wd.length); L.push(`8일 평균 (기록 ${wd.length}일): ${av('kcal')}kcal · 탄 ${av('c')} · 단 ${av('p')} · 지 ${av('f')}g`); }
     const ht = hl[date] || {}; L.push(`이날 운동: ${ht.ex || +ht.exMin > 0 ? (ht.exMin ? ht.exMin + '분 ' + (ht.exType || '') : '함') : '아직 안 함'}`);
+    L.push('# 주간 운동 목표 (사용자가 건강상 권장받아 정한 양)\n' + exLine(date));
     const ws = Object.keys(hl).filter(k => k <= date && k >= D.addDays(date, -60) && hl[k].weight).sort();
     if (ws.length > 1) L.push('# 체중 흐름 (60일)\n' + ws.slice(-10).map(k => `${k} ${hl[k].weight}kg`).join(' · '));
     return L.join('\n\n');
@@ -304,30 +441,55 @@
     });
   }
   // 운동 적기 (v174): 덤벨을 누르면 짧은 시트. 무슨 운동 · 얼마나(분)만. 비워 두고 저장하면 '운동함' 표시만
-  function exSheet(k) {
-    const hl = st().life.health, h0 = hl[k] || {}, on = exOn(k);
-    // 최근에 적은 종류 (가까운 날부터, 겹치지 않게 5개)
-    const recent = [...new Set(Object.keys(hl).filter(d => d !== k && d <= D.today()).sort().reverse().map(d => (hl[d].exType || '').trim()).filter(Boolean))].slice(0, 5);
-    const MINS = [20, 30, 45, 60, 90];
-    openSheet(`${sheetHead(`${md(k)} 운동`, '무엇을 얼마나 했는지 짧게 적어요')}
+  // v258: 하루에 여러 운동 (걷기 + 웨이트). 목표 운동을 칩으로 먼저 보여 주고, 고르면 종류(유산소 · 근력) · 시간도 채워요
+  function exSheet(k, at) {
+    const hl = st().life.health, on = exOn(k), list = exList(k), G = exGoal();
+    const cur = at != null && list[at] ? list[at] : null;
+    // 목표에 없는 최근 운동 (가까운 날부터, 겹치지 않게 4개)
+    const gn = new Set(G.items.map(y => nm(y.n)));
+    const recent = [...new Set(Object.keys(hl).filter(d => d !== k && d <= D.today()).sort().reverse().flatMap(d => exList(d).map(e => e.t.trim())).filter(t => t && !gn.has(nm(t)) && !t.includes(' · ')))].slice(0, 4);
+    const MINS = [20, 30, 40, 60, 90];
+    const g0 = cur ? (itemOf(cur, G.items) || {}).id : '';
+    const has = list.length > 0;
+    openSheet(`${sheetHead(`${md(k)} 운동`, has ? '더 한 운동이 있으면 이어서 적어요' : '무엇을 얼마나 했는지 짧게 적어요')}
+      ${has ? `<ul class="ex-ls" aria-label="적은 운동">${list.map((e, i) => `<li data-cur="${i === at}"><button type="button" class="ex-li" data-ex-at="${i}"><i class="ex-k" data-k="${e.k}">${KIND[e.k]}</i><b>${esc(e.t || '운동')}</b><span class="num">${e.m ? e.m + '분' : ''}</span></button><button type="button" class="ibtn ex-x" data-ex-del="${i}" aria-label="${esc(e.t || '운동')} 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></li>`).join('')}</ul>` : ''}
       <form class="form dt-exf" id="dt-exf" autocomplete="off">
-        <div class="fld"><label for="ex-t">무슨 운동</label><input class="inp" id="ex-t" name="t" maxlength="60" value="${esc(h0.exType || '')}" placeholder="러닝 5km · 하체 웨이트">
-          ${recent.length ? `<div class="dt-exq" role="group" aria-label="최근 운동">${recent.map(t => `<button type="button" class="chip" data-ex-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div>
-        <div class="fld"><label for="ex-m">얼마나</label><div class="dt-exm"><input class="inp num" id="ex-m" name="m" type="number" inputmode="numeric" min="0" max="600" step="5" value="${+h0.exMin || ''}" placeholder="40"><span>분</span></div>
-          <div class="dt-exq" role="group" aria-label="빠른 시간">${MINS.map(m => `<button type="button" class="chip num" data-ex-m="${m}" aria-pressed="${+h0.exMin === m}">${m}분</button>`).join('')}</div></div>
-        <p class="dt-hint">비워 두고 저장하면 운동한 날로만 표시돼요.</p>
-        <div class="sh-foot">${on ? '<button type="button" class="btn btn--line" data-ex-off>운동 안 함</button>' : '<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>'}<button class="btn btn--primary">저장</button></div>
+        <div class="fld"><label for="ex-t">${cur ? '고칠 운동' : has ? '더한 운동' : '무슨 운동'}</label><input class="inp" id="ex-t" name="t" maxlength="60" value="${esc(cur ? cur.t : '')}" placeholder="빠르게 걷기 · 하체 웨이트">
+          <div class="dt-exq" role="group" aria-label="목표 운동 · 최근 운동">${G.items.map(y => `<button type="button" class="chip" data-ex-g="${esc(y.id)}" aria-pressed="${g0 === y.id}">${esc(y.n)}</button>`).join('')}${recent.map(t => `<button type="button" class="chip" data-ex-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+        <div class="fld"><label for="ex-m">얼마나</label><div class="dt-exm"><input class="inp num" id="ex-m" name="m" type="number" inputmode="numeric" min="0" max="600" step="5" value="${cur && cur.m ? cur.m : ''}" placeholder="40"><span>분</span><div class="seg ex-kd" role="group" aria-label="종류">${['c', 's', 'o'].map(x => `<button type="button" data-ex-k="${x}" aria-pressed="${(cur ? cur.k : 'c') === x}">${KIND[x]}</button>`).join('')}</div></div>
+          <div class="dt-exq" role="group" aria-label="빠른 시간">${MINS.map(m => `<button type="button" class="chip num" data-ex-m="${m}" aria-pressed="${!!cur && cur.m === m}">${m}분</button>`).join('')}</div></div>
+        <p class="dt-hint">${has ? '비워 두고 저장하면 그대로 닫혀요.' : '비워 두고 저장하면 운동한 날로만 표시돼요.'} 유산소는 분으로, 근력은 한 날로 주간 목표에 채워져요.</p>
+        <div class="sh-foot">${on ? '<button type="button" class="btn btn--line" data-ex-off>운동 안 함</button>' : '<button type="button" class="btn btn--line" data-act="close-sheet">취소</button>'}<button class="btn btn--primary">${cur ? '고치기' : has ? '더하기' : '저장'}</button></div>
       </form>`, el => {
       const f = $('#dt-exf', el);
+      let gid = g0 || '', kTouched = !!cur;
+      const setK = x => el.querySelectorAll('[data-ex-k]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.exK === x)));
+      const getK = () => (el.querySelector('[data-ex-k][aria-pressed=true]') || {}).dataset.exK || 'c';
       const syncM = () => el.querySelectorAll('[data-ex-m]').forEach(b => b.setAttribute('aria-pressed', String(+f.m.value === +b.dataset.exM)));
+      const syncG = () => el.querySelectorAll('[data-ex-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.exG === gid)));
       f.m.addEventListener('input', syncM);
+      // 직접 적으면: 목표 운동 이름과 다르면 연결을 풀고, 종류는 이름으로 짐작 (직접 고른 뒤에는 그대로)
+      f.t.addEventListener('input', () => {
+        const y = G.items.find(x => x.id === gid); if (y && nm(f.t.value) !== nm(y.n)) { gid = ''; syncG(); }
+        if (!kTouched && !gid) setK(kindOf(f.t.value) === 'o' ? 'c' : kindOf(f.t.value));
+      });
       el.addEventListener('click', e => {
-        const t = e.target.closest('[data-ex-t]'), m = e.target.closest('[data-ex-m]'), off = e.target.closest('[data-ex-off]');
-        if (t) { f.t.value = t.dataset.exT; return; }
+        const t = e.target.closest('[data-ex-t]'), g = e.target.closest('[data-ex-g]'), m = e.target.closest('[data-ex-m]'), kb = e.target.closest('[data-ex-k]'), off = e.target.closest('[data-ex-off]');
+        const li = e.target.closest('[data-ex-at]'), del = e.target.closest('[data-ex-del]');
+        if (g) { const y = G.items.find(x => x.id === g.dataset.exG); if (!y) return; gid = y.id; f.t.value = y.n; setK(y.k); if (!f.m.value && y.m && y.m[0]) f.m.value = y.m[0]; syncM(); syncG(); return; }
+        if (t) { f.t.value = t.dataset.exT; gid = ''; syncG(); if (!kTouched) setK(kindOf(f.t.value) === 'o' ? 'c' : kindOf(f.t.value)); return; }
         if (m) { f.m.value = m.dataset.exM; syncM(); return; }
+        if (kb) { kTouched = true; setK(kb.dataset.exK); return; }
+        if (li) { closeSheet(); setTimeout(() => exSheet(k, +li.dataset.exAt), 0); return; }
+        if (del) {
+          const i = +del.dataset.exDel, x = list[i], s0 = snapshot(); closeSheet();
+          commit(s => putEx(s, k, list.filter((_, j) => j !== i)));
+          toast(`${x.t || '운동'} 기록을 지웠어요`, () => restore(s0));
+          return;
+        }
         if (off) {
           const s0 = snapshot(); closeSheet();
-          commit(s => { const h = Object.assign({}, s.life.health[k] || {}); delete h.ex; delete h.exType; h.exMin = 0; s.life.health[k] = h; });
+          commit(s => { putEx(s, k, []); delete s.life.health[k].ex; });
           toast(`${md(k)} 운동 표시를 뺐어요`, () => restore(s0));
         }
       });
@@ -335,8 +497,15 @@
         e.preventDefault();
         const t = f.t.value.trim().slice(0, 60), m = Math.max(0, Math.min(600, Math.round(+f.m.value || 0)));
         closeSheet();
-        commit(s => { const h = Object.assign({}, s.life.health[k] || {}); h.ex = true; h.exMin = m; if (t) h.exType = t; else delete h.exType; s.life.health[k] = h; });
-        toast(t || m ? `운동 기록 · ${[t, m ? m + '분' : ''].filter(Boolean).join(' ')}` : `${md(k)} 운동한 날로 표시했어요`);
+        if (!t && !m) {
+          if (cur || has) return;
+          commit(s => { const h = Object.assign({}, s.life.health[k] || {}); h.ex = true; s.life.health[k] = h; });
+          toast(`${md(k)} 운동한 날로 표시했어요`); return;
+        }
+        const y = G.items.find(x => x.id === gid), ent = { t: t || (y ? y.n : ''), m, k: getK(), g: y ? y.id : '' };
+        const next = cur ? list.map((x, j) => j === at ? ent : x) : list.concat(ent);
+        commit(s => putEx(s, k, next));
+        toast(`운동 ${cur ? '고침' : '기록'} · ${[ent.t, m ? m + '분' : ''].filter(Boolean).join(' ')}`);
       });
       return el;
     });
@@ -982,10 +1151,12 @@
     'dt-ai-run': el => { const d = el.dataset.date || ui.date; if (el.dataset.again) A.confirmBox('다시 분석할까요?', '지금까지의 기록으로 새로 분석해요. 지금 것은 새 것으로 바뀌고, 크레딧이 조금(수십 원) 쓰여요.', '재생성', () => runAi(d, true)); else runAi(d); },
     'dt-ai-open': el => openAi(el.dataset.date || ui.date),
     'dt-ex': el => exSheet(el.dataset.d),
+    'eg-goal': () => exGoalSheet(),
+    'eg-fold': () => { try { localStorage.setItem(EXG_OPEN, exgOpen() ? '0' : '1'); } catch (e) { } render(); },
     'dt-add': el => mealSheet(null, el.dataset.slot),
     'dt-foods': () => foodsSheet(),
     'dt-edit': el => mealSheet(el.dataset.id),
     'dt-clean': el => { const k = el.dataset.k, date = ui.date; commit(() => { const d = D.getDay(date); d.clean = Object.assign({}, d.clean || {}); if (d.clean[k]) delete d.clean[k]; else d.clean[k] = true; if (!Object.keys(d.clean).length) delete d.clean; }); }
   });
-  A.diet = { plan, GOALS, ACT, diet, ibList, ibLast, ibLine, ibView, ibFlags, meals, sum, md, ago };
+  A.diet = { plan, GOALS, ACT, diet, ibList, ibLast, ibLine, ibView, ibFlags, meals, sum, md, ago, exGoal, exList, exWeek, exLine };
 })();
