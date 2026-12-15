@@ -1,0 +1,69 @@
+<!doctype html><html><body style="margin:0;background:transparent"><canvas id=c width=1024 height=1024></canvas>
+<script id=fs type=x-shader>
+precision highp float;
+uniform vec2 R; uniform float MOOD;
+float sdE(vec3 p, vec3 r){ float k0=length(p/r); float k1=length(p/(r*r)); return k0*(k0-1.0)/k1; }
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float body(vec3 p){
+  float d=sdE(p-vec3(0.,0.02,0.),vec3(1.0,.9,.88));
+  d=smin(d,sdE(p-vec3(0.,-.32,0.),vec3(1.04,.6,.9)),.25);
+  // 늘어진 귀
+  vec3 q=vec3(abs(p.x),p.y,p.z);
+  vec3 e=q-vec3(1.0,.0,.08); float a=.62; e.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*e.xy;
+  d=smin(d,sdE(e,vec3(.17,.38,.17)),.05);
+  // 발
+  d=smin(d,sdE(q-vec3(.42,-.86,.22),vec3(.3,.15,.26)),.08);
+  return d;
+}
+float map(vec3 p){ return body(p); }
+vec3 nrm(vec3 p){ vec2 e=vec2(.0015,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx))); }
+float ell(vec2 p, vec2 c, vec2 r){ return length((p-c)/r); }
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*1.72; uv.y+=.0;
+  vec3 ro=vec3(0.,.25,6.), ta=vec3(0.,-.08,0.);
+  vec3 f=normalize(ta-ro), r=normalize(cross(vec3(0,1,0),f)), u=cross(f,r);
+  vec3 rd=normalize(f*3.0+uv.x*r+uv.y*u);
+  float t=0.; bool hit=false;
+  for(int i=0;i<160;i++){ float d=map(ro+rd*t); if(d<.0008){hit=true;break;} t+=d; if(t>12.)break; }
+  if(!hit){ gl_FragColor=vec4(0.); return; }
+  vec3 p=ro+rd*t, n=nrm(p);
+  // 바탕색: 위 하늘색 → 아래 분홍
+  float g=smoothstep(.55,-.7,p.y);
+  vec3 col=mix(vec3(.64,.82,1.0),vec3(1.0,.78,.89),g);
+  // 얼굴 (앞에서 비춰 그린 무늬)
+  if(n.z>.2){
+    vec2 s=p.xy;
+    float bl=smoothstep(1.0,.0,ell(s,vec2(.52,-.18),vec2(.16,.10)));
+    bl+=smoothstep(1.0,.0,ell(s,vec2(-.52,-.18),vec2(.16,.10)));
+    col=mix(col,vec3(1.,.52,.66),bl*.7);
+    vec2 ex=vec2(abs(s.x),s.y);
+    float eye=ell(ex,vec2(.31,.0),vec2(.095,.125));
+    float ink=1.-smoothstep(.9,1.05,eye);
+    vec3 ec=vec3(.13,.12,.2);
+    float hl=1.-smoothstep(.8,1.,ell(vec2(s.x - sign(s.x)*.0 ,s.y),vec2(sign(s.x)*.31-.03,.05),vec2(.034,.038)));
+    col=mix(col,ec,ink); col=mix(col,vec3(1.),hl*ink);
+    // 미소
+    vec2 m=s-vec2(0.,-.06); float ar=abs(length(m)-.08); float mo=(1.-smoothstep(.012,.022,ar))*step(m.y,-.03);
+    col=mix(col,ec,mo);
+  }
+  vec3 L=normalize(vec3(-.5,.8,.7));
+  float dif=clamp(dot(n,L)*.5+.5,0.,1.); dif=mix(dif,dif*dif,.5);
+  float sky=clamp(.5+.5*n.y,0.,1.);
+  float fre=pow(1.-clamp(dot(n,-rd),0.,1.),3.);
+  vec3 h=normalize(L-rd); float spe=pow(clamp(dot(n,h),0.,1.),60.)*.18;
+  // 아래쪽 은은한 그늘 (접지)
+  float ao=clamp(.84+.16*smoothstep(-1.,.0,p.y),0.,1.);
+  vec3 lit=col*(.45*dif+.25*sky+.42)*ao + col*col*.08 + fre*vec3(1.,.95,1.)*.28 + spe;
+  lit=pow(lit,vec3(.92));
+  gl_FragColor=vec4(lit,1.);
+}
+</script>
+<script>
+const c=document.getElementById('c'),gl=c.getContext('webgl',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').text));gl.linkProgram(pr);gl.useProgram(pr);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const l=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+gl.uniform2f(gl.getUniformLocation(pr,'R'),1024,1024);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
+window.done=c.toDataURL('image/png');
+</script></body></html>

@@ -12,7 +12,7 @@ const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.
    · 처음 설치할 때 없는 것만 받아 두고(오프라인에서도 열리게), 쓸 때는 저장본을 바로 주고 뒤에서 새것인지 확인해 바꿔 둬요
    · 그래서 배포마다 받는 양이 약 4.9MB → 2.7MB 로 줄어요 */
 const ASSETS = ['data/foods.json', 'work/ai-bg.jpg', 'work/fi/zip.svg', 'work/fi/img.svg', 'work/fi/pdf.svg', 'work/fi/txt.svg', 'work/fi/upload.svg',
-  'icons/icon-192.png', 'icons/verse-bg.webp', 'icons/coach-hamster.webp', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
+  'icons/icon-192.png', 'icons/verse-bg.webp', 'icons/coach-mallang.webp', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
   'fonts/Pretendard-Medium-sub.woff2', 'fonts/Pretendard-SemiBold-sub.woff2', 'fonts/Pretendard-Bold-sub.woff2'];
 const ASSET_PATHS = new Set(ASSETS.map(u => new URL(u, self.registration.scope).pathname));
 

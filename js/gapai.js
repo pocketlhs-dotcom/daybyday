@@ -6,11 +6,11 @@
       고른 것만 그 시간 그대로 일정에 넣어요 (빈 시간 밖 · 서로 겹치는 추천은 버림, 되돌리기 있음)
    · 결과는 그날 기록(day.aiGap)에 저장 → 다시 열면 그대로 · 다른 기기에서도 보여요
    · 금액은 day.aiLog(kind 'gap') → 이번 달 금액 · AI 비용 화면에 함께 잡혀요
-   · 캐릭터 그림: Microsoft Fluent Emoji 'Hamster' 3D (MIT 라이선스) · icons/coach-hamster.webp */
+   · 캐릭터 그림: 직접 그린 말랑이(셰이더로 렌더, tools-src/coach/mallang.html) · icons/coach-mallang.webp */
 (function () {
   const { D, st, ui, acts, esc, $, views, dateLabel, ICON, commit, render, openSheet, closeSheet, sheetHead, toast, snapshot, restore, fmtDur } = A;
   const CATS = D.CATS.map(c => c.id);
-  const IMG = 'icons/coach-hamster.webp';
+  const IMG = 'icons/coach-mallang.webp';
   const G = { busy: false, pick: {}, date: null };
 
   /* ---------- 빈 시간 · 현황 (규칙, 무료) ---------- */
@@ -36,7 +36,7 @@
 
   /* ---------- 떠 있는 캐릭터 버튼 ---------- */
   const fabOn = () => ui.view === 'planner' && !ui.presetEdit && ui.planTab !== 'diet' && ui.date >= D.today();
-  const fabHTML = () => `<button type="button" class="gc-fab" data-act="gap-open" aria-label="빈 시간 AI 추천" title="빈 시간 AI 추천"><img src="${IMG}" alt="" width="56" height="56" decoding="async"><i class="gc-spark" aria-hidden="true"></i></button>`;
+  const fabHTML = () => `<button type="button" class="gc-fab" data-act="gap-open" aria-label="빈 시간 AI 추천" title="빈 시간 AI 추천"><img src="${IMG}" alt="" width="54" height="54" decoding="async"><i class="gc-spark" aria-hidden="true"></i></button>`;
   const base = views.planner;
   views.planner = function () { const html = base.apply(this, arguments); return fabOn() ? html + fabHTML() : html; };
 
