@@ -6,11 +6,11 @@
       고른 것만 그 시간 그대로 일정에 넣어요 (빈 시간 밖 · 서로 겹치는 추천은 버림, 되돌리기 있음)
    · 결과는 그날 기록(day.aiGap)에 저장 → 다시 열면 그대로 · 다른 기기에서도 보여요
    · 금액은 day.aiLog(kind 'gap') → 이번 달 금액 · AI 비용 화면에 함께 잡혀요
-   · 캐릭터 그림: Microsoft Fluent Emoji 'Robot' 3D (MIT 라이선스) · icons/coach-3d.webp */
+   · 캐릭터 그림: Microsoft Fluent Emoji 'Hamster' 3D (MIT 라이선스) · icons/coach-hamster.webp */
 (function () {
   const { D, st, ui, acts, esc, $, views, dateLabel, ICON, commit, render, openSheet, closeSheet, sheetHead, toast, snapshot, restore, fmtDur } = A;
   const CATS = D.CATS.map(c => c.id);
-  const IMG = 'icons/coach-3d.webp';
+  const IMG = 'icons/coach-hamster.webp';
   const G = { busy: false, pick: {}, date: null };
 
   /* ---------- 빈 시간 · 현황 (규칙, 무료) ---------- */

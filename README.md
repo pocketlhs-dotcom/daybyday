@@ -810,8 +810,9 @@ GitHub `schedule` 은 붐비면 늦거나 빠져요(12/9: 06:03 예약이 14:20�
 
 ## 빈 시간 코치: 플래너의 3D 캐릭터 버튼 (2026-12-15 · dbd-v239)
 
-- 플래너 **스케줄** 화면(오늘 · 앞날) 오른쪽 아래에 3D 로봇 캐릭터가 떠 있어요. 식단 탭 · 지난 날 · 프리셋 편집에서는 숨겨요.
+- 플래너 **스케줄** 화면(오늘 · 앞날) 오른쪽 아래에 3D 햄스터 캐릭터가 떠 있어요. 식단 탭 · 지난 날 · 프리셋 편집에서는 숨겨요.
 - 누르면 시트: ① 현황(남은 일정 · 빈 시간 곳수와 합계 · 남은 핵심 목표, AI 없이 바로 셈) ② 바라는 것(선택, 직접 적기) ③ '추천받기'.
 - AI가 짧은 현황 진단(브리프) 한두 문장과 빈 시간에 넣을 일 최대 6개를 줘요. 빈 시간 밖 · 서로 겹치는 추천은 앱이 버려요. 고른 것만 그 시간 그대로 넣고, 되돌리기가 있어요.
 - 결과는 그날 기록 `day.aiGap`(동기화), 금액은 `day.aiLog` kind `gap`('빈 시간 추천'). 설정한 모델 · effort low.
-- 파일: `js/gapai.js`, `icons/coach-3d.webp`(Microsoft Fluent Emoji 'Robot' 3D, MIT 라이선스), `v2.css` 끝. 시험: `tools-src/qa/gapcoach_test.py` 22/22.
+- v240: 캐릭터를 로봇에서 햄스터로 바꿨어요 (더 귀엽게).
+- 파일: `js/gapai.js`, `icons/coach-hamster.webp`(Microsoft Fluent Emoji 'Hamster' 3D, MIT 라이선스), `v2.css` 끝. 시험: `tools-src/qa/gapcoach_test.py` 22/22.
