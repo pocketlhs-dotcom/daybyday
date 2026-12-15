@@ -153,7 +153,7 @@
     const sh = $('.app-sheet'), w = $('.pr-sh'), h = $('#pray-help .pr-help'); if (!sh || !w || $('#pb-sh')) return;
     let on = false;
     if (ui.prayHelp && h) { const t = sh.getBoundingClientRect().top, r = h.getBoundingClientRect(); on = r.top < t - 4 && r.bottom > t + 72; }
-    if (w.dataset.fold !== String(on)) { w.dataset.fold = on; const f = $('.ph-fold', w); if (f) f.tabIndex = on ? 0 : -1; }
+    if (w.dataset.fold !== String(on)) { w.dataset.fold = on; $$('.ph-fold button', w).forEach(f => { f.tabIndex = on ? 0 : -1; }); }
   }
   function helpBox() {
     if (!ui.prayHelp) return '';
@@ -181,7 +181,7 @@
       ? `<ul class="ph-list ph-edit">${ps.map(p => `<li><input class="inp pr-tp" data-id="${p.id}" value="${esc(p.title)}" maxlength="80" aria-label="기도 제목" autocomplete="off"><button type="button" class="ph-x" data-act="pray-tp-del" data-id="${p.id}" aria-label="${esc(p.title)} 지우기">${XS}</button></li>`).join('')}
           <li><input class="inp pr-tp-new" id="pr-tp-new" maxlength="80" placeholder="새 기도 제목" aria-label="새 기도 제목" enterkeyhint="done" autocomplete="off"><button type="button" class="ph-add" data-act="pray-tp-add">더하기</button></li></ul>`
       : ps.length ? `<ul class="ph-list ph-tps">${ps.map(p => `<li>${esc(p.title)}</li>`).join('')}</ul>` : '<p class="ph-empty">아직 기도 제목이 없어요. 고치기를 눌러 더해 보세요.</p>';
-    return `<div class="ph-fold-w"><button type="button" class="ph-fold" data-act="pray-help-fold" tabindex="-1" aria-label="기도문 도움 접기"><span>기도문 도움</span><span class="ph-fold-r">접기<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5"/></svg></span></button></div><div class="pr-help">
+    return `<div class="ph-fold-w"><div class="ph-fold"><button type="button" class="ph-fold-l" data-act="pray-help-fold" tabindex="-1" aria-label="기도문 도움 접기">기도문 도움</button><button type="button" class="ph-fold-b" data-act="pb-book" tabindex="-1" title="기도문 모아보기" aria-label="기도문 모아보기">${IC_BOOK}</button><i class="ph-fold-sep" aria-hidden="true"></i><button type="button" class="ph-fold-r" data-act="pray-help-fold" tabindex="-1" aria-label="기도문 도움 접기">접기<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5"/></svg></button></div></div><div class="pr-help">
       <section class="ph-sec">${head('acts', '기도 순서')}${actsHtml}</section>
       <section class="ph-sec">${head('topics', '기도 제목')}${topicsHtml}</section>
       <section class="ph-sec">${head('', '내 기도 메모', 'pr-memo')}<textarea class="inp pr-memo" id="pr-memo" rows="3" placeholder="오늘 마음에 둔 기도, 늘 드리는 제목을 적어 두세요">${esc(s.settings.prayMemo || '')}</textarea></section>
