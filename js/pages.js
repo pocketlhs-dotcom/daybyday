@@ -810,13 +810,70 @@
     if (!rows.length) return '';
     return `<section class="kcard jpast"><span class="lbl">지난 회고</span><ol class="jpast-list">${rows.map(([k, p]) => `<li><button type="button" class="jpast-it" data-act="j-go" data-d="${k}" data-tab="${p.tab}" data-k="${esc(p.k)}" data-id="${esc(p.id)}" aria-label="${dateLabel(k)} 회고 보기 · ${p.n}개 적음"><span class="jpast-d num">${shortDate(k)}<small>${D.WEEKDAYS[D.parseD(k).getDay()]}</small></span><span class="jpast-t">${esc(p.t)}</span>${p.n > 1 ? `<span class="jpast-n num">+${p.n - 1}</span>` : ''}${J_CHEV}</button></li>`).join('')}</ol></section>`;
   }
+  /* 모아보기 (v246): 인사이트 탭 맨 위 '하루 | 모아보기'. 날짜에 상관없이 갈래마다 쭉 모아 보는 읽기 화면
+     · 메모 = 오늘 화면 '빠른 메모 · 아이디어'(day.notes) + 성장 › 통찰(growth.insights, 메모에서 온 같은 글은 한 번만)
+     · 신앙 · 배우자 · 인사이트 = 그 갈래의 매일 질문 답 · 오늘의 질문(AI) 답 · 오늘의 기록
+     기록은 옮기거나 바꾸지 않고 그대로 읽어서 보여 주기만 해요. 회고 글을 누르면 그날 '하루' 화면의 그 자리로, 메모를 누르면 그날 오늘 화면으로 */
+  const JA_TABS = [{ id: 'memo', label: '메모' }].concat(JTABS);
+  const JA_F = { memo: [['all', '전체'], ['memo', '메모'], ['idea', '아이디어'], ['insight', '통찰']], qa: [['all', '전체'], ['q', '질문 답'], ['log', '오늘의 기록']] };
+  const JA_PAGE = 20;   // 한 번에 보여 줄 날 수 · '더 보기'로 20일씩
+  const jaTab = () => JA_TABS.some(t => t.id === ui.jaTab) ? ui.jaTab : 'memo';
+  const jaWd = k => D.WEEKDAYS[D.parseD(k).getDay()];
+  function jaItems(tab) {   // [{ date, items: [...] }] 최신 날이 위
+    const s = st(), out = {};
+    const add = (k, x) => (out[k] = out[k] || []).push(x);
+    if (tab === 'memo') {
+      Object.keys(s.days).forEach(k => (s.days[k].notes || []).forEach(n => { if (jHas(n.text)) add(k, { f: n.type === 'idea' || n.type === 'insight' ? n.type : 'memo', at: n.at || '', t: n.text, id: n.id }); }));
+      (s.growth.insights || []).forEach(x => { if (!x || !x.date || !jHas(x.text)) return; if ((out[x.date] || []).some(y => y.f === 'insight' && y.t.trim() === x.text.trim())) return; add(x.date, { f: 'insight', at: '', t: x.text, g: true }); });
+      Object.values(out).forEach(a => a.sort((a, b) => String(b.at).localeCompare(String(a.at))));
+    } else {
+      Object.keys(s.days).forEach(k => {
+        const d = s.days[k], j = d.journal; if (!j) return;
+        const qs = jDayQs(j).concat(A.aiQs ? A.aiQs(k) : []).filter((x, i, a) => jTabOk(x.tab) === tab && a.findIndex(y => y.k === x.k) === i);
+        const logs = jlSorted(jlOf(j, tab)).map(x => ({ f: 'log', x, t: x.t }));
+        const ans = qs.filter(x => typeof j[x.k] === 'string' && jHas(j[x.k])).map(x => ({ f: 'q', k: x.k, q: x.q, t: j[x.k] }));
+        logs.concat(ans).forEach(x => add(k, x));
+      });
+    }
+    return Object.keys(out).sort().reverse().map(k => ({ date: k, items: out[k] }));
+  }
+  const JA_BADGE = { memo: '', idea: '<span class="badge info">아이디어</span>', insight: '<span class="badge" data-pt="3">통찰</span>' };
+  function jaItem(x, date, tab) {
+    if (tab === 'memo') return `<li class="ja-it"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span></button></li>`;
+    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m">${x.x.pin ? `<span class="ja-pin">${JL_STAR}</span>` : ''}<span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>` : ''}</button></li>`; }
+    return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span></button></li>`;
+  }
+  function jaView() {
+    const tab = jaTab(), fl = JA_F[tab === 'memo' ? 'memo' : 'qa'], f = fl.some(x => x[0] === ui.jaF) ? ui.jaF : 'all';
+    const all = jaItems(tab), cnt = id => all.reduce((n, g) => n + g.items.filter(x => id === 'all' || x.f === id).length, 0);
+    const groups = all.map(g => ({ date: g.date, items: g.items.filter(x => f === 'all' || x.f === f) })).filter(g => g.items.length);
+    const n = ui.jaN || JA_PAGE, shown = groups.slice(0, n);
+    const tabN = t => t.id === tab ? cnt('all') : jaItems(t.id).reduce((a, g) => a + g.items.length, 0);
+    const empty = tab === 'memo' ? emptyBox('모아 볼 메모가 아직 없어요', '오늘 화면 빠른 메모 · 아이디어에 적은 글이 날짜 상관없이 여기 쭉 모여요.') : emptyBox(`${JTABS.find(t => t.id === tab).label} 기록이 아직 없어요`, '하루 화면에서 답하거나 오늘의 기록을 남기면 여기 쭉 모여요.');
+    return `<div class="subtabs jtabs ja-tabs"><div class="tabs" role="tablist" aria-label="모아보기 갈래">${JA_TABS.map(t => `<button class="tab" role="tab" aria-selected="${t.id === tab}" data-act="ja-tab" data-v="${t.id}">${t.label}<b class="num">${tabN(t)}</b></button>`).join('')}</div></div>
+      <div class="ja">
+        <div class="chips ja-f" role="group" aria-label="종류">${fl.map(([id, l]) => `<button class="chip" data-act="ja-f" data-v="${id}" aria-pressed="${id === f}">${l}<span class="num">${cnt(id)}</span></button>`).join('')}</div>
+        ${shown.length ? `<div class="ja-days">${shown.map(g => `<section class="ja-day" aria-label="${dateLabel(g.date)}"><h3 class="ja-d"><b class="num">${dateLabel(g.date, { noWd: true })}</b><small>${jaWd(g.date)}</small><span class="num">${g.items.length}</span></h3><ol class="ja-list">${g.items.map(x => jaItem(x, g.date, tab)).join('')}</ol></section>`).join('')}</div>
+          ${groups.length > n ? `<button type="button" class="btn btn--line ja-more" data-act="ja-more">이전 기록 더 보기 <span class="num">${groups.length - n}일</span></button>` : ''}` : (f === 'all' ? empty : `<p class="muted ja-none">이 종류의 기록은 아직 없어요.</p>`)}
+      </div>`;
+  }
+  const jaSeg = v => `<div class="seg ja-seg" role="group" aria-label="보는 방식"><button type="button" data-act="ja-view" data-v="day" aria-pressed="${v === 'day'}">하루</button><button type="button" data-act="ja-view" data-v="all" aria-pressed="${v === 'all'}">모아보기</button></div>`;
+  const jaMode = () => { if (ui.jView == null) { try { ui.jView = localStorage.getItem('dbd-jview') === 'all' ? 'all' : 'day'; } catch (e) { ui.jView = 'day'; } } return ui.jView; };
+  Object.assign(acts, {
+    'ja-view': el => { const v = el.dataset.v === 'all' ? 'all' : 'day'; if (v === jaMode()) return; jRecStop(); jFlush(); ui.jView = v; try { localStorage.setItem('dbd-jview', v); } catch (e) { } render.keepScroll = false; render(); },
+    'ja-tab': el => { ui.jaTab = el.dataset.v; ui.jaF = 'all'; ui.jaN = 0; render(); },
+    'ja-f': el => { ui.jaF = el.dataset.v; ui.jaN = 0; render(); },
+    'ja-more': () => { ui.jaN = (ui.jaN || JA_PAGE) + JA_PAGE; render(); },
+    'ja-memo': el => { ui.homeDate = el.dataset.d === D.today() ? null : el.dataset.d; go('today'); }
+  });
   views.journal = function () {
+    if (jaMode() === 'all') return `<div class="page"><div class="phead"><div><h1>Insight</h1><p>모아보기 · 날짜 상관없이 쭉</p></div>${jaSeg('all')}</div>${jaView()}</div>`;
     const date = ui.journalDate, day = D.getDay(date, date <= T()) || D.emptyDay(date), j = day.journal || {};
     const stt = D.dayStats(day);
     const cond = ['', '많이 지침', '조금 피곤', '보통', '좋음', '아주 좋음'];
     const jt = jTabOk(ui.journalTab), qs = jDayQs(j), aq = A.aiQs ? A.aiQs(date) : [];
     // 탭을 눌러도 다시 그리지 않고 보이는 칸만 바꿉니다 → 적던 글 · 펼친 칸이 그대로 (탭 숫자 = 그 탭 질문 중 적은 수 / 그 탭 질문 수)
-    return `<div class="page"><div class="phead"><div><h1>Insight</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div></div>
+    return `<div class="page"><div class="phead"><div><h1>Insight</h1><p>일간 회고 · ${dateLabel(date, { year: true })}</p></div>${jaSeg('day')}</div>
       ${dateBar('journal')}
       <div class="subtabs jtabs"><div class="tabs" role="tablist" aria-label="회고 나눔">${JTABS.map(t => `<button class="tab" role="tab" id="jt-${t.id}" aria-selected="${t.id === jt}" aria-controls="jp-${t.id}" data-act="j-tab" data-v="${t.id}">${t.label}<b class="num${jTabOver(t, j, date) ? ' over' : ''}" data-jt-n="${t.id}">${jTabCount(t, j, date)}</b></button>`).join('')}</div>
         <button type="button" class="jt-edit" data-act="jq-edit" aria-label="질문 편집 · 추가 · 옮기기">${QE_ICON.list}</button></div>
@@ -1141,7 +1198,7 @@
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
     'j-go': el => {
-      jRecStop(); jFlush(); ui.journalDate = el.dataset.d;
+      jRecStop(); jFlush(); ui.journalDate = el.dataset.d; ui.jView = 'day';   // 모아보기에서 누르면 그날 하루 화면으로 (v246 · 보는 방식은 기억하지 않고 이번만)
       const { tab, k, id } = el.dataset; if (tab) ui.journalTab = tab;
       ui.jOpen = k ? 'journal:' + k : null;   // 질문 답이면 그 칸을 펼친 채로 그려서 글이 바로 보이게
       render.keepScroll = false; render();
@@ -1863,7 +1920,7 @@
     if (nx) nx.focus(); else e.target.blur();
   } });
   document.addEventListener('focusout', e => { if (e.target.matches('[data-bind=goal],[data-bind=goalmin]') && ui.view === 'today') setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input,textarea')) render(); }, 120); });
-  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h === 'more') return; if (A.views[h]) { if (h !== 'projects') ui.projectId = null; A.go(h); } else A.go('today'); };
+  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h === 'more') return; if (A.views[h]) { if (h !== 'projects') ui.projectId = null; A.go(h); } else go('today'); };
   window.addEventListener('hashchange', () => { A.closeSheet(true); fromHash(); });
   new MutationObserver(() => A.applyMode()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   if (A.mq && A.mq.addEventListener) A.mq.addEventListener('change', () => A.applyMode());
