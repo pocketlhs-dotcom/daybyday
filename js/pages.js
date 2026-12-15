@@ -838,10 +838,39 @@
     return Object.keys(out).sort().reverse().map(k => ({ date: k, items: out[k] }));
   }
   const JA_BADGE = { memo: '', idea: '<span class="badge info">아이디어</span>', insight: '<span class="badge" data-pt="3">통찰</span>' };
+  // 글이 6줄을 넘어 '…'으로 잘리면 그 아래 줄에 '더보기 +' (v250 · 잘렸는지는 그린 뒤 재서 .clamped). 누르면 그날 그 자리로
+  const JA_MORE = '<span class="ja-more-l" aria-hidden="true">더보기<svg viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7"/></svg></span>';
+  function jaClampPaint() { $$('.ja-it').forEach(li => { const t = $('.ja-t', li); li.classList.toggle('clamped', !!t && t.scrollHeight > t.clientHeight + 1); }); }
+  window.addEventListener('resize', () => { if (ui.view === 'journal') jaClampPaint(); });
+  /* 돌아가기 (v250): 모아보기에서 글을 눌러 그날 화면으로 가면, 위 줄 로고 자리에 '← 모아보기'. 누르면 같은 갈래 · 같은 칩 · 눌렀던 글이 화면의 같은 높이에 오게 돌아와요.
+     다른 탭으로 가거나 '하루 | 모아보기'를 직접 바꾸면 사라져요 */
+  const JA_BACK_ICO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>';
+  function jaRemember(el, to) {
+    const b = el.closest('.ja-b'); if (!b) return;
+    ui.jaBack = { to, tab: jaTab(), f: ui.jaF || 'all', n: ui.jaN || 0, home: ui.homeDate || null, y: window.scrollY, top: b.getBoundingClientRect().top, d: b.dataset.d, k: b.dataset.k || '', id: b.dataset.id || '' };
+  }
+  function jaBackPaint() {
+    const b = ui.jaBack, on = !!b && ui.view === b.to && !(b.to === 'journal' && jaMode() === 'all');
+    document.body.classList.toggle('ja-backing', on);
+    const bar = $('.topbar'), btn = $('#ja-back');
+    if (on && !btn && bar) bar.insertAdjacentHTML('afterbegin', `<button type="button" id="ja-back" class="ja-back" data-act="ja-back" aria-label="모아보기로 돌아가기">${JA_BACK_ICO}<span>모아보기</span></button>`);
+    if (!on && btn) btn.remove();
+  }
+  function jaRestore() {
+    const r = ui.jaScroll; if (!r || ui.view !== 'journal' || jaMode() !== 'all') return;
+    ui.jaScroll = null;
+    const sel = `.ja-b[data-d="${r.d}"]` + (r.k ? `[data-k="${CSS.escape(r.k)}"]` : r.id ? `[data-id="${CSS.escape(r.id)}"]` : '');
+    requestAnimationFrame(() => {
+      const el = $(sel);
+      if (el) { window.scrollBy(0, el.getBoundingClientRect().top - r.top); const li = el.closest('.ja-it'); li.classList.remove('jhl'); void li.offsetWidth; li.classList.add('jhl'); }
+      else window.scrollTo(0, r.y);
+    });
+  }
+  function jaAfter() { jaBackPaint(); if (ui.view === 'journal' && jaMode() === 'all') { jaClampPaint(); jaRestore(); } }   // render.after 끝에서 (아래 placeBookPanel 옆)
   function jaItem(x, date, tab) {
-    if (tab === 'memo') return `<li class="ja-it"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span></button></li>`;
-    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m">${x.x.pin ? `<span class="ja-pin">${JL_STAR}</span>` : ''}<span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>` : ''}</button></li>`; }
-    return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span></button></li>`;
+    if (tab === 'memo') return `<li class="ja-it"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span>${JA_MORE}</button></li>`;
+    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m">${x.x.pin ? `<span class="ja-pin">${JL_STAR}</span>` : ''}<span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>${JA_MORE}` : ''}</button></li>`; }
+    return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span>${JA_MORE}</button></li>`;
   }
   function jaView() {
     const tab = jaTab(), fl = JA_F[tab === 'memo' ? 'memo' : 'qa'], f = fl.some(x => x[0] === ui.jaF) ? ui.jaF : 'all';
@@ -860,11 +889,17 @@
   const jaSeg = v => `<div class="seg ja-seg" role="group" aria-label="보는 방식"><button type="button" data-act="ja-view" data-v="day" aria-pressed="${v === 'day'}">하루</button><button type="button" data-act="ja-view" data-v="all" aria-pressed="${v === 'all'}">모아보기</button></div>`;
   const jaMode = () => { if (ui.jView == null) { try { ui.jView = localStorage.getItem('dbd-jview') === 'all' ? 'all' : 'day'; } catch (e) { ui.jView = 'day'; } } return ui.jView; };
   Object.assign(acts, {
-    'ja-view': el => { const v = el.dataset.v === 'all' ? 'all' : 'day'; if (v === jaMode()) return; jRecStop(); jFlush(); ui.jView = v; try { localStorage.setItem('dbd-jview', v); } catch (e) { } render.keepScroll = false; render(); },
+    'ja-view': el => { const v = el.dataset.v === 'all' ? 'all' : 'day'; if (v === jaMode()) return; jRecStop(); jFlush(); ui.jView = v; ui.jaBack = null; try { localStorage.setItem('dbd-jview', v); } catch (e) { } render.keepScroll = false; render(); },
     'ja-tab': el => { ui.jaTab = el.dataset.v; ui.jaF = 'all'; ui.jaN = 0; render(); },
     'ja-f': el => { ui.jaF = el.dataset.v; ui.jaN = 0; render(); },
     'ja-more': () => { ui.jaN = (ui.jaN || JA_PAGE) + JA_PAGE; render(); },
-    'ja-memo': el => { ui.homeDate = el.dataset.d === D.today() ? null : el.dataset.d; go('today'); }
+    'ja-back': () => {
+      const b = ui.jaBack; if (!b) return;
+      jRecStop(); jFlush();
+      Object.assign(ui, { jaBack: null, jView: 'all', jaTab: b.tab, jaF: b.f, jaN: b.n, jaScroll: b });
+      if (b.to === 'today') { ui.homeDate = b.home; go('journal'); } else { render.keepScroll = false; render(); }
+    },
+    'ja-memo': el => { jaRemember(el, 'today'); ui.homeDate = el.dataset.d === D.today() ? null : el.dataset.d; go('today'); }
   });
   views.journal = function () {
     if (jaMode() === 'all') return `<div class="page"><div class="phead"><div><h1>Insight</h1><p>모아보기 · 날짜 상관없이 쭉</p></div>${jaSeg('all')}</div>${jaView()}</div>`;
@@ -1198,7 +1233,7 @@
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
     'j-go': el => {
-      jRecStop(); jFlush(); ui.journalDate = el.dataset.d; ui.jView = 'day';   // 모아보기에서 누르면 그날 하루 화면으로 (v246 · 보는 방식은 기억하지 않고 이번만)
+      jRecStop(); jFlush(); if (el.closest('.ja')) jaRemember(el, 'journal'); ui.journalDate = el.dataset.d; ui.jView = 'day';   // 모아보기에서 누르면 그날 하루 화면으로 (v246 · 보는 방식은 기억하지 않고 이번만)
       const { tab, k, id } = el.dataset; if (tab) ui.journalTab = tab;
       ui.jOpen = k ? 'journal:' + k : null;   // 질문 답이면 그 칸을 펼친 채로 그려서 글이 바로 보이게
       render.keepScroll = false; render();
@@ -1395,7 +1430,7 @@
   };
   // 통독 장 목록을 누른 책 카드가 있는 줄의 끝으로 옮김 (책 칸 수는 화면 폭마다 달라서 그린 뒤 위치로 판단)
   const voAfter = render.after;
-  render.after = () => { voAfter(); placeBookPanel(); };
+  render.after = () => { voAfter(); placeBookPanel(); jaAfter(); };
   function placeBookPanel() {
     const p = $('#bk-panel'); if (!p) return;
     const card = p.previousElementSibling; p.style.display = 'none';   // 패널을 뺀 상태에서 같은 줄 카드를 찾음

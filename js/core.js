@@ -223,6 +223,7 @@ window.A = (function () {
   const homeDate = () => ui.homeDate || D.today();
   function go(view) {
     if (!views[view]) view = 'today';
+    if (ui.jaBack && view !== ui.jaBack.to) ui.jaBack = null;   // 모아보기 '돌아가기'(v250)는 이동한 그 화면에서만
     if (location.hash !== '#' + view) { try { location.hash = view; return; } catch (e) { } }
     if (ui.view !== view) { ui.view = view; render.keepScroll = false; }
     render();

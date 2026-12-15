@@ -2792,3 +2792,14 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 /* 빠른 바 연필 → 빠른 메모 시트 (v249) */
 .qm-form{display:grid;gap:var(--space-3)}
 .qm-ta{min-height:112px;resize:none;font-size:16px;line-height:1.5}
+/* 모아보기 '더보기 +' · 돌아가기 (v250) */
+.ja-more-l{display:none;align-items:center;gap:3px;justify-self:start;margin-top:2px;font:600 var(--fs-caption)/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-accent-text,var(--color-accent))}
+.ja-more-l svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+.ja-it.clamped .ja-more-l{display:inline-flex}
+.ja-it{position:relative;z-index:0}
+.ja-it.jhl::before{content:'';z-index:-1;position:absolute;inset:0 calc(var(--space-2) * -1);border-radius:10px;pointer-events:none;animation:jhl 2.4s ease-out both}
+body.ja-backing .topbar .brand{display:none}
+.ja-back{display:inline-flex;align-items:center;gap:4px;height:32px;margin:0 auto 0 -6px;padding:0 8px 0 4px;border:0;border-radius:var(--dd-r-m,6px);background:none;font:600 15px var(--font-kr);letter-spacing:-.02em;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.ja-back::after{content:'';position:absolute;inset:-8px -4px}
+.ja-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
+.ja-back:active{background:var(--color-surface)}
