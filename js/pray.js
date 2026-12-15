@@ -45,11 +45,15 @@
       </div>`;
     return `<div class="kcard timer pray">
         ${sum}
-        ${isT ? `<div class="pr-goal"><span>오늘 목표</span><div class="seg" role="group" aria-label="오늘 기도 목표">${GOALS.map(m => `<button aria-pressed="${g === m}" data-act="pray-goal" data-m="${m}">${m}분</button>`).join('')}</div></div>
+        ${isT ? `<div class="pr-goal"><span>오늘 목표</span><div class="seg" role="group" aria-label="오늘 기도 목표">${GOALS.map(m => `<button aria-pressed="${g === m}" data-act="pray-goal" data-m="${m}">${m}분</button>`).join('')}${custom(g)}</div></div>
+        ${ui.prayGoalEdit ? `<form class="pr-gin" data-form="pray-goal"><input class="inp num" name="m" type="number" inputmode="numeric" min="1" max="600" step="1" value="${g}" aria-label="오늘 기도 목표(분)" data-af><span>분</span><button class="btn btn--tint btn--sm" type="submit">정하기</button><button class="btn btn--ghost btn--sm" type="button" data-act="pray-goal-edit">취소</button></form>` : ''}
         <button class="btn btn--tint btn--block" data-act="pray-start">${PLAY}기도 시작</button>` : ''}
         ${recs || (isT ? '' : '<p class="muted">이날은 기도 기록이 없어요</p>')}
       </div>`;
   }
+  // 목표 직접 정하기 (v248): 네 칸 옆 작은 시계 단추. 네 칸에 없는 분이면 그 단추가 'n분'으로 눌린 채 보여요
+  const IC_SET = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg>';
+  const custom = g => { const own = !GOALS.includes(g); return `<button class="pr-own" aria-pressed="${own}"${ui.prayGoalEdit ? ' data-on="true"' : ''} data-act="pray-goal-edit" aria-label="목표 직접 정하기${own ? ' · 지금 ' + g + '분' : ''}" title="직접 정하기">${own ? g + '분' : IC_SET}</button>`; };
   // 시트에서 기도하는 동안: 신앙 탭의 '기도 중' 제목을 작게 보여 줘요 (하나씩 떠올리며 기도하도록)
   function topics() {
     const ps = (st().faith.prayers || []).filter(p => p.status === 'praying').slice(0, 8);
@@ -111,6 +115,12 @@
     refresh();
     toast(`${x.at} ${x.min}분 기록을 지웠어요`, () => { const dd = D.getDay(date); (dd.pray = dd.pray || []).splice(i, 0, x); refresh(); });
   }
+  A.forms['pray-goal'] = f => {
+    const m = Math.round(+f.m.value);
+    if (!(m >= 1 && m <= 600)) { toast('1분에서 600분 사이로 적어 주세요'); f.m.focus(); return; }
+    ui.prayGoalEdit = false; st().settings.prayGoal = m; f.m.blur(); refresh();
+    toast(`오늘 기도 목표를 ${m}분으로 정했어요`);
+  };
   Object.assign(acts, {
     'pray-open': () => openPray(),
     'pray-start': () => start(),
@@ -118,7 +128,11 @@
     'pray-stop': () => stop(),
     'pray-cancel': () => cancel(),
     'pray-del': el => del(el.dataset.date, el.dataset.id),
-    'pray-goal': el => { st().settings.prayGoal = +el.dataset.m; refresh(); },
+    'pray-goal': el => { ui.prayGoalEdit = false; st().settings.prayGoal = +el.dataset.m; refresh(); },
+    'pray-goal-edit': () => {
+      ui.prayGoalEdit = !ui.prayGoalEdit; refresh();
+      if (ui.prayGoalEdit) requestAnimationFrame(() => { const i = $('#pray-sh .pr-gin input') || $('.pr-gin input'); if (i) { i.focus(); i.select(); } });
+    },
     // 빠른 바
     'qb-top': () => { const c = $('.aifill'); if (st().pray && (!c || ui.view !== 'today')) return openPray(); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     'qb-write': () => {   // 인사이트 쓰기: AI INSIGHT 의 아직 안 채운 칸(말씀 → 묵상 → 회고)으로, 다 채웠으면 회고로

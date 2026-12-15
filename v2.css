@@ -2721,7 +2721,7 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .pr-goal{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .pr-goal>span{flex:none;font-size:var(--fs-caption);color:var(--color-text-3)}
 .pr-goal .seg{flex:0 1 auto}
-.pr-goal .seg button{min-width:48px}
+.pr-goal .seg button{min-width:0;padding:0 8px;white-space:nowrap}
 .pr-recs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .pr-recs li{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 2px 0 10px;border-radius:var(--dd-r-m);background:var(--color-surface-2, var(--color-surface-strong));font-size:var(--fs-caption);color:var(--color-text-3)}
 .pr-recs li b{font-weight:600;color:var(--color-text-1)}
@@ -2732,3 +2732,14 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .pr-topics ul{display:grid;gap:6px;margin:0;padding:0 0 0 1.1em;font-size:var(--fs-body-s, 14px);line-height:1.45;color:var(--color-text-2)}
 .pr-tot em{margin-right:6px;font:500 var(--fs-caption)/1 var(--font-kr);font-style:normal;color:var(--color-text-4)}
 .app-sheet .kcard.pray{padding:0;border:0;box-shadow:none;background:none}   /* 시트 안에서는 카드 테두리 없이 */
+/* 기도 목표 직접 정하기 (v248): 네 칸 옆 시계 단추 → 아래 줄에 분 입력 */
+.pr-goal .seg .pr-own{flex:none;min-width:36px;padding:0 9px;color:var(--color-text-3)}
+.pr-own svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.pr-gin{display:flex;align-items:center;gap:var(--space-2)}
+.pr-gin .inp{flex:1;min-width:0;height:var(--h-40, 40px);font-size:16px;text-align:right}
+.pr-gin>span{flex:none;font-size:var(--fs-caption);color:var(--color-text-3)}
+.pr-gin .btn{flex:none}
+.pr-own[data-on=true]{color:var(--color-accent-text)}
+.pr-gin input::-webkit-outer-spin-button,.pr-gin input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pr-gin input{-moz-appearance:textfield;appearance:textfield}
+@media (max-width:370px){.pr-goal .seg button{padding:0 6px}.pr-goal .seg .pr-own{min-width:30px;padding:0 7px}}
