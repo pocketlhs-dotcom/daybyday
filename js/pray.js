@@ -204,6 +204,24 @@
     const v = i.value.trim(); if (v) x.note = v; else delete x.note; A.S.save();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-note')) { e.preventDefault(); e.target.blur(); } });
+  /* ---------- 빠른 바 연필: 빠른 메모 · 아이디어 바로 적기 (v249) ----------
+     오늘 화면 '빠른 메모 · 아이디어'와 같은 곳(오늘 day.notes)에 저장하고, 종류(메모 · 아이디어 · 통찰)도 그 칸과 같이 써요 */
+  function openMemo() {
+    const ty = ui.memoType || 'memo';
+    const chip = (k, n) => `<button type="button" class="chip" data-act="memo-type" data-t="${k}" aria-pressed="${ty === k}">${n}</button>`;
+    openSheet(`${sheetHead('빠른 메모 · 아이디어', '떠오른 생각을 바로 적어요 · 오늘 기록에 들어가요')}
+      <form class="qm-form" data-form="qmemo"><textarea class="inp qm-ta" name="t" rows="4" placeholder="떠오른 생각 · 깨달은 것" aria-label="빠른 메모" data-af></textarea>
+        <div class="chips" role="group" aria-label="메모 종류">${chip('memo', '메모')}${chip('idea', '아이디어')}${chip('insight', '통찰 (성장 기록에도)')}</div>
+        <button class="btn btn--primary btn--block" type="submit">저장</button></form>`,
+      sh => { const t = $('textarea', sh); setTimeout(() => t && t.focus(), 80); });
+  }
+  A.forms.qmemo = f => {
+    const text = f.t.value.trim(); if (!text) { f.t.focus(); return; }
+    const type = ui.memoType || 'memo', T = D.today();
+    A.closeSheet();
+    commit(s => { D.getDay(T).notes.push({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }); if (type === 'insight') s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' }); });
+    toast(type === 'insight' ? '통찰을 적었어요 · 성장 기록에도 넣었어요' : type === 'idea' ? '아이디어를 적었어요' : '메모를 적었어요');
+  };
   Object.assign(acts, {
     'pray-open': el => openPray(el.dataset.date),
     'pray-mode': el => { st().settings.prayMode = el.dataset.m; refresh(); },
@@ -226,11 +244,7 @@
     },
     // 빠른 바
     'qb-top': () => { const c = $('.aifill'); if (st().pray && (!c || ui.view !== 'today')) return openPray(); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
-    'qb-write': () => {   // 인사이트 쓰기: AI INSIGHT 의 아직 안 채운 칸(말씀 → 묵상 → 회고)으로, 다 채웠으면 회고로
-      const T = A.homeDate() <= D.today() ? A.homeDate() : D.today(), f = A.fillStat(T, D.getDay(T));
-      const k = !f.v ? 'verse' : !f.devo ? 'devo' : 'journal';
-      A.fillGo({ dataset: { date: T, k } });
-    },
+    'qb-write': () => openMemo(),   // 1 인사이트 쓰기 (v249): 오늘 '빠른 메모 · 아이디어'에 바로 적는 시트
     'qb-pray': () => openPray(),
     'qb-ev': () => acts['ev-new']({ dataset: { date: D.today() } })
   });
@@ -243,7 +257,7 @@
     w.innerHTML = `<div class="qbar" role="toolbar" aria-label="빠른 바">
       <button type="button" class="qb-main" data-act="qb-top"><span class="qb-ins"><b class="qb-h"><em>AI</em> insight</b><i class="qb-bar" aria-hidden="true"><i></i></i><span class="qb-pct num"><b></b><span>100%</span></span></span>
         <span class="qb-pr"><i class="qb-dot" aria-hidden="true"></i><b class="qb-h">기도</b><span class="qb-clk num"></span><span class="qb-tot num"></span></span></button>
-      <span class="qb-btns"><button type="button" class="qb-b" data-act="qb-write" aria-label="인사이트 쓰기" title="인사이트 쓰기">${IC_PEN}</button><button type="button" class="qb-b qb-b--pray" data-act="qb-pray" aria-label="기도" title="기도">${IC_PRAY}</button><button type="button" class="qb-b" data-act="qb-ev" aria-label="일정 추가" title="일정 추가">${IC_CAL}</button></span>
+      <span class="qb-btns"><button type="button" class="qb-b" data-act="qb-write" aria-label="빠른 메모 · 아이디어 적기" title="빠른 메모 · 아이디어">${IC_PEN}</button><button type="button" class="qb-b qb-b--pray" data-act="qb-pray" aria-label="기도" title="기도">${IC_PRAY}</button><button type="button" class="qb-b" data-act="qb-ev" aria-label="일정 추가" title="일정 추가">${IC_CAL}</button></span>
     </div>`;
     const top = $('.main > .topbar'); if (!top) return null;
     top.after(w);

@@ -2789,3 +2789,6 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .pk-col span[data-sel]{color:var(--color-text-1);font-weight:700}
 .pk-u{position:relative;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-3)}
 .pk-acts{display:grid;grid-template-columns:auto 1fr;gap:var(--space-2)}
+/* 빠른 바 연필 → 빠른 메모 시트 (v249) */
+.qm-form{display:grid;gap:var(--space-3)}
+.qm-ta{min-height:112px;resize:none;font-size:16px;line-height:1.5}
