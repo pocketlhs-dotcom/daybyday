@@ -1235,7 +1235,7 @@ window.A = (function () {
           const d = D.getDay(date);
           let target;
           if (ev) { target = d.events.find(z => z.id === ev.id); Object.assign(target, data); }
-          else { target = D.eventFrom(data, { t: 'manual' }); target.act = data.act; d.events.push(target); }
+          else { target = D.eventFrom(data, prefill.src || { t: 'manual' }); target.act = data.act; d.events.push(target); }
           if (rep && rep !== 'none' && rep !== 'keep') {
             const r = { id: D.uid('r'), title: data.title, start: data.start, end: data.end, cat, pri, fixed: data.fixed, rule: { freq: rep, days: rep === 'weekly' ? [wd] : [] }, from: date, until: null };
             st().recurring.push(r);
