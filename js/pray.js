@@ -44,12 +44,18 @@
   const minOf = g => g >= 60 && g % 60 === 0 ? [g / 60, 'h'] : [g, 'min'];
   // n분 기도 | 30 min (카드 · 시트가 같이 씀)
   const stat = (date, big) => { const [n, u] = minOf(goal()); return `<span class="pr-st num"><span class="pr-done"><b data-pray="tot">${minTxt(totalMs(date))}</b>분 기도</span><i class="pr-bar-sep" aria-hidden="true"></i><span class="pr-goalv${big ? ' is-big' : ''}"><b>${n}</b> ${u}</span></span>`; };
-  // 기록 한 줄: 오후 1:30~ 1분 기도 | 기도 내용 (적으면 바로 저장) ×
+  /* 기록 (v262): 위 줄 [오후 1:30~ · 1분 기도 · 육성 ····· ✦ 기도문으로 | ×] + 아래 기도 내용(길어지면 줄이 늘어나요)
+     '기도문으로'는 적은 내용이 있을 때만 · 누를 때만 그 내용으로 도움 받은 기도문을 만들어요 (비용 · 상한은 기도문 도움과 같음) */
   function recRow(date, x) {
-    return `<li class="pr-rec"><span class="pr-at num">${ampm(x.at)}~</span><b class="num">${x.min}분 기도</b>${x.mode === 'voice' ? '<span class="pr-md" data-m="voice">육성</span>' : ''}<i class="pr-bar-sep" aria-hidden="true"></i>
-      <input class="pr-note" data-date="${date}" data-id="${x.id}" value="${esc(x.note || '')}" placeholder="기도 내용을 입력하세요" aria-label="${ampm(x.at)} 기도 내용 한 줄" maxlength="200" enterkeyhint="done" autocomplete="off">
-      <button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${ampm(x.at)} ${x.min}분 기록 지우기">${XS}</button></li>`;
+    const has = !!String(x.note || '').trim(), ai = A.aiCore;
+    return `<li class="pr-rec" data-id="${x.id}"><div class="pr-rh"><span class="pr-at num">${ampm(x.at)}~</span><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분 기도</b>${x.mode === 'voice' ? '<span class="pr-md" data-m="voice">육성</span>' : ''}
+        <span class="pr-ra"><button type="button" class="pr-mk" data-act="pray-rec-ai" data-date="${date}" data-id="${x.id}"${has ? '' : ' hidden'}>${ai ? ai.SPARK : ''}기도문으로</button><i class="pr-bar-sep" aria-hidden="true"${has ? '' : ' hidden'}></i>
+        <button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${ampm(x.at)} ${x.min}분 기록 지우기">${XS}</button></span></div>
+      <textarea class="pr-note" data-date="${date}" data-id="${x.id}" rows="1" placeholder="어떤 기도를 드렸는지 적어 두세요" aria-label="${ampm(x.at)} 기도 내용" maxlength="500" enterkeyhint="done" autocomplete="off">${esc(x.note || '')}</textarea></li>`;
   }
+  // 기도 내용 칸: 글 길이만큼 높이를 맞춰요
+  const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  const growAll = () => $$('.pr-note').forEach(grow);
   // 연필을 누르면 열리는 '오늘 기도 목표' 줄 (고르면 닫힘 · 시계는 돌려서 고르기)
   function goalRow(g) {
     if (!ui.prayGoalOpen) return '';
@@ -185,7 +191,7 @@
       <section class="ph-sec">${head('acts', '기도 순서')}${actsHtml}</section>
       <section class="ph-sec">${head('topics', '기도 제목')}${topicsHtml}</section>
       <section class="ph-sec">${head('', '내 기도 메모', 'pr-memo')}<textarea class="inp pr-memo" id="pr-memo" rows="3" placeholder="오늘 마음에 둔 기도, 늘 드리는 제목을 적어 두세요">${esc(s.settings.prayMemo || '')}</textarea></section>
-      <section class="ph-sec ph-ai">${tabs}${tab === 'me' ? meHtml : `<div class="pr-ask"><input class="inp" id="pr-what" maxlength="80" value="${esc(ui.prayWhat || '')}" placeholder="무엇을 위해 기도할까요? (비워도 돼요)" aria-label="오늘 무엇을 위해 기도할까요" enterkeyhint="go" autocomplete="off">
+      <section class="ph-sec ph-ai">${tabs}${tab === 'me' ? meHtml : `<div class="pr-ask"><input class="inp" id="pr-what" maxlength="200" value="${esc(ui.prayWhat || '')}" placeholder="무엇을 위해 기도할까요? (비워도 돼요)" aria-label="오늘 무엇을 위해 기도할까요" enterkeyhint="go" autocomplete="off">
         <button type="button" class="btn btn--tint pr-aib" data-act="pray-ai"${busy ? ' disabled' : ''}>${ai ? ai.SPARK : ''}<span>${busy ? '쓰는 중…' : x ? '다시 쓰기' : '만들기'}</span></button></div>
       ${out}`}</section>
     </div>`;
@@ -298,12 +304,12 @@
   function openPray(date) {
     const T = date || D.today();
     ui.prayGoalOpen = false; ui.prayGoalEdit = false; ui.prayEdit = ""; bookSync();
-    openSheet(`<div class="pr-sh">${sheetTop(T)}<div id="pray-help">${helpBox()}</div><div id="pray-sh" data-date="${T}">${body(T)}</div></div>`, el => { if (VO.rec) paintVoice(); el.addEventListener('scroll', foldTick, { passive: true }); });
+    openSheet(`<div class="pr-sh">${sheetTop(T)}<div id="pray-help">${helpBox()}</div><div id="pray-sh" data-date="${T}">${body(T)}</div></div>`, el => { if (VO.rec) paintVoice(); el.addEventListener('scroll', foldTick, { passive: true }); requestAnimationFrame(growAll); });
   }
   // 상태가 바뀌면 화면 · 열린 시트를 다시 그려요
   function refresh() {
     commit(null);
-    const sh = $('#pray-sh'); if (sh) sh.innerHTML = body(sh.dataset.date || D.today());
+    const sh = $('#pray-sh'); if (sh) { sh.innerHTML = body(sh.dataset.date || D.today()); growAll(); }
     tick();
   }
 
@@ -407,6 +413,11 @@
     const v = i.value.trim(); if (v) x.note = v; else delete x.note; A.S.save();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-note')) { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('input', e => {
+    const i = e.target; if (!i.matches || !i.matches('.pr-note')) return;
+    grow(i); const li = i.closest('.pr-rec'), has = !!i.value.trim();
+    if (li) { const b = $('.pr-mk', li), sp = $('.pr-ra .pr-bar-sep', li); if (b) b.hidden = !has; if (sp) sp.hidden = !has; }
+  });
   /* ---------- 빠른 바 연필: 빠른 메모 · 아이디어 바로 적기 (v249) ----------
      오늘 화면 '빠른 메모 · 아이디어'와 같은 곳(오늘 day.notes)에 저장하고, 종류(메모 · 아이디어 · 통찰)도 그 칸과 같이 써요 */
   function openMemo() {
@@ -448,6 +459,15 @@
       ui.prayHelp = false; paintHelp(); const sh = $('.app-sheet'); if (sh) sh.scrollTo({ top: 0, behavior: 'smooth' });
     },
     'pray-ai': () => runPrayAi(),
+    // 기록 한 줄 → 도움 받은 기도문 (누를 때만)
+    'pray-rec-ai': el => {
+      const i = $(`.pr-note[data-id="${el.dataset.id}"]`), x = ((st().days[el.dataset.date] || {}).pray || []).find(r => r.id === el.dataset.id);
+      const note = String(i ? i.value : (x && x.note) || '').trim(); if (!note) return;
+      if (x && x.note !== note) { x.note = note; A.S.save(); }
+      ui.prayHelp = true; ui.prayTab = 'ai'; ui.prayWhat = note.slice(0, 200); paintHelp();
+      const sec = $('.ph-ai'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      runPrayAi();
+    },
     'pb-book': el => { if (el && el.dataset && el.dataset.f) ui.bookF = el.dataset.f; openBook(); },
     'pray-tab': el => { ui.prayTab = el.dataset.t; paintHelp(); },
     'pray-me-save': () => {
