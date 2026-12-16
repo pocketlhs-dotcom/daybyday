@@ -46,7 +46,7 @@
     return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
       <button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>
       <button type="button" class="tdo-body" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"><b class="tdo-t">${esc(x.t)}</b>${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}</span></span>` : ''}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</button>
-      ${ed && !x.done ? `<label class="tdo-min" title="예상 시간(분)"><input class="num" data-bind="tdo-min" data-id="${x.id}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${+x.min || ''}" placeholder="–" aria-label="${esc(x.t)} 예상 시간(분)" enterkeyhint="done"><span>분</span></label>`
+      ${ed && !x.done ? `<button type="button" class="tdo-min num" data-act="tdo-min" data-id="${x.id}" data-on="${!!+x.min}" aria-label="${esc(x.t)} 예상 시간 ${+x.min ? fmtMin(x.min) : '정하기'}">${+x.min ? fmtMin(x.min) : '–분'}</button>`
         : x.min ? `<span class="tdo-min-v num">${fmtMin(x.min)}</span>` : '<span></span>'}
       ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : '<span></span>'}
     </li>`;
@@ -106,6 +106,39 @@
     return k < 0 ? html : html.slice(0, k) + c + html.slice(k);
   };
 
+  /* ---------- 예상 시간 타임피커 (v264) ----------
+     기도 목표와 같은 돌려 고르기: 시간 0–8 · 분 0–55(5분 단위) + 자주 쓰는 길이 칩. 줄의 '–분'을 누르면 작은 시트로 */
+  const PK_H = 36, QUICK = [15, 30, 45, 60, 90];
+  function pickerHTML(v) {
+    v = Math.round(v / 5) * 5;
+    const col = (k, n, step, sel) => `<div class="pk-col" data-k="${k}" tabindex="0" aria-label="${k === 'h' ? '시간' : '분'}">${Array.from({ length: n }, (_, i) => `<span data-v="${i * step}"${i * step === sel ? ' data-sel' : ''}>${i * step}</span>`).join('')}</div>`;
+    return `<div class="pr-pick tdo-pick" role="group" aria-label="예상 시간 고르기"><div class="pk-cols">${col('h', 9, 1, Math.min(8, Math.floor(v / 60)))}<span class="pk-u">시간</span>${col('m', 12, 5, v % 60)}<span class="pk-u">분</span></div>
+      <div class="chips tdo-q" role="group" aria-label="자주 쓰는 길이">${QUICK.map(m => `<button type="button" class="chip" data-q="${m}">${fmtMin(m)}</button>`).join('')}</div></div>`;
+  }
+  function pickSet(root, v) {
+    $$('.pk-col', root).forEach(c => { const n = c.dataset.k === 'h' ? Math.floor(v / 60) : v % 60; const i = [...c.children].findIndex(x => +x.dataset.v === n); if (i >= 0) c.scrollTo({ top: i * PK_H, behavior: 'smooth' }); });
+  }
+  function pickInit(root) {
+    $$('.pk-col', root).forEach(c => {
+      const s0 = $('[data-sel]', c); if (s0) c.scrollTop = [...c.children].indexOf(s0) * PK_H;
+      c.addEventListener('scroll', () => { const i = Math.round(c.scrollTop / PK_H); [...c.children].forEach((x, j) => x.toggleAttribute('data-sel', j === i)); }, { passive: true });
+      c.addEventListener('click', e => { const x = e.target.closest('[data-v]'); if (x) c.scrollTo({ top: [...c.children].indexOf(x) * PK_H, behavior: 'smooth' }); });
+      c.addEventListener('keydown', e => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); c.scrollBy({ top: e.key === 'ArrowUp' ? -PK_H : PK_H, behavior: 'smooth' }); });
+    });
+    $$('.tdo-q [data-q]', root).forEach(b => b.addEventListener('click', () => pickSet(root, +b.dataset.q)));
+  }
+  const pickVal = root => $$('.pk-col', root).reduce((a, c) => { const x = c.children[Math.round(c.scrollTop / PK_H)]; return a + (x ? +x.dataset.v * (c.dataset.k === 'h' ? 60 : 1) : 0); }, 0);
+  function minSheet(id) {
+    const x = list().find(z => z.id === id); if (!x) return;
+    openSheet(`${sheetHead('예상 시간', x.t)}
+      ${pickerHTML(+x.min || 0)}
+      <div class="sh-foot"><button type="button" class="btn btn--line" id="tdm-clear"${+x.min ? '' : ' disabled'}>비우기</button><button type="button" class="btn btn--primary" id="tdm-ok">정하기</button></div>`, el => {
+      const pk = $('.tdo-pick', el); pickInit(pk);
+      $('#tdm-ok', el).addEventListener('click', () => { const v = pickVal(pk); closeSheet(); commit(() => { x.min = v; }); });
+      $('#tdm-clear', el).addEventListener('click', () => { closeSheet(); commit(() => { x.min = 0; }); });
+    });
+  }
+
   /* ---------- 고치기 시트 ---------- */
   function editSheet(id) {
     const x = list().find(z => z.id === id); if (!x) return;
@@ -114,13 +147,13 @@
       <form class="form" id="tdf" autocomplete="off">
         <div class="fld"><label for="tdf-t">제목</label><input class="inp" id="tdf-t" name="t" value="${esc(x.t)}" maxlength="60" required enterkeyhint="next"></div>
         <div class="fld"><label for="tdf-m">메모</label><input class="inp" id="tdf-m" name="m" value="${esc(x.m || '')}" maxlength="80" placeholder="예: 일정 확인 필요" enterkeyhint="done"></div>
-        <div class="fld"><label for="tdf-n">예상 시간(분)</label><input class="inp num tdf-n" id="tdf-n" name="n" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${+x.min || ''}" placeholder="예: 30" enterkeyhint="done"></div>
+        ${x.done ? '' : `<div class="fld"><span class="lbl">예상 시간</span>${pickerHTML(+x.min || 0)}</div>`}
         <div class="row tdo-sh-acts">${x.done ? '' : `<button type="button" class="btn btn--line btn--sm" id="tdf-sched">${CLOCK}${r ? '일정 다시 넣기' : '스케줄에 넣기'}</button>`}<button type="button" class="btn btn--danger btn--sm" id="tdf-del">삭제</button></div>
         ${r && !x.done ? `<p class="muted">${esc(atLabel(r))} 일정에 넣어 두었어요. 그 일정을 마치면 이 할 일도 끝낸 것으로 바뀌어요.</p>` : ''}
         <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary" type="submit">저장</button></div>
       </form>`, el => {
-      const f = $('#tdf', el);
-      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); x.min = Math.min(999, +f.n.value.replace(/[^0-9]/g, '') || 0); }); return true; };
+      const f = $('#tdf', el), pk = $('.tdo-pick', el); if (pk) pickInit(pk);
+      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); if (pk) x.min = pickVal(pk); }); return true; };
       f.t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.m.focus(); } });
       f.addEventListener('submit', e => { e.preventDefault(); if (save()) closeSheet(); });
       $('#tdf-del', el).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.todos = list().filter(z => z.id !== id); }); toast(`'${x.t}'을 지웠어요`, () => restore(b)); });
@@ -184,24 +217,15 @@
       if (moveOpen(id, e.key === 'ArrowUp' ? -1 : 1)) { commit(); const b = $(`.tdo-grip[data-id="${id}"]`); if (b) b.focus(); }
       return;
     }
-    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-bind=tdo-min]')) { e.preventDefault(); e.target.blur(); return; }
     // 빠르게 적기: 제목 엔터 → 메모, 메모 엔터 → 추가 (메모는 비워 둬도 돼요)
     if (e.key === 'Enter' && !e.isComposing && e.target.id === 'tdo-t') { e.preventDefault(); if (!e.target.value.trim()) return; const mm = $('#tdo-m'); mm.parentNode.hidden = false; mm.focus(); }
   });
-  // 예상 시간을 다 적고 나가면 머리의 '남은 예상'을 새로
-  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-bind=tdo-min]')) setTimeout(() => { const a = document.activeElement; if (!a || !a.matches('input,textarea')) render(); }, 120); });
   // 적던 것은 다시 그려도 남게 (동기화로 화면이 새로 그려질 때)
   document.addEventListener('input', e => {
     if (e.target.id === 'tdo-t') { ui.tdDraftT = e.target.value; const on = !!e.target.value.trim(); const f = e.target.form; $('.tdo-add-m', f).hidden = !on && !$('#tdo-m', f).value; $('.tdo-add-go', f).hidden = !on; }
     if (e.target.id === 'tdo-m') ui.tdDraftM = e.target.value;
   });
 
-  // 예상 시간(분): 적는 대로 저장 (다시 그리지 않아 칸을 놓치지 않게). 숫자만 · 최대 999
-  A.binds['tdo-min'] = el => {
-    const v = el.value.replace(/[^0-9]/g, '').slice(0, 3); if (v !== el.value) el.value = v;
-    const x = list().find(z => z.id === el.dataset.id); if (!x) return;
-    x.min = +v || 0; S.save();
-  };
   forms['tdo-add'] = f => {
     const t = f.t.value.trim(); if (!t) { f.t.focus(); return; }
     const m = f.m.value.trim(); ui.tdDraftT = ''; ui.tdDraftM = '';
@@ -217,6 +241,7 @@
       if (x.done) { pop(el); const left = openOf().length; toast(left ? cheer() : '오늘 할 일을 모두 끝냈어요'); setTimeout(render, 380); } else render();
     },
     'tdo-edit': el => editSheet(el.dataset.id),
+    'tdo-min': el => minSheet(el.dataset.id),
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
     'tdo-go': () => { ui.planTab = 'todo'; ui.date = D.today(); go('planner'); scrollTo(0, 0); }
   });
