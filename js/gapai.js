@@ -35,7 +35,7 @@
   const stHTML = s => `<div class="gc-stat">${[['남은 일정', s.left + '개'], [s.gs.length ? `빈 시간 ${s.gs.length}곳` : '빈 시간', s.gs.length ? fmtDur(s.free) : '없음'], ['남은 목표', s.goals + '개']].map(([l, v]) => `<span><small>${l}</small><b class="num">${v}</b></span>`).join('')}</div>`;
 
   /* ---------- 떠 있는 캐릭터 버튼 ---------- */
-  const fabOn = () => ui.view === 'planner' && !ui.presetEdit && ui.planTab !== 'diet' && ui.date >= D.today();
+  const fabOn = () => ui.view === 'planner' && !ui.presetEdit && (!ui.planTab || ui.planTab === 'sched') && ui.date >= D.today();
   const fabHTML = () => `<button type="button" class="gc-fab" data-act="gap-open" aria-label="빈 시간 AI 추천" title="빈 시간 AI 추천"><img src="${IMG}" alt="" width="72" height="72" decoding="async"></button>`;
   const base = views.planner;
   views.planner = function () { const html = base.apply(this, arguments); return fabOn() ? html + fabHTML() : html; };

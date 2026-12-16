@@ -55,13 +55,14 @@
     ex: k => { const h = st().life.health[k] || {}; return !!(h.ex || +h.exMin > 0); }, exMark: '운동한 날' };
 
   /* ---------- 화면 ---------- */
-  const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['diet', '식단&amp;운동']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+  const tabsHTML = cur => `<div class="subtabs pl-tabs"><div class="tabs" role="tablist" aria-label="플래너 보기">${[['sched', '스케줄'], ['todo', '할 일'], ['diet', '식단&amp;운동']].map(([v, l]) => `<button class="tab" role="tab" aria-selected="${cur === v}" data-act="pl-tab" data-v="${v}">${l}</button>`).join('')}</div></div>`;
   const base = views.planner;
   views.planner = function () {
     const html = base();
     const i = html.indexOf('<section class="datebar"');
     if (i < 0) return html;   // 프리셋 편집 화면
     const head = html.slice(0, i);
+    if (ui.planTab === 'todo' && A.todoView) return A.todoView(head, tabsHTML('todo'));   // v260: 할 일 탭 (todo.js)
     if (ui.planTab !== 'diet') return head + tabsHTML('sched') + html.slice(i);
     const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, `<button class="btn btn--primary btn--sm" data-act="dt-add">식단 기록</button>`).replace('시간표와 일정', '식단과 운동');
     return h + tabsHTML('diet') + dateBar('diet').replace(/<div class="week">[\s\S]*?<\/div>/, dtWeek()) + dietBody() + '</div>';
