@@ -3176,3 +3176,19 @@ label.pr-hl{display:block}
 .tdo-home .tdo-list{margin-top:var(--space-3)}
 .tdo-more{display:block;width:100%;height:40px;margin-top:var(--space-2);border:0;border-radius:var(--dd-r-m);background:none;box-shadow:inset 0 0 0 1px var(--color-line-2);color:var(--color-text-3);font:600 13.5px var(--font-kr);cursor:pointer}
 .tdo-sh-acts .btn svg{width:13px;height:13px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.6}
+/* 기도 기록 (v262): 위 줄 정보 · 아래 기도 내용. 길어지면 아래 칸이 늘어나요 */
+.pray .pr-recs .pr-rec{display:grid;gap:4px;height:auto;padding:10px 6px 10px var(--space-4);align-items:stretch}
+.pr-rh{display:flex;align-items:center;gap:6px;min-height:26px}
+.pr-rec .pr-at{font:500 13px/1 var(--font-kr);color:#828282}
+.pr-rec .pr-rh>b{font:700 13px/1 var(--font-kr);color:var(--color-text-1)}
+.pr-dot{flex:none;width:2px;height:2px;border-radius:1px;background:#ACACAC}
+.pr-rh .pr-md{padding:3px 5px;font-size:11px;line-height:1}
+.pr-ra{display:flex;align-items:center;gap:2px;margin-left:auto}
+.pr-ra [hidden]{display:none}
+.pr-mk{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 6px;border:0;border-radius:3px;background:none;font:600 12px/1 var(--font-kr);color:var(--color-accent-text);cursor:pointer;white-space:nowrap}
+.pr-mk .ai-ico{width:11px;height:11px;fill:currentColor}
+.pr-mk:active{background:var(--color-bg)}
+.pr-ra .pr-bar-sep{margin:0 2px}
+.pr-rec textarea.pr-note{display:block;width:100%;height:auto;min-height:26px;margin:0 0 0 -4px;width:calc(100% + 4px);padding:3px 4px;border:0;border-radius:4px;background:none;font:500 15px/1.55 var(--font-kr);color:var(--color-text-1);resize:none;overflow:hidden;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.pr-rec textarea.pr-note::placeholder{font-size:14px;color:#ACACAC}
+.pr-rec textarea.pr-note:focus{outline:0;background:var(--color-bg)}
