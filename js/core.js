@@ -737,11 +737,12 @@ window.A = (function () {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
     else if (e.key === 'Escape' && e.target.matches('.memo-ta2')) { e.preventDefault(); ui.memoEdit = null; render(); }
   });
+  const A_TODO_PH = '할 일 제목 · 다음 줄에 메모';   // '할 일' 태그 (v262): 저장하면 플래너 할 일 목록으로 (todo.js)
   function memoCard(day) {
     return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2></header>
-      <form class="memo-in" data-form="memo"><div class="memo-box"><textarea class="inp memo-ta" name="t" rows="1" data-bind="memogrow" placeholder="떠오른 생각을 바로 적어요" aria-label="메모" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}</div>
+      <form class="memo-in" data-form="memo"><div class="memo-box"><textarea class="inp memo-ta" name="t" rows="1" data-bind="memogrow" placeholder="${ui.memoType === 'todo' ? A_TODO_PH : '떠오른 생각을 바로 적어요'}" aria-label="메모" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}</div>
         <button class="btn btn--tint" type="submit">저장</button></form>
-      <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
+      <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button><button class="chip" data-act="memo-type" data-t="todo" aria-pressed="${ui.memoType === 'todo'}">할 일</button></div>
       ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => memoRow(n, homeDate())).join('')}</div>` : ''}
     </section>`;
   }
