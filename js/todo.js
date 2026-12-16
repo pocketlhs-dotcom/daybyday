@@ -4,6 +4,7 @@
    · 저장: state.todos = [{ id, t 제목, m 메모, done, doneDay 'YYYY-MM-DD', doneAt, at 만든 때 }] (동기화 core 문서). 배열 순서 = 보이는 순서
    · 스케줄에 넣기: 일정 추가 시트를 제목 · 메모를 채워 열어요. 만든 일정은 src { t: 'todo', ref: 할 일 id } 로 이어져 줄에 시각이 보이고,
      그 일정을 마치면 할 일도 끝낸 것으로 따라가요
+   · v261: 위에 주간 날짜 바(지난 날 = 그날 끝낸 기록) · 줄마다 예상 시간(분) min · 손잡이는 줄 가운데
    · 오늘 화면: '오늘 일정' 위에 남은 할 일 세 개와 남은 개수만 작게. 누르면 플래너 할 일 탭으로 */
 (function () {
   const { D, S, st, ui, views, acts, forms, esc, $, $$, commit, render, go, openSheet, closeSheet, sheetHead, toast, snapshot, restore, confirmBox, pop, cheer, openEvent, homeDate } = A;
@@ -12,7 +13,7 @@
   const T = () => D.today();
   const openOf = () => list().filter(x => !x.done);
   const doneToday = () => list().filter(x => x.done && x.doneDay === T()).sort((a, b) => (a.doneAt || 0) - (b.doneAt || 0));
-  const doneOld = () => list().filter(x => x.done && x.doneDay !== T()).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const doneOn = k => list().filter(x => x.done && x.doneDay === k).sort((a, b) => (a.doneAt || 0) - (b.doneAt || 0));
 
   const SUB = '<svg class="tdo-sub" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5v4.5h6M6 4l2 2-2 2"/></svg>';
   const CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.2v3l1.8 1.1"/></svg>';
@@ -34,25 +35,42 @@
   const md = k => { const d = D.parseD(k); return `${d.getMonth() + 1}.${d.getDate()}`; };
   const atLabel = r => r.date === T() ? r.e.start : `${md(r.date)} ${r.e.start}`;
 
+  // 예상 시간(분) → '30분' · '1시간 30분'
+  const fmtMin = n => { n = +n || 0; if (!n) return ''; const h = Math.floor(n / 60), r = n % 60; return h ? `${h}시간${r ? ` ${r}분` : ''}` : `${r}분`; };
+  const sumMin = xs => xs.reduce((t, x) => t + (+x.min || 0), 0);
+
+  // 한 줄: 체크 · 제목 + 메모(+ 넣은 일정 시각) · 예상 시간(분) · 손잡이. 시간 · 손잡이는 줄 높이 가운데 (v261)
   function row(x, m, opt = {}) {
-    const r = m[x.id];
+    const r = m[x.id], ed = opt.edit !== false;
     return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
       <button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>
-      <button type="button" class="tdo-body" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"><b class="tdo-t">${esc(x.t)}</b>${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}</span></span>` : ''}</button>
-      ${opt.old ? `<span class="tdo-day num">${md(x.doneDay || T())}</span>` : r ? `<button type="button" class="tdo-at num" data-act="ev-edit" data-date="${r.date}" data-id="${r.e.id}" aria-label="일정 ${esc(atLabel(r))} 보기">${CLOCK}${esc(atLabel(r))}</button>` : ''}
-      ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : ''}
+      <button type="button" class="tdo-body" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"><b class="tdo-t">${esc(x.t)}</b>${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}</span></span>` : ''}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</button>
+      ${ed && !x.done ? `<label class="tdo-min" title="예상 시간(분)"><input class="num" data-bind="tdo-min" data-id="${x.id}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${+x.min || ''}" placeholder="–" aria-label="${esc(x.t)} 예상 시간(분)" enterkeyhint="done"><span>분</span></label>`
+        : x.min ? `<span class="tdo-min-v num">${fmtMin(x.min)}</span>` : '<span></span>'}
+      ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : '<span></span>'}
     </li>`;
   }
 
-  /* ---------- 플래너 > 할 일 탭 ---------- */
+  /* ---------- 플래너 > 할 일 탭 ----------
+     위 주간 날짜 바(v261): 오늘 · 앞날 = 지금 목록(남은 일 + 그날 끝낸 일), 지난 날 = 그날 끝낸 기록. 끝낸 일이 있는 날에 점 */
   function todoView(head, tabs) {
     const m = evMap(); syncDone(m);
-    const open = openOf(), today = doneToday(), old = doneOld(), n = open.length + today.length;
-    const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, '<button class="btn btn--primary btn--sm" data-act="tdo-focus">할 일 추가</button>');
-    return `${h}${tabs}
+    const date = ui.date || T(), past = date < T();
+    const h = head.replace(/<button[^>]*data-act="ev-new"[^>]*>[^<]*<\/button>/, past ? '' : '<button class="btn btn--primary btn--sm" data-act="tdo-focus">할 일 추가</button>');
+    const bar = A.dateBar('todo');
+    if (past) {
+      const done = doneOn(date);
+      return `${h}${tabs}${bar}
       <section class="sec td" aria-labelledby="h-td">
-        <header><h2 id="h-td">할 일</h2>${n ? `<span class="meta num">${today.length}/${n}</span>` : ''}</header>
-        ${open.length || today.length ? `<ul class="tdo-list" id="tdo-list">${open.map(x => row(x, m, { grip: open.length > 1 })).join('')}${today.map(x => row(x, m)).join('')}</ul>` : ''}
+        <header><h2 id="h-td">이날 끝낸 일</h2>${done.length ? `<span class="meta num">${done.length}개${sumMin(done) ? ` · ${fmtMin(sumMin(done))}` : ''}</span>` : ''}</header>
+        ${done.length ? `<ul class="tdo-list">${done.map(x => row(x, m, { edit: false })).join('')}</ul>` : '<p class="muted tdo-empty">이날 끝낸 할 일이 없어요.</p>'}
+      </section></div>`;
+    }
+    const open = openOf(), today = date === T() ? doneToday() : [], n = open.length + today.length, left = sumMin(open);
+    return `${h}${tabs}${bar}
+      <section class="sec td" aria-labelledby="h-td">
+        <header><h2 id="h-td">할 일</h2>${n ? `<span class="meta num">${left ? `남은 예상 ${fmtMin(left)} · ` : ''}${today.length}/${n}</span>` : ''}</header>
+        ${n ? `<ul class="tdo-list" id="tdo-list">${open.map(x => row(x, m, { grip: open.length > 1 })).join('')}${today.map(x => row(x, m)).join('')}</ul>` : ''}
         <form class="tdo-add" data-form="tdo-add" autocomplete="off">
           <span class="tdo-add-ic" aria-hidden="true">${PLUS}</span>
           <div class="tdo-add-f">
@@ -61,15 +79,12 @@
           </div>
           <button type="submit" class="tdo-add-go" aria-label="추가"${ui.tdDraftT ? '' : ' hidden'}>추가</button>
         </form>
-        ${!open.length && !today.length ? '<p class="muted tdo-empty">제목을 적고 엔터, 아래 한 줄 메모를 적고 엔터로 추가해요.</p>' : ''}
+        ${!n ? '<p class="muted tdo-empty">제목을 적고 엔터, 아래 한 줄 메모를 적고 엔터로 추가해요. 오른쪽 칸에 걸릴 시간(분)도 적을 수 있어요.</p>' : ''}
       </section>
-      ${old.length ? `<section class="sec tdo-old" aria-label="끝낸 일">
-        <button type="button" class="tdo-fold" data-act="tdo-fold" aria-expanded="${!!ui.tdOld}"><span>끝낸 일</span><b class="num">${old.length}</b>${CHEV}</button>
-        ${ui.tdOld ? `<ul class="tdo-list">${old.slice(0, 50).map(x => row(x, m, { old: true })).join('')}</ul>
-          <div class="tdo-old-f"><button type="button" class="link" data-act="tdo-clear">끝낸 일 비우기</button></div>` : ''}
-      </section>` : ''}
     </div>`;
   }
+
+  A.CAL.todo = { get: () => ui.date || T(), set: k => { ui.date = k; }, has: k => list().some(x => x.done && x.doneDay === k), mark: '할 일을 끝낸 날', max: () => null };
 
   /* ---------- 오늘 화면 요약 ---------- */
   const TODAY_N = 3;
@@ -77,7 +92,7 @@
     const open = openOf(); if (!open.length) return '';
     const m = evMap(), more = open.length - TODAY_N;
     return `<section class="sec tdo-home" aria-labelledby="h-tdh"><header><h2 id="h-tdh">할 일</h2><button type="button" class="tdo-home-all" data-act="tdo-go">${open.length}개 남음${CHEV}</button></header>
-      <ul class="tdo-list">${open.slice(0, TODAY_N).map(x => row(x, m)).join('')}</ul>
+      <ul class="tdo-list">${open.slice(0, TODAY_N).map(x => row(x, m, { edit: false })).join('')}</ul>
       ${more > 0 ? `<button type="button" class="tdo-more" data-act="tdo-go">${more}개 더 보기</button>` : ''}
     </section>`;
   }
@@ -94,16 +109,17 @@
   function editSheet(id) {
     const x = list().find(z => z.id === id); if (!x) return;
     const r = evMap()[id];
-    openSheet(`${sheetHead('할 일', x.done ? `${md(x.doneDay || T())}에 끝냄` : '제목과 아래 한 줄 메모')}
+    openSheet(`${sheetHead('할 일', x.done ? `${md(x.doneDay || T())}에 끝냄` : '제목 · 메모 · 예상 시간')}
       <form class="form" id="tdf" autocomplete="off">
         <div class="fld"><label for="tdf-t">제목</label><input class="inp" id="tdf-t" name="t" value="${esc(x.t)}" maxlength="60" required enterkeyhint="next"></div>
         <div class="fld"><label for="tdf-m">메모</label><input class="inp" id="tdf-m" name="m" value="${esc(x.m || '')}" maxlength="80" placeholder="예: 일정 확인 필요" enterkeyhint="done"></div>
+        <div class="fld"><label for="tdf-n">예상 시간(분)</label><input class="inp num tdf-n" id="tdf-n" name="n" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${+x.min || ''}" placeholder="예: 30" enterkeyhint="done"></div>
         <div class="row tdo-sh-acts">${x.done ? '' : `<button type="button" class="btn btn--line btn--sm" id="tdf-sched">${CLOCK}${r ? '일정 다시 넣기' : '스케줄에 넣기'}</button>`}<button type="button" class="btn btn--danger btn--sm" id="tdf-del">삭제</button></div>
         ${r && !x.done ? `<p class="muted">${esc(atLabel(r))} 일정에 넣어 두었어요. 그 일정을 마치면 이 할 일도 끝낸 것으로 바뀌어요.</p>` : ''}
         <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary" type="submit">저장</button></div>
       </form>`, el => {
       const f = $('#tdf', el);
-      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); }); return true; };
+      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); x.min = Math.min(999, +f.n.value.replace(/[^0-9]/g, '') || 0); }); return true; };
       f.t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.m.focus(); } });
       f.addEventListener('submit', e => { e.preventDefault(); if (save()) closeSheet(); });
       $('#tdf-del', el).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.todos = list().filter(z => z.id !== id); }); toast(`'${x.t}'을 지웠어요`, () => restore(b)); });
@@ -111,13 +127,14 @@
       if (sc) sc.addEventListener('click', () => { if (!save()) return; closeSheet(); setTimeout(() => toSched(id), 0); });
     });
   }
-  // 스케줄에 넣기: 오늘(지났으면 내일 아침) 다음 빈 30분 칸에서 시작하는 1시간 일정으로 시트를 열어요. 시각 · 길이는 시트에서 고쳐요
+  // 스케줄에 넣기: 오늘(없으면 내일) 다음 빈 칸에서 시작하는 일정(예상 시간 · 없으면 1시간)으로 시트를 열어요. 시각 · 길이는 시트에서 고쳐요
   function toSched(id) {
     const x = list().find(z => z.id === id); if (!x) return;
-    let date = T(), sl = A.freeSlots(date, 30, 1);
-    if (!sl.length) { date = D.addDays(date, 1); sl = A.freeSlots(date, 30, 1); }
-    const a = Math.min(sl.length ? Math.ceil(sl[0] / 5) * 5 : 9 * 60, 1380);
-    openEvent(date, null, { title: x.t, memo: x.m || '', start: D.fromMin(a), end: D.fromMin(Math.min(a + 60, 1440)), cat: 'work', src: { t: 'todo', ref: id } });
+    const len = +x.min || 60;   // 예상 시간이 있으면 그 길이로 (v261)
+    let date = T(), sl = A.freeSlots(date, len, 1);
+    if (!sl.length) { date = D.addDays(date, 1); sl = A.freeSlots(date, len, 1); }
+    const a = Math.min(sl.length ? Math.ceil(sl[0] / 5) * 5 : 9 * 60, 1440 - len);
+    openEvent(date, null, { title: x.t, memo: x.m || '', start: D.fromMin(a), end: D.fromMin(Math.min(a + len, 1440)), cat: 'work', src: { t: 'todo', ref: id } });
   }
 
   /* ---------- 순서 바꾸기 (손잡이를 끌기 · 키보드 위아래) ---------- */
@@ -166,15 +183,24 @@
       if (moveOpen(id, e.key === 'ArrowUp' ? -1 : 1)) { commit(); const b = $(`.tdo-grip[data-id="${id}"]`); if (b) b.focus(); }
       return;
     }
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-bind=tdo-min]')) { e.preventDefault(); e.target.blur(); return; }
     // 빠르게 적기: 제목 엔터 → 메모, 메모 엔터 → 추가 (메모는 비워 둬도 돼요)
     if (e.key === 'Enter' && !e.isComposing && e.target.id === 'tdo-t') { e.preventDefault(); if (!e.target.value.trim()) return; const mm = $('#tdo-m'); mm.parentNode.hidden = false; mm.focus(); }
   });
+  // 예상 시간을 다 적고 나가면 머리의 '남은 예상'을 새로
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-bind=tdo-min]')) setTimeout(() => { const a = document.activeElement; if (!a || !a.matches('input,textarea')) render(); }, 120); });
   // 적던 것은 다시 그려도 남게 (동기화로 화면이 새로 그려질 때)
   document.addEventListener('input', e => {
     if (e.target.id === 'tdo-t') { ui.tdDraftT = e.target.value; const on = !!e.target.value.trim(); const f = e.target.form; $('.tdo-add-m', f).hidden = !on && !$('#tdo-m', f).value; $('.tdo-add-go', f).hidden = !on; }
     if (e.target.id === 'tdo-m') ui.tdDraftM = e.target.value;
   });
 
+  // 예상 시간(분): 적는 대로 저장 (다시 그리지 않아 칸을 놓치지 않게). 숫자만 · 최대 999
+  A.binds['tdo-min'] = el => {
+    const v = el.value.replace(/[^0-9]/g, '').slice(0, 3); if (v !== el.value) el.value = v;
+    const x = list().find(z => z.id === el.dataset.id); if (!x) return;
+    x.min = +v || 0; S.save();
+  };
   forms['tdo-add'] = f => {
     const t = f.t.value.trim(); if (!t) { f.t.focus(); return; }
     const m = f.m.value.trim(); ui.tdDraftT = ''; ui.tdDraftM = '';
@@ -191,10 +217,6 @@
     },
     'tdo-edit': el => editSheet(el.dataset.id),
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
-    'tdo-fold': () => { ui.tdOld = !ui.tdOld; render(); },
-    'tdo-clear': () => confirmBox('끝낸 일 비우기', `어제까지 끝낸 할 일 ${doneOld().length}개를 지울까요? 지운 뒤에도 알림에서 되돌릴 수 있어요.`, '비우기', () => {
-      const b = snapshot(), n = doneOld().length; commit(s => { s.todos = list().filter(z => !(z.done && z.doneDay !== T())); }); ui.tdOld = false; render(); toast(`끝낸 일 ${n}개를 비웠어요`, () => restore(b));
-    }, true),
     'tdo-go': () => { ui.planTab = 'todo'; ui.date = D.today(); go('planner'); scrollTo(0, 0); }
   });
 
