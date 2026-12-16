@@ -47,9 +47,9 @@
   /* 기록 (v262): 위 줄 [오후 1:30~ · 1분 기도 · 육성 ····· ✦ 기도문으로 | ×] + 아래 기도 내용(길어지면 줄이 늘어나요)
      '기도문으로'는 적은 내용이 있을 때만 · 누를 때만 그 내용으로 도움 받은 기도문을 만들어요 (비용 · 상한은 기도문 도움과 같음) */
   function recRow(date, x) {
-    const has = !!String(x.note || '').trim(), ai = A.aiCore;
-    return `<li class="pr-rec" data-id="${x.id}"><div class="pr-rh"><span class="pr-at num">${ampm(x.at)}~</span><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분 기도</b>${x.mode === 'voice' ? '<span class="pr-md" data-m="voice">육성</span>' : ''}
-        <span class="pr-ra"><button type="button" class="pr-mk" data-act="pray-rec-ai" data-date="${date}" data-id="${x.id}"${has ? '' : ' hidden'}>${ai ? ai.SPARK : ''}기도문으로</button><i class="pr-bar-sep" aria-hidden="true"${has ? '' : ' hidden'}></i>
+    const has = !!String(x.note || '').trim(), ai = A.aiCore, kept = !!(x.bid && book().some(b => b.id === x.bid));
+    return `<li class="pr-rec" data-id="${x.id}"><div class="pr-rh"><span class="pr-at num">${ampm(x.at)}~</span><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분 기도</b>${x.mode === 'voice' ? `<span class="pr-md pr-md--i" data-m="voice" role="img" aria-label="육성 기도" title="육성 기도">${MIC}</span>` : ''}
+        <span class="pr-ra"><button type="button" class="pr-mk pr-mk--me" data-act="pray-rec-save" data-date="${date}" data-id="${x.id}" aria-pressed="${kept}"${has ? '' : ' hidden'}>${kept ? IC_CHK + '담았어요' : IC_BOOK + '내 기도문'}</button><button type="button" class="pr-mk" data-act="pray-rec-ai" data-date="${date}" data-id="${x.id}"${has ? '' : ' hidden'}>${ai ? ai.SPARK : ''}도움 받기</button><i class="pr-bar-sep" aria-hidden="true"${has ? '' : ' hidden'}></i>
         <button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${ampm(x.at)} ${x.min}분 기록 지우기">${XS}</button></span></div>
       <textarea class="pr-note" data-date="${date}" data-id="${x.id}" rows="1" placeholder="어떤 기도를 드렸는지 적어 두세요" aria-label="${ampm(x.at)} 기도 내용" maxlength="500" enterkeyhint="done" autocomplete="off">${esc(x.note || '')}</textarea></li>`;
   }
@@ -233,6 +233,7 @@
      · AI 기도문은 만들 때마다 저절로 담겨요(AI 태그). 오늘 상자에서 지워도 모아보기에는 남아요.
      · 내가 쓴 기도문은 '직접 쓰기'로 담고, 고치기 · 지우기(되돌리기) · 복사 */
   const IC_BOOK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5h6.5a1.5 1.5 0 0 1 1.5 1.5v7.5H3.5A1.5 1.5 0 0 1 2 9z"/><path d="M2 9a1.5 1.5 0 0 1 1.5-1.5H10M4.5 4h3"/></svg>';
+  const IC_CHK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.25l2.25 2.25L9.5 3.75"/></svg>';
   const book = () => { const f = st().faith; return f.prayBook || (f.prayBook = []); };
   const bookItem = (d, x) => ({ id: D.uid('pb'), d, at: x.at || Date.now(), ai: true, title: x.what || '', text: x.prayer, points: x.points || [], refs: x.refs || [] });
   // 모아보기 전에 만든 AI 기도문(그날 day.prayAi)도 한 번 담아요
@@ -410,13 +411,15 @@
   document.addEventListener('change', e => {
     const i = e.target.closest && e.target.closest('.pr-note'); if (!i) return;
     const x = ((st().days[i.dataset.date] || {}).pray || []).find(r => r.id === i.dataset.id); if (!x) return;
-    const v = i.value.trim(); if (v) x.note = v; else delete x.note; A.S.save();
+    const v = i.value.trim(); if (v) x.note = v; else delete x.note;
+    const it = x.bid && book().find(b => b.id === x.bid); if (it && v) { it.text = v; it.edited = Date.now(); }   // 담아 둔 내 기도문도 같이 고쳐요
+    A.S.save();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-note')) { e.preventDefault(); e.target.blur(); } });
   document.addEventListener('input', e => {
     const i = e.target; if (!i.matches || !i.matches('.pr-note')) return;
     grow(i); const li = i.closest('.pr-rec'), has = !!i.value.trim();
-    if (li) { const b = $('.pr-mk', li), sp = $('.pr-ra .pr-bar-sep', li); if (b) b.hidden = !has; if (sp) sp.hidden = !has; }
+    if (li) $$('.pr-mk, .pr-ra .pr-bar-sep', li).forEach(b => { b.hidden = !has; });
   });
   /* ---------- 빠른 바 연필: 빠른 메모 · 아이디어 바로 적기 (v249) ----------
      오늘 화면 '빠른 메모 · 아이디어'와 같은 곳(오늘 day.notes)에 저장하고, 종류(메모 · 아이디어 · 통찰)도 그 칸과 같이 써요 */
@@ -459,6 +462,16 @@
       ui.prayHelp = false; paintHelp(); const sh = $('.app-sheet'); if (sh) sh.scrollTo({ top: 0, behavior: 'smooth' });
     },
     'pray-ai': () => runPrayAi(),
+    // 기록 → 내 기도문으로 (AI 없이 그대로 모아보기에). 담은 뒤 다시 누르면 모아보기 '내 기도문'
+    'pray-rec-save': el => {
+      const x = ((st().days[el.dataset.date] || {}).pray || []).find(r => r.id === el.dataset.id); if (!x) return;
+      if (x.bid && book().some(b => b.id === x.bid)) { ui.bookF = 'me'; return openBook(); }
+      const i = $(`.pr-note[data-id="${x.id}"]`), note = String(i ? i.value : x.note || '').trim(); if (!note) return;
+      x.note = note; const it = { id: D.uid('pb'), d: el.dataset.date, at: Date.now(), ai: false, title: '', text: note, rec: x.id };
+      book().unshift(it); x.bid = it.id; commit(null);
+      el.setAttribute('aria-pressed', 'true'); el.innerHTML = IC_CHK + '담았어요';
+      paintHelp(); toast('내 기도문으로 모아보기에 담았어요', () => { const L = book(), k = L.indexOf(it); if (k >= 0) L.splice(k, 1); delete x.bid; commit(null); refresh(); paintHelp(); });
+    },
     // 기록 한 줄 → 도움 받은 기도문 (누를 때만)
     'pray-rec-ai': el => {
       const i = $(`.pr-note[data-id="${el.dataset.id}"]`), x = ((st().days[el.dataset.date] || {}).pray || []).find(r => r.id === el.dataset.id);
