@@ -3129,7 +3129,11 @@ label.pr-hl{display:block}
 .tdo-del{visibility:hidden}
 .tdo-it.sw-on .tdo-del{visibility:visible}
 .tdo-del svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
-.tdo-in>.chk{align-self:start;margin-top:4px}
+.tdo-in>.chk{align-self:center}
+/* v265: 비어 있을 때도 연한 회색 체크가 보이게 · 체크 옆 연한 세로선 */
+.tdo-in>.chk[aria-checked=false]::after{content:'';position:absolute;width:10px;height:5px;border:2px solid var(--color-line-hover);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.tdo-in>.tdo-body{position:relative;padding-left:var(--space-3)}
+.tdo-in>.tdo-body::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:1px;background:var(--color-line-2)}
 .tdo-body{display:grid;gap:3px;min-width:0;padding:15px var(--space-2) 13px 0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
 .tdo-t{font:600 15.5px/22px var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere}
 .tdo-m{display:flex;align-items:flex-start;gap:5px;font:500 13.5px/19px var(--font-kr);color:var(--color-text-4);word-break:keep-all;overflow-wrap:anywhere}
