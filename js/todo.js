@@ -5,6 +5,7 @@
    · 스케줄에 넣기: 일정 추가 시트를 제목 · 메모를 채워 열어요. 만든 일정은 src { t: 'todo', ref: 할 일 id } 로 이어져 줄에 시각이 보이고,
      그 일정을 마치면 할 일도 끝낸 것으로 따라가요
    · v261: 위에 주간 날짜 바(지난 날 = 그날 끝낸 기록) · 줄마다 예상 시간(분) min · 손잡이는 줄 가운데
+   · v262: 빠른 메모 칸의 '할 일' 태그로 저장하면 여기로 (아래 '빠른 메모의 할 일 태그')
    · 오늘 화면: '오늘 일정' 위에 남은 할 일 세 개와 남은 개수만 작게. 누르면 플래너 할 일 탭으로 */
 (function () {
   const { D, S, st, ui, views, acts, forms, esc, $, $$, commit, render, go, openSheet, closeSheet, sheetHead, toast, snapshot, restore, confirmBox, pop, cheer, openEvent, homeDate } = A;
@@ -219,6 +220,36 @@
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
     'tdo-go': () => { ui.planTab = 'todo'; ui.date = D.today(); go('planner'); scrollTo(0, 0); }
   });
+
+  /* ---------- 빠른 메모의 '할 일' 태그 (v262) ----------
+     오늘 화면 '빠른 메모 · 아이디어' 칸과 빠른 바 연필 시트에서 '할 일'을 고르고 저장하면 메모 대신 할 일 목록 맨 아래로.
+     첫 줄 = 제목, 다음 줄부터 = 메모. 한 줄이면 '제목 > 메모' · '제목 / 메모'도 나눠요 */
+  const TODO_PH = '할 일 제목 · 다음 줄에 메모';
+  function splitTodo(text) {
+    const ls = text.split(/\n+/).map(x => x.trim()).filter(Boolean);
+    if (ls.length > 1) return { t: ls[0].replace(/^[-•·*]\s*/, ''), m: ls.slice(1).map(x => x.replace(/^[>↳ㄴ└-]\s*/, '')).join(' · ') };
+    const k = ls[0].search(/\s[>\/]\s/);
+    return k > 0 ? { t: ls[0].slice(0, k).trim(), m: ls[0].slice(k + 3).trim() } : { t: ls[0], m: '' };
+  }
+  function addFromMemo(text) {
+    const r = splitTodo(text); if (!r.t) return;
+    commit(() => { list().push({ id: D.uid('td'), t: r.t.slice(0, 60), m: r.m.slice(0, 80), done: false, doneDay: null, doneAt: null, at: Date.now() }); });
+    toast(`할 일에 넣었어요 · ${openOf().length}개 남음`);
+  }
+  // 빠른 바 시트(qmemo)는 pray.js 가 뒤에 만들어서, 스크립트를 다 읽은 뒤에 감싸요
+  document.addEventListener('DOMContentLoaded', () => ['memo', 'qmemo'].forEach(k => {
+    const base = forms[k]; if (!base) return;
+    forms[k] = (f, e) => {
+      if ((ui.memoType || 'memo') !== 'todo') return base(f, e);
+      const text = f.t.value.trim(); if (!text) { f.t.focus(); return; }
+      if (k === 'qmemo') closeSheet();
+      addFromMemo(text);
+      if (k === 'memo') { const inp = $('[data-form=memo] textarea'); if (inp) { inp.value = ''; inp.focus(); } }
+    };
+  }));
+  // 태그를 바꾸면 안내 글도 바로 (할 일: 첫 줄 제목 · 다음 줄 메모)
+  const baseType = acts['memo-type'];
+  acts['memo-type'] = (el, e) => { baseType(el, e); $$('.memo-ta, .qm-ta').forEach(t => { if (!t.dataset.ph0) t.dataset.ph0 = t.placeholder === TODO_PH ? (t.classList.contains('qm-ta') ? '떠오른 생각 · 깨달은 것' : '떠오른 생각을 바로 적어요') : t.placeholder; t.placeholder = el.dataset.t === 'todo' ? TODO_PH : t.dataset.ph0; }); };
 
   A.todoView = todoView;
   A.todos = { list, openOf, toSched };
