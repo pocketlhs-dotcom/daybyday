@@ -3121,8 +3121,15 @@ label.pr-hl{display:block}
 /* ---------- 플래너 > 할 일 (v260) ----------
    한 줄 = 체크 · 제목(굵게) + 아래 한 줄 메모 · (일정 시각) · 손잡이. 체크 원 · 시각 · 손잡이는 제목 줄 가운데(26)에 맞춰요 */
 .tdo-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.tdo-it{display:grid;grid-template-columns:var(--tap-min) minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-1);padding:0 var(--space-1) 0 var(--space-1);border-radius:var(--dd-r-m);background:var(--color-surface);transition:transform var(--dur-b) var(--ease)}
-.tdo-it>.chk{align-self:start;margin-top:4px}
+.tdo-it{position:relative;overflow:hidden;border-radius:var(--dd-r-m);background:var(--color-surface);transition:transform var(--dur-b) var(--ease)}
+.tdo-in{position:relative;z-index:1;display:grid;grid-template-columns:var(--tap-min) minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-1);padding:0 var(--space-1);background:var(--color-surface);touch-action:pan-y;transition:transform .22s var(--ease)}
+.tdo-it.swiping .tdo-in{transition:none}
+/* 왼쪽으로 밀면 보이는 삭제 (v264) · 넓이는 todo.js DEL_W 와 같게 */
+.tdo-del{position:absolute;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;padding:0;border:0;background:var(--color-danger);color:#fff;font:600 12px var(--font-kr);cursor:pointer}
+.tdo-del{visibility:hidden}
+.tdo-it.sw-on .tdo-del{visibility:visible}
+.tdo-del svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
+.tdo-in>.chk{align-self:start;margin-top:4px}
 .tdo-body{display:grid;gap:3px;min-width:0;padding:15px var(--space-2) 13px 0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
 .tdo-t{font:600 15.5px/22px var(--font-kr);letter-spacing:var(--ls);color:var(--color-text-1);word-break:keep-all;overflow-wrap:anywhere}
 .tdo-m{display:flex;align-items:flex-start;gap:5px;font:500 13.5px/19px var(--font-kr);color:var(--color-text-4);word-break:keep-all;overflow-wrap:anywhere}
@@ -3132,7 +3139,8 @@ label.pr-hl{display:block}
 .tdo-grip{display:grid;place-items:center;width:32px;height:var(--tap-min);padding:0;border:0;background:none;color:var(--color-line-hover);cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
 .tdo-grip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4}
 .tdo-grip:focus-visible{outline:2px solid var(--color-focus);outline-offset:-4px;border-radius:var(--dd-r-s)}
-.tdo-it.drag{position:relative;z-index:2;transition:none;box-shadow:0 6px 20px rgb(0 0 0 / .12);background:var(--color-bg);outline:1px solid var(--color-line-2)}
+.tdo-it.drag{z-index:2;transition:none;box-shadow:0 6px 20px rgb(0 0 0 / .12);outline:1px solid var(--color-line-2)}
+.tdo-it.drag .tdo-in{background:var(--color-bg)}
 .tdo-list.dragging{user-select:none;-webkit-user-select:none}
 .tdo-list.dragging .tdo-grip{cursor:grabbing}
 .tdo-it[data-done=true] .tdo-t{color:var(--color-text-off);text-decoration:line-through;text-decoration-color:var(--color-text-off)}
@@ -3157,18 +3165,16 @@ label.pr-hl{display:block}
 .tdo-empty{margin-top:var(--space-3)}
 
 /* 예상 시간(분) · v261: 손잡이 왼쪽, 줄 가운데. 비어 있으면 흐린 '–분' */
-.tdo-min{display:inline-flex;align-items:center;gap:2px;height:30px;padding:0 8px 0 6px;border-radius:var(--dd-r-s);background:var(--color-bg);cursor:text}
-.tdo-min input{width:3ch;padding:0;border:0;outline:0;background:none;font:600 14px var(--font-num);text-align:right;color:var(--color-text-2)}
-.tdo-min input::placeholder{color:var(--color-text-off);font-weight:500}
-.tdo-min span{font:500 12px var(--font-kr);color:var(--color-text-5)}
-.tdo-min:has(input:placeholder-shown):not(:focus-within){background:none}
-.tdo-min:has(input:placeholder-shown) span{color:var(--color-text-off)}
-.tdo-min:focus-within{box-shadow:inset 0 0 0 1px var(--color-accent)}
+.tdo-min{display:inline-flex;align-items:center;justify-content:flex-end;min-width:52px;height:30px;padding:0 8px;border:0;border-radius:var(--dd-r-s);background:none;font:600 13px var(--font-num);color:var(--color-text-off);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdo-min[data-on=true]{background:var(--color-bg);color:var(--color-text-2)}
+@media (hover:hover){.tdo-min:hover{color:var(--color-text-3)}}
+.tdo-min:focus-visible{outline:2px solid var(--color-focus);outline-offset:1px}
+.tdo-pick .tdo-q{justify-content:center;gap:6px}
+.tdo-pick .tdo-q .chip{height:30px;padding:0 10px;font-size:12.5px}
 .tdo-min-v{padding-right:var(--space-2);font:500 12.5px var(--font-num);color:var(--color-text-off);white-space:nowrap}
-.tdo-it>span:empty{display:none}
+.tdo-in>span:empty{display:none}
 .tdo-min,.tdo-min-v{grid-column:3}
 .tdo-grip{grid-column:4}
-.tdf-n{max-width:120px}
 
 /* 오늘 화면: 남은 할 일 세 개 */
 .tdo-home-all{display:inline-flex;align-items:center;gap:2px;min-height:32px;padding:0;border:0;background:none;color:var(--color-text-4);font:600 13px var(--font-kr);cursor:pointer}
@@ -3192,3 +3198,15 @@ label.pr-hl{display:block}
 .pr-rec textarea.pr-note{display:block;width:100%;height:auto;min-height:26px;margin:0 0 0 -4px;width:calc(100% + 4px);padding:3px 4px;border:0;border-radius:4px;background:none;font:500 15px/1.55 var(--font-kr);color:var(--color-text-1);resize:none;overflow:hidden;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .pr-rec textarea.pr-note::placeholder{font-size:14px;color:#ACACAC}
 .pr-rec textarea.pr-note:focus{outline:0;background:var(--color-bg)}
+
+/* 빠른 메모 '할 일' 태그 (v264): 고르면 글 칸이 할 일 추가와 같은 '제목 + ↳ 메모' 두 칸으로 */
+.mt-todo{display:none}
+form[data-todo] .memo-ta,form[data-todo] .memo-box>.memo-grip,form[data-todo] .qm-ta{display:none}
+form[data-todo] .mt-todo{display:grid;gap:3px;min-width:0;padding:12px 14px 11px;border-radius:var(--dd-r-m);box-shadow:inset 0 0 0 1px var(--color-line-1);background:var(--color-bg)}
+form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-accent)}
+.mt-todo input{width:100%;min-width:0;padding:0;border:0;outline:0;background:none;color:var(--color-text-1)}
+.mt-todo .mt-t{font:600 16px/22px var(--font-kr);letter-spacing:var(--ls)}
+.mt-todo .mt-m{display:flex;align-items:flex-start;gap:5px}
+.mt-todo .mt-m input{font:500 14px/20px var(--font-kr);color:var(--color-text-3)}
+.mt-todo .mt-m .tdo-sub{margin-top:5px}
+.mt-todo input::placeholder{color:var(--color-placeholder);font-weight:500}
