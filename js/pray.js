@@ -424,10 +424,10 @@
     const ty = ui.memoType || 'memo';
     const chip = (k, n) => `<button type="button" class="chip" data-act="memo-type" data-t="${k}" aria-pressed="${ty === k}">${n}</button>`;
     openSheet(`${sheetHead('빠른 메모 · 아이디어', '떠오른 생각을 바로 적어요 · 오늘 기록에 들어가요')}
-      <form class="qm-form" data-form="qmemo"><textarea class="inp qm-ta" name="t" rows="4" placeholder="${ty === 'todo' ? '할 일 제목 · 다음 줄에 메모' : '떠오른 생각 · 깨달은 것'}" aria-label="빠른 메모" data-af></textarea>
-        <div class="chips" role="group" aria-label="메모 종류">${chip('memo', '메모')}${chip('idea', '아이디어')}${chip('insight', '통찰 (성장 기록에도)')}${chip('todo', '할 일')}</div>
+      <form class="qm-form" data-form="qmemo"${ty === 'todo' ? ' data-todo' : ''}><textarea class="inp qm-ta" name="t" rows="4" placeholder="떠오른 생각 · 깨달은 것" aria-label="빠른 메모" data-af></textarea>${A.todoFields ? A.todoFields() : ''}
+        <div class="chips" role="group" aria-label="메모 종류">${chip('memo', '메모')}${chip('todo', '할 일')}${chip('idea', '아이디어')}${chip('insight', '통찰 (성장 기록에도)')}</div>
         <button class="btn btn--primary btn--block" type="submit">저장</button></form>`,
-      sh => { const t = $('textarea', sh); setTimeout(() => t && t.focus(), 80); });
+      sh => { const t = ty === 'todo' ? $('[name=tt]', sh) : $('textarea', sh); setTimeout(() => t && t.focus(), 80); });
   }
   A.forms.qmemo = f => {
     const text = f.t.value.trim(); if (!text) { f.t.focus(); return; }

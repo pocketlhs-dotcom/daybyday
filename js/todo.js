@@ -6,6 +6,7 @@
      그 일정을 마치면 할 일도 끝낸 것으로 따라가요
    · v261: 위에 주간 날짜 바(지난 날 = 그날 끝낸 기록) · 줄마다 예상 시간(분) min · 손잡이는 줄 가운데
    · v262: 빠른 메모 칸의 '할 일' 태그로 저장하면 여기로 (아래 '빠른 메모의 할 일 태그')
+   · v264: 예상 시간은 타임피커 · 줄을 왼쪽으로 밀면 [삭제]
    · 오늘 화면: '오늘 일정' 위에 남은 할 일 세 개와 남은 개수만 작게. 누르면 플래너 할 일 탭으로 */
 (function () {
   const { D, S, st, ui, views, acts, forms, esc, $, $$, commit, render, go, openSheet, closeSheet, sheetHead, toast, snapshot, restore, confirmBox, pop, cheer, openEvent, homeDate } = A;
@@ -20,6 +21,7 @@
   const CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.2v3l1.8 1.1"/></svg>';
   const GRIP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5h10M3 8h10M3 10.5h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+  const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
   const CHEV = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>';
 
   // 할 일로 만든 일정 (가장 최근 날짜의 것). 일정을 마치면 할 일도 끝낸 것으로
@@ -44,11 +46,14 @@
   function row(x, m, opt = {}) {
     const r = m[x.id], ed = opt.edit !== false;
     return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
+      <button type="button" class="tdo-del" data-act="tdo-del" data-id="${x.id}" tabindex="-1" aria-label="${esc(x.t)} 지우기">${TRASH}<span>삭제</span></button>
+      <div class="tdo-in">
       <button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>
       <button type="button" class="tdo-body" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"><b class="tdo-t">${esc(x.t)}</b>${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}</span></span>` : ''}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</button>
       ${ed && !x.done ? `<button type="button" class="tdo-min num" data-act="tdo-min" data-id="${x.id}" data-on="${!!+x.min}" aria-label="${esc(x.t)} 예상 시간 ${+x.min ? fmtMin(x.min) : '정하기'}">${+x.min ? fmtMin(x.min) : '–분'}</button>`
         : x.min ? `<span class="tdo-min-v num">${fmtMin(x.min)}</span>` : '<span></span>'}
       ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : '<span></span>'}
+      </div>
     </li>`;
   }
 
@@ -156,7 +161,7 @@
       const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); if (pk) x.min = pickVal(pk); }); return true; };
       f.t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.m.focus(); } });
       f.addEventListener('submit', e => { e.preventDefault(); if (save()) closeSheet(); });
-      $('#tdf-del', el).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(s => { s.todos = list().filter(z => z.id !== id); }); toast(`'${x.t}'을 지웠어요`, () => restore(b)); });
+      $('#tdf-del', el).addEventListener('click', () => { closeSheet(); delTodo(id); });
       const sc = $('#tdf-sched', el);
       if (sc) sc.addEventListener('click', () => { if (!save()) return; closeSheet(); setTimeout(() => toSched(id), 0); });
     });
@@ -170,6 +175,42 @@
     const a = Math.min(sl.length ? Math.ceil(sl[0] / 5) * 5 : 9 * 60, 1440 - len);
     openEvent(date, null, { title: x.t, memo: x.m || '', start: D.fromMin(a), end: D.fromMin(Math.min(a + len, 1440)), cat: 'work', src: { t: 'todo', ref: id } });
   }
+
+  /* ---------- 왼쪽으로 밀어 지우기 (v264) ----------
+     줄을 오른쪽에서 왼쪽으로 밀면 뒤의 빨간 [삭제]가 드러나요. 반 넘게 밀면 열린 채로, 덜 밀면 제자리로.
+     한 번에 한 줄만 열리고, 다른 곳을 누르면 닫혀요. 지운 뒤에는 알림에서 되돌릴 수 있어요 */
+  const DEL_W = 76;
+  let sw = null, swOpen = null;
+  const swSet = (li, x) => { const n = $('.tdo-in', li); if (n) n.style.transform = x ? `translateX(${x}px)` : ''; };
+  // 삭제 칸은 밀 때 · 열려 있을 때만 보여요 (닫힌 줄 모서리에 빨강이 비치지 않게). 닫히는 움직임이 끝난 뒤 숨겨요
+  const swHide = li => setTimeout(() => { if (li !== swOpen && !li.classList.contains('swiping')) li.classList.remove('sw-on'); }, 240);
+  const swClose = () => { const li = swOpen; swOpen = null; if (li && li.isConnected) { swSet(li, 0); swHide(li); } };
+  function delTodo(id) {
+    const x = list().find(z => z.id === id); if (!x) return;
+    const b = snapshot(); swOpen = null;
+    commit(s => { s.todos = list().filter(z => z.id !== id); });
+    toast(`'${x.t}'을 지웠어요`, () => restore(b));
+  }
+  document.addEventListener('pointerdown', e => {
+    const n = e.target.closest && e.target.closest('.tdo-in');
+    if (swOpen && !(e.target.closest && e.target.closest('.tdo-del'))) { const was = swOpen; swClose(); if (n && was.contains(n)) { sw = { cancel: true }; return; } }
+    if (!n || e.target.closest('.tdo-grip, .tdo-min') || e.button > 0) return;
+    sw = { li: n.parentNode, x0: e.clientX, y0: e.clientY, dx: 0, on: false };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!sw || sw.cancel || drag) return;
+    const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+    if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx > -8) return; sw.on = true; sw.li.classList.add('swiping', 'sw-on'); }
+    sw.dx = Math.max(-DEL_W - 24, Math.min(0, dx)); swSet(sw.li, sw.dx);
+  });
+  const swEnd = () => {
+    if (!sw) return; const d = sw; sw = null; if (!d.cancel && !d.on) return;
+    if (d.on) { d.li.classList.remove('swiping'); if (d.dx < -DEL_W / 2) { swSet(d.li, -DEL_W); swOpen = d.li; } else { swSet(d.li, 0); swHide(d.li); } }
+    // 민 뒤 · 열린 줄을 눌러 닫은 뒤에 따라오는 클릭(고치기 시트 열기 · 체크)은 막아요
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', stop, true), 350);
+  };
+  document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
 
   /* ---------- 순서 바꾸기 (손잡이를 끌기 · 키보드 위아래) ---------- */
   function moveTo(id, to) {
@@ -242,39 +283,47 @@
     },
     'tdo-edit': el => editSheet(el.dataset.id),
     'tdo-min': el => minSheet(el.dataset.id),
+    'tdo-del': el => delTodo(el.dataset.id),
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
     'tdo-go': () => { ui.planTab = 'todo'; ui.date = D.today(); go('planner'); scrollTo(0, 0); }
   });
 
-  /* ---------- 빠른 메모의 '할 일' 태그 (v262) ----------
-     오늘 화면 '빠른 메모 · 아이디어' 칸과 빠른 바 연필 시트에서 '할 일'을 고르고 저장하면 메모 대신 할 일 목록 맨 아래로.
-     첫 줄 = 제목, 다음 줄부터 = 메모. 한 줄이면 '제목 > 메모' · '제목 / 메모'도 나눠요 */
-  const TODO_PH = '할 일 제목 · 다음 줄에 메모';
-  function splitTodo(text) {
-    const ls = text.split(/\n+/).map(x => x.trim()).filter(Boolean);
-    if (ls.length > 1) return { t: ls[0].replace(/^[-•·*]\s*/, ''), m: ls.slice(1).map(x => x.replace(/^[>↳ㄴ└-]\s*/, '')).join(' · ') };
-    const k = ls[0].search(/\s[>\/]\s/);
-    return k > 0 ? { t: ls[0].slice(0, k).trim(), m: ls[0].slice(k + 3).trim() } : { t: ls[0], m: '' };
-  }
-  function addFromMemo(text) {
-    const r = splitTodo(text); if (!r.t) return;
-    commit(() => { list().push({ id: D.uid('td'), t: r.t.slice(0, 60), m: r.m.slice(0, 80), done: false, doneDay: null, doneAt: null, at: Date.now() }); });
-    toast(`할 일에 넣었어요 · ${openOf().length}개 남음`);
-  }
-  // 빠른 바 시트(qmemo)는 pray.js 가 뒤에 만들어서, 스크립트를 다 읽은 뒤에 감싸요
+  /* ---------- 빠른 메모의 '할 일' 태그 (v262 · v264) ----------
+     오늘 화면 '빠른 메모 · 아이디어' 칸과 빠른 바 연필 시트에서 '할 일'(메모 옆)을 고르면, 글 칸이 그 자리에서
+     플래너 할 일 추가와 같은 '제목 + ↳ 메모' 두 칸으로 바뀌어요. 제목 엔터 → 메모, 메모 엔터 → 저장(할 일 목록 맨 아래로) */
+  A.todoFields = () => `<div class="mt-todo"><input class="mt-t" name="tt" placeholder="할 일 제목" aria-label="할 일 제목" maxlength="60" enterkeyhint="next" autocomplete="off">
+    <span class="mt-m">${SUB}<input name="tm" placeholder="메모 (없으면 비워 두기)" aria-label="할 일 메모" maxlength="80" enterkeyhint="done" autocomplete="off"></span></div>`;
   document.addEventListener('DOMContentLoaded', () => ['memo', 'qmemo'].forEach(k => {
     const base = forms[k]; if (!base) return;
     forms[k] = (f, e) => {
-      if ((ui.memoType || 'memo') !== 'todo') return base(f, e);
-      const text = f.t.value.trim(); if (!text) { f.t.focus(); return; }
+      if ((ui.memoType || 'memo') !== 'todo' || !f.tt) return base(f, e);
+      const t = f.tt.value.trim(); if (!t) { f.tt.focus(); return; }
+      const m = f.tm.value.trim();
       if (k === 'qmemo') closeSheet();
-      addFromMemo(text);
-      if (k === 'memo') { const inp = $('[data-form=memo] textarea'); if (inp) { inp.value = ''; inp.focus(); } }
+      commit(() => { list().push({ id: D.uid('td'), t, m, done: false, doneDay: null, doneAt: null, at: Date.now() }); });
+      toast(`할 일에 넣었어요 · ${openOf().length}개 남음`);
+      if (k === 'memo') { const n = $('[data-form=memo] [name=tt]'); if (n) n.focus(); }
     };
   }));
-  // 태그를 바꾸면 안내 글도 바로 (할 일: 첫 줄 제목 · 다음 줄 메모)
+  // 제목에서 엔터는 메모 칸으로 (제목이 비면 그대로)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches || !e.target.matches('.mt-t')) return;
+    e.preventDefault(); if (e.target.value.trim()) e.target.form.tm.focus();
+  });
+  // 태그를 바꾸면 그 자리에서 칸만 바꿔요 (다시 그리지 않음). 적던 글은 서로 옮겨 줘요
   const baseType = acts['memo-type'];
-  acts['memo-type'] = (el, e) => { baseType(el, e); $$('.memo-ta, .qm-ta').forEach(t => { if (!t.dataset.ph0) t.dataset.ph0 = t.placeholder === TODO_PH ? (t.classList.contains('qm-ta') ? '떠오른 생각 · 깨달은 것' : '떠오른 생각을 바로 적어요') : t.placeholder; t.placeholder = el.dataset.t === 'todo' ? TODO_PH : t.dataset.ph0; }); };
+  acts['memo-type'] = (el, e) => {
+    baseType(el, e);
+    const on = el.dataset.t === 'todo';
+    $$('form[data-form=memo], form[data-form=qmemo]').forEach(f => {
+      if (!f.tt || on === f.hasAttribute('data-todo')) return;
+      const ta = f.t;
+      if (on) { const ls = ta.value.split(/\n+/).map(x => x.trim()).filter(Boolean); if (ls.length && !f.tt.value) { f.tt.value = ls[0]; f.tm.value = ls.slice(1).join(' · '); ta.value = ''; } }
+      else if (f.tt.value.trim() && !ta.value.trim()) { ta.value = [f.tt.value.trim(), f.tm.value.trim()].filter(Boolean).join('\n'); f.tt.value = ''; f.tm.value = ''; }
+      f.toggleAttribute('data-todo', on);
+      (on ? f.tt : ta).focus();
+    });
+  };
 
   A.todoView = todoView;
   A.todos = { list, openOf, toSched };
