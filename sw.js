@@ -3,10 +3,10 @@
    · 실행은 기기 저장본으로 바로 열림 · 오프라인도 동작
    · 앱을 열거나 다시 앞으로 가져오면 새 버전을 확인 → 받으면 화면이 스스로 새로고침 (index.html 아래 스크립트)
    · 배포할 때는 VERSION 만 올리면 됩니다 (안 올리면 기기에 반영되지 않아요) */
-const VERSION = 'dbd-v267';
+const VERSION = 'dbd-v268';
 const DATA = 'dbd-data';   // v158: 큰 데이터(가공식품 DB)는 버전과 따로 두고 오래 보관 (파일 이름에 해시가 있어 바뀔 때만 새로 받음)
 const SHELL = ['./', 'index.html', 'base.css', 'theme.css', 'kit.css', 'project.css', 'v2.css',
-  'js/bible.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/todo.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/gapai.js', 'js/pray.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
+  'js/bible.js', 'js/krv.js', 'js/data.js', 'js/dayai.js', 'js/core.js', 'js/talk.js', 'js/ai.js', 'js/diet.js', 'js/todo.js', 'js/health.js', 'js/dayui.js', 'js/reports.js', 'js/news.js', 'js/pdfnote.js', 'js/gapai.js', 'js/pray.js', 'js/pages.js', 'js/fire.js', 'manifest.webmanifest',
   'work/index.html', 'work/fonts.css', 'work/work.css', 'work/work.js'];   // v167: 업무 버전(ver2)
 /* v236: 잘 바뀌지 않는 큰 파일(글꼴 · 그림 · 음식 DB 약 2.2MB)은 버전마다 다시 받지 않고 DATA 저장본에 오래 둬요.
    · 처음 설치할 때 없는 것만 받아 두고(오프라인에서도 열리게), 쓸 때는 저장본을 바로 주고 뒤에서 새것인지 확인해 바꿔 둬요
@@ -46,6 +46,13 @@ self.addEventListener('fetch', e => {
       }
       return res;
     }));
+    return;
+  }
+  if (/\/data\/krv\/[0-9A-Z]{3}\.json$/.test(url.pathname)) {   // v268: 개역한글 권별 본문 = 처음 볼 때 받아 DATA 저장본에 오래 보관 (거의 바뀌지 않음)
+    e.respondWith(caches.open(DATA).then(async cache => {
+      const hit = await cache.match(req, { ignoreSearch: true }); if (hit) return hit;
+      const res = await fetch(req); if (res && res.ok) await cache.put(req, res.clone()); return res;
+    }).catch(() => new Response('', { status: 503 })));
     return;
   }
   if (ASSET_PATHS.has(url.pathname)) {   // v236: 글꼴 · 그림 · 음식 DB = 저장본 먼저, 뒤에서 새것으로 바꿔 두기

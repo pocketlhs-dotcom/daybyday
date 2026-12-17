@@ -1543,9 +1543,12 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 /* 오늘 붙들고 갈 말씀 (v95): 오늘 화면 말씀 카드(project.css .verse)와 같은 별빛 카드. .ai-sec p 글자색을 카드 쪽으로 되돌려요 */
 .ai-sec .day-word.verse p.ref{font-size:17px;line-height:1.4;color:#FFFFFF}
 .ai-sec .day-word.verse p.src{font-size:13px;line-height:1.4;color:#9E9E9E}
-/* 본문을 비워 둔 말씀 (v267): 안내 한 줄 + 본문 적기 단추 */
-.ai-sec .day-word.verse .day-word-none{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 0;font-size:13.5px;line-height:1.4;color:#BDBDBD}
-.day-word-none>span{min-width:0}
+/* 말씀 본문 (v268): 확인이 필요하거나 찾지 못했을 때 연한 안내 한 줄 + 단추 · 번역본 표기는 작고 연하게 · 아래 AI 해설과 나눔 */
+.ai-sec .day-word.verse .day-word-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.ai-sec .day-word.verse .day-word-note p{min-width:0;margin:0;font-size:12.5px;line-height:1.5;color:#9E9E9E;word-break:keep-all}
+.ai-sec .day-word.verse p.src{font-size:12px;color:#8A8A8A}
+.ai-sec p.day-ai-tag{display:flex;align-items:center;gap:8px;margin:2px 0 -4px;font-size:11.5px;line-height:1.4;font-weight:600;letter-spacing:-.01em;color:var(--color-text-4)}
+.ai-sec p.day-ai-tag::after{content:'';flex:1;height:1px;background:var(--color-line, rgba(0,0,0,.08))}
 .day-ref{font:700 13px/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-text-3)}
 .day-ref-top{color:var(--dc-t)}
 .day-pair{display:grid;gap:6px}
