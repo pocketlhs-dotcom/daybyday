@@ -839,7 +839,11 @@
     // 위로 올라간 기록이 화면 위로 가려지면 보이게
     const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
   }
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button>${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}</li>`; };
+  // v272: 별 옆 연필(고치기 시트) · 글 아래 줄 'AI 인사이트 …… 옮기기 · 지우기' (질문 답 카드의 '지우기 · 접기'와 같은 모양)
+  const JL_PEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2.8l3.2 3.2L6 13.2H2.8V10z"/></svg>';
+  const JL_MV = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3.5h7.5M6.5 1.5l2 2-2 2M9 6.5H1.5M3.5 4.5l-2 2 2 2"/></svg>';
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
+    <div class="jq-ft jl-ft">${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}<button type="button" class="jq-fold jl-mv" data-act="jl-move" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="다른 탭으로 옮기기">${JL_MV}옮기기</button><button type="button" class="jq-fold jq-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${J_DEL}지우기</button></div></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
@@ -1045,7 +1049,11 @@
     delete jlDraft[dk]; delete jlVia[dk]; if (jKbVoice === 'journal:' + k) jKbVoice = null;
     t.value = ''; t.closest('.jq').classList.remove('has'); jGrow(t);
     const sec = t.closest('.jl'), ol = $('.jl-list', sec);
-    (r => r ? r.insertAdjacentHTML('beforebegin', jlItem(x, tab, date)) : ol.insertAdjacentHTML('beforeend', jlItem(x, tab, date)))($('.jl-it:not(.pin)', ol));   // 최신 글은 별 고정 바로 아래 맨 위로 sec.classList.add('has-list');
+    (r => r ? r.insertAdjacentHTML('beforebegin', jlItem(x, tab, date)) : ol.insertAdjacentHTML('beforeend', jlItem(x, tab, date)))($('.jl-it:not(.pin)', ol));   // 최신 글은 별 고정 바로 아래 맨 위로
+    sec.classList.add('has-list');   // v272: 이 줄이 위 주석 안에 들어가 있어서(v224) 첫 기록이 화면을 다시 그릴 때까지 안 보였어요
+    // 등록 확인 (v272): 방금 올린 글을 잠깐 파랗게 표시 · 안내 한 줄(되돌리기). 키보드는 그대로라 화면은 옮기지 않아요
+    const li = $(`.jl-tx[data-id="${CSS.escape(x.id)}"]`, ol); if (li) { const box = li.closest('.jl-it'); box.classList.remove('jhl'); void box.offsetWidth; box.classList.add('jhl'); setTimeout(() => box.classList.remove('jhl'), 2600); }
+    toast('오늘의 기록에 등록했어요', () => jlDrop(date, tab, x.id));
     const n = sec.previousElementSibling && $('.jl-n', sec.previousElementSibling); if (n) n.textContent = jlOf(j, tab).length;
     jDirty = true; jFlush();
     if (!wasRec) t.focus({ preventScroll: true });
@@ -1236,6 +1244,25 @@
       $('#jl-del', sh).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j.savedAt = Date.now(); }); toast('기록을 지웠어요', () => restore(b)); });
     });
   }
+  // 지우기 · 되돌리기 (v272): 글 아래 줄 '지우기'와 등록 직후 '되돌리기'가 함께 써요
+  function jlDrop(date, tab, id) {
+    const j = (st().days[date] || {}).journal; if (!j || !Array.isArray(j['log-' + tab])) return;
+    commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y && y.id !== id); j.savedAt = Date.now(); });
+  }
+  // 다른 탭으로 옮기기 (v272): 같은 날 다른 탭의 '오늘의 기록'으로. 쓴 시간 · 별 · AI 인사이트는 그대로 따라가요
+  function jlMove(el) {
+    jRecStop(); jFlush();
+    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
+    const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
+    openSheet(`${sheetHead('기록 옮기기', jlSplit(x.t)[0])}
+      <div class="jlm">${JTABS.map(t => `<button type="button" class="jlm-b" data-to="${t.id}"${t.id === tab ? ' disabled aria-current="true"' : ''}><span>${t.label}</span>${t.id === tab ? '<small>지금 여기</small>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>'}</button>`).join('')}</div>`, sh => {
+      sh.querySelectorAll('.jlm-b:not([disabled])').forEach(b => b.addEventListener('click', () => {
+        const to = b.dataset.to, bk = snapshot(); closeSheet();
+        commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j['log-' + to] = (Array.isArray(j['log-' + to]) ? j['log-' + to] : []).concat(x); j.savedAt = Date.now(); });
+        toast(`${JTABS.find(t => t.id === to).label} 탭으로 옮겼어요`, () => restore(bk));
+      }));
+    });
+  }
   document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.jl-send')) e.preventDefault(); });   // 등록을 눌러도 키보드가 내려가지 않게
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches && e.target.matches('.jl-ta')) { e.preventDefault(); jlAdd(e.target); } });   // 컴퓨터: ⌘/Ctrl + Enter 로 등록
   // 글로 적었는지 말로 적었는지 칸마다 기억(o.via) → 연필 · 소리 막대 중 쓴 쪽이 파랗게. 막대로 시작한 키보드 🎤 받아쓰기도 말로 칩니다 (회고 · 묵상)
@@ -1289,6 +1316,8 @@
     'jl-add': el => jlAdd(el),
     'jl-item': el => jlSheet(el),
     'jl-pin': el => jlPin(el),
+    'jl-move': el => jlMove(el),
+    'jl-del': el => { jRecStop(); jFlush(); const date = el.closest('[data-journal]').dataset.journal, b = snapshot(); jlDrop(date, el.dataset.tab, el.dataset.id); toast('기록을 지웠어요', () => restore(b)); },
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'jq-pick': el => jPick(el, el.dataset.k),
     'jq-repick': el => jPick(el, ''),
