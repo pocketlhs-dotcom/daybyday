@@ -116,7 +116,7 @@
         <div class="row"><button class="ibtn dv-ib" data-act="dv-copy" data-id="${d.id}" aria-label="카톡에 보낼 글로 복사">${DV_ICO.copy}</button><button class="btn btn--line btn--sm" data-act="devo-edit" data-id="${d.id}">고치기</button></div></div>
       <dl class="qa">${it.map((x, i) => jHas(d[x.k]) ? `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(String(d[x.k]).trim())}</dd>` : '').join('') || '<dd class="muted">아직 적은 내용이 없어요</dd>'}</dl></article>`;
   }
-  /* ---------- 모아보기 (v268): 묵상 · 기도 탭 날짜 줄 오른쪽 작은 아이콘 → 날짜 상관없이 쭉. 다시 누르거나 날짜를 고르면 하루 보기로 ---------- */
+  /* ---------- 모아보기 (v269): 묵상 · 기도 탭 날짜 줄 오른쪽 작은 아이콘 → 날짜 상관없이 쭉. 다시 누르거나 날짜를 고르면 하루 보기로 ---------- */
   const FA_ALL = '<svg class="ico24" viewBox="0 0 24 24"><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
   const FA_PAGE = 30;
   const faAllBtn = (k, on) => `<button class="ibtn fa-allb" data-act="fa-all" data-k="${k}" aria-pressed="${on}" aria-label="${on ? '하루 보기로' : '모아보기'}" title="${on ? '하루 보기' : '모아보기'}">${FA_ALL}</button>`;
@@ -384,7 +384,7 @@
           ${ans ? `<button type="button" class="btn btn--line btn--sm" data-act="prayer-back" data-id="${p.id}">기도 중으로</button>` : `<button type="button" class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>`}</div>
       </div></div></article>`;
   }
-  /* 기도 기록 (v268): 오늘 화면에서 드린 기도(타이머 기록 · 적은 내용)가 날짜마다 여기 쌓여요. 위는 날짜 줄 + 그날 기록, 아래는 기도 제목 */
+  /* 기도 기록 (v269): 오늘 화면에서 드린 기도(타이머 기록 · 적은 내용)가 날짜마다 여기 쌓여요. 위는 날짜 줄 + 그날 기록, 아래는 기도 제목 */
   const paMin = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
   function prayDayBlock() {
     const k = CAL_P(), isT = k === T(), t = st().pray, on = !!(t && t.date === k), blk = A.prayDay ? A.prayDay(k) : '';

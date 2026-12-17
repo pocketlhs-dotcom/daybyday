@@ -301,7 +301,7 @@
         ${lab}<span class="pc-bar" aria-hidden="true"><i data-pray="bar" style="--v:${pctOf(date)}%"></i></span>${stat(date)}<span class="pc-more">상세</span>
       </button></section>`;
   };
-  /* 신앙 › 기도 탭 (v268): 오늘 화면에서 드린 기도 기록(day.pray)을 날짜별로 · 모아서 봐요
+  /* 신앙 › 기도 탭 (v269): 오늘 화면에서 드린 기도 기록(day.pray)을 날짜별로 · 모아서 봐요
      A.prayDay(date) = 그날 막대 · n분 기도 | 목표 + 기록 줄(시트와 같은 줄 · 내용 고치기 · 내 기도문 · 도움 받기 · 지우기)
      A.prayDays()   = 기록이 있는 날 [{ date, list, min }] 최신 날이 위 (모아보기) */
   A.prayDay = function (date) {

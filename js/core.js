@@ -1376,7 +1376,7 @@ window.A = (function () {
     home: { get: () => homeDate(), set: k => { ui.homeDate = k === D.today() ? null : k; }, has: k => { const d = st().days[k]; return !!(d && ((d.events && d.events.length) || (d.goals && d.goals.some(g => g.text)) || (d.notes && d.notes.length) || d.mood || hasJournal(d))); }, mark: '기록이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() },
     devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; ui.devoAll = false; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() },
-    // 신앙 › 기도 (v268): 오늘 화면 기도 타이머 기록(day.pray)이 쌓인 날
+    // 신앙 › 기도 (v269): 오늘 화면 기도 타이머 기록(day.pray)이 쌓인 날
     pray: { get: () => ui.prayDate || D.today(), set: k => { ui.prayDate = k; ui.prayAll = false; }, has: k => { const d = st().days[k]; return !!(d && d.pray && d.pray.length); }, mark: '기도한 날', max: () => D.today() }
   };
   const ymOf = k => k.slice(0, 7);
