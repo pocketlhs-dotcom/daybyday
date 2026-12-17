@@ -131,7 +131,7 @@ async function make(type, date, why) {
   const r = await ask(o.model, o.effort, type, input, id => status(type, { date, ok: true, code: 'busy', msg: '일괄 처리로 만드는 중' }));
   const usd = X.usdOf(r.model, r.usage);
   const res = X.normalize(type, r.obj, { at: Date.now(), provider: 'claude', model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6, by: 'server', trigger: why, ctx: String(s.settings.ai && s.settings.ai.about || '').trim().length });
-  if (type === 'close') X.fixWord(s, date, res);   // 말씀 본문: 직접 옮겨 적은 글로 (v123)
+  X.fixWord(s, date, res);   // 말씀 본문: 직접 옮겨 적은 글로 (v123 · OPEN 도 v267)
   const mref = col.doc(X.monthDoc(date)), memRef = col.doc(X.MEM);
   let wrote = true;
   await db.runTransaction(async tr => {
