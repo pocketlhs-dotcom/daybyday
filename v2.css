@@ -3283,7 +3283,7 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .fa-prt .pr-pk{color:var(--color-text-3)}
 .fa-prt .pr-bi{gap:var(--space-3);padding:14px var(--space-4) var(--space-3)}
 .fa-prt .pr-top{gap:4px}
-.fa-prt .pr-in:not(.pr-title){background:var(--color-bg)}
+.fa-prt .pr-in:not(.pr-title):not(.pr-answer){background:var(--color-bg)}   /* v271: 응답 상자 안 글은 상자 면 그대로 (흰 각진 면 · 여백 없음 오류) */
 .fa-prt .pr-in.pr-detail{min-height:120px}
 .fa-prt .pr-in.pr-title{font-size:15px;font-weight:700}
 .fa-prt .pr-f{border-top-color:var(--color-line-2)}
