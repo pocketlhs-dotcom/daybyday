@@ -117,7 +117,7 @@
       const usd = C.usdOf(r.model, r.usage);
       let out; try { out = X.normalize(type, obj, { at: Date.now(), provider: c.provider, model: r.model, usage: r.usage, usd: usd == null ? null : Math.round(usd * 1e6) / 1e6, by: 'app', trigger: manual ? 'manual' : 'auto', ctx: String(c.about || '').trim().length }); }
       catch (e) { throw new C.AiErr('답이 비어 있어요. 다시 해 주세요.'); }
-      if (type === 'close') X.fixWord(st(), date, out);   // 말씀 본문: 직접 옮겨 적은 글로 (v123)
+      X.fixWord(st(), date, out);   // 말씀 본문: 직접 옮겨 적은 글로 (v123 · OPEN 도 v267)
       const mk = X.monthDoc(date);
       DY.busy = null;
       S.aiSet(mk, X.put(S.ai[mk], date, type, out));
@@ -259,13 +259,16 @@
     toast(`${D.fromMin(m)}–${D.fromMin(m + len)} '${title}' 넣었어요${c ? ` · '${c.title}'과 겹쳐요` : ''}`, () => { A.restore(b); if (document.querySelector('.day-full')) { closeSheet(true); openDay(date, 'open'); } }, 7000);
   }
   // 말씀 카드 + 본래 문맥 · 적용 (OPEN · CLOSE 같은 모양, v122). save: 저장하기 단추(OPEN 만)
-  function wordBlock(w, date, save, applyLbl) {
+  // 본문이 빈 말씀은 보여 줄 때 이 사람이 옮겨 적은 말씀(그날 · 지난 30일 · 기억할 구절)에서 한 번 더 찾아요 (v267)
+  function wordBlock(w, date, save, applyLbl, type) {
     if (!w.ref) return '';
-    return `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${save && w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : ''}<p class="src">${esc(w.source || st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}`;
+    if (!w.text && date) { const f = X.fixWord(st(), date, { word: Object.assign({}, w) }).word; if (f.from === 'record') w = f; }
+    const add = !w.text && type ? `<p class="day-word-none"><span>본문을 확실히 몰라 비워 뒀어요</span><button type="button" class="v-btn" data-act="day-word-text" data-date="${date}" data-t="${type}">본문 적기</button></p>` : '';
+    return `<div class="verse day-word"><div class="row between"><span class="lbl">${date ? esc(dateLabel(date)) : '오늘 붙들고 갈 말씀'}</span>${save && w.text ? `<button type="button" class="v-btn" data-act="day-word-save" data-date="${date || ''}" aria-label="말씀 카드를 이미지로 저장">저장하기</button>` : ''}</div><p class="ref">${esc(w.ref)}</p>${w.text ? `<blockquote>${esc(w.text)}</blockquote>` : add}<p class="src">${esc(w.source || st().settings.bibleVersion || '개역개정')}</p></div>${w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : ''}${w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : ''}`;
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
-    const word = wordBlock(w, date, true, '오늘 삶에 적용할 방향');
+    const word = wordBlock(w, date, true, '오늘 삶에 적용할 방향', 'open');
     return [
       r.message ? `<div class="ai-p day-msg">${paras(r.message)}</div>` : '',
       sec("TODAY'S WORD", '오늘 붙들고 갈 말씀', word),
@@ -284,7 +287,7 @@
       sec('STORY', '오늘 하루의 이야기', r.story ? `<div class="ai-p">${paras(r.story)}</div>` : ''),
       sec('HEART', '오늘 내 마음은 어떠했는가', heart),
       sec('GROWTH', '오늘 발견한 성장과 변화', r.growth ? `<div class="ai-p">${paras(r.growth)}</div>` : ''),
-      sec('WORD & LIFE', '말씀과 삶의 연결', w.ref && (w.context || w.apply) ? wordBlock(w, date, false, '오늘 삶과의 연결') : w.body ? `${w.ref ? `<b class="day-ref day-ref-top">${esc(w.ref)}</b>` : ''}<div class="ai-p">${paras(w.body)}</div>` : ''),   // 예전 결과(body 하나)는 그대로
+      sec('WORD & LIFE', '말씀과 삶의 연결', w.ref && (w.context || w.apply) ? wordBlock(w, date, false, '오늘 삶과의 연결', 'close') : w.body ? `${w.ref ? `<b class="day-ref day-ref-top">${esc(w.ref)}</b>` : ''}<div class="ai-p">${paras(w.body)}</div>` : ''),   // 예전 결과(body 하나)는 그대로
       sec('GRACE', '오늘 발견한 감사와 은혜', li(r.grace)),
       sec('LET GO', '오늘 내려놓아도 되는 것', li(r.letgo, ' day-letgo')),
       sec('CARRY ON', '내일로 이어갈 인사이트', carry, ' day-carry'),
@@ -372,6 +375,26 @@
     // 오늘 붙들고 갈 말씀 → 이미지 저장 (v95)
     'day-word-save': el => { const card = el.closest('.day-word'); if (!card) return; const date = el.dataset.date; A.saveVerse({ label: $('.lbl', card).textContent, ref: $('.ref', card).textContent, text: ($('blockquote', card) || {}).textContent || '', src: $('.src', card).textContent, date }); },
     'day-open': el => { closeSheet(true); openDay(el.dataset.date, el.dataset.t); },
+    // 비어 있는 말씀 본문 직접 적기 (v267): 적은 글은 그 결과에 넣고, 기억할 구절에도 남겨 다음에 같은 말씀이 나오면 바로 채워요
+    'day-word-text': el => {
+      const date = el.dataset.date, t = el.dataset.t, r = res(date, t); if (!r || !r.word || !r.word.ref) return;
+      const ver = st().settings.bibleVersion || '개역개정', back = () => { closeSheet(true); openDay(date, t); };
+      openSheet(`${sheetHead('본문 적기', r.word.ref)}
+        <form class="form" id="dwt"><div class="fld"><label for="dwt-t">본문 (성경에서 그대로 옮겨 적기)</label><textarea class="inp" id="dwt-t" name="text" rows="5" required placeholder="${esc(r.word.ref)} 본문"></textarea></div>
+          <div class="fld"><label for="dwt-s">번역본</label><input class="inp" id="dwt-s" name="source" value="${esc(ver)}"></div>
+          <div class="sh-foot"><button type="button" class="btn btn--line" id="dwt-x">취소</button><button class="btn btn--primary">저장</button></div></form>`, sh => {
+        const f = $('#dwt', sh);
+        $('#dwt-x', sh).addEventListener('click', back);
+        f.addEventListener('submit', e => {
+          e.preventDefault(); const text = f.text.value.trim(), source = f.source.value.trim() || ver; if (!text) return;
+          const out = D.clone(r), mk = X.monthDoc(date); Object.assign(out.word, { text, source, from: 'record' });
+          S.aiSet(mk, X.put(S.ai[mk], date, t, out));
+          const p = X.parseRef(r.word.ref);
+          if (p && p.vs && !(st().faith.verses || []).some(v => v.book === p.book && +v.ch === p.ch && String(v.vs || '').replace(/\s+/g, '').replace(/[–—~]/g, '-') === p.vs)) commit(s => s.faith.verses.unshift({ id: D.uid('s'), date: D.today(), at: new Date().toISOString(), note: '', book: p.book, ch: p.ch, vs: p.vs, text, source }));
+          toast('본문을 적어 뒀어요'); back();
+        });
+      });
+    },
     'day-run': el => make(el.dataset.t, el.dataset.date, true),
     'day-todo': el => { const li = el.closest('li'); if (li && li.classList.contains('is-pick')) closePick(el); else openPick(el); },
     'day-todo-slot': el => { const box = el.closest('.dtd-pick'); $('[name=start]', box).value = D.fromMin(+el.dataset.m); pickCheck(box); },
