@@ -288,7 +288,7 @@
   function wordBlock(w, date, save, applyLbl, type) {
     if (!w.ref) return '';
     const ai = (w.context ? `<div class="day-pair"><span class="lbl">본래 문맥과 의미</span><div class="ai-p">${paras(w.context)}</div></div>` : '') + (w.apply ? `<div class="day-pair"><span class="lbl">${applyLbl}</span><div class="ai-p">${paras(w.apply)}</div></div>` : '');
-    return wordCard(w, date, save, type) + (ai ? `<p class="day-ai-tag">AI 해설 · 성경 본문이 아닌 해석이에요</p>${ai}` : '');
+    return wordCard(w, date, save, type) + (ai ? `<p class="day-ai-tag">여기부터는 위 말씀을 AI가 풀어 쓴 해설이에요</p>${ai}` : '');
   }
   function openBody(r, date) {
     const w = r.word || {}, t = r.training || {};
