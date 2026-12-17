@@ -101,6 +101,7 @@ window.DBD = (function () {
       growth: { books: [], insights: [] },
       life: { health: {}, family: [] }, // health: 날짜 → {sleep, exMin, exType, weight}
       timer: null,
+      memoFolders: [],    // 빠른 메모 폴더 {id,name} (v275) · 메모엔 day.notes[].folder = 폴더 id
       talks: [],          // 중요한 대화 {id,date,at,title,startedAt,dur(초),text,sent:[할 일 문장],ai:null} · 클라우드엔 달별 문서(t-YYYY-MM)로 따로
       integrations: { gcal: { connected: false, calendarId: null, lastSync: null } }
     };
@@ -140,6 +141,7 @@ window.DBD = (function () {
     out.growth = Object.assign({ books: [], insights: [] }, s.growth || {});
     out.life = Object.assign({ health: {}, family: [] }, s.life || {});
     if (!Array.isArray(out.talks)) out.talks = [];
+    if (!Array.isArray(out.memoFolders)) out.memoFolders = [];
     out.integrations = Object.assign(emptyState().integrations, s.integrations || {});
     out.meta = Object.assign(base.meta, s.meta || {}, { schema: SCHEMA });
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }

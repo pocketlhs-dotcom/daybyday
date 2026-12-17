@@ -126,8 +126,8 @@
   A.CAL.devo.tools = () => faAllBtn('devo', false);
   A.CAL.pray.tools = () => faAllBtn('pray', false);
   // 모아보기 머리줄 (v270): 날짜 줄 윗줄과 같은 자리 · 같은 높이. 앞 화살표를 누르면 하루 보기로 돌아가요 · 오른쪽 달력은 그대로
-  const faAllBar = (k, n, unit) => `<section class="datebar fa-allbar" aria-label="모아보기"><div class="db-top"><button type="button" class="fa-back" data-act="fa-all" data-k="${k}" aria-label="하루 보기로 돌아가기">${FA_BACK}<span class="fa-allt"><b>모아보기</b><small class="num">${n}${unit}</small></span></button>
-      <div class="db-tools"><button class="ibtn" data-act="cal-open" data-cal="${k}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button></div></div></section>`;
+  const faAllBar = (k, n, unit, cal = k) => `<section class="datebar fa-allbar" aria-label="모아보기"><div class="db-top"><button type="button" class="fa-back" data-act="fa-all" data-k="${k}" aria-label="${k === 'memo' ? '오늘 화면으로 돌아가기' : '하루 보기로 돌아가기'}">${FA_BACK}<span class="fa-allt"><b>${k === 'memo' ? '메모 모아보기' : '모아보기'}</b><small class="num">${n}${unit}</small></span></button>
+      <div class="db-tools"><button class="ibtn" data-act="cal-open" data-cal="${cal}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button></div></div></section>`;
   const faYM = k => { const d = D.parseD(k); return [d.getFullYear(), d.getMonth() + 1]; };
   const faWd = k => D.WEEKDAYS[D.parseD(k).getDay()];
   // [{ ym, items }] 달마다 묶기 (최신 달이 위)
@@ -343,8 +343,8 @@
   }
   Object.assign(acts, {
     'dv-go': el => { ui.devoDate = el.dataset.d; ui.devoAll = false; render.keepScroll = false; render(); scrollTo(0, 0); },
-    'fa-all': el => { const k = el.dataset.k === 'pray' ? 'prayAll' : 'devoAll'; ui[k] = !ui[k]; render.keepScroll = false; render(); scrollTo(0, 0); },
-    'fa-more': el => { const k = el.dataset.k === 'pray' ? 'prayAllN' : 'devoAllN'; ui[k] = (ui[k] || FA_PAGE) + FA_PAGE; render(); },
+    'fa-all': el => { const k = { pray: 'prayAll', memo: 'memoAll' }[el.dataset.k] || 'devoAll'; ui[k] = !ui[k]; render.keepScroll = false; render(); if (k === 'memoAll' && !ui[k]) mfToMemo(); else scrollTo(0, 0); },
+    'fa-more': el => { const k = { pray: 'prayAllN', memo: 'memoAllN' }[el.dataset.k] || 'devoAllN'; ui[k] = (ui[k] || FA_PAGE) + FA_PAGE; render(); },
     'fp-go': el => { ui.prayDate = el.dataset.d; ui.prayAll = false; render.keepScroll = false; render(); scrollTo(0, 0); },
     'dv-copy': el => { const d = st().faith.devotions.find(x => x.id === el.dataset.id); if (d) dvCopy(d); },
     'dv-copy-cur': () => { jFlush(); const d = dvCur(); if (d) dvCopy(d); else toast('복사할 내용이 아직 없어요'); },
@@ -412,6 +412,112 @@
         ${faMore('pray', L.length - n)}<p class="muted fa-sum">지금까지 기도한 날 <b class="num">${L.length}</b>일 · 모두 <b class="num">${paMin(tot)}</b></p></div>`
         : `<div class="fa-all">${emptyBox('모아 볼 기도 기록이 아직 없어요', '오늘 화면 기도에서 시간을 재고 끝내면 날짜 상관없이 여기 쭉 모여요.', 'fa-all', '하루 보기로', 'data-k="pray"')}</div>`}`;
   }
+  /* ---------- 빠른 메모 모아보기 + 폴더 (v275) ----------
+     오늘 화면 '빠른 메모 · 아이디어' 오른쪽 위 작은 아이콘 → 날짜 상관없이 달마다 쭉 (묵상 · 기도 모아보기와 같은 모양)
+     · 맨 위 폴더 칩: 전체 · 내 폴더들 · 미분류 · + 폴더 · 연필(폴더 이름 바꾸기 · 지우기)
+     · 메모를 누르면 시트: 글 전체 · 폴더 고르기(새 폴더도 바로) · 그날 메모 보기
+     · 폴더 = st().memoFolders [{ id, name }] · 메모 = day.notes[].folder (폴더 id). 폴더를 지우면 그 메모들은 미분류로 */
+  const MF_ICO = { plus: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>', edit: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5l2.5 2.5L6 12.5H3.5V10z"/></svg>', fold: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.25c0-.4.3-.75.75-.75h2.3l1 1.1h4.2c.4 0 .75.3.75.75v4.9c0 .4-.3.75-.75.75h-7.5a.75.75 0 0 1-.75-.75z"/></svg>' };
+  const mfFs = () => st().memoFolders || [];
+  const mfName = id => (mfFs().find(x => x.id === id) || {}).name || '';
+  const mfOf = n => n.folder && mfFs().some(x => x.id === n.folder) ? n.folder : '';
+  const mfHit = (n, f) => f === 'all' || (f === 'none' ? !mfOf(n) : mfOf(n) === f);
+  const mfNote = (d, id) => { const day = st().days[d]; return day && (day.notes || []).find(x => x.id === id); };
+  function mfDays() {   // [{ date, list }] 최신 날이 위 · 그날 안에서도 최신이 위
+    const s = st();
+    return Object.keys(s.days).sort().reverse().map(k => ({ date: k, list: (s.days[k].notes || []).filter(n => jHas(n.text)).slice().reverse() })).filter(g => g.list.length);
+  }
+  const mfF = () => { const f = ui.mfF; return f === 'none' || mfFs().some(x => x.id === f) ? f : 'all'; };
+  function memoAll() {
+    const fs = mfFs(), f = mfF(), all = mfDays(), ampm = A.prayAmpm || (x => esc(x || ''));
+    const tot = all.reduce((a, g) => a + g.list.length, 0);
+    const cnt = id => all.reduce((a, g) => a + g.list.filter(n => mfHit(n, id)).length, 0);
+    const L = all.map(g => ({ date: g.date, list: g.list.filter(n => mfHit(n, f)) })).filter(g => g.list.length);
+    const n = ui.memoAllN || FA_PAGE, groups = faByMonth(L.slice(0, n), g => g.date);
+    const opts = [['all', '전체']].concat(fs.map(x => [x.id, x.name]), fs.length ? [['none', '미분류']] : []);
+    const chips = `<div class="chips ja-f mf-f" role="group" aria-label="폴더">${opts.map(([id, l]) => `<button class="chip" data-act="mf-f" data-v="${esc(id)}" aria-pressed="${id === f}">${esc(l)}<span class="num">${cnt(id)}</span></button>`).join('')}<button class="chip mf-add" data-act="mf-new">${MF_ICO.plus}폴더</button>${fs.length ? `<button class="chip mf-ed" data-act="mf-manage" aria-label="폴더 이름 바꾸기 · 지우기" title="폴더 정리">${MF_ICO.edit}</button>` : ''}</div>`;
+    const row = (x, date) => { const fd = f === 'all' ? mfOf(x) : '', b = JA_BADGE[x.type === 'idea' || x.type === 'insight' ? x.type : 'memo'];
+      return `<li><button type="button" class="mf-r" data-act="mf-open" data-d="${date}" data-id="${esc(x.id)}" aria-label="메모 보기 · 폴더 고르기"><time class="fp-at num">${ampm(x.at)}</time><span class="mf-c">${b || fd ? `<span class="mf-m">${b}${fd ? `<span class="mf-tag">${MF_ICO.fold}${esc(mfName(fd))}</span>` : ''}</span>` : ''}<span class="fp-t">${esc(x.text.trim())}</span></span></button></li>`; };
+    const day = g => `<article class="fp-day"><button type="button" class="fp-dh" data-act="mf-go" data-d="${g.date}" aria-label="${dateLabel(g.date)} 메모 ${g.list.length}개 · 그날 오늘 화면으로"><b class="num">${shortDate(g.date)}</b><small>${faWd(g.date)}요일</small><span class="fp-tot"><span class="num">${g.list.length}개</span></span>${FA_CHEV}</button>
+        <ul class="fp-rs mf-rs">${g.list.map(x => row(x, g.date)).join('')}</ul></article>`;
+    const sum = ym => { const m = L.filter(g => g.date.startsWith(ym)); return `${m.length}일 · ${m.reduce((a, g) => a + g.list.length, 0)}개`; };
+    const none = f === 'none' ? '폴더에 넣지 않은 메모가 없어요.' : '이 폴더에는 아직 메모가 없어요. 전체에서 메모를 눌러 이 폴더로 넣어요.';
+    return `<div class="page mf-page">${faAllBar('memo', tot, '개', 'home')}
+      ${tot ? `<div class="ja fa-all">${chips}
+        ${L.length ? `${groups.map(g => `<section class="fa-mon">${faMonHead(g.ym, sum(g.ym))}<div class="fp-days">${g.items.map(day).join('')}</div></section>`).join('')}
+          ${faMore('memo', L.length - n)}<p class="muted fa-sum">${f === 'all' ? `메모를 쓴 날 <b class="num">${L.length}</b>일` : `<b>${esc(f === 'none' ? '미분류' : mfName(f))}</b> 메모 <b class="num">${cnt(f)}</b>개`} · 메모를 누르면 폴더를 골라요</p>` : `<p class="muted ja-none">${none}</p>`}</div>`
+        : `<div class="fa-all">${emptyBox('모아 볼 메모가 아직 없어요', '오늘 화면 빠른 메모 · 아이디어에 적은 글이 날짜 상관없이 여기 달마다 모여요.', 'fa-all', '돌아가기', 'data-k="memo"')}</div>`}</div>`;
+  }
+  A.memoAll = memoAll;
+  // 메모 하나: 글 전체 + 폴더 고르기 + 그날 보기
+  function mfSheet(date, id) {
+    const n = mfNote(date, id); if (!n) return;
+    const cur = mfOf(n), b = JA_BADGE[n.type === 'idea' || n.type === 'insight' ? n.type : 'memo'];
+    openSheet(`${sheetHead('메모', dateLabel(date) + (n.at ? ' · ' + (A.prayAmpm ? A.prayAmpm(n.at) : n.at) : ''))}
+      <div class="mf-sh">${b ? `<span class="mf-m">${b}</span>` : ''}<p class="mf-full">${esc(n.text.trim())}</p>
+        <div class="mf-pk"><span class="lbl">폴더</span>
+          <div class="chips mf-pick" role="group" aria-label="폴더 고르기">${[['', '미분류']].concat(mfFs().map(x => [x.id, x.name])).map(([v, l]) => `<button class="chip" data-act="mf-put" data-d="${date}" data-id="${esc(id)}" data-v="${esc(v)}" aria-pressed="${v === cur}">${v ? MF_ICO.fold : ''}${esc(l)}</button>`).join('')}</div>
+          <form class="mf-nf" data-form="mf-put-new" data-d="${date}" data-id="${esc(id)}" autocomplete="off"><input class="inp" name="t" maxlength="20" placeholder="새 폴더 이름" aria-label="새 폴더 이름"><button class="btn btn--tint btn--sm" type="submit">만들고 넣기</button></form></div></div>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="mf-go" data-d="${date}">그날 메모 보기</button><button type="button" class="btn btn--primary" data-act="close-sheet">닫기</button></div>`);
+  }
+  // 새 폴더 이름 확인: 비었거나 같은 이름이 있으면 알려 주고 null
+  function mfNewName(v) {
+    const t = String(v || '').trim().slice(0, 20);
+    if (!t) { toast('폴더 이름을 적어 주세요'); return null; }
+    if (['전체', '미분류'].includes(t) || mfFs().some(x => x.name === t)) { toast(`'${t}' 이름은 이미 있어요`); return null; }
+    return t;
+  }
+  const mfAdd = name => { const id = D.uid('mf'); commit(s => { (s.memoFolders = s.memoFolders || []).push({ id, name }); }); return id; };
+  function mfNewSheet() {
+    openSheet(`${sheetHead('새 폴더', '빠른 메모를 나눠 담을 폴더')}
+      <form class="form" data-form="mf-new" autocomplete="off"><div class="fld"><label for="mf-n">이름</label><input class="inp" id="mf-n" name="t" maxlength="20" placeholder="예: 사업 아이디어 · 설교 메모" data-af></div>
+        <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary">만들기</button></div></form>`);
+  }
+  function mfManage() {
+    const fs = mfFs(), all = mfDays(), cnt = id => all.reduce((a, g) => a + g.list.filter(n => mfOf(n) === id).length, 0);
+    openSheet(`${sheetHead('폴더 정리', '이름을 고치면 바로 저장돼요 · 지운 폴더의 메모는 미분류로')}
+      <div class="mf-man">${fs.map(x => `<div class="mf-mr"><span class="mf-mi">${MF_ICO.fold}</span><input class="inp" value="${esc(x.name)}" maxlength="20" data-act-change="mf-rename" data-id="${x.id}" aria-label="폴더 이름"><span class="mf-mn num">${cnt(x.id)}개</span><button type="button" class="ibtn mf-mx" data-act="mf-del" data-id="${x.id}" aria-label="${esc(x.name)} 폴더 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></div>`).join('')}</div>
+      <div class="sh-foot"><button type="button" class="btn btn--line" data-act="mf-new">${ICON.plus.replace('ico24', 'ico24 s16')}새 폴더</button><button type="button" class="btn btn--primary" data-act="close-sheet">다 했어요</button></div>`);
+  }
+  const mfToMemo = () => requestAnimationFrame(() => { const h = $('#h-memo'); if (h) window.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + window.scrollY - 72)); });
+  Object.assign(acts, {
+    'mf-f': el => { ui.mfF = el.dataset.v; ui.memoAllN = 0; render(); },
+    'mf-open': el => mfSheet(el.dataset.d, el.dataset.id),
+    'mf-go': el => { closeSheet(true); ui.homeDate = el.dataset.d === T() ? null : el.dataset.d; ui.memoAll = false; render.keepScroll = false; render(); mfToMemo(); },
+    'mf-put': el => {
+      const v = el.dataset.v, nm = mfName(v);
+      commit(() => { const n = mfNote(el.dataset.d, el.dataset.id); if (!n) return; if (v) n.folder = v; else delete n.folder; });
+      closeSheet(); toast(v ? `'${nm}' 폴더에 넣었어요` : '미분류로 뺐어요');
+    },
+    'mf-new': () => mfNewSheet(),
+    'mf-manage': () => mfManage(),
+    'mf-del': el => {
+      const id = el.dataset.id, nm = mfName(id), before = snapshot();
+      commit(s => { s.memoFolders = (s.memoFolders || []).filter(x => x.id !== id); Object.values(s.days).forEach(d => (d.notes || []).forEach(n => { if (n.folder === id) delete n.folder; })); });
+      if (ui.mfF === id) ui.mfF = 'all';
+      if (mfFs().length) mfManage(); else closeSheet();
+      toast(`'${nm}' 폴더를 지웠어요`, () => restore(before));
+    }
+  });
+  Object.assign(changes, {
+    'mf-rename': el => {
+      const x = mfFs().find(y => y.id === el.dataset.id); if (!x) return;
+      const t = el.value.trim().slice(0, 20);
+      if (!t || t === x.name) { el.value = x.name; return; }
+      if (['전체', '미분류'].includes(t) || mfFs().some(y => y.id !== x.id && y.name === t)) { toast(`'${t}' 이름은 이미 있어요`); el.value = x.name; return; }
+      commit(() => { x.name = t; }); toast('폴더 이름을 바꿨어요');
+    }
+  });
+  Object.assign(forms, {
+    'mf-new': f => { const t = mfNewName(f.t.value); if (!t) return; ui.mfF = mfAdd(t); ui.memoAllN = 0; closeSheet(); toast(`'${t}' 폴더를 만들었어요 · 메모를 눌러 넣어요`); },
+    'mf-put-new': f => {
+      const t = mfNewName(f.t.value); if (!t) return;
+      const id = mfAdd(t);
+      commit(() => { const n = mfNote(f.dataset.d, f.dataset.id); if (n) n.folder = id; });
+      closeSheet(); toast(`'${t}' 폴더를 만들어 넣었어요`);
+    }
+  });
+
   function faithPrayer() {
     if (ui.prayAll) return prayAll();
     return dateBar('pray') + prayDayBlock() + prayTopics();
