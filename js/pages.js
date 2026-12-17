@@ -117,14 +117,17 @@
       <dl class="qa">${it.map((x, i) => jHas(d[x.k]) ? `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(String(d[x.k]).trim())}</dd>` : '').join('') || '<dd class="muted">아직 적은 내용이 없어요</dd>'}</dl></article>`;
   }
   /* ---------- 모아보기 (v269): 묵상 · 기도 탭 날짜 줄 오른쪽 작은 아이콘 → 날짜 상관없이 쭉. 다시 누르거나 날짜를 고르면 하루 보기로 ---------- */
-  const FA_ALL = '<svg class="ico24" viewBox="0 0 24 24"><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  // 아이콘 (v270): 쌓인 카드 한 장 + 뒤 카드 한 줄 · 달력 아이콘과 같은 틀(16 × 15 · 모서리 3)이라 옆에 두어도 무게가 같아요
+  const FA_ALL = '<svg class="ico24" viewBox="0 0 24 24"><rect x="4" y="8.5" width="16" height="11.5" rx="3"/><path d="M7 5h10M8 13h8M8 16.5h5"/></svg>';
+  const FA_BACK = '<svg class="ico24" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>';
   const FA_PAGE = 30;
+  const FA_CHEV = '<svg class="fa-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.75 2 6.75 5l-3 3"/></svg>';
   const faAllBtn = (k, on) => `<button class="ibtn fa-allb" data-act="fa-all" data-k="${k}" aria-pressed="${on}" aria-label="${on ? '하루 보기로' : '모아보기'}" title="${on ? '하루 보기' : '모아보기'}">${FA_ALL}</button>`;
   A.CAL.devo.tools = () => faAllBtn('devo', false);
   A.CAL.pray.tools = () => faAllBtn('pray', false);
-  // 모아보기 머리줄: 날짜 줄 윗줄과 같은 자리 · 같은 높이 (아이콘이 눌린 채로)
-  const faAllBar = (k, n, unit) => `<section class="datebar fa-allbar" aria-label="모아보기"><div class="db-top"><h2 class="db-month fa-allt"><span><b>모아보기</b><small class="num">${n}${unit}</small></span></h2>
-      <div class="db-tools">${faAllBtn(k, true)}<button class="ibtn" data-act="cal-open" data-cal="${k}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button></div></div></section>`;
+  // 모아보기 머리줄 (v270): 날짜 줄 윗줄과 같은 자리 · 같은 높이. 앞 화살표를 누르면 하루 보기로 돌아가요 · 오른쪽 달력은 그대로
+  const faAllBar = (k, n, unit) => `<section class="datebar fa-allbar" aria-label="모아보기"><div class="db-top"><button type="button" class="fa-back" data-act="fa-all" data-k="${k}" aria-label="하루 보기로 돌아가기">${FA_BACK}<span class="fa-allt"><b>모아보기</b><small class="num">${n}${unit}</small></span></button>
+      <div class="db-tools"><button class="ibtn" data-act="cal-open" data-cal="${k}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button></div></div></section>`;
   const faYM = k => { const d = D.parseD(k); return [d.getFullYear(), d.getMonth() + 1]; };
   const faWd = k => D.WEEKDAYS[D.parseD(k).getDay()];
   // [{ ym, items }] 달마다 묶기 (최신 달이 위)
@@ -365,7 +368,9 @@
     return null;
   }
   // 기도 제목 (v63): 눌러서 접고 펼치기 · 펼치면 그 자리에서 바로 고치기(적는 대로 저장). 다시 그리지 않고 클래스만 바꿔 키보드가 그대로
-  const prMeta = p => p.status === 'answered' ? `응답 ${esc(p.answeredAt)}${p.cat ? ' · ' + esc(p.cat) : ''}` : `${esc(p.createdAt)}부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`;
+  // v270: 날짜는 짧게(올해는 12.10 · 지난해는 2025.12.10), 분류는 뒤에 · 로
+  const prD = k => { if (!k) return ''; const [y, m, d] = String(k).split('-'); return (y === T().slice(0, 4) ? '' : y + '.') + (+m) + '.' + (+d); };
+  const prMeta = p => p.status === 'answered' ? `<span class="num">${esc(prD(p.answeredAt))}</span> 응답${p.cat ? ' · ' + esc(p.cat) : ''}` : `<span class="num">${esc(prD(p.createdAt))}</span>부터 기도${p.cat ? ' · ' + esc(p.cat) : ''}`;
   const prPeek = p => (p.status === 'answered' ? p.answer || p.detail : p.detail) || '';
   const prShut = new Set((() => { try { return JSON.parse(localStorage.getItem('dbd-prShut') || '[]'); } catch (e) { return []; } })());
   function prCard(p) {
@@ -397,9 +402,10 @@
     const L = A.prayDays ? A.prayDays() : [], n = ui.prayAllN || FA_PAGE, ampm = A.prayAmpm || (x => x);
     const groups = faByMonth(L.slice(0, n), g => g.date), tot = L.reduce((a, g) => a + g.min, 0);
     const monOf = ym => L.filter(g => g.date.startsWith(ym)), sum = ym => { const m = monOf(ym); return `${m.length}일 · ${paMin(m.reduce((a, g) => a + g.min, 0))}`; };
-    const rec = x => `<li class="fp-r"><span class="fp-rm"><time class="num">${ampm(x.at)}</time><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분</b>${x.mode === 'voice' ? `<span class="fp-v" role="img" aria-label="육성 기도">${A.prayMic || ''}</span>` : ''}</span>${String(x.note || '').trim() ? `<span class="fp-t">${esc(x.note.trim())}</span>` : ''}</li>`;
-    const day = g => `<button type="button" class="fp-day" data-act="fp-go" data-d="${g.date}" aria-label="${dateLabel(g.date)} 기도 ${g.min}분 · 그날 보기"><span class="fp-dd"><time class="num">${shortDate(g.date)}</time><small>${faWd(g.date)}</small></span>
-        <span class="fp-db"><span class="fp-sum"><b class="num">${paMin(g.min)}</b> 기도<i class="pr-bar-sep" aria-hidden="true"></i><span class="num">${g.list.length}번</span></span><ul class="fp-rs">${g.list.slice().reverse().map(rec).join('')}</ul></span></button>`;
+    // 기도 모아보기 (v270): 날마다 [날짜 · 요일 ····· n분 · n번 ›] 아래 회색 상자에 [시각 | 적은 내용 | n분] 줄 — 하루 보기 기록 카드와 같은 면
+    const rec = x => { const t = String(x.note || '').trim(); return `<li class="fp-r"><time class="fp-at num">${ampm(x.at)}</time><span class="fp-t${t ? '' : ' is-none'}">${t ? esc(t) : '적은 내용 없음'}</span><span class="fp-m num">${x.mode === 'voice' ? `<i class="fp-v" role="img" aria-label="육성 기도">${A.prayMic || ''}</i>` : ''}${x.min}분</span></li>`; };
+    const day = g => `<article class="fp-day"><button type="button" class="fp-dh" data-act="fp-go" data-d="${g.date}" aria-label="${dateLabel(g.date)} 기도 ${g.min}분 · 그날 보기"><b class="num">${shortDate(g.date)}</b><small>${faWd(g.date)}요일</small><span class="fp-tot"><b class="num">${paMin(g.min)}</b><i class="pr-bar-sep" aria-hidden="true"></i><span class="num">${g.list.length}번</span></span>${FA_CHEV}</button>
+        <ul class="fp-rs">${g.list.slice().reverse().map(rec).join('')}</ul></article>`;
     return `${faAllBar('pray', L.length, '일')}
       ${L.length ? `<div class="ja fa-all">${groups.map(g => `<section class="fa-mon">${faMonHead(g.ym, sum(g.ym))}<div class="fp-days">${g.items.map(day).join('')}</div></section>`).join('')}
         ${faMore('pray', L.length - n)}<p class="muted fa-sum">지금까지 기도한 날 <b class="num">${L.length}</b>일 · 모두 <b class="num">${paMin(tot)}</b></p></div>`
@@ -415,7 +421,7 @@
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
     const anyOpen = list.some(p => !prShut.has(p.id));
     requestAnimationFrame(() => $$('.pr.open textarea.pr-in').forEach(prGrow));   // 다시 그린 뒤에도 펼친 칸이 글 길이만큼
-    return `<section class="sec"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
+    return `<section class="sec fa-prt"><header><h2>기도 제목</h2>${seg('prayer-tab', t, [['praying', '기도 중 ' + all.filter(p => p.status === 'praying').length], ['answered', '응답 ' + all.filter(p => p.status === 'answered').length]])}</header>
       ${t === 'praying' ? `<form class="memo-in" data-form="prayer"><input class="inp" name="t" placeholder="새 기도 제목" aria-label="새 기도 제목" autocomplete="off"><button class="btn btn--tint">추가</button></form>` : ''}
       ${list.length ? `${list.length > 1 ? `<div class="pr-tools"><button type="button" class="link pr-all" data-act="prayer-all" data-on="${anyOpen ? '' : '1'}">${anyOpen ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}<div class="prs">${list.map(prCard).join('')}</div>`
         : emptyBox(t === 'praying' ? '기도 제목을 적어 보세요' : '아직 기록한 응답이 없어요', t === 'praying' ? '가족, 일, 사람을 위해 기도할 것들을 모아 두어요.' : '응답받은 기도를 기록하면 감사의 기억이 쌓여요.')}</section>`;
