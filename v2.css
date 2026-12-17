@@ -2855,7 +2855,7 @@ body.ja-backing .topbar .brand{display:none}
 .pr-hl{margin:var(--space-2) 0 0;font-size:var(--fs-caption);font-weight:600;color:var(--color-text-4)}
 .pr-tps{display:grid;gap:4px;margin:0;padding:0 0 0 1.1em;font-size:var(--fs-body-s, 14px);line-height:1.45;color:var(--color-text-2)}
 .pray{display:grid;gap:var(--space-4)}
-.pr-top{display:flex;align-items:center;gap:var(--space-4)}
+.pray .pr-top{display:flex;align-items:center;gap:var(--space-4)}   /* v270: 기도 제목 카드의 .pr-top(제목 · 날짜 두 줄)에는 걸리지 않게 */
 .pr-big{position:relative;flex:1;min-width:0;max-width:185px;height:11px;border-radius:5.5px;background:var(--pr-tr);overflow:hidden}
 .pr-big i{position:absolute;inset:0 auto 0 0;width:var(--v,0%);min-width:11px;border-radius:5.5px;background:var(--pr-ink);transition:width var(--dur-s) var(--ease)}
 .pr-top .pr-st{margin-left:auto}
@@ -3232,9 +3232,6 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .pr-ra .pr-mk{padding:0 5px}
 @media (max-width:380px){.pr-ra .pr-mk svg{display:none}.pr-rec .pr-at{font-size:12px}.pr-dot{display:none}}
 /* 신앙 › 묵상 · 기도 모아보기 (v269): 날짜 줄 오른쪽 작은 아이콘 → 날짜 상관없이 쭉 */
-.fa-allb[aria-pressed=true]{background:var(--color-accent-soft,var(--color-surface-strong));color:var(--color-accent-text)}
-.fa-allbar .fa-allt{margin:0;cursor:default}
-.fa-allbar .fa-allt b{font-family:var(--font-kr)}
 .page>.fa-allbar+*{margin-top:var(--space-4)}
 .fa-all{margin-top:0}
 .fa-mon{display:grid}
@@ -3245,24 +3242,52 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .fa-dv span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .fa-sum{margin:0;text-align:center;font-size:var(--fs-caption)}
 .fa-sum b{font-weight:600;color:var(--color-text-3)}
-/* 기도 모아보기: 날마다 한 덩어리 [날짜 | n분 기도 · n번 / 기록 줄들] */
-.fp-days{display:grid}
-.fp-day{display:grid;grid-template-columns:var(--space-12) minmax(0,1fr);column-gap:var(--space-3);width:100%;padding:var(--space-3) 0;border:0;border-bottom:1px solid var(--color-line-3);background:none;text-align:left;color:var(--color-text-1);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.fp-day:last-child{border-bottom:0}
-.fp-dd{display:grid;gap:2px;align-content:start;padding-top:2px;line-height:1}
-.fp-dd time{font:600 13px/1 var(--font-num);color:var(--color-text-5)}
-.fp-dd small{font:500 11px/1 var(--font-kr);color:var(--color-text-off)}
-.fp-db{display:grid;gap:6px;min-width:0;align-content:start;align-items:start}
-.fp-sum{display:flex;align-items:center;gap:8px;min-height:17px;font:500 14px/1 var(--font-kr);color:var(--color-text-3)}
-.fp-sum b{font:700 15px/1 var(--font-num);color:var(--color-text-1);margin-right:-4px}
-.fp-sum .pr-bar-sep{background:var(--color-line-2)}
-.fp-rs{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-.fp-r{display:grid;gap:3px;min-width:0}
-.fp-rm{display:flex;align-items:center;gap:6px;font:500 12px/1 var(--font-kr);color:var(--color-text-4)}
-.fp-rm b{font:600 12px/1 var(--font-num);color:var(--color-text-2)}
-.fp-v{display:grid;place-items:center;width:14px;height:14px}
-.fp-v svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
-.fp-t{font-size:14px;line-height:1.5;color:var(--color-text-2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* 기도 모아보기 (v270): 날마다 [12.17 목요일 ····· 5분 | 2번 ›] + 회색 상자 [시각 | 적은 내용 | n분] — 하루 보기 기록 카드와 같은 면 */
+.fa-all .fp-days{display:grid;gap:var(--space-5,20px);padding-top:var(--space-3)}
+.fp-day{display:grid;gap:var(--space-2)}
+.fp-dh{display:flex;align-items:center;gap:6px;width:100%;min-height:32px;padding:0;border:0;background:none;font:inherit;color:var(--color-text-1);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fp-dh>b{font:700 16px/1 var(--font-num);letter-spacing:-.02em}
+.fp-dh>small{font:500 13px/1 var(--font-kr);color:var(--color-text-4)}
+.fp-tot{display:inline-flex;align-items:center;gap:7px;margin-left:auto;font:500 13px/1 var(--font-kr);color:var(--color-text-4)}
+.fp-tot b{font:700 14px/1 var(--font-num);color:var(--color-text-1)}
+.fp-tot .pr-bar-sep{background:var(--color-line-2)}
+.fa-chev{flex:none;width:10px;height:10px;margin-left:2px;fill:none;stroke:var(--color-text-off);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fp-dh:active{opacity:.6}
+.fp-rs{display:grid;margin:0;padding:2px var(--space-4);list-style:none;border-radius:var(--dd-r-m);background:#F5F5F7}
+[data-mode=dark] .fp-rs{background:#1C1C1E}
+.fp-r{display:grid;grid-template-columns:72px minmax(0,1fr) auto;column-gap:var(--space-3);align-items:baseline;padding:11px 0}
+.fp-r+.fp-r{border-top:1px solid var(--color-line-3)}
+[data-mode=dark] .fp-r+.fp-r{border-color:#2C2C2E}
+.fp-at{font:500 13px/1.5 var(--font-kr);color:#828282;white-space:nowrap}
+.fp-t{font:500 15px/1.5 var(--font-kr);color:var(--color-text-1);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fp-t.is-none{font-size:14px;color:var(--color-text-off)}
+.fp-m{display:inline-flex;align-items:center;gap:4px;font:600 13px/1.5 var(--font-num);color:var(--color-text-3);white-space:nowrap}
+.fp-v{display:inline-grid;place-items:center;width:12px;height:12px;color:var(--color-accent-text)}
+.fp-v svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+@media (max-width:359px){.fp-r{grid-template-columns:62px minmax(0,1fr) auto;column-gap:var(--space-2)}.fp-at{font-size:12px}}
+/* 모아보기 머리줄 (v270): [‹ 모아보기 n일] ····· [달력] */
+.fa-back{display:inline-flex;align-items:center;gap:2px;height:var(--tap-min);margin-left:-8px;padding:0 6px 0 0;border:0;border-radius:var(--dd-r-m);background:none;color:var(--color-text-1);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fa-back .ico24{width:22px;height:22px;stroke-width:2}
+.fa-back:active{opacity:.6}
+.fa-allt{display:inline-flex;align-items:baseline}
+.fa-allt b{font:700 var(--fs-h2)/1.2 var(--font-kr);letter-spacing:-.02em}
+.fa-allt small{margin-left:var(--space-2);font:600 var(--fs-caption) var(--font-num);color:var(--color-text-4)}
+/* 기도 제목 카드 (v270): 기도 기록과 같은 회색 면 · 같은 모서리. 펼치면 안쪽 칸은 흰 면 */
+.fa-prt{--pr-bg:#F5F5F7}
+[data-mode=dark] .fa-prt{--pr-bg:#1C1C1E}
+.fa-prt .prs{gap:var(--space-2)}
+.fa-prt .pr,.fa-prt .pr.open,.fa-prt .pr.open:focus-within{border:0;border-radius:var(--dd-r-m);background:var(--pr-bg)}
+.fa-prt .pr-h{padding:14px var(--space-4)}
+.fa-prt .pr-t{font-size:15px;font-weight:700}
+.fa-prt .pr-m{font-size:13px;color:#828282}
+.fa-prt .pr-pk{color:var(--color-text-3)}
+.fa-prt .pr-bi{gap:var(--space-3);padding:14px var(--space-4) var(--space-3)}
+.fa-prt .pr-top{gap:4px}
+.fa-prt .pr-in:not(.pr-title){background:var(--color-bg)}
+.fa-prt .pr-in.pr-detail{min-height:120px}
+.fa-prt .pr-in.pr-title{font-size:15px;font-weight:700}
+.fa-prt .pr-f{border-top-color:var(--color-line-2)}
+[data-mode=dark] .fa-prt .pr-f{border-top-color:#2C2C2E}
 /* 기도 탭 하루 보기: 그날 막대 · 기록 줄 (시트와 같은 줄) → 아래 기도 제목 */
 .fa-prd .fa-pray{gap:var(--space-3)}
 .fa-prd .pr-top{padding-right:0}
