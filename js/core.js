@@ -1375,7 +1375,9 @@ window.A = (function () {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
     home: { get: () => homeDate(), set: k => { ui.homeDate = k === D.today() ? null : k; }, has: k => { const d = st().days[k]; return !!(d && ((d.events && d.events.length) || (d.goals && d.goals.some(g => g.text)) || (d.notes && d.notes.length) || d.mood || hasJournal(d))); }, mark: '기록이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() },
-    devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() }
+    devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; ui.devoAll = false; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() },
+    // 신앙 › 기도 (v268): 오늘 화면 기도 타이머 기록(day.pray)이 쌓인 날
+    pray: { get: () => ui.prayDate || D.today(), set: k => { ui.prayDate = k; ui.prayAll = false; }, has: k => { const d = st().days[k]; return !!(d && d.pray && d.pray.length); }, mark: '기도한 날', max: () => D.today() }
   };
   const ymOf = k => k.slice(0, 7);
   const awayLabel = k => { const n = Math.round((D.parseD(k) - D.parseD(D.today())) / 864e5); return n === -1 ? '어제' : n === 1 ? '내일' : n < 0 ? `${-n}일 전` : `${n}일 뒤`; };
@@ -1392,7 +1394,7 @@ window.A = (function () {
     return `<section class="datebar" aria-label="날짜 고르기">
       <div class="db-top">
         <button class="db-month" data-act="cal-open" data-cal="${kind}" aria-label="달력 열기 · ${d.getFullYear()}년 ${d.getMonth() + 1}월"><span><b class="num">${d.getMonth() + 1}월</b><small class="num">${d.getFullYear()}</small></span></button>
-        <div class="db-tools">${kind === 'home' && window.A && A.talkBtn ? A.talkBtn() : ''}${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-1" aria-label="전날">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="1" ${mx && D.addDays(date, 1) > mx ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div>
+        <div class="db-tools">${kind === 'home' && window.A && A.talkBtn ? A.talkBtn() : ''}${kind === 'home' ? `<button class="ibtn db-rep" data-act="go-reports" aria-label="리포트 모음 열기" title="리포트 모음">${ICON.reports.replace('<svg', '<svg class="ico24"')}</button>` : ''}${date !== D.today() ? `<button class="btn btn--line btn--sm" data-act="db-today" data-cal="${kind}">오늘</button>` : ''}${c.tools ? c.tools() : ''}<button class="ibtn" data-act="cal-open" data-cal="${kind}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="-1" aria-label="전날">${ICON.left}</button><button class="ibtn" data-act="db-week" data-cal="${kind}" data-n="1" ${mx && D.addDays(date, 1) > mx ? 'disabled' : ''} aria-label="다음 날">${ICON.right}</button></div>
       </div>
       <div class="week">${week.map(k => dayBtn(kind, k, 'wk-d')).join('')}</div>
     </section>`;

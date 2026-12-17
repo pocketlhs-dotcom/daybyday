@@ -116,7 +116,32 @@
         <div class="row"><button class="ibtn dv-ib" data-act="dv-copy" data-id="${d.id}" aria-label="카톡에 보낼 글로 복사">${DV_ICO.copy}</button><button class="btn btn--line btn--sm" data-act="devo-edit" data-id="${d.id}">고치기</button></div></div>
       <dl class="qa">${it.map((x, i) => jHas(d[x.k]) ? `<dt>[${i + 1}] ${esc(x.l)}</dt><dd>${esc(String(d[x.k]).trim())}</dd>` : '').join('') || '<dd class="muted">아직 적은 내용이 없어요</dd>'}</dl></article>`;
   }
+  /* ---------- 모아보기 (v268): 묵상 · 기도 탭 날짜 줄 오른쪽 작은 아이콘 → 날짜 상관없이 쭉. 다시 누르거나 날짜를 고르면 하루 보기로 ---------- */
+  const FA_ALL = '<svg class="ico24" viewBox="0 0 24 24"><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  const FA_PAGE = 30;
+  const faAllBtn = (k, on) => `<button class="ibtn fa-allb" data-act="fa-all" data-k="${k}" aria-pressed="${on}" aria-label="${on ? '하루 보기로' : '모아보기'}" title="${on ? '하루 보기' : '모아보기'}">${FA_ALL}</button>`;
+  A.CAL.devo.tools = () => faAllBtn('devo', false);
+  A.CAL.pray.tools = () => faAllBtn('pray', false);
+  // 모아보기 머리줄: 날짜 줄 윗줄과 같은 자리 · 같은 높이 (아이콘이 눌린 채로)
+  const faAllBar = (k, n, unit) => `<section class="datebar fa-allbar" aria-label="모아보기"><div class="db-top"><h2 class="db-month fa-allt"><span><b>모아보기</b><small class="num">${n}${unit}</small></span></h2>
+      <div class="db-tools">${faAllBtn(k, true)}<button class="ibtn" data-act="cal-open" data-cal="${k}" aria-label="달력에서 날짜 고르기">${ICON.cal}</button></div></div></section>`;
+  const faYM = k => { const d = D.parseD(k); return [d.getFullYear(), d.getMonth() + 1]; };
+  const faWd = k => D.WEEKDAYS[D.parseD(k).getDay()];
+  // [{ ym, items }] 달마다 묶기 (최신 달이 위)
+  const faByMonth = (L, dateOf) => { const out = []; L.forEach(x => { const ym = dateOf(x).slice(0, 7), g = out[out.length - 1]; if (g && g.ym === ym) g.items.push(x); else out.push({ ym, items: [x] }); }); return out; };
+  const faMonHead = (ym, right) => { const [y, m] = faYM(ym + '-01'); return `<h3 class="ja-d fa-mh"><b class="num">${m}월</b><small class="num">${y}</small><span class="num">${right}</span></h3>`; };
+  const faMore = (k, left) => left > 0 ? `<button type="button" class="btn btn--line ja-more" data-act="fa-more" data-k="${k}">이전 기록 더 보기 <span class="num">${left}</span></button>` : '';
+  function devoAll() {
+    const L = st().faith.devotions.filter(d => d.date).slice().sort((a, b) => b.date.localeCompare(a.date)), n = ui.devoAllN || FA_PAGE;
+    const groups = faByMonth(L.slice(0, n), d => d.date), days = new Set(L.map(d => d.date)).size;
+    return `${faAllBar('devo', L.length, '개')}
+      ${L.length ? `<div class="ja fa-all">${groups.map(g => `<section class="fa-mon">${faMonHead(g.ym, g.items.length + '개')}
+          <div class="dv-recent">${g.items.map(d => `<button class="dv-rc fa-dv" data-act="dv-go" data-d="${d.date}"><time class="num">${shortDate(d.date)}<small>${faWd(d.date)}</small></time><b>${esc(d.passage || '본문 미기록')}</b><span>${esc(dvFirstLine(d).slice(0, 120))}</span></button>`).join('')}</div></section>`).join('')}
+        ${faMore('devo', L.length - n)}<p class="muted fa-sum">묵상을 쓴 날 <b class="num">${days}</b>일 · 글을 누르면 그날 묵상으로 가요</p></div>`
+        : `<div class="fa-all">${emptyBox('모아 볼 묵상이 아직 없어요', '묵상을 쓰거나 카톡 글을 붙여 넣으면 날짜 상관없이 여기 쭉 모여요.', 'fa-all', '하루 보기로', 'data-k="devo"')}</div>`}`;
+  }
   function faithDevo() {
+    if (ui.devoAll) return devoAll();
     const day = ui.devoDate, mine = dvOfDate(day);
     const recent = st().faith.devotions.filter(d => d.date !== day).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
     return `${dateBar('devo')}
@@ -314,7 +339,10 @@
     });
   }
   Object.assign(acts, {
-    'dv-go': el => { ui.devoDate = el.dataset.d; render.keepScroll = false; render(); scrollTo(0, 0); },
+    'dv-go': el => { ui.devoDate = el.dataset.d; ui.devoAll = false; render.keepScroll = false; render(); scrollTo(0, 0); },
+    'fa-all': el => { const k = el.dataset.k === 'pray' ? 'prayAll' : 'devoAll'; ui[k] = !ui[k]; render.keepScroll = false; render(); scrollTo(0, 0); },
+    'fa-more': el => { const k = el.dataset.k === 'pray' ? 'prayAllN' : 'devoAllN'; ui[k] = (ui[k] || FA_PAGE) + FA_PAGE; render(); },
+    'fp-go': el => { ui.prayDate = el.dataset.d; ui.prayAll = false; render.keepScroll = false; render(); scrollTo(0, 0); },
     'dv-copy': el => { const d = st().faith.devotions.find(x => x.id === el.dataset.id); if (d) dvCopy(d); },
     'dv-copy-cur': () => { jFlush(); const d = dvCur(); if (d) dvCopy(d); else toast('복사할 내용이 아직 없어요'); },
     'dv-paste': el => { const back = el.dataset.from === 'sheet' ? dvBackOf() : null; if (back) closeSheet(); dvPaste(back); },
@@ -356,7 +384,32 @@
           ${ans ? `<button type="button" class="btn btn--line btn--sm" data-act="prayer-back" data-id="${p.id}">기도 중으로</button>` : `<button type="button" class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>`}</div>
       </div></div></article>`;
   }
+  /* 기도 기록 (v268): 오늘 화면에서 드린 기도(타이머 기록 · 적은 내용)가 날짜마다 여기 쌓여요. 위는 날짜 줄 + 그날 기록, 아래는 기도 제목 */
+  const paMin = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
+  function prayDayBlock() {
+    const k = CAL_P(), isT = k === T(), t = st().pray, on = !!(t && t.date === k), blk = A.prayDay ? A.prayDay(k) : '';
+    const btn = isT ? `<button class="btn btn--${on ? 'tint' : 'primary'} btn--sm" data-act="pray-open" data-date="${k}">${on ? '기도 중 · 열기' : '기도하기'}</button>` : '';
+    return `<section class="sec fa-prd"><header><h2>${isT ? '오늘의 기도' : esc(dateLabel(k, { noWd: true })) + ' 기도'}</h2>${btn}</header>
+      ${blk || `<div class="kcard soft empty"><b>${isT ? '오늘은 아직 기도 기록이 없어요' : '이 날 기도 기록이 없어요'}</b><p>오늘 화면 기도에서 시간을 재고 끝내면 그날 기록이 여기 쌓여요.</p>${isT ? '<button class="btn btn--line btn--sm" data-act="pray-open">기도 시작하기</button>' : ''}</div>`}</section>`;
+  }
+  const CAL_P = () => A.CAL.pray.get();
+  function prayAll() {
+    const L = A.prayDays ? A.prayDays() : [], n = ui.prayAllN || FA_PAGE, ampm = A.prayAmpm || (x => x);
+    const groups = faByMonth(L.slice(0, n), g => g.date), tot = L.reduce((a, g) => a + g.min, 0);
+    const monOf = ym => L.filter(g => g.date.startsWith(ym)), sum = ym => { const m = monOf(ym); return `${m.length}일 · ${paMin(m.reduce((a, g) => a + g.min, 0))}`; };
+    const rec = x => `<li class="fp-r"><span class="fp-rm"><time class="num">${ampm(x.at)}</time><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분</b>${x.mode === 'voice' ? `<span class="fp-v" role="img" aria-label="육성 기도">${A.prayMic || ''}</span>` : ''}</span>${String(x.note || '').trim() ? `<span class="fp-t">${esc(x.note.trim())}</span>` : ''}</li>`;
+    const day = g => `<button type="button" class="fp-day" data-act="fp-go" data-d="${g.date}" aria-label="${dateLabel(g.date)} 기도 ${g.min}분 · 그날 보기"><span class="fp-dd"><time class="num">${shortDate(g.date)}</time><small>${faWd(g.date)}</small></span>
+        <span class="fp-db"><span class="fp-sum"><b class="num">${paMin(g.min)}</b> 기도<i class="pr-bar-sep" aria-hidden="true"></i><span class="num">${g.list.length}번</span></span><ul class="fp-rs">${g.list.slice().reverse().map(rec).join('')}</ul></span></button>`;
+    return `${faAllBar('pray', L.length, '일')}
+      ${L.length ? `<div class="ja fa-all">${groups.map(g => `<section class="fa-mon">${faMonHead(g.ym, sum(g.ym))}<div class="fp-days">${g.items.map(day).join('')}</div></section>`).join('')}
+        ${faMore('pray', L.length - n)}<p class="muted fa-sum">지금까지 기도한 날 <b class="num">${L.length}</b>일 · 모두 <b class="num">${paMin(tot)}</b></p></div>`
+        : `<div class="fa-all">${emptyBox('모아 볼 기도 기록이 아직 없어요', '오늘 화면 기도에서 시간을 재고 끝내면 날짜 상관없이 여기 쭉 모여요.', 'fa-all', '하루 보기로', 'data-k="pray"')}</div>`}`;
+  }
   function faithPrayer() {
+    if (ui.prayAll) return prayAll();
+    return dateBar('pray') + prayDayBlock() + prayTopics();
+  }
+  function prayTopics() {
     const all = st().faith.prayers, t = ui.prayerTab;
     // 기본은 펼침. 접은 카드만 기기에 기억 (앱을 다시 열어도 접힌 채로)
     const list = all.filter(p => p.status === t).sort((a, b) => (b.answeredAt || b.createdAt).localeCompare(a.answeredAt || a.createdAt));
