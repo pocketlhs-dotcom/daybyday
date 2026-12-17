@@ -839,11 +839,10 @@
     // 위로 올라간 기록이 화면 위로 가려지면 보이게
     const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
   }
-  // v272: 별 옆 연필(고치기 시트) · 글 아래 줄 'AI 인사이트 …… 옮기기 · 지우기' (질문 답 카드의 '지우기 · 접기'와 같은 모양)
+  // v272: 별 옆 연필(고치기 시트) · 글 아래 줄 'AI 인사이트 …… 지우기' (옮기기는 v274부터 고치기 시트 머리의 탭 단추) (질문 답 카드의 '지우기 · 접기'와 같은 모양)
   const JL_PEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2.8l3.2 3.2L6 13.2H2.8V10z"/></svg>';
-  const JL_MV = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3.5h7.5M6.5 1.5l2 2-2 2M9 6.5H1.5M3.5 4.5l-2 2 2 2"/></svg>';
   const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
-    <div class="jq-ft jl-ft">${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}<button type="button" class="jq-fold jl-mv" data-act="jl-move" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="다른 탭으로 옮기기">${JL_MV}옮기기</button><button type="button" class="jq-fold jq-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${J_DEL}지우기</button></div></li>`; };
+    <div class="jq-ft jl-ft">${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}<button type="button" class="jq-fold jq-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${J_DEL}지우기</button></div></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
     return `<p class="jq-ailbl jq-daily jq-freelbl">오늘의 기록 <span class="jl-n">${list.length || ''}</span></p>
@@ -1218,8 +1217,9 @@
     const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
     const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
     const [h, bd] = jlSplit(x.t);
-    openSheet(`<div class="sh-head"><div class="jls-hd"><h4>기록 수정</h4><i class="jls-bar" aria-hidden="true"></i><span class="jls-at">${esc(jlMeta(x, tab, date))}</span></div><button type="button" class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
+    openSheet(`<div class="sh-head"><div class="jls-hd"><h4>기록 수정</h4><i class="jls-bar" aria-hidden="true"></i><button type="button" class="jls-tab" aria-expanded="false" aria-controls="jls-mv" aria-label="탭 옮기기 · 지금 ${JTABS.find(t => t.id === tab).label}"><span>${JTABS.find(t => t.id === tab).label}</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg></button><span class="jls-at">· ${esc(jlMeta(x, tab, date).split(' · ').slice(1).join(' · '))}</span></div><button type="button" class="ibtn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>
       <form class="form jls" id="sf" autocomplete="off">
+        <div class="jls-mv" id="jls-mv" hidden><span class="jls-mv-l">옮길 탭</span>${JTABS.map(t => `<button type="button" class="jls-mv-b" data-to="${t.id}" aria-pressed="${t.id === tab}">${t.label}</button>`).join('')}</div>
         <label class="jls-lbl" for="jl-h">오늘의 기록</label>
         <input class="jls-h" id="jl-h" name="h" value="${esc(h)}" placeholder="타이틀을 기록 해주세요" aria-label="제목" enterkeyhint="next">
         <div class="jls-b rt-ed" id="jl-b" contenteditable="true" role="textbox" aria-multiline="true" aria-label="내용" data-ph="내용을 기록해주세요">${jlRich(x, bd) || rtFromPlain(bd)}</div>
@@ -1229,6 +1229,17 @@
       sh.classList.add('jl-sheet');
       const f = $('#sf', sh), ed = $('#jl-b', sh);
       sh._onClose = rtMount(sh, ed);
+      // 탭 옮기기 (v274): 머리의 '신앙 ▾'를 누르면 탭 셋이 펼쳐지고, 고른 탭은 저장할 때 같은 날 그 탭으로 옮겨요
+      let to = tab;
+      const tb = $('.jls-tab', sh), mv = $('#jls-mv', sh);
+      tb.addEventListener('click', () => { const on = mv.hidden; mv.hidden = !on; tb.setAttribute('aria-expanded', on); });
+      mv.addEventListener('click', e => {
+        const b = e.target.closest('.jls-mv-b'); if (!b) return;
+        to = b.dataset.to; const lb = JTABS.find(t => t.id === to).label;
+        mv.querySelectorAll('.jls-mv-b').forEach(y => y.setAttribute('aria-pressed', y === b));
+        $('span', tb).textContent = lb; tb.classList.toggle('moved', to !== tab); tb.setAttribute('aria-label', `탭 옮기기 · ${lb}`);
+        mv.hidden = true; tb.setAttribute('aria-expanded', 'false');
+      });
       $('#jl-h', sh).addEventListener('keydown', e => {   // 제목에서 엔터 → 내용 끝으로
         if (e.key !== 'Enter' || e.isComposing) return;
         e.preventDefault(); ed.focus({ preventScroll: true });
@@ -1238,8 +1249,14 @@
         e.preventDefault();
         const html = rtClean(ed.innerHTML), t1 = f.h.value.replace(/\s*\n\s*/g, ' ').trim(), t2 = rtText(html).trim(), v = t1 && t2 ? t1 + '\n' + t2 : t1 || t2;
         if (!v) { f.h.focus(); return; }
-        commit(() => { x.t = v; if (t1 && t2 && rtRich(html)) x.h = html; else delete x.h; j.savedAt = Date.now(); });   // 꾸민 게 없으면 x.h 를 두지 않아요
+        const bk = to !== tab ? snapshot() : null;
+        commit(() => {
+          x.t = v; if (t1 && t2 && rtRich(html)) x.h = html; else delete x.h;   // 꾸민 게 없으면 x.h 를 두지 않아요
+          if (to !== tab) { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j['log-' + to] = (Array.isArray(j['log-' + to]) ? j['log-' + to] : []).concat(x); }
+          j.savedAt = Date.now();
+        });
         closeSheet();
+        if (bk) toast(`${JTABS.find(t => t.id === to).label} 탭으로 옮겼어요`, () => restore(bk));
       });
       $('#jl-del', sh).addEventListener('click', () => { const b = snapshot(); closeSheet(); commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j.savedAt = Date.now(); }); toast('기록을 지웠어요', () => restore(b)); });
     });
@@ -1248,20 +1265,6 @@
   function jlDrop(date, tab, id) {
     const j = (st().days[date] || {}).journal; if (!j || !Array.isArray(j['log-' + tab])) return;
     commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y && y.id !== id); j.savedAt = Date.now(); });
-  }
-  // 다른 탭으로 옮기기 (v272): 같은 날 다른 탭의 '오늘의 기록'으로. 쓴 시간 · 별 · AI 인사이트는 그대로 따라가요
-  function jlMove(el) {
-    jRecStop(); jFlush();
-    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
-    const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
-    openSheet(`${sheetHead('기록 옮기기', jlSplit(x.t)[0])}
-      <div class="jlm">${JTABS.map(t => `<button type="button" class="jlm-b" data-to="${t.id}"${t.id === tab ? ' disabled aria-current="true"' : ''}><span>${t.label}</span>${t.id === tab ? '<small>지금 여기</small>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>'}</button>`).join('')}</div>`, sh => {
-      sh.querySelectorAll('.jlm-b:not([disabled])').forEach(b => b.addEventListener('click', () => {
-        const to = b.dataset.to, bk = snapshot(); closeSheet();
-        commit(() => { j['log-' + tab] = j['log-' + tab].filter(y => y.id !== id); j['log-' + to] = (Array.isArray(j['log-' + to]) ? j['log-' + to] : []).concat(x); j.savedAt = Date.now(); });
-        toast(`${JTABS.find(t => t.id === to).label} 탭으로 옮겼어요`, () => restore(bk));
-      }));
-    });
   }
   document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.jl-send')) e.preventDefault(); });   // 등록을 눌러도 키보드가 내려가지 않게
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches && e.target.matches('.jl-ta')) { e.preventDefault(); jlAdd(e.target); } });   // 컴퓨터: ⌘/Ctrl + Enter 로 등록
@@ -1316,7 +1319,6 @@
     'jl-add': el => jlAdd(el),
     'jl-item': el => jlSheet(el),
     'jl-pin': el => jlPin(el),
-    'jl-move': el => jlMove(el),
     'jl-del': el => { jRecStop(); jFlush(); const date = el.closest('[data-journal]').dataset.journal, b = snapshot(); jlDrop(date, el.dataset.tab, el.dataset.id); toast('기록을 지웠어요', () => restore(b)); },
     'jq-edit': el => jqEditSheet(el.dataset.tab || jTabOk(ui.journalTab)),
     'jq-pick': el => jPick(el, el.dataset.k),
