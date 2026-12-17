@@ -305,12 +305,13 @@
      A.prayDay(date) = 그날 막대 · n분 기도 | 목표 + 기록 줄(시트와 같은 줄 · 내용 고치기 · 내 기도문 · 도움 받기 · 지우기)
      A.prayDays()   = 기록이 있는 날 [{ date, list, min }] 최신 날이 위 (모아보기) */
   A.prayDay = function (date) {
-    const list = ((st().days[date] || {}).pray || []), t = st().pray, on = !!(t && t.date === date);
-    if (!list.length && !on) return '';
+    const list = ((st().days[date] || {}).pray || []);
+    if (!list.length) return '';
     requestAnimationFrame(growAll);
-    return `<div class="pray fa-pray"><div class="pr-top"><span class="pr-big" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctOf(date)}"><i data-pray="bar" style="--v:${pctOf(date)}%"></i></span>${stat(date, true)}</div>
-      ${list.length ? `<ul class="pr-recs" aria-label="기도 기록">${list.slice().reverse().map(x => recRow(date, x)).join('')}</ul>` : ''}</div>`;
+    return `<div class="pray fa-pray"><ul class="pr-recs" aria-label="기도 기록">${list.slice().reverse().map(x => recRow(date, x)).join('')}</ul></div>`;
   };
+  // v271: 막대 · n분 기도 | 목표 · 단추를 한 줄로 (막대는 짧게, 숫자는 카드 크기)
+  A.prayRow = (date, btn) => `<div class="pray fa-prow"><span class="pr-big" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctOf(date)}" aria-label="기도 목표 채움"><i data-pray="bar" style="--v:${pctOf(date)}%"></i></span>${stat(date)}${btn || ''}</div>`;
   A.prayDays = () => { const s = st(); return Object.keys(s.days).filter(k => (s.days[k].pray || []).length).sort().reverse().map(k => { const list = s.days[k].pray; return { date: k, list, min: list.reduce((a, x) => a + (x.min || 0), 0) }; }); };
   A.prayAmpm = ampm; A.prayMic = MIC;
   // 시트: 오늘 화면 카드 · 빠른 바의 기도 단추

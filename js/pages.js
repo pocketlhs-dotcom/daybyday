@@ -383,7 +383,7 @@
       <div class="pr-b" id="${id}"${on ? '' : ' inert'}><div class="pr-bi">
         <div class="pr-top">${ta('title', p.title, '기도 제목', '기도 제목 고치기')}<span class="pr-m">${prMeta(p)}</span></div>
         <label class="pr-l"><span>자세히</span>${ta('detail', p.detail, '누구를 위해, 무엇을 구하는지 적어 보세요', '자세한 기도 내용', 2)}</label>
-        ${ans ? `<div class="pr-ans"><div class="pr-ac"><div class="pr-ah"><svg class="pr-ai" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.6 3.6"/></svg><span class="pr-al">응답</span><span class="pr-ad num">${esc(p.answeredAt || '')}</span></div>${ta('answer', p.answer, '어떻게 응답하셨나요', '응답 내용', 2)}</div></div>` : ''}
+        ${ans ? `<div class="pr-ans"><div class="pr-ac"><div class="pr-ah"><svg class="pr-ai" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.6 3.6"/></svg><span class="pr-al">응답</span><span class="pr-ad num">${esc(prD(p.answeredAt))}</span></div>${ta('answer', p.answer, '어떻게 응답하셨나요', '응답 내용', 2)}</div></div>` : ''}
         <label class="pr-l"><span>분류</span><input class="pr-in pr-cat" data-bind="prayer" data-id="${p.id}" data-k="cat" value="${esc(p.cat || '')}" placeholder="가정 · 일 · 사람" aria-label="분류" enterkeyhint="done" autocomplete="off"></label>
         <div class="pr-f"><button type="button" class="link pr-del" data-act="prayer-del" data-id="${p.id}">지우기</button>
           ${ans ? `<button type="button" class="btn btn--line btn--sm" data-act="prayer-back" data-id="${p.id}">기도 중으로</button>` : `<button type="button" class="btn btn--tint btn--sm" data-act="prayer-answer" data-id="${p.id}">응답 기록</button>`}</div>
@@ -393,9 +393,10 @@
   const paMin = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
   function prayDayBlock() {
     const k = CAL_P(), isT = k === T(), t = st().pray, on = !!(t && t.date === k), blk = A.prayDay ? A.prayDay(k) : '';
-    const btn = isT ? `<button class="btn btn--${on ? 'tint' : 'primary'} btn--sm" data-act="pray-open" data-date="${k}">${on ? '기도 중 · 열기' : '기도하기'}</button>` : '';
-    return `<section class="sec fa-prd"><header><h2>${isT ? '오늘의 기도' : esc(dateLabel(k, { noWd: true })) + ' 기도'}</h2>${btn}</header>
-      ${blk || `<div class="kcard soft empty"><b>${isT ? '오늘은 아직 기도 기록이 없어요' : '이 날 기도 기록이 없어요'}</b><p>오늘 화면 기도에서 시간을 재고 끝내면 그날 기록이 여기 쌓여요.</p>${isT ? '<button class="btn btn--line btn--sm" data-act="pray-open">기도 시작하기</button>' : ''}</div>`}</section>`;
+    const btn = isT ? `<button class="btn btn--${on ? 'tint' : 'primary'} btn--sm fa-prb" data-act="pray-open" data-date="${k}">${on ? '기도 중' : '기도하기'}</button>` : '';
+    return `<section class="sec fa-prd"><header><h2>${isT ? '오늘의 기도' : esc(dateLabel(k, { noWd: true })) + ' 기도'}</h2></header>
+      ${A.prayRow ? A.prayRow(k, btn) : ''}
+      ${blk || `<p class="muted fa-prn">${isT ? '오늘은 아직 기도 기록이 없어요. 기도하기로 시간을 재고 끝내면 여기 쌓여요.' : '이 날은 기도 기록이 없어요.'}</p>`}</section>`;
   }
   const CAL_P = () => A.CAL.pray.get();
   function prayAll() {
