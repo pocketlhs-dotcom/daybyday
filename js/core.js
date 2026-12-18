@@ -225,7 +225,7 @@ window.A = (function () {
     if (!views[view]) view = 'today';
     if (ui.jaBack && view !== ui.jaBack.to) ui.jaBack = null;   // 모아보기 '돌아가기'(v250)는 이동한 그 화면에서만
     if (location.hash !== '#' + view) { try { location.hash = view; return; } catch (e) { } }
-    if (ui.view !== view) { ui.view = view; render.keepScroll = false; }
+    if (ui.view !== view) { ui.view = view; ui.memoAll = false; render.keepScroll = false; }
     render();
   }
 
@@ -240,6 +240,7 @@ window.A = (function () {
       <div class="row"><button class="btn btn--ghost btn--sm" data-act="backup-later">다음 주에</button><button class="btn btn--tint btn--sm" data-act="export">백업 받기</button></div></div>`;
   }
   views.today = function () {
+    if (ui.memoAll && window.A && A.memoAll) return A.memoAll();   // 빠른 메모 모아보기 (v275 · js/pages.js)
     const s = st(), T = homeDate(), isT = T === D.today(), day = D.getDay(T), nm = D.nowMin();
     const stt = D.dayStats(day);
     const evs = day.events;
@@ -709,6 +710,8 @@ window.A = (function () {
   }
   /* 빠른 메모 (v106): 적는 칸은 글만큼 늘어나고, 오른쪽 아래 손잡이로 끌어 더 키울 수 있어요. 저장한 메모는 글을 눌러 바로 고쳐요
      v107: 메모 아래 작은 'AI 인사이트' 단추 (js/ai.js A.aiMemo · 누를 때만 만들어요) */
+  // 모아보기 아이콘 (v275): 묵상 · 기도 날짜 줄의 모아보기와 같은 그림 (쌓인 카드)
+  const MEMO_ALL = '<svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8.5" width="16" height="11.5" rx="3"/><path d="M7 5h10M8 13h8M8 16.5h5"/></svg>';
   const MEMO_GRIP = '<span class="memo-grip" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M11 4 4 11M11 8 8 11"/></svg></span>';
   const memoH = () => { try { return +localStorage.getItem('dbd-memo-h') || 0; } catch (e) { return 0; } };
   function memoGrow(t) { if (!t || !t.offsetParent) return; const min = t.classList.contains('memo-ta') ? memoH() : 0; t.style.height = 'auto'; t.style.height = Math.max(min, t.scrollHeight + 2) + 'px'; }
@@ -738,7 +741,7 @@ window.A = (function () {
     else if (e.key === 'Escape' && e.target.matches('.memo-ta2')) { e.preventDefault(); ui.memoEdit = null; render(); }
   });
   function memoCard(day) {
-    return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2></header>
+    return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2><button type="button" class="ibtn memo-allb" data-act="fa-all" data-k="memo" aria-label="메모 모아보기 · 폴더" title="메모 모아보기">${MEMO_ALL}</button></header>
       <form class="memo-in" data-form="memo"${ui.memoType === 'todo' ? ' data-todo' : ''}><div class="memo-box"><textarea class="inp memo-ta" name="t" rows="1" data-bind="memogrow" placeholder="떠오른 생각을 바로 적어요" aria-label="메모" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}${A.todoFields ? A.todoFields() : ''}</div>
         <button class="btn btn--tint" type="submit">저장</button></form>
       <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="todo" aria-pressed="${ui.memoType === 'todo'}">할 일</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
@@ -1373,7 +1376,7 @@ window.A = (function () {
   const hasJournal = d => !!(d && d.journal && Object.keys(d.journal).some(k => k !== 'savedAt' && k !== 'via' && String(d.journal[k] || '').trim()));
   const CAL = {
     planner: { get: () => ui.date, set: k => { ui.date = k; }, has: k => { const d = st().days[k]; return !!(d && d.events && d.events.length); }, mark: '일정이 있는 날', max: () => null },
-    home: { get: () => homeDate(), set: k => { ui.homeDate = k === D.today() ? null : k; }, has: k => { const d = st().days[k]; return !!(d && ((d.events && d.events.length) || (d.goals && d.goals.some(g => g.text)) || (d.notes && d.notes.length) || d.mood || hasJournal(d))); }, mark: '기록이 있는 날', max: () => null },
+    home: { get: () => homeDate(), set: k => { ui.homeDate = k === D.today() ? null : k; ui.memoAll = false; }, has: k => { const d = st().days[k]; return !!(d && ((d.events && d.events.length) || (d.goals && d.goals.some(g => g.text)) || (d.notes && d.notes.length) || d.mood || hasJournal(d))); }, mark: '기록이 있는 날', max: () => null },
     journal: { get: () => ui.journalDate, set: k => { ui.journalDate = k; }, has: k => hasJournal(st().days[k]), mark: '회고를 쓴 날', max: () => D.today() },
     devo: { get: () => ui.devoDate, set: k => { ui.devoDate = k; ui.devoAll = false; }, has: k => st().faith.devotions.some(d => d.date === k), mark: '묵상을 쓴 날', max: () => D.today() },
     // 신앙 › 기도 (v269): 오늘 화면 기도 타이머 기록(day.pray)이 쌓인 날
