@@ -317,9 +317,14 @@
     const on = el.dataset.t === 'todo';
     $$('form[data-form=memo], form[data-form=qmemo]').forEach(f => {
       if (!f.tt || on === f.hasAttribute('data-todo')) return;
-      const ta = f.t;
+      const ta = f.t, bd = f.b;   // 오늘 화면 칸은 제목(t) + 본문(b) 두 칸 (v277), 빠른 바 시트는 글 칸(t) 하나
+      if (bd) {
+        if (on) { if ((ta.value.trim() || bd.value.trim()) && !f.tt.value) { f.tt.value = ta.value.trim() || bd.value.trim().split(/\n+/)[0]; f.tm.value = (ta.value.trim() ? bd.value : bd.value.split(/\n+/).slice(1).join('\n')).split(/\n+/).map(x => x.trim()).filter(Boolean).join(' · '); ta.value = ''; bd.value = ''; } }
+        else if (f.tt.value.trim() && !ta.value.trim() && !bd.value.trim()) { ta.value = f.tt.value.trim(); bd.value = f.tm.value.trim(); f.tt.value = ''; f.tm.value = ''; if (bd.value) f.setAttribute('data-step2', ''); }
+      } else {
       if (on) { const ls = ta.value.split(/\n+/).map(x => x.trim()).filter(Boolean); if (ls.length && !f.tt.value) { f.tt.value = ls[0]; f.tm.value = ls.slice(1).join(' · '); ta.value = ''; } }
       else if (f.tt.value.trim() && !ta.value.trim()) { ta.value = [f.tt.value.trim(), f.tm.value.trim()].filter(Boolean).join('\n'); f.tt.value = ''; f.tm.value = ''; }
+      }
       f.toggleAttribute('data-todo', on);
       (on ? f.tt : ta).focus();
     });

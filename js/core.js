@@ -716,10 +716,14 @@ window.A = (function () {
   const memoH = () => { try { return +localStorage.getItem('dbd-memo-h') || 0; } catch (e) { return 0; } };
   function memoGrow(t) { if (!t || !t.offsetParent) return; const min = t.classList.contains('memo-ta') ? memoH() : 0; t.style.height = 'auto'; t.style.height = Math.max(min, t.scrollHeight + 2) + 'px'; }
   const memoBadge = n => n.type === 'idea' ? '<span class="badge info">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3">통찰</span>' : '';
+  // 제목 + 본문 (v277): 제목을 쓰고 '다음' → 아래 메모 칸이 열려요. 둘 다 쓰면 text = 제목 + 줄바꿈 + 본문, h:1 (첫 줄이 제목)
+  const memoSplit = n => { if (!n.h) return ['', n.text]; const i = n.text.indexOf('\n'); return i < 0 ? [n.text, ''] : [n.text.slice(0, i), n.text.slice(i + 1)]; };
+  const memoJoin = (t, b) => t && b ? { text: t + '\n' + b, h: 1 } : { text: t || b, h: 0 };
   function memoRow(n, date) {
-    if (ui.memoEdit === n.id) return `<div class="memo" data-edit="true"><time>${esc(n.at)}</time><form class="memo-ed" data-form="memo-edit" data-id="${n.id}"><div class="memo-box"><textarea class="inp memo-ta2" name="t" rows="1" data-bind="memogrow" aria-label="메모 고치기">${esc(n.text)}</textarea>${MEMO_GRIP}</div>
+    const [hd, bd] = memoSplit(n);
+    if (ui.memoEdit === n.id) return `<div class="memo" data-edit="true"><time>${esc(n.at)}</time><form class="memo-ed" data-form="memo-edit" data-id="${n.id}"><input class="inp memo-hd" name="h" value="${esc(hd)}" placeholder="제목 (없어도 돼요)" aria-label="메모 제목" enterkeyhint="next" autocomplete="off"><div class="memo-box"><textarea class="inp memo-ta2" name="t" rows="1" data-bind="memogrow" aria-label="메모 고치기">${esc(bd)}</textarea>${MEMO_GRIP}</div>
       <div class="memo-ed-b"><button class="btn btn--ghost btn--sm" type="button" data-act="memo-edit-x">취소</button><button class="btn btn--tint btn--sm" type="submit">저장</button></div></form></div>`;
-    return `<div class="memo"><time>${esc(n.at)}</time><div class="memo-c"><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${esc(n.text)}</button></div><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button>${window.A && A.aiMemo ? A.aiMemo(date, n) : ''}</div>`;
+    return `<div class="memo"><time>${esc(n.at)}</time><div class="memo-c"><button type="button" class="memo-t" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기: ${esc(n.text)}">${memoBadge(n)}${hd ? `<b class="memo-tt">${esc(hd)}</b>` : ''}${esc(bd)}</button></div><span class="memo-acts"><button class="x" data-act="memo-edit" data-id="${n.id}" aria-label="메모 고치기" title="고치기">${ICON.edit.replace('ico24', 'ico24 s16')}</button><button class="x" data-act="memo-del" data-id="${n.id}" aria-label="메모 지우기" title="지우기">${ICON.close.replace('ico24', 'ico24 s16')}</button></span>${window.A && A.aiMemo ? A.aiMemo(date, n) : ''}</div>`;
   }
   // 손잡이 끌기 (마우스 · 손가락 모두). 적는 칸에서 정한 높이는 기억해 두고 다음에도 그 높이로 열어요
   document.addEventListener('pointerdown', e => {
@@ -736,14 +740,17 @@ window.A = (function () {
   });
   // 여러 줄로 적으니 Enter 는 줄바꿈. 키보드가 있으면 Ctrl/⌘+Enter 로 저장, 고치는 중 Esc 는 취소
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches && e.target.matches('.memo-hd')) {   // 제목에서 엔터 = 다음 (본문 칸으로)
+      e.preventDefault(); const f = e.target.form; if (f.dataset.form === 'memo') f.requestSubmit(); else { const b = f.t; b.focus(); b.setSelectionRange(0, 0); } return;
+    }
     if (!e.target.matches || !e.target.matches('.memo-ta,.memo-ta2')) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
     else if (e.key === 'Escape' && e.target.matches('.memo-ta2')) { e.preventDefault(); ui.memoEdit = null; render(); }
   });
   function memoCard(day) {
     return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2><button type="button" class="ibtn memo-allb" data-act="fa-all" data-k="memo" aria-label="메모 모아보기 · 폴더" title="메모 모아보기">${MEMO_ALL}</button></header>
-      <form class="memo-in" data-form="memo"${ui.memoType === 'todo' ? ' data-todo' : ''}><div class="memo-box"><textarea class="inp memo-ta" name="t" rows="1" data-bind="memogrow" placeholder="떠오른 생각을 바로 적어요" aria-label="메모" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}${A.todoFields ? A.todoFields() : ''}</div>
-        <button class="btn btn--tint" type="submit">저장</button></form>
+      <form class="memo-in" data-form="memo"${ui.memoType === 'todo' ? ' data-todo' : ''}><div class="memo-box"><input class="inp memo-hd" name="t" placeholder="제목 · 떠오른 생각" aria-label="메모 제목" enterkeyhint="next" autocomplete="off"><textarea class="inp memo-ta" name="b" rows="1" data-bind="memogrow" placeholder="이어서 적어요 (없으면 비워 두기)" aria-label="메모 내용" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}${A.todoFields ? A.todoFields() : ''}</div>
+        <button class="btn btn--tint memo-go" type="submit"><span class="l-next">다음</span><span class="l-save">저장</span></button></form>
       <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="todo" aria-pressed="${ui.memoType === 'todo'}">할 일</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
       ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => memoRow(n, homeDate())).join('')}</div>` : ''}
     </section>`;
@@ -1910,18 +1917,23 @@ window.A = (function () {
   };
   const forms = {
     memo: f => {
-      const text = f.t.value.trim(); if (!text) return;
-      const type = ui.memoType || 'memo', T = homeDate();
-      commit(s => { D.getDay(T).notes.push({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }); if (type === 'insight') s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' }); });
-      const inp = $('[data-form=memo] textarea'); if (inp) inp.focus();
+      const t = f.t.value.trim(), b = f.b.value.trim();
+      if (!f.hasAttribute('data-step2')) {   // 1단계: 제목만 → '다음'을 누르면 아래 메모 칸이 열리고 단추는 '저장'으로
+        if (!t) { f.t.focus(); return; }
+        f.setAttribute('data-step2', ''); f.b.focus(); memoGrow(f.b); return;
+      }
+      if (!t && !b) return;
+      const { text, h } = memoJoin(t, b), type = ui.memoType || 'memo', T = homeDate();
+      commit(s => { D.getDay(T).notes.push(Object.assign({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }, h ? { h } : {})); if (type === 'insight') s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' }); });
+      const inp = $('[data-form=memo] [name=t]'); if (inp) inp.focus();
     },
     'memo-edit': f => {
-      const text = f.t.value.trim(), id = f.dataset.id, T = homeDate();
+      const { text, h } = memoJoin(f.h.value.trim(), f.t.value.trim()), id = f.dataset.id, T = homeDate();
       if (!text) { toast('비어 있으면 저장할 수 없어요. 지우려면 × 를 눌러요'); return; }
       ui.memoEdit = null;
-      commit(s => { const n = D.getDay(T).notes.find(x => x.id === id); if (!n || n.text === text) return;
+      commit(s => { const n = D.getDay(T).notes.find(x => x.id === id); if (!n || (n.text === text && !!n.h === !!h)) return;
         if (n.type === 'insight') { const g = s.growth.insights.find(x => x.date === T && x.text === n.text); if (g) g.text = text; }   // 성장 기록에 같이 들어간 통찰도 함께
-        n.text = text; });
+        n.text = text; if (h) n.h = 1; else delete n.h; });
     }
   };
 
