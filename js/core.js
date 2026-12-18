@@ -795,9 +795,11 @@ window.A = (function () {
       const w = 100 / x.cols, short = h < 40;
       // 짧은 블록(30분 미만)은 제목과 시간을 한 줄에. 나란히 겹쳐 좁을 땐 시작 시각만
       const tm = short ? (x.cols > 1 ? e.start : `${e.start}–${e.end}`) : `${e.start} – ${e.end}`;
+      // 소요 시간 (v276): 블록 오른쪽 위 여백에 작게. 나란히 겹쳐 좁은 짧은 블록엔 생략
+      const dur = short && x.cols > 1 ? '' : `<i class="dur" aria-hidden="true">${fmtDur(x.t - x.s)}</i>`;
       return `<div class="blk cat${short ? ' short' : ''}" data-cat="${e.cat}" data-id="${e.id}" data-done="${e.done}"${e.cx ? ' data-cx="true"' : ''}${was && !short ? ' data-swap="true"' : ''} data-ov="${x.cols > 1}" tabindex="0" role="button" aria-label="${esc(e.title)} ${e.start}부터 ${e.end}까지${e.cx ? ' · ' + cxWord(e) + '됨' : ''}${was ? ` · '${esc(was.title)}' ${cxWord(was)} 후 바뀐 일정` : ''}${x.cols > 1 ? ' · 다른 일정과 겹침' : ''}"
         style="top:${top}px;height:${h}px;left:calc(${w * x.col}% + ${x.col ? 2 : 4}px);width:calc(${w}% - ${x.cols > 1 ? 6 : 8}px)">
-        ${was && !short ? `<s class="was">${esc(was.title)}</s>` : ''}<b>${esc(e.title)}</b><small>${e.cx ? `<em class="cx-tag">${cxWord(e)}</em>` : was ? `<em class="cx-tag" data-k="new">${cxWord(was)}</em>` : ''}${tm}</small><span class="rz" aria-hidden="true"></span></div>`;
+        ${was && !short ? `<s class="was">${esc(was.title)}</s>` : ''}${short ? `<b>${esc(e.title)}</b>` : `<span class="bh"><b>${esc(e.title)}</b>${dur}</span>`}<small>${e.cx ? `<em class="cx-tag">${cxWord(e)}</em>` : was ? `<em class="cx-tag" data-k="new">${cxWord(was)}</em>` : ''}${tm}</small>${short ? dur : ''}<span class="rz" aria-hidden="true"></span></div>`;
     }).join('');
     return `<div class="tl" data-date="${date}" data-a="${a}" style="height:${H + 8}px"><div class="hours">${hours}</div><div class="lane" style="height:${H}px">${grid}${nowl}<i class="ghost"></i>${blocks}</div></div>`;
   }
@@ -876,6 +878,7 @@ window.A = (function () {
       drag.ns = ns; drag.ne = ne;
       drag.blk.style.top = (ns - a) * PX + 'px';
       drag.blk.style.height = Math.max(22, (ne - ns) * PX - 2) + 'px';
+      const du = drag.blk.querySelector('.dur'); if (du) du.textContent = fmtDur(ne - ns);
       drag.tip.textContent = D.fromMin(ns) + ' – ' + D.fromMin(ne) + (mag ? ' · 딱 붙음' : '');
       drag.tip.style.left = e.clientX + 'px'; drag.tip.style.top = e.clientY + 'px';
       // 가장자리 가까이에서 자동 스크롤

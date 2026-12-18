@@ -815,6 +815,11 @@ body.focusing .subtabs{top:calc(var(--header-h) + 44px + var(--space-3))}       
 .blk.short b{flex:0 1 auto;min-width:0}
 .blk.short small{flex:none}
 .blk:not(.short) small{overflow:hidden;text-overflow:ellipsis}
+/* 소요 시간 (v276): 제목 줄 오른쪽 끝에 작게, 제목이 길면 제목이 먼저 줄어요 */
+.blk .bh{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
+.blk .bh b{flex:0 1 auto;min-width:0}
+.blk .dur{flex:none;margin-left:auto;font:500 var(--fs-micro)/1.3 var(--font-num);font-style:normal;color:var(--color-text-5);white-space:nowrap;letter-spacing:0}
+.blk[data-cx=true] .dur{text-decoration:line-through;text-decoration-color:var(--color-text-off)}
 
 /* 끌기 안내: 옆 블록에 자석처럼 붙으면 강조색 */
 .dragtip[data-mag=true]{background:var(--color-accent);color:var(--color-on-accent)}
