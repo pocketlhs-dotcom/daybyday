@@ -51,7 +51,7 @@
     return `<li class="pr-rec" data-id="${x.id}"><div class="pr-rh"><span class="pr-at num">${ampm(x.at)}~</span><i class="pr-dot" aria-hidden="true"></i><b class="num">${x.min}분 기도</b>${x.mode === 'voice' ? `<span class="pr-md pr-md--i" data-m="voice" role="img" aria-label="육성 기도" title="육성 기도">${MIC}</span>` : ''}
         <span class="pr-ra"><button type="button" class="pr-mk pr-mk--me" data-act="pray-rec-save" data-date="${date}" data-id="${x.id}" aria-pressed="${kept}"${has ? '' : ' hidden'}>${kept ? IC_CHK + '담았어요' : IC_BOOK + '내 기도문'}</button><button type="button" class="pr-mk" data-act="pray-rec-ai" data-date="${date}" data-id="${x.id}"${has ? '' : ' hidden'}>${ai ? ai.SPARK : ''}도움 받기</button><i class="pr-bar-sep" aria-hidden="true"${has ? '' : ' hidden'}></i>
         <button type="button" class="pr-del" data-act="pray-del" data-date="${date}" data-id="${x.id}" aria-label="${ampm(x.at)} ${x.min}분 기록 지우기">${XS}</button></span></div>
-      <textarea class="pr-note" data-date="${date}" data-id="${x.id}" rows="1" placeholder="어떤 기도를 드렸는지 적어 두세요" aria-label="${ampm(x.at)} 기도 내용" maxlength="500" enterkeyhint="done" autocomplete="off">${esc(x.note || '')}</textarea></li>`;
+      <textarea class="pr-note" data-date="${date}" data-id="${x.id}" rows="1" placeholder="어떤 기도를 드렸는지 적어 두세요" aria-label="${ampm(x.at)} 기도 내용" maxlength="500" autocomplete="off">${esc(x.note || '')}</textarea></li>`;
   }
   // 기도 내용 칸: 글 길이만큼 높이를 맞춰요
   const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
@@ -428,7 +428,7 @@
     const it = x.bid && book().find(b => b.id === x.bid); if (it && v) { it.text = v; it.edited = Date.now(); }   // 담아 둔 내 기도문도 같이 고쳐요
     A.S.save();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('.pr-note')) { e.preventDefault(); e.target.blur(); } });
+  // v281: 기도 내용 칸은 엔터로 줄을 바꿔요 (빠른 메모 본문 칸과 같이 · 저장은 칸을 벗어날 때)
   document.addEventListener('input', e => {
     const i = e.target; if (!i.matches || !i.matches('.pr-note')) return;
     grow(i); const li = i.closest('.pr-rec'), has = !!i.value.trim();
