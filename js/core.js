@@ -715,7 +715,24 @@ window.A = (function () {
   const MEMO_GRIP = '<span class="memo-grip" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M11 4 4 11M11 8 8 11"/></svg></span>';
   const memoH = () => { try { return +localStorage.getItem('dbd-memo-h') || 0; } catch (e) { return 0; } };
   function memoGrow(t) { if (!t || !t.offsetParent) return; const min = t.classList.contains('memo-ta') ? memoH() : 0; t.style.height = 'auto'; t.style.height = Math.max(min, t.scrollHeight + 2) + 'px'; }
-  const memoBadge = n => n.type === 'idea' ? '<span class="badge info">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3">통찰</span>' : '';
+  const memoBadge = n => n.type === 'idea' ? '<span class="badge info">아이디어</span>' : n.type === 'insight' ? '<span class="badge" data-pt="3">인사이트</span>' : '';
+  /* 메모 저장 (v283): 오늘 화면 빠른 메모 · 빠른 바 연필 둘 다 여기로
+     · 아이디어 → 메모 모아보기의 '아이디어' 폴더로 (없으면 만들어요)
+     · 인사이트(예전 '통찰') → 인사이트 탭 › 인사이트 › 오늘의 기록에도 한 건(memo: 메모 id 로 이어 둬요 · 메모를 고치거나 지우면 같이)
+       AI 가 최근 인사이트를 참고하는 기록(growth.insights)에도 예전처럼 넣어요 */
+  const memoLog = (day, id) => { const j = day && day.journal, L = j && Array.isArray(j['log-insight']) ? j['log-insight'] : []; return L.find(x => x && x.memo === id); };
+  function memoPush(s, T, type, text, h) {
+    const day = D.getDay(T), n = Object.assign({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }, h ? { h } : {});
+    if (type === 'idea') n.folder = D.ideaFolder(s);
+    day.notes.push(n);
+    if (type === 'insight') {
+      s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' });
+      const j = day.journal = day.journal || {};
+      j['log-insight'] = (Array.isArray(j['log-insight']) ? j['log-insight'] : []).concat({ id: D.uid('jl'), t: text, at: Date.now(), via: 't', memo: n.id }); j.savedAt = Date.now();
+    }
+  }
+  const MEMO_TYPES = [['memo', '메모'], ['todo', '할 일'], ['idea', '아이디어'], ['insight', '인사이트']];
+  const memoChips = () => `<div class="chips" role="group" aria-label="메모 종류">${MEMO_TYPES.map(([k, l]) => `<button type="button" class="chip" data-act="memo-type" data-t="${k}" aria-pressed="${(ui.memoType || 'memo') === k}">${l}</button>`).join('')}</div>`;
   // 제목 + 본문 (v277): 제목을 쓰고 '다음' → 아래 메모 칸이 열려요. 둘 다 쓰면 text = 제목 + 줄바꿈 + 본문, h:1 (첫 줄이 제목)
   const memoSplit = n => { if (!n.h) return ['', n.text]; const i = n.text.indexOf('\n'); return i < 0 ? [n.text, ''] : [n.text.slice(0, i), n.text.slice(i + 1)]; };
   const memoJoin = (t, b) => t && b ? { text: t + '\n' + b, h: 1 } : { text: t || b, h: 0 };
@@ -751,7 +768,7 @@ window.A = (function () {
     return `<section class="sec" aria-labelledby="h-memo"><header><h2 id="h-memo">빠른 메모 · 아이디어</h2><button type="button" class="ibtn memo-allb" data-act="fa-all" data-k="memo" aria-label="메모 모아보기 · 폴더" title="메모 모아보기">${MEMO_ALL}</button></header>
       <form class="memo-in" data-form="memo"${ui.memoType === 'todo' ? ' data-todo' : ''}><div class="memo-box"><input class="inp memo-hd" name="t" placeholder="제목 · 떠오른 생각" aria-label="메모 제목" enterkeyhint="next" autocomplete="off"><textarea class="inp memo-ta" name="b" rows="1" data-bind="memogrow" placeholder="이어서 적어요 (없으면 비워 두기)" aria-label="메모 내용" autocomplete="off"${memoH() ? ` style="height:${memoH()}px"` : ''}></textarea>${MEMO_GRIP}${A.todoFields ? A.todoFields() : ''}</div>
         <button class="btn btn--tint memo-go" type="submit"><span class="l-next">다음</span><span class="l-save">저장</span></button></form>
-      <div class="chips" role="group" aria-label="메모 종류"><button class="chip" data-act="memo-type" data-t="memo" aria-pressed="${(ui.memoType || 'memo') === 'memo'}">메모</button><button class="chip" data-act="memo-type" data-t="todo" aria-pressed="${ui.memoType === 'todo'}">할 일</button><button class="chip" data-act="memo-type" data-t="idea" aria-pressed="${ui.memoType === 'idea'}">아이디어</button><button class="chip" data-act="memo-type" data-t="insight" aria-pressed="${ui.memoType === 'insight'}">통찰 (성장 기록에도)</button></div>
+      ${memoChips()}
       ${day.notes.length ? `<div class="memos">${day.notes.slice().reverse().map(n => memoRow(n, homeDate())).join('')}</div>` : ''}
     </section>`;
   }
@@ -1850,7 +1867,8 @@ window.A = (function () {
     'memo-type': el => { ui.memoType = el.dataset.t; $$('[data-act=memo-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); },
     'memo-edit': el => { ui.memoEdit = el.dataset.id; render(); requestAnimationFrame(() => { const t = $('.memo-ta2'); if (t) { memoGrow(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }); },
     'memo-edit-x': () => { ui.memoEdit = null; render(); },
-    'memo-del': el => { const before = snapshot(); commit(() => { const d = D.getDay(homeDate()); d.notes = d.notes.filter(n => n.id !== el.dataset.id); }); toast('메모를 지웠어요', () => restore(before)); },
+    'memo-del': el => { const before = snapshot(); commit(() => { const d = D.getDay(homeDate()), id = el.dataset.id; d.notes = d.notes.filter(n => n.id !== id);
+      if (memoLog(d, id)) { d.journal['log-insight'] = d.journal['log-insight'].filter(x => !(x && x.memo === id)); d.journal.savedAt = Date.now(); } }); toast('메모를 지웠어요', () => restore(before)); },   // 인사이트로 적은 메모는 오늘의 기록에 들어간 글도 함께 (v283)
     'reset-open': () => openReset(),
     'close-open': () => openClose(),
     'verse-edit': () => openVerse(),
@@ -1924,7 +1942,7 @@ window.A = (function () {
       }
       if (!t && !b) return;
       const { text, h } = memoJoin(t, b), type = ui.memoType || 'memo', T = homeDate();
-      commit(s => { D.getDay(T).notes.push(Object.assign({ id: D.uid('n'), at: D.fromMin(D.nowMin()), type, text }, h ? { h } : {})); if (type === 'insight') s.growth.insights.unshift({ id: D.uid('i'), date: T, text, tag: '' }); });
+      commit(s => memoPush(s, T, type, text, h));
       const inp = $('[data-form=memo] [name=t]'); if (inp) inp.focus();
     },
     'memo-edit': f => {
@@ -1933,11 +1951,12 @@ window.A = (function () {
       ui.memoEdit = null;
       commit(s => { const n = D.getDay(T).notes.find(x => x.id === id); if (!n || (n.text === text && !!n.h === !!h)) return;
         if (n.type === 'insight') { const g = s.growth.insights.find(x => x.date === T && x.text === n.text); if (g) g.text = text; }   // 성장 기록에 같이 들어간 통찰도 함께
+        if (n.type === 'insight') { const lg = memoLog(D.getDay(T), n.id); if (lg) { lg.t = text; delete lg.h; D.getDay(T).journal.savedAt = Date.now(); } }   // 인사이트 › 오늘의 기록에 같이 들어간 글도 (v283)
         n.text = text; if (h) n.h = 1; else delete n.h; });
     }
   };
 
-  return { D, S, st, ui, views, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
+  return { D, S, st, ui, views, memoPush, memoChips, acts, changes, binds, forms, esc, $, $$, fmtDur, fmtH, dateLabel, saveVerse, shortDate, catTag, verseRef, ICON, NAV,
     commit, quiet, render, go, openSheet, closeSheet, kbFit, sheetHead, confirmBox, toast, srOff, srKbOnly, srFail, srRetry, srLog, srLogGet, srLogClear, srEnv, pop, cheer, snapshot, restore, emptyBox, freeSlots, clashAt, pickLine, syncPickLine, bindPickLine,
     applyMode, tickClock, tickTimer, fillStat, fillGo, homeDate, openEvent, editPreset, verseFields, bindVerseFields, readVerse, bookOptions, catBars, timelineHTML, mq, dateBar, openCal, CAL };   // CAL: 다른 화면(인사이트)도 달력 종류를 더해 써요
 })();

@@ -63,7 +63,7 @@
       const j = d.journal || {}, jl = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x])).map(x => [jLabel(s, x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
       if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
       const nt = (d.notes || []).map(x => [x, keep(x.text, full ? 800 : 250)]).filter(x => x[1]);
-      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[통찰] ' : ''}${t}`)); }
+      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[인사이트] ' : ''}${t}`)); }
     }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(s, v).map(x => junk(x.replace(/^- [^:]*: /, '')) ? '' : (full ? x : cut(x, 300))).filter(Boolean); if (dl.length) { L.push(`묵상${v.passage ? ' (본문: ' + cut(v.passage, 80) + ')' : ''}:`); L.push(...dl); } });
     s.growth.insights.filter(x => x.date === k).forEach(x => { const t = keep(x.text, full ? 1200 : 300); if (t) L.push(`통찰 기록${x.tag ? ' [' + x.tag + ']' : ''}: ${t}`); });

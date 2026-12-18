@@ -42,7 +42,7 @@
     push('기도', pr.map(p => p.answeredAt === k ? { l: '응답', t: p.title + (has(p.answer) ? ' — ' + p.answer : '') } : { l: '새 기도 제목', t: p.title + (has(p.detail) ? ' — ' + p.detail : '') }));
     push('감사', (s.faith.thanks || []).filter(x => x.date === k).map(x => ({ t: x.text })));
     const ins = s.growth.insights.filter(x => x.date === k), insT = new Set(ins.map(x => x.text));
-    push('메모 · 통찰', (d ? d.notes.filter(n => !(n.type === 'insight' && insT.has(n.text))).map(n => ({ l: (n.type === 'idea' ? '아이디어 · ' : n.type === 'insight' ? '통찰 · ' : '') + (n.at || ''), t: n.text })) : []).concat(ins.map(x => ({ l: '통찰', t: x.text }))));
+    push('메모 · 통찰', (d ? d.notes.filter(n => !(n.type === 'insight' && insT.has(n.text))).map(n => ({ l: (n.type === 'idea' ? '아이디어 · ' : n.type === 'insight' ? '인사이트 · ' : '') + (n.at || ''), t: n.text })) : []).concat(ins.map(x => ({ l: '통찰', t: x.text }))));
     push('가정', (s.life.family || []).filter(x => x.date === k).map(x => ({ l: x.kind || '', t: x.text })));
     push('중요한 대화', (s.talks || []).filter(t => t.date === k && has(t.text)).map(t => ({ l: (t.title || '대화') + (t.at ? ' · ' + t.at : '') + (t.dur ? ' · ' + fmtDur(t.dur / 60) : ''), t: r.cut(t.text, 280) })));
     return out;

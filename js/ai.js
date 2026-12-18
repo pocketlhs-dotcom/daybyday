@@ -95,7 +95,7 @@
     if (d.events.length) { L.push('일정:'); d.events.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''} ${e.cx ? (e.cxk === 'adj' ? '조정됨' : '캔슬됨') : e.done ? '완료' : '안 함'}${e.done && e.act != null ? ` (실제 ${e.act}분)` : ''}${e.src && e.src.t === 'carry' ? ' (전날에서 넘어옴)' : ''}${e.memo ? ' 메모: ' + cut(e.memo, 120) : ''}`)); }
     const hs = s.habits.filter(h => h.active);
     if (hs.length) L.push(`습관: 한 것 ${hs.filter(h => d.habits[h.id]).map(h => h.name).join(', ') || '없음'} / 안 한 것 ${hs.filter(h => !d.habits[h.id]).map(h => h.name).join(', ') || '없음'}`);
-    if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[통찰] ' : ''}${cut(n.text, 300)}`)); }
+    if (d.notes.length) { L.push('메모:'); d.notes.forEach(n => L.push(`- ${n.at} ${n.type === 'idea' ? '[아이디어] ' : n.type === 'insight' ? '[인사이트] ' : ''}${cut(n.text, 300)}`)); }
     const j = d.journal || {}, jk = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x]).trim());
     if (jk.length) { L.push('회고:'); jk.forEach(x => { if (x !== 'via') L.push(`- ${jLabel(x, d)}: ${cut(jStr(j[x]), 700)}`); }); }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v); if (dl.length || v.passage) { L.push(`묵상${v.passage ? ' (' + cut(v.passage, 60) + ')' : ''}:`); L.push(...dl); } });
@@ -168,7 +168,7 @@
       const jl = jk.map(x => [jLabel(x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
       if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
       const nt = d.notes.map(x => [x, keep(x.text, full ? 800 : 250)]).filter(x => x[1]);
-      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[통찰] ' : ''}${t}`)); }
+      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[인사이트] ' : ''}${t}`)); }
     }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(v).map(x => junk(x.replace(/^- [^:]*: /, '')) ? '' : (full ? x : cut(x, 300))).filter(Boolean); if (dl.length) { L.push(`묵상${v.passage ? ' (본문: ' + cut(v.passage, 80) + ')' : ''}:`); L.push(...dl); } });
     s.growth.insights.filter(x => x.date === k).forEach(x => { const t = keep(x.text, full ? 1200 : 300); if (t) L.push(`통찰 기록${x.tag ? ' [' + x.tag + ']' : ''}: ${t}`); });
@@ -1084,7 +1084,7 @@ ${deep ? `- body (핵심 통찰 · 깊게 다시 만들기): 권장 분량 800�
 ${KO_STYLE}`;
   function memoInput(date, n, deep) {
     const s = st(), c = cfg(), P = [], md = deep ? 21 : 7, id = deep ? 30 : 14;
-    P.push(`# 이 메모 (${date} ${wd(date)}요일 ${n.at || ''}${n.type === 'idea' ? ' · 아이디어' : n.type === 'insight' ? ' · 통찰' : ''})\n${cut(n.text, 3000)}`);
+    P.push(`# 이 메모 (${date} ${wd(date)}요일 ${n.at || ''}${n.type === 'idea' ? ' · 아이디어' : n.type === 'insight' ? ' · 인사이트' : ''})\n${cut(n.text, 3000)}`);
     const R = [];
     const mem = []; for (let i = 0; i <= md; i++) { const k = D.addDays(date, -i), d = s.days[k]; ((d && d.notes) || []).forEach(x => { if (x.id !== n.id && !junk(x.text)) mem.push(`- ${k} ${x.at || ''} ${cut(x.text, 240)}`); }); }
     if (mem.length) R.push(`## 최근 ${md}일 다른 메모\n` + mem.slice(0, deep ? 24 : 14).join('\n'));
