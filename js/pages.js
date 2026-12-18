@@ -436,7 +436,7 @@
     const n = ui.memoAllN || FA_PAGE, groups = faByMonth(L.slice(0, n), g => g.date);
     const opts = [['all', '전체']].concat(fs.map(x => [x.id, x.name]), fs.length ? [['none', '미분류']] : []);
     const chips = `<div class="chips ja-f mf-f" role="group" aria-label="폴더">${opts.map(([id, l]) => `<button class="chip" data-act="mf-f" data-v="${esc(id)}" aria-pressed="${id === f}">${esc(l)}<span class="num">${cnt(id)}</span></button>`).join('')}<button class="chip mf-add" data-act="mf-new">${MF_ICO.plus}폴더</button>${fs.length ? `<button class="chip mf-ed" data-act="mf-manage" aria-label="폴더 이름 바꾸기 · 지우기" title="폴더 정리">${MF_ICO.edit}</button>` : ''}</div>`;
-    const row = (x, date) => { const fd = f === 'all' ? mfOf(x) : '', b = JA_BADGE[x.type === 'idea' || x.type === 'insight' ? x.type : 'memo'];
+    const row = (x, date) => { const fd = f === 'all' ? mfOf(x) : '', b = x.type === 'insight' || (x.type === 'idea' && !fd) ? JA_BADGE[x.type] : '';   // 아이디어 폴더 표시가 있으면 '아이디어' 꼬리표는 겹쳐서 빼요
       return `<li><button type="button" class="mf-r" data-act="mf-open" data-d="${date}" data-id="${esc(x.id)}" aria-label="메모 보기 · 폴더 고르기"><time class="fp-at num">${ampm(x.at)}</time><span class="mf-c">${b || fd ? `<span class="mf-m">${b}${fd ? `<span class="mf-tag">${MF_ICO.fold}${esc(mfName(fd))}</span>` : ''}</span>` : ''}<span class="fp-t">${x.h && x.text.includes('\n') ? `<b class="mf-tt">${esc(x.text.slice(0, x.text.indexOf('\n')))}</b>${esc(x.text.slice(x.text.indexOf('\n') + 1).trim())}` : esc(x.text.trim())}</span></span></button></li>`; };
     const day = g => `<article class="fp-day"><button type="button" class="fp-dh" data-act="mf-go" data-d="${g.date}" aria-label="${dateLabel(g.date)} 메모 ${g.list.length}개 · 그날 오늘 화면으로"><b class="num">${shortDate(g.date)}</b><small>${faWd(g.date)}요일</small><span class="fp-tot"><span class="num">${g.list.length}개</span></span>${FA_CHEV}</button>
         <ul class="fp-rs mf-rs">${g.list.map(x => row(x, g.date)).join('')}</ul></article>`;
@@ -984,7 +984,7 @@
      · 신앙 · 배우자 · 인사이트 = 그 갈래의 매일 질문 답 · 오늘의 질문(AI) 답 · 오늘의 기록
      기록은 옮기거나 바꾸지 않고 그대로 읽어서 보여 주기만 해요. 회고 글을 누르면 그날 '하루' 화면의 그 자리로, 메모를 누르면 그날 오늘 화면으로 */
   const JA_TABS = [{ id: 'memo', label: '메모' }].concat(JTABS);
-  const JA_F = { memo: [['all', '전체'], ['memo', '메모'], ['idea', '아이디어'], ['insight', '통찰']], qa: [['all', '전체'], ['q', '질문 답'], ['log', '오늘의 기록']] };
+  const JA_F = { memo: [['all', '전체'], ['memo', '메모'], ['idea', '아이디어'], ['insight', '인사이트']], qa: [['all', '전체'], ['q', '질문 답'], ['log', '오늘의 기록']] };
   const JA_PAGE = 20;   // 한 번에 보여 줄 날 수 · '더 보기'로 20일씩
   const jaTab = () => JA_TABS.some(t => t.id === ui.jaTab) ? ui.jaTab : 'memo';
   const jaWd = k => D.WEEKDAYS[D.parseD(k).getDay()];
@@ -1006,7 +1006,7 @@
     }
     return Object.keys(out).sort().reverse().map(k => ({ date: k, items: out[k] }));
   }
-  const JA_BADGE = { memo: '', idea: '<span class="badge info">아이디어</span>', insight: '<span class="badge" data-pt="3">통찰</span>' };
+  const JA_BADGE = { memo: '', idea: '<span class="badge info">아이디어</span>', insight: '<span class="badge" data-pt="3">인사이트</span>' };
   // 글이 6줄을 넘어 '…'으로 잘리면 그 아래 줄에 '더보기 +' (v250 · 잘렸는지는 그린 뒤 재서 .clamped). 누르면 그날 그 자리로
   const JA_MORE = '<span class="ja-more-l" aria-hidden="true">더보기<svg viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7"/></svg></span>';
   function jaClampPaint() { $$('.ja-it').forEach(li => { const t = $('.ja-t', li); li.classList.toggle('clamped', !!t && t.scrollHeight > t.clientHeight + 1); }); }

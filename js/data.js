@@ -147,7 +147,27 @@ window.DBD = (function () {
     for (const k in out.days) { out.days[k] = Object.assign(emptyDay(k), out.days[k]); freeToLog(out.days[k]); }
     if (!out.settings.presetAutoOff) unAutoPreset(out);
     if (!out.settings.noPersonalProj) noPersonalProj(out);
+    if (!out.settings.ideaFolderMoved) ideaToFolder(out);
     return out;
+  }
+  /* 아이디어 → '아이디어' 폴더 (v283)
+     빠른 메모에서 '아이디어'로 적은 글은 메모 모아보기의 '아이디어' 폴더로 들어가요. 폴더가 없으면 만들어요
+     (같은 이름 폴더가 있으면 그걸 쓰고, 없으면 고정 id 'mf-idea' → 두 기기에서 따로 만들어도 하나로 합쳐져요) */
+  function ideaFolder(s) {
+    const fs = s.memoFolders = Array.isArray(s.memoFolders) ? s.memoFolders : [];
+    let f = fs.find(x => x && x.id === 'mf-idea') || fs.find(x => x && String(x.name || '').trim() === '아이디어');
+    if (!f) { f = { id: 'mf-idea', name: '아이디어' }; fs.push(f); }
+    return f.id;
+  }
+  // 한 번만: 예전에 적은 아이디어 메모 중 폴더에 안 넣은 것을 '아이디어' 폴더로. 이미 다른 폴더에 넣은 건 그대로
+  function ideaToFolder(s) {
+    s.settings.ideaFolderMoved = true;
+    const fs = s.memoFolders || [], ok = id => fs.some(x => x && x.id === id);
+    const notes = [];
+    for (const k in s.days) (s.days[k].notes || []).forEach(n => { if (n && n.type === 'idea' && !(n.folder && ok(n.folder))) notes.push(n); });
+    if (!notes.length) return;
+    const id = ideaFolder(s);
+    notes.forEach(n => { n.folder = id; });
   }
   /* 플래너에서 '개인 프로젝트' 빼기 (v125, 한 번만)
      프리셋의 '개인 프로젝트' 블록 · '개인 프로젝트 중심일' 프리셋, 오늘부터 앞날에 프리셋으로 깔린 뒤 손대지 않은 '개인 프로젝트' 일정을 지워요. 지난 기록은 그대로. */
@@ -701,7 +721,7 @@ window.DBD = (function () {
   return {
     SCHEMA, LS_KEY, CATS, CAT, MOODS, PRI, WEEKDAYS, BUILTIN_PRESETS,
     pad, dkey, parseD, addDays, today, toMin, fromMin, nowMin, weekStart, uid, clone, dayOfYear,
-    emptyState, emptyDay, eventFrom, sortEv, ruleHits, migrate, sampleState, cleanDummy, autoDay,
+    emptyState, emptyDay, ideaFolder, eventFrom, sortEv, ruleHits, migrate, sampleState, cleanDummy, autoDay,
     Store, updateSync, getDay, dur, dayStats, chaptersOn, readOn, readCount, rangeStats, projectProgress
   };
 })();
