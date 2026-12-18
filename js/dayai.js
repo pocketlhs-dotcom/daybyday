@@ -2,6 +2,7 @@
    앱(브라우저)과 서버(GitHub Actions · server/dayai.mjs)가 같은 파일을 씁니다. 화면 코드는 없어요.
    · DAY OPEN  : 매일 06:00 (Asia/Seoul) 하루를 여는 글. 전날 DAY CLOSE · 최근 7일 말씀/묵상/회고 · 30일 흐름 · 장기 기억 · 오늘 일정을 읽어요
    · DAY CLOSE : 매일 23:00 하루를 정리하는 글. 오늘 DAY OPEN · 오늘 기록 전체 · 과거 비슷한 상황(장기 기억 · 최근 CLOSE)을 읽어요
+   · v284: 기도(제목 내용 · 응답 · 기도 시간 · 기도 메모) · 설교 노트 · 독서 · 메모 폴더 이름 · 식단과 운동 한 줄 · 체중 · 남은 할 일 · 이번 주 목표도 읽어요. CLOSE 에도 기도 제목 · 진행 중인 일
    · 두 글은 서로 이어져요: CLOSE 의 '내일로 이어갈 인사이트(carry)'가 다음 날 OPEN 의 핵심 입력이고, CLOSE 가 장기 기억(ai-mem)을 고쳐 써요
    저장 (Firestore users/<uid>/docs, 다른 문서와 같은 { v, updatedAt, json } 모양):
      ai-YYYY-MM : { 'YYYY-MM-DD': { open: Result, close: Result } }   ← 같은 날 · 같은 종류는 한 번만 (자동 생성은 있으면 건너뜀)
@@ -54,6 +55,8 @@
     for (const b in s.faith.read || {}) for (const ch in s.faith.read[b]) if (s.faith.read[b][ch] === k) (by[b] = by[b] || []).push(+ch);
     return Object.keys(by).map(b => { const bk = B.byId[b], a = by[b].sort((x, y) => x - y); return `${bk ? bk.name : b} ${a.length > 2 ? a[0] + '–' + a[a.length - 1] : a.join(', ')}장`; });
   }
+  // 빠른 메모 폴더 이름 (v284) · 폴더가 없으면 빈 글
+  function folderOf(s, n) { const f = n && n.folder && (s.memoFolders || []).find(x => x && x.id === n.folder); return f && f.name ? `[${cut(f.name, 20)} 폴더] ` : ''; }
   // 하루의 정성 기록 (full = 그날이 중심이면 길게)
   function qualText(s, k, full) {
     const d = s.days[k], n = full ? 2000 : 450, L = [];
@@ -63,13 +66,22 @@
       const j = d.journal || {}, jl = Object.keys(j).filter(x => x !== 'savedAt' && x !== 'via' && jStr(j[x])).map(x => [jLabel(s, x, d), keep(jStr(j[x]), n)]).filter(x => x[1]);
       if (jl.length) { L.push('회고:'); jl.forEach(([q, a]) => L.push(`- (${q}) ${a}`)); }
       const nt = (d.notes || []).map(x => [x, keep(x.text, full ? 800 : 250)]).filter(x => x[1]);
-      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[인사이트] ' : ''}${t}`)); }
+      if (nt.length) { L.push('메모:'); nt.forEach(([x, t]) => L.push(`- ${x.type === 'idea' ? '[아이디어] ' : x.type === 'insight' ? '[인사이트] ' : ''}${folderOf(s, x)}${t}`)); }
+      const pm = (d.pray || []).reduce((a, f) => a + (+f.min || 0), 0); if (pm) L.push(`기도 시간: ${pm}분`);
     }
     s.faith.devotions.filter(v => v.date === k).forEach(v => { const dl = devoLines(s, v).map(x => junk(x.replace(/^- [^:]*: /, '')) ? '' : (full ? x : cut(x, 300))).filter(Boolean); if (dl.length) { L.push(`묵상${v.passage ? ' (본문: ' + cut(v.passage, 80) + ')' : ''}:`); L.push(...dl); } });
     s.growth.insights.filter(x => x.date === k).forEach(x => { const t = keep(x.text, full ? 1200 : 300); if (t) L.push(`통찰 기록${x.tag ? ' [' + x.tag + ']' : ''}: ${t}`); });
     (s.faith.thanks || []).filter(x => x.date === k).forEach(x => { const t = keep(x.text, 300); if (t) L.push(`감사: ${t}`); });
     (s.life.family || []).filter(x => x.date === k).forEach(x => { const t = keep(x.text, 400); if (t) L.push(`가정 기록 (${x.kind || ''}): ${t}`); });
     (s.talks || []).filter(t => t.date === k).forEach(t => { const x = keep(t.text, full ? 3000 : 500); if (x) L.push(`중요한 대화 "${cut(t.title || t.at || '', 40)}": ${x}`); });
+    (s.faith.prayers || []).filter(p => p && p.status === 'answered' && p.answeredAt === k && !junk(p.title)).forEach(p => L.push(`기도 응답 "${cut(p.title, 80)}"${p.createdAt ? ` (${p.createdAt}부터 기도)` : ''}: ${keep(p.answer, full ? 600 : 200) || '(응답 내용은 적지 않음)'}`));
+    (s.faith.prayers || []).filter(p => p && p.createdAt === k && p.status === 'praying' && !junk(p.title)).forEach(p => { const t = keep(p.detail, full ? 400 : 150); L.push(`새 기도 제목: ${cut(p.title, 80)}${t ? ' · ' + t : ''}`); });
+    (s.faith.sermons || []).filter(m => m && m.date === k).forEach(m => {
+      const b = [keep(m.notes, full ? 1200 : 300) && '내용: ' + keep(m.notes, full ? 1200 : 300), keep(m.apply, full ? 500 : 200) && '적용: ' + keep(m.apply, full ? 500 : 200)].filter(Boolean);
+      if (b.length || !junk(m.title)) L.push(`설교 노트 "${cut(m.title, 60)}"${m.passage ? ' (' + cut(m.passage, 40) + ')' : ''}${m.preacher ? ' · ' + cut(m.preacher, 20) : ''}${b.length ? ': ' + b.join(' / ') : ''}`);
+    });
+    const bk = []; (s.growth.books || []).forEach(b => (b.log || []).filter(l => l && l.date === k).forEach(l => bk.push(`「${cut(b.title, 40)}」${l.min ? ' ' + l.min + '분' : ''}${l.pages ? ' ' + l.pages + '쪽' : ''}`)));
+    if (bk.length) L.push(`독서: ${bk.join(', ')}`);
     const rd = readOn(s, k); if (rd.length) L.push(`말씀 통독: ${rd.join(', ')}`);
     return L.join('\n');
   }
@@ -85,7 +97,8 @@
       ev.forEach(e => L.push(`- ${e.start}–${e.end} ${cut(e.title, 60)} [${catL(e.cat)}]${e.pri === 1 ? ' 중요' : ''}${e.fixed ? ' 고정' : ''}${e.cx ? (e.cxk === 'adj' ? ' 조정됨' : ' 캔슬됨') : done ? (e.done ? ' 완료' : ' 체크 안 함') : ''}${e.memo && !junk(e.memo) ? ' 메모: ' + cut(e.memo, 120) : ''}`));
     } else L.push('일정 없음');
     const hs = s.habits.filter(h => h.active); if (done && hs.length) L.push(`습관: ${hs.filter(h => d.habits && d.habits[h.id]).map(h => h.name).join(', ') || '체크 없음'} (${hs.length}개 중)`);
-    const h = s.life.health[k]; if (done && h && (h.sleep || h.exMin)) L.push(`건강: ${h.sleep ? '수면 ' + h.sleep + '시간 ' : ''}${h.exMin ? '운동 ' + h.exMin + '분' : ''}`);
+    const h = s.life.health[k]; if (done && h && (h.sleep || h.exMin || h.ex || h.weight)) L.push(`건강: ${[h.sleep ? '수면 ' + h.sleep + '시간' : '', h.exMin ? '운동 ' + h.exMin + '분' + (h.exType ? ' (' + cut(h.exType, 40) + ')' : '') : h.ex ? '운동 함' + (h.exType ? ' (' + cut(h.exType, 40) + ')' : '') : '', h.weight ? '체중 ' + h.weight + 'kg' : ''].filter(Boolean).join(' · ')}`);
+    const ml = (d.meals || []).filter(m => m && (m.name || m.kcal)); if (done && ml.length) { const kc = Math.round(ml.reduce((a, m) => a + (+m.kcal || 0), 0)); L.push(`식단: ${ml.length}개 적음${kc ? ' · 약 ' + kc + 'kcal' : ''} (참고용 · 글의 주제로 삼지 말 것)`); }
     if (done && d.closedAt) L.push('하루 마무리 함');
     return L.join('\n');
   }
@@ -213,6 +226,28 @@
     if (!L.length) return '';
     return '# 최근 읽은 묵상 자료 (직접 올린 PDF 를 AI가 정리한 요약 · 오늘 기록과 이어질 때만 참고)\n' + L.map(p => `- ${D.dkey(new Date(p.anaAt))} 「${cut(p.title || p.name, 60)}」 ${cut(p.sum || p.head, 600)}`).join('\n');
   }
+  // 진행 중인 일 (OPEN · CLOSE 공통, v284 부터 CLOSE 에도)
+  function projText(s, T) {
+    const pj = (s.projects || []).filter(p => p.status === 'active' && !junk(p.title));
+    return pj.length ? '# 진행 중인 일 (맥락용)\n' + pj.map(p => { const ms = (p.milestones || []).filter(m => !m.done && m.due && m.due <= D.addDays(T, 7)).map(m => `${m.title}(${m.due})`); return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${ms.length ? ' · 이번 주 마일스톤: ' + ms.join(', ') : ''}`; }).join('\n') : '';
+  }
+  // 기도 제목 (v284): 제목 + 적어 둔 내용 · 분류 · 시작한 날. OPEN 에는 '내 기도 메모'도
+  function prayText(s, open) {
+    const pr = (s.faith.prayers || []).filter(p => p && p.status === 'praying' && !junk(p.title)).slice(0, 12);
+    const L = pr.map(p => { const t = keep(p.detail, 150); return `- ${cut(p.title, 100)}${p.cat ? ' [' + cut(p.cat, 20) + ']' : ''}${p.createdAt ? ' (' + p.createdAt + '부터)' : ''}${t ? ': ' + t : ''}`; });
+    const memo = open ? keep((s.settings || {}).prayMemo, 800) : '';
+    return [L.length ? '# 기도 중인 제목 (기도 기록의 양으로 신앙을 평가하지 말 것)\n' + L.join('\n') : '', memo ? '# 내 기도 메모 (기도 순서 · 늘 드리는 제목)\n' + memo : ''].filter(Boolean).join('\n\n');
+  }
+  // 남은 할 일 (v284): 스케줄에 넣지 않은 할 일 목록. 맥락용
+  function todoText(s) {
+    const L = (s.todos || []).filter(t => t && !t.done && !junk(t.t)).slice(0, 7).map(t => `- ${cut(t.t, 60)}${t.m && !junk(t.m) ? ' · ' + cut(t.m, 80) : ''}`);
+    return L.length ? '# 남아 있는 할 일 (날짜 없는 목록 · 참고만. 실천을 늘리는 근거로 쓰지 말 것)\n' + L.join('\n') : '';
+  }
+  // 이번 주 목표 (v284): 주간 리포트에 적은 '다음 주에 꼭 이룰 것'
+  function weekText(s, T) {
+    const w = (s.weeks || {})[D.weekStart(T)], g = (w && w.nextGoals || []).filter(x => x && !junk(x));
+    return g.length ? '# 이번 주 목표 (주간 리포트에 적은 것)\n' + g.map(x => '- ' + cut(x, 80)).join('\n') : '';
+  }
   function buildInput(s, T, type, ctx = {}) {
     if (s.meta && s.meta.sample) return null;
     const ai = ctx.ai || {}, mem = ctx.mem || null, Y = D.addDays(T, -1);
@@ -236,10 +271,10 @@
       P.push('# 최근 30일 흐름 (반복되는 고민과 사고 패턴을 찾는 재료 · 최근에 쓴 말씀과 훈련은 되풀이하지 말 것)\n' + (mon.join('\n') || '(없음 · 기록이 쌓이는 중)'));
       const td = dayFor(s, T);
       P.push(`# 오늘 예정된 일정 · 할 일 · ${T} (${wd(T)})\n` + planText(s, T, td, false));
-      const pj = s.projects.filter(p => p.status === 'active' && !junk(p.title));
-      if (pj.length) P.push('# 진행 중인 일 (맥락용)\n' + pj.map(p => { const ms = (p.milestones || []).filter(m => !m.done && m.due && m.due <= D.addDays(T, 7)).map(m => `${m.title}(${m.due})`); return `- [${p.type === 'work' ? '회사' : '개인'}] ${cut(p.title, 60)}${p.goal ? ' · 목표: ' + cut(p.goal, 120) : ''}${ms.length ? ' · 이번 주 마일스톤: ' + ms.join(', ') : ''}`; }).join('\n'));
-      const pr = s.faith.prayers.filter(p => p.status === 'praying' && !junk(p.title)).slice(0, 10);
-      if (pr.length) P.push('# 기도 제목\n' + pr.map(p => `- ${cut(p.title, 100)}`).join('\n'));
+      P.push(projText(s, T));
+      P.push(weekText(s, T));
+      P.push(todoText(s));
+      P.push(prayText(s, true));
       P.push(fbText(ai, T));
       P.push(ctxText(s));
       P.push([criteriaText(s), pickText(s, T, 7)].filter(Boolean).join('\n\n'));
@@ -255,6 +290,8 @@
       P.push('# 지난 14일 정리 (과거 비슷한 상황과 지금 반응을 비교하는 재료)\n' + (prev.join('\n') || '(없음)'));
       const rec = []; for (let i = 1; i <= 6; i++) { const k = D.addDays(T, -i), q = qualText(s, k, false); if (q) rec.push(`## ${k} (${wd(k)})\n${q}`); }
       if (rec.length) P.push('# 최근 6일 기록 (짧게)\n' + rec.join('\n\n'));
+      P.push(projText(s, T));
+      P.push(prayText(s, false));
       P.push(fbText(ai, T));
       P.push(ctxText(s));
     }
@@ -314,7 +351,8 @@ ${Q_STYLE}`;
 - 기록이 없는 날을 실패나 공백으로 해석하지 않아요. 테스트 문장 · 예시 데이터 · 의미 없는 반복은 이 사람의 생각으로 보지 않아요.
 - '이 사람이 남긴 평가'는 지난 글에 대한 이 사람의 반응이에요(좋음 · 보통 · 별로 + 의견). 좋았다고 한 점(구체성 · 깊이 · 말투 · 분량 · 실천의 크기 등)은 이어 가고, 아쉬웠다고 한 점은 고쳐요. 다만 글의 결과 원칙(무조건 동의하지 않기 · 은혜가 먼저 · 단정하지 않기)은 평가 때문에 바꾸지 않아요. 평가는 형식과 접근에 대한 취향으로 읽고, 내용을 듣기 좋은 쪽으로만 맞추지 않아요.
 - PERSONAL CONTEXT MASTER는 해석의 배경지식이에요. 적극적으로 연결하되 그 안의 해석은 정답이 아니에요.
-- 정량 기록(일정 완료 · 집중 · 습관)은 정성 기록을 이해하는 데 도움이 될 때만 보조로 써요. 체크하지 않은 일정을 하지 않은 일로 단정하지 않아요.
+- 정량 기록(일정 완료 · 집중 · 습관 · 기도 시간 · 수면 · 운동 · 식단 · 체중)은 정성 기록을 이해하는 데 도움이 될 때만 보조로 써요. 체크하지 않은 일정을 하지 않은 일로 단정하지 않아요. 칼로리 · 체중 · 남은 할 일을 글의 주제로 삼거나 그것으로 하루를 평가하지 않아요.
+- 기도 제목 · 기도 응답 · 설교 노트 · 독서는 이 사람이 요즘 무엇을 붙들고 사는지 보여 주는 기록이에요. 오늘 기록과 이어질 때 근거로 쓰되, 응답을 '하나님이 이렇게 하셨다'는 해석으로 단정하지 않아요.
 
 ## 신앙 기준 (개혁주의)
 - 성경의 최종 권위, 하나님의 주권과 섭리, 인간의 죄성과 유한성, 그리스도의 구속, 오직 은혜 · 믿음 · 그리스도, 그리스도 안의 정체성, 칭의와 성화의 구분, 성령의 역사와 인간의 책임, 율법주의와 성과주의 경계. 자기계발 · 긍정심리학을 최종 기준으로 삼지 않아요.
