@@ -3442,7 +3442,7 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-sc:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .tdo-sn{font:500 13.5px/19px var(--font-kr);color:var(--color-text-off);white-space:nowrap}   /* v291: 단계 글과 같은 크기 · 차수는 연하게만 */
 .tdo-st{color:var(--color-text-2);word-break:keep-all;overflow-wrap:anywhere}
-.tdo-steps li[data-done=true] .tdo-st{color:var(--color-text-4)}
+.tdo-steps li[data-done=true] .tdo-st{color:var(--color-text-off);text-decoration:line-through;text-decoration-color:var(--color-text-off)}   /* v294: 끝낸 단계도 끝낸 할 일처럼 취소선 */
 .tdo-sd{font:500 11.5px/19px var(--font-num);color:var(--color-text-off);white-space:nowrap}
 .tdo-sadd .tdo-sc{border-style:dashed;cursor:default}
 .tdo-sadd form{grid-column:3 / -1;position:relative;z-index:1;min-width:0}
