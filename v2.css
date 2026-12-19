@@ -3407,7 +3407,8 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .tdo-age+.tdo-plus{margin-left:4px}
 .tdo-plus:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:3px}
 @media (hover:hover){.tdo-plus:hover{color:var(--color-accent-text)}}
-.tdo-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none;cursor:pointer}
+.tdo-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.tdo-steps li[data-act]{cursor:pointer}
 /* v288: 단계는 .tdo-in 의 둘째 줄 · 체크 옆 세로선을 이어 그어요 */
 .tdo-in>.tdo-steps{position:relative;grid-column:2 / -1;gap:4px;padding:11px var(--space-3) 14px var(--space-3);margin-top:-2px}
 .tdo-in>.tdo-steps::after{content:'';position:absolute;top:0;left:var(--space-3);right:var(--space-3);height:1px;background:var(--color-line-2)}   /* v289: 제목 · 메모와 단계 사이 연한 구분선 */

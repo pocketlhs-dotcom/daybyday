@@ -63,10 +63,14 @@
   function stepsHTML(x, ed) {
     const L = steps(x), adding = ed && ui.tdStep === x.id; if (!L.length && !adding) return '';
     const cur = L.findIndex(z => !z.done); if (!ed && (cur < 0 || x.done)) return '';
-    return `<ol class="tdo-steps" data-act="tdo-edit" data-id="${x.id}">${L.map((z, i) => !ed && i !== cur ? '' : `<li data-done="${!!z.done}"${i === cur ? ' data-cur' : ''}>
-        ${ed && !x.done ? `<button type="button" class="tdo-sc" role="checkbox" aria-checked="${!!z.done}" data-act="tdo-step" data-id="${x.id}" data-sid="${z.id}" aria-label="${i + 1}차 ${esc(z.t)}${z.done ? ' · 마침 · 눌러서 되돌리기' : ' · 마치기'}">${CHK}</button>` : `<span class="tdo-sc" data-on="${!!z.done}" aria-hidden="true">${CHK}</span>`}
-        <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${stepMin(x, z, i, ed)}</li>`).join('')}
+    return `<ol class="tdo-steps">${L.map((z, i) => !ed && i !== cur ? '' : stepLi(x, z, i, ed, i === cur)).join('')}
       ${adding ? `<li class="tdo-sadd"><span class="tdo-sc" aria-hidden="true"></span><span class="tdo-sn num">${L.length + 1}차</span><form data-form="tdo-step-add" data-id="${x.id}" autocomplete="off"><input id="tdo-sin" name="s" maxlength="60" enterkeyhint="done" placeholder="${L.length ? '다음엔 어디까지?' : '어디까지 하면 1차 완료?'}" aria-label="${L.length + 1}차 완료 기준" value="${esc(ui.tdStepDraft || '')}"></form></li>` : ''}</ol>`;
+  }
+  // 단계 한 줄. 글을 누르면 고치기 시트 (v291: 목록 전체가 아니라 줄마다 · 적는 칸을 눌러도 시트가 열리던 문제)
+  function stepLi(x, z, i, ed, isCur) {
+    return `<li data-done="${!!z.done}"${isCur ? ' data-cur' : ''} data-act="tdo-edit" data-id="${x.id}">
+        ${ed && !x.done ? `<button type="button" class="tdo-sc" role="checkbox" aria-checked="${!!z.done}" data-act="tdo-step" data-id="${x.id}" data-sid="${z.id}" aria-label="${i + 1}차 ${esc(z.t)}${z.done ? ' · 마침 · 눌러서 되돌리기' : ' · 마치기'}">${CHK}</button>` : `<span class="tdo-sc" data-on="${!!z.done}" aria-hidden="true">${CHK}</span>`}
+        <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${stepMin(x, z, i, ed)}</li>`;
   }
   // 단계 예상 시간 (v289): 본 시간 칸보다 한 단계 작은 칩. 끝낸 단계 · 오늘 화면에서는 글자만
   function stepMin(x, z, i, ed) {
@@ -331,14 +335,22 @@
   });
 
   // 단계 칸 (v287): 엔터 = 넣고 다음 차수 칸 그대로, 빈 칸 엔터 · Esc · 칸 밖으로 나가면(비어 있을 때) 닫기
-  const stepFocus = () => requestAnimationFrame(() => { const n = $('#tdo-sin'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+  // iOS 는 누른 그 순간(같은 이벤트 안)에 포커스해야 키보드가 올라와요. 그래서 바로 하고, 혹시 몰라 다음 프레임에 한 번 더
+  const stepFocus = () => { const f = () => { const n = $('#tdo-sin'); if (n && document.activeElement !== n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }; f(); requestAnimationFrame(f); };
   const stepClose = () => { if (!ui.tdStep) return; ui.tdStep = null; ui.tdStepDraft = ''; render(); };
   forms['tdo-step-add'] = f => {
     const t = f.s.value.trim(); if (!t) { stepClose(); return; }
     const x = list().find(z => z.id === f.dataset.id); if (!x) { stepClose(); return; }
     ui.tdStepDraft = '';
-    commit(() => { if (!Array.isArray(x.steps)) x.steps = []; x.steps.push({ id: D.uid('ts'), t, done: false, doneAt: null, at: Date.now() }); });
-    stepFocus();
+    if (!Array.isArray(x.steps)) x.steps = [];
+    const z = { id: D.uid('ts'), t, done: false, doneAt: null, at: Date.now() }; x.steps.push(z); S.save();
+    // 다시 그리지 않고 새 줄만 끼워 넣어요. 적는 칸이 그대로 남아야 iOS 키보드가 내려가지 않고 바로 다음 차수를 적을 수 있어요
+    const li = f.closest('.tdo-sadd'), n = x.steps.length, cur = x.steps.findIndex(y => !y.done);
+    if (!li) { render(); stepFocus(); return; }
+    li.insertAdjacentHTML('beforebegin', stepLi(x, z, n - 1, true, cur === n - 1));
+    $('.tdo-sn', li).textContent = `${n + 1}차`; f.s.value = ''; f.s.placeholder = '다음엔 어디까지?'; f.s.setAttribute('aria-label', `${n + 1}차 완료 기준`);
+    const chk = $(`.tdo-it[data-id="${x.id}"] .tdo-in>.chk`); if (chk) chk.outerHTML = chkHTML(x, steps(x), true);
+    const pl = $(`.tdo-it[data-id="${x.id}"] .tdo-plus`); if (pl) pl.setAttribute('aria-label', `${esc(x.t)} · ${n + 1}차 완료 기준 더하기`);
   };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.id === 'tdo-sin') { e.preventDefault(); e.stopPropagation(); stepClose(); } }, true);
   document.addEventListener('focusout', e => {
