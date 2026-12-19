@@ -252,7 +252,7 @@
   }
   const XS = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3.2 3.2 5.6 5.6M8.8 3.2 3.2 8.8"/></svg>';
   function stepRowSh(z, i) {
-    return `<li data-sid="${z.id || ''}" data-done="${!!z.done}"><span class="tdo-sn num">${i + 1}차</span><input class="inp" value="${esc(z.t)}" maxlength="60" placeholder="어디까지 하면 완료?" aria-label="${i + 1}차 완료 기준"><button type="button" class="tdo-ssh-x" aria-label="${i + 1}차 지우기">${XS}</button><span class="tdo-sd num"><span class="tdo-sm">${+z.min ? fmtMin(z.min) : ''}</span>${z.done && z.doneAt ? `<span class="tdo-sdone">${stamp(z.doneAt)} 마침</span>` : ''}</span></li>`;
+    return `<li data-sid="${z.id || ''}" data-done="${!!z.done}"><span class="tdo-sn num">${i + 1}차</span><input class="tdo-ssh-in" value="${esc(z.t)}" maxlength="60" placeholder="어디까지 하면 완료?" aria-label="${i + 1}차 완료 기준"><span class="tdo-sd num"><span class="tdo-sm">${+z.min ? fmtMin(z.min) : ''}</span>${z.done && z.doneAt ? `<span class="tdo-sdone">${stamp(z.doneAt)} 마침</span>` : ''}</span><button type="button" class="tdo-ssh-x" aria-label="${i + 1}차 지우기">${XS}</button></li>`;
   }
   // 스케줄에 넣기: 오늘(없으면 내일) 다음 빈 칸에서 시작하는 일정(예상 시간 · 없으면 1시간)으로 시트를 열어요. 시각 · 길이는 시트에서 고쳐요
   function toSched(id) {
