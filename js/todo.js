@@ -42,14 +42,47 @@
   const fmtMin = n => { n = +n || 0; if (!n) return ''; const h = Math.floor(n / 60), r = n % 60; return h ? `${h}시간${r ? ` ${r}분` : ''}` : `${r}분`; };
   const sumMin = xs => xs.reduce((t, x) => t + (+x.min || 0), 0);
 
+  /* ---------- 완료 단계 · 넘어온 날 (v287) ----------
+     · 할 일 아래에 1차 · 2차처럼 '무엇까지 하면 끝인지' 단계를 쌓아요. x.steps = [{ id, t, done, doneAt, at }] (배열 순서 = 차수)
+     · 메모 끝의 파란 + 를 누르면 그 자리에 다음 차수 칸이 열려요. 엔터 = 넣고 다음 차수, 빈 칸에서 엔터 · Esc = 닫기
+     · 단계를 마치면 그 시각이 붙어요(오늘이면 11:20, 지난 날이면 12.18). 단계를 다 마쳐도 할 일은 직접 끝내요
+     · 넘어온 날: 만든 날(x.at)보다 오늘이 뒤면 제목 옆에 '어제부터' · 'N일째'. 7일째부터는 조금 더 눈에 띄게 */
+  const steps = x => Array.isArray(x.steps) ? x.steps : [];
+  const dayOf = ms => D.dkey(new Date(ms));
+  const gap = (a, b) => Math.round((D.parseD(b) - D.parseD(a)) / 864e5);
+  const hm = ms => { const d = new Date(ms); return `${D.pad(d.getHours())}:${D.pad(d.getMinutes())}`; };
+  const stamp = ms => dayOf(ms) === T() ? hm(ms) : md(dayOf(ms));
+  function ageTag(x) {
+    if (!x.at) return '';
+    if (x.done) { const n = x.doneDay ? gap(dayOf(x.at), x.doneDay) : 0; return n >= 1 ? `<span class="tdo-age num" data-k="done">${n + 1}일 만에</span>` : ''; }
+    const n = gap(dayOf(x.at), T()); if (n < 1) return '';
+    return `<span class="tdo-age num"${n >= 6 ? ' data-k="long"' : ''} title="${md(dayOf(x.at))}에 적은 할 일">${n === 1 ? '어제부터' : `${n + 1}일째`}</span>`;
+  }
+  const CHK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 6.2 2 2 4-4.4"/></svg>';
+  // ed 가 아니면(오늘 화면 요약) 지금 할 차수 한 줄만 보여요
+  function stepsHTML(x, ed) {
+    const L = steps(x), adding = ed && ui.tdStep === x.id; if (!L.length && !adding) return '';
+    const cur = L.findIndex(z => !z.done); if (!ed && (cur < 0 || x.done)) return '';
+    return `<ol class="tdo-steps">${L.map((z, i) => !ed && i !== cur ? '' : `<li data-done="${!!z.done}"${i === cur ? ' data-cur' : ''}>
+        ${ed && !x.done ? `<button type="button" class="tdo-sc" role="checkbox" aria-checked="${!!z.done}" data-act="tdo-step" data-id="${x.id}" data-sid="${z.id}" aria-label="${i + 1}차 ${esc(z.t)}${z.done ? ' · 마침 · 눌러서 되돌리기' : ' · 마치기'}">${CHK}</button>` : `<span class="tdo-sc" data-on="${!!z.done}" aria-hidden="true">${CHK}</span>`}
+        <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${z.done && z.doneAt ? `<span class="tdo-sd num">${stamp(z.doneAt)}</span>` : ''}</li>`).join('')}
+      ${adding ? `<li class="tdo-sadd"><span class="tdo-sc" aria-hidden="true"></span><span class="tdo-sn num">${L.length + 1}차</span><form data-form="tdo-step-add" data-id="${x.id}" autocomplete="off"><input id="tdo-sin" name="s" maxlength="60" enterkeyhint="done" placeholder="${L.length ? '다음엔 어디까지?' : '어디까지 하면 1차 완료?'}" aria-label="${L.length + 1}차 완료 기준" value="${esc(ui.tdStepDraft || '')}"></form></li>` : ''}</ol>`;
+  }
+  const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2v7.6M2.2 6h7.6"/></svg>';
+  const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
+
   // 한 줄: 체크 · 제목 + 메모(+ 넣은 일정 시각) · 예상 시간(분) · 손잡이. 시간 · 손잡이는 줄 높이 가운데 (v261)
+  // v287: 본문은 줄 전체를 덮는 '고치기' 단추 위에 + · 단계 체크를 얹은 모양 (단추 안에 단추를 넣지 않으려고)
   function row(x, m, opt = {}) {
-    const r = m[x.id], ed = opt.edit !== false;
+    const r = m[x.id], ed = opt.edit !== false, L = steps(x), canAdd = ed && !x.done;
     return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
       <button type="button" class="tdo-del" data-act="tdo-del" data-id="${x.id}" tabindex="-1" aria-label="${esc(x.t)} 지우기">${TRASH}<span>삭제</span></button>
       <div class="tdo-in">
       <button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>
-      <button type="button" class="tdo-body" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"><b class="tdo-t">${esc(x.t)}</b>${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}</span></span>` : ''}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</button>
+      <div class="tdo-body"><button type="button" class="tdo-hit" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"></button>
+        <span class="tdo-tl"><b class="tdo-t">${esc(x.t)}</b>${ageTag(x)}${!x.m && canAdd ? plusBtn(x) : ''}</span>
+        ${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}${canAdd ? plusBtn(x) : ''}</span></span>` : ''}
+        ${stepsHTML(x, ed)}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</div>
       ${ed && !x.done ? `<button type="button" class="tdo-min num" data-act="tdo-min" data-id="${x.id}" data-on="${!!+x.min}" aria-label="${esc(x.t)} 예상 시간 ${+x.min ? fmtMin(x.min) : '정하기'}">${+x.min ? fmtMin(x.min) : '–분'}</button>`
         : x.min ? `<span class="tdo-min-v num">${fmtMin(x.min)}</span>` : '<span></span>'}
       ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : '<span></span>'}
@@ -148,23 +181,35 @@
   function editSheet(id) {
     const x = list().find(z => z.id === id); if (!x) return;
     const r = evMap()[id];
-    openSheet(`${sheetHead('할 일', x.done ? `${md(x.doneDay || T())}에 끝냄` : '제목 · 메모 · 예상 시간')}
+    openSheet(`${sheetHead('할 일', x.done ? `${md(x.doneDay || T())}에 끝냄` : '제목 · 메모 · 완료 단계 · 예상 시간')}
       <form class="form" id="tdf" autocomplete="off">
         <div class="fld"><label for="tdf-t">제목</label><input class="inp" id="tdf-t" name="t" value="${esc(x.t)}" maxlength="60" required enterkeyhint="next"></div>
         <div class="fld"><label for="tdf-m">메모</label><input class="inp" id="tdf-m" name="m" value="${esc(x.m || '')}" maxlength="80" placeholder="예: 일정 확인 필요" enterkeyhint="done"></div>
+        <div class="fld"><span class="lbl">완료 단계</span><ol class="tdo-ssh" id="tdf-steps">${steps(x).map(stepRowSh).join('')}</ol>
+          <button type="button" class="tdo-ssh-add" id="tdf-sadd">${PLUS_S}<span>${steps(x).length + 1}차 더하기</span></button></div>
         ${x.done ? '' : `<div class="fld"><span class="lbl">예상 시간</span>${pickerHTML(+x.min || 0)}</div>`}
         <div class="row tdo-sh-acts">${x.done ? '' : `<button type="button" class="btn btn--line btn--sm" id="tdf-sched">${CLOCK}${r ? '일정 다시 넣기' : '스케줄에 넣기'}</button>`}<button type="button" class="btn btn--danger btn--sm" id="tdf-del">삭제</button></div>
         ${r && !x.done ? `<p class="muted">${esc(atLabel(r))} 일정에 넣어 두었어요. 그 일정을 마치면 이 할 일도 끝낸 것으로 바뀌어요.</p>` : ''}
         <div class="sh-foot"><button type="button" class="btn btn--line" data-act="close-sheet">취소</button><button class="btn btn--primary" type="submit">저장</button></div>
       </form>`, el => {
       const f = $('#tdf', el), pk = $('.tdo-pick', el); if (pk) pickInit(pk);
-      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } commit(() => { x.t = t; x.m = f.m.value.trim(); if (pk) x.min = pickVal(pk); }); return true; };
+      // 완료 단계: 지우면 번호를 다시 매기고, 저장할 때 빈 칸은 빼요. 이미 마친 단계는 마친 시각을 그대로
+      const ol = $('#tdf-steps', el), renum = () => { $$('li', ol).forEach((li, i) => { $('.tdo-sn', li).textContent = `${i + 1}차`; $('input', li).setAttribute('aria-label', `${i + 1}차 완료 기준`); }); $('#tdf-sadd span', el).textContent = `${$$('li', ol).length + 1}차 더하기`; };
+      ol.addEventListener('click', e => { const b = e.target.closest('.tdo-ssh-x'); if (b) { b.closest('li').remove(); renum(); } });
+      ol.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault(); });
+      $('#tdf-sadd', el).addEventListener('click', () => { ol.insertAdjacentHTML('beforeend', stepRowSh({ id: '', t: '' }, $$('li', ol).length)); renum(); $('li:last-child input', ol).focus(); });
+      const readSteps = () => { const old = steps(x); return $$('li', ol).map(li => { const t = $('input', li).value.trim(), o = old.find(z => z.id && z.id === li.dataset.sid); return t ? Object.assign({}, o || { id: D.uid('ts'), done: false, doneAt: null, at: Date.now() }, { t }) : null; }).filter(Boolean); };
+      const save = () => { const t = f.t.value.trim(); if (!t) { f.t.classList.add('is-err'); return false; } const ns = readSteps(); commit(() => { x.t = t; x.m = f.m.value.trim(); if (pk) x.min = pickVal(pk); if (ns.length) x.steps = ns; else delete x.steps; }); return true; };
       f.t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.m.focus(); } });
       f.addEventListener('submit', e => { e.preventDefault(); if (save()) closeSheet(); });
       $('#tdf-del', el).addEventListener('click', () => { closeSheet(); delTodo(id); });
       const sc = $('#tdf-sched', el);
       if (sc) sc.addEventListener('click', () => { if (!save()) return; closeSheet(); setTimeout(() => toSched(id), 0); });
     });
+  }
+  const XS = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3.2 3.2 5.6 5.6M8.8 3.2 3.2 8.8"/></svg>';
+  function stepRowSh(z, i) {
+    return `<li data-sid="${z.id || ''}" data-done="${!!z.done}"><span class="tdo-sn num">${i + 1}차</span><input class="inp" value="${esc(z.t)}" maxlength="60" placeholder="어디까지 하면 완료?" aria-label="${i + 1}차 완료 기준"><button type="button" class="tdo-ssh-x" aria-label="${i + 1}차 지우기">${XS}</button>${z.done && z.doneAt ? `<span class="tdo-sd num">${stamp(z.doneAt)} 마침</span>` : ''}</li>`;
   }
   // 스케줄에 넣기: 오늘(없으면 내일) 다음 빈 칸에서 시작하는 일정(예상 시간 · 없으면 1시간)으로 시트를 열어요. 시각 · 길이는 시트에서 고쳐요
   function toSched(id) {
@@ -194,7 +239,7 @@
   document.addEventListener('pointerdown', e => {
     const n = e.target.closest && e.target.closest('.tdo-in');
     if (swOpen && !(e.target.closest && e.target.closest('.tdo-del'))) { const was = swOpen; swClose(); if (n && was.contains(n)) { sw = { cancel: true }; return; } }
-    if (!n || e.target.closest('.tdo-grip, .tdo-min') || e.button > 0) return;
+    if (!n || e.target.closest('.tdo-grip, .tdo-min, .tdo-plus, .tdo-sc, .tdo-sadd') || e.button > 0) return;
     sw = { li: n.parentNode, x0: e.clientX, y0: e.clientY, dx: 0, on: false };
   }, true);
   document.addEventListener('pointermove', e => {
@@ -265,6 +310,23 @@
   document.addEventListener('input', e => {
     if (e.target.id === 'tdo-t') { ui.tdDraftT = e.target.value; const on = !!e.target.value.trim(); const f = e.target.form; $('.tdo-add-m', f).hidden = !on && !$('#tdo-m', f).value; $('.tdo-add-go', f).hidden = !on; }
     if (e.target.id === 'tdo-m') ui.tdDraftM = e.target.value;
+    if (e.target.id === 'tdo-sin') ui.tdStepDraft = e.target.value;
+  });
+
+  // 단계 칸 (v287): 엔터 = 넣고 다음 차수 칸 그대로, 빈 칸 엔터 · Esc · 칸 밖으로 나가면(비어 있을 때) 닫기
+  const stepFocus = () => requestAnimationFrame(() => { const n = $('#tdo-sin'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+  const stepClose = () => { if (!ui.tdStep) return; ui.tdStep = null; ui.tdStepDraft = ''; render(); };
+  forms['tdo-step-add'] = f => {
+    const t = f.s.value.trim(); if (!t) { stepClose(); return; }
+    const x = list().find(z => z.id === f.dataset.id); if (!x) { stepClose(); return; }
+    ui.tdStepDraft = '';
+    commit(() => { if (!Array.isArray(x.steps)) x.steps = []; x.steps.push({ id: D.uid('ts'), t, done: false, doneAt: null, at: Date.now() }); });
+    stepFocus();
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.id === 'tdo-sin') { e.preventDefault(); e.stopPropagation(); stepClose(); } }, true);
+  document.addEventListener('focusout', e => {
+    if (e.target.id !== 'tdo-sin') return;
+    setTimeout(() => { const a = document.activeElement; if (a && a.id === 'tdo-sin') return; if (!ui.tdStepDraft || !ui.tdStepDraft.trim()) stepClose(); }, 150);
   });
 
   forms['tdo-add'] = f => {
@@ -282,6 +344,13 @@
       if (x.done) { pop(el); const left = openOf().length; toast(left ? cheer() : '오늘 할 일을 모두 끝냈어요'); setTimeout(render, 380); } else render();
     },
     'tdo-edit': el => editSheet(el.dataset.id),
+    // v287: 메모 끝 + → 그 자리에 다음 차수 칸. 이미 열려 있으면 칸으로 포커스만
+    'tdo-step-new': el => { const id = el.dataset.id; if (ui.tdStep !== id) { ui.tdStep = id; ui.tdStepDraft = ''; render(); } stepFocus(); },
+    'tdo-step': el => {
+      const x = list().find(z => z.id === el.dataset.id), z = x && steps(x).find(y => y.id === el.dataset.sid); if (!z) return;
+      z.done = !z.done; z.doneAt = z.done ? Date.now() : null; S.save();
+      if (z.done) { pop(el); const L = steps(x), n = L.indexOf(z) + 1; toast(L.every(y => y.done) ? `${n}차까지 모두 마쳤어요 · 다 됐으면 할 일도 체크해요` : `${n}차 완료 · ${hm(z.doneAt)}`); setTimeout(render, 300); } else render();
+    },
     'tdo-min': el => minSheet(el.dataset.id),
     'tdo-del': el => delTodo(el.dataset.id),
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
