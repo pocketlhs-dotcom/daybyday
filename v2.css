@@ -3398,16 +3398,17 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .tdo-age{display:inline-block;height:18px;padding:0 6px;border-radius:5px;background:var(--color-bg);color:var(--color-text-4);font:600 11px/18px var(--font-kr);vertical-align:2px;white-space:nowrap}
 .tdo-age[data-k=long]{background:var(--badge-warn-bg);color:var(--badge-warn-fg)}
 .tdo-age[data-k=done]{color:var(--color-text-off)}
-.tdo-plus{position:relative;z-index:1;display:inline-grid;place-items:center;width:12px;height:12px;margin:0 0 0 6px;padding:0;border:0;background:none;color:var(--color-accent);vertical-align:-1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdo-plus{position:relative;z-index:1;display:inline-grid;place-items:center;width:12px;height:12px;margin:0 0 0 3px;padding:0;border:0;background:none;color:var(--color-accent);vertical-align:-1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tdo-plus::after{content:'';position:absolute;inset:-14px -12px}              /* 손가락 닿는 곳은 넉넉히 (v288: 동그라미 없이 파란 + 만) */
 .tdo-plus svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:square}   /* v288: 메모 글자보다 한 단계 작고 얇게 */
-.tdo-tl .tdo-plus{vertical-align:0;margin-left:1px}
-.tdo-age+.tdo-plus{margin-left:6px}
+.tdo-tl .tdo-plus{vertical-align:0;margin-left:-2px}
+.tdo-age+.tdo-plus{margin-left:4px}
 .tdo-plus:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:3px}
 @media (hover:hover){.tdo-plus:hover{color:var(--color-accent-text)}}
 .tdo-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none;cursor:pointer}
 /* v288: 단계는 .tdo-in 의 둘째 줄 · 체크 옆 세로선을 이어 그어요 */
-.tdo-in>.tdo-steps{position:relative;grid-column:2 / -1;padding:0 var(--space-3) 14px var(--space-3);margin-top:-6px}
+.tdo-in>.tdo-steps{position:relative;grid-column:2 / -1;gap:4px;padding:11px var(--space-3) 14px var(--space-3);margin-top:-2px}
+.tdo-in>.tdo-steps::after{content:'';position:absolute;top:0;left:var(--space-3);right:var(--space-3);height:1px;background:var(--color-line-2)}   /* v289: 제목 · 메모와 단계 사이 연한 구분선 */
 .tdo-in>.tdo-steps::before{content:'';position:absolute;left:0;top:0;bottom:14px;width:1px;background:var(--color-line-2)}
 .tdo-in:has(>.tdo-steps)>.tdo-body::before{bottom:0}
 .tdo-steps li{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:start;column-gap:7px;min-height:24px;font:500 13.5px/19px var(--font-kr)}
