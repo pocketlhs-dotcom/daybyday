@@ -1017,8 +1017,12 @@
   }
   const JA_BADGE = { memo: '', idea: '<span class="badge info">아이디어</span>', insight: '<span class="badge" data-pt="3">인사이트</span>' };
   // 글이 6줄을 넘어 '…'으로 잘리면 그 아래 줄에 '더보기 +' (v250 · 잘렸는지는 그린 뒤 재서 .clamped). 누르면 그날 그 자리로
-  const JA_MORE = '<span class="ja-more-l" aria-hidden="true">더보기<svg viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7"/></svg></span>';
-  function jaClampPaint() { $$('.ja-it').forEach(li => { const t = $('.ja-t', li); li.classList.toggle('clamped', !!t && t.scrollHeight > t.clientHeight + 1); }); }
+  // v299: '더보기 +'는 글 단추 밖의 따로 단추 → 누르면 그 자리에서 펼쳐 끝까지 읽고 '접기 −'로 다시 접어요 (하루 화면으로 넘어가지 않게).
+  //       글 자체를 누르면 지금처럼 그날 하루 화면의 그 자리로. 펼친 글은 ui.jaOpen 에 기억해 다시 그려도 펼친 채로
+  const jaKey = (d, x) => d + '|' + (x || '');
+  const JA_MORE = key => `<button type="button" class="ja-more-l" data-act="ja-open" data-key="${esc(key)}" aria-expanded="${!!(ui.jaOpen && ui.jaOpen[key])}"><span class="ja-mo">더보기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7"/></svg></span><span class="ja-mc">접기<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7"/></svg></span></button>`;
+  const jaOpenCls = key => ui.jaOpen && ui.jaOpen[key] ? ' open' : '';
+  function jaClampPaint() { $$('.ja-it').forEach(li => { if (li.classList.contains('open')) return; const t = $('.ja-t', li); li.classList.toggle('clamped', !!t && t.scrollHeight > t.clientHeight + 1); }); }
   window.addEventListener('resize', () => { if (ui.view === 'journal') jaClampPaint(); });
   /* 돌아가기 (v250): 모아보기에서 글을 눌러 그날 화면으로 가면, 위 줄 로고 자리에 '← 모아보기'. 누르면 같은 갈래 · 같은 칩 · 눌렀던 글이 화면의 같은 높이에 오게 돌아와요.
      다른 탭으로 가거나 '하루 | 모아보기'를 직접 바꾸면 사라져요 */
@@ -1046,9 +1050,10 @@
   }
   function jaAfter() { jaBackPaint(); if (ui.view === 'journal' && jaMode() === 'all') { jaClampPaint(); jaRestore(); } }   // render.after 끝에서 (아래 placeBookPanel 옆)
   function jaItem(x, date, tab) {
-    if (tab === 'memo') return `<li class="ja-it"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span>${JA_MORE}</button></li>`;
-    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it ja-log${x.x.pin ? ' pin' : ''}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m"><span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}${x.pinTop ? `<span class="ja-pd num">${esc(dateLabel(date, { noWd: true }))}</span>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>${JA_MORE}` : ''}</button>${jlMarks(x.x, tab, date)}</li>`; }
-    return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span>${JA_MORE}</button></li>`;
+    if (tab === 'memo') { const key = jaKey(date, x.id || x.t.slice(0, 40)); return `<li class="ja-it${jaOpenCls(key)}"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span></button>${JA_MORE(key)}</li>`; }
+    if (x.f === 'log') { const [h, b] = jlSplit(x.t), key = jaKey(date, x.x.id); return `<li class="ja-it ja-log${x.x.pin ? ' pin' : ''}${b ? jaOpenCls(key) : ''}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m"><span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}${x.pinTop ? `<span class="ja-pd num">${esc(dateLabel(date, { noWd: true }))}</span>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>` : ''}</button>${b ? JA_MORE(key) : ''}${jlMarks(x.x, tab, date)}</li>`; }
+    const key = jaKey(date, x.k);
+    return `<li class="ja-it${jaOpenCls(key)}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span></button>${JA_MORE(key)}</li>`;
   }
   function jaView() {
     const tab = jaTab(), fl = JA_F[tab === 'memo' ? 'memo' : 'qa'], f = fl.some(x => x[0] === ui.jaF) ? ui.jaF : 'all';
@@ -1075,6 +1080,16 @@
     'ja-tab': el => { ui.jaTab = el.dataset.v; ui.jaF = 'all'; ui.jaN = 0; render(); },
     'ja-f': el => { ui.jaF = el.dataset.v; ui.jaN = 0; render(); },
     'ja-more': () => { ui.jaN = (ui.jaN || JA_PAGE) + JA_PAGE; render(); },
+    // 더보기 + / 접기 − (v299): 다시 그리지 않고 그 자리에서. 접을 때 글 머리가 화면 위로 지나가 있으면 글 머리로 돌아와 읽던 흐름이 이어지게
+    'ja-open': el => {
+      const li = el.closest('.ja-it'), key = el.dataset.key, on = !li.classList.contains('open');
+      ui.jaOpen = ui.jaOpen || {}; if (on) ui.jaOpen[key] = 1; else delete ui.jaOpen[key];
+      li.classList.toggle('open', on); el.setAttribute('aria-expanded', on);
+      if (on) { li.classList.remove('clamped'); return; }
+      jaClampPaint();
+      const top = li.getBoundingClientRect().top, lim = jStickyBottom();
+      if (top < lim) window.scrollBy(0, top - lim - 8);
+    },
     'ja-back': () => {
       const b = ui.jaBack; if (!b) return;
       jRecStop(); jFlush();
@@ -1400,12 +1415,20 @@
     jPaintSaved();
     jDirty = true; clearTimeout(jTimer); jTimer = setTimeout(jFlush, 500);
   }
+  // 위에 붙어 있는 머리줄 · 탭 줄이 끝나는 높이 (그 아래부터가 글이 보이는 자리)
+  function jStickyBottom() { const h = $('.topbar'), t = $('.subtabs'); return Math.max(h ? h.getBoundingClientRect().height : 56, 0) + (t ? t.getBoundingClientRect().height : 0); }
+  // v299: 보이는 칸에 다 들어가는 글은 가운데로, 그보다 긴 글은 가운데로 맞추면 글 중간 어딘가가 나와 '어디로 간 건지' 모르게 되니 글 머리를 탭 줄 바로 아래에
+  function jReveal(box) {
+    const r = box.getBoundingClientRect(), top = jStickyBottom(), tb = $('.tabbar'), bot = window.innerHeight - (tb ? tb.getBoundingClientRect().height : 0);
+    const room = bot - top, dy = r.height + 24 <= room ? r.top - top - (room - r.height) / 2 : r.top - top - 16;
+    window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: 'smooth' });
+  }
   // 지난 회고에서 온 글: 화면 가운데로 옮기고 파란 테두리 · 옅은 바탕으로 잠깐 표시했다가 사라짐 (v133)
   function jFlash(el) {
     if (!el) return;
     const box = el.closest('.jl-it') || el;
     requestAnimationFrame(() => {
-      box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      jReveal(box);
       box.classList.remove('jhl'); void box.offsetWidth; box.classList.add('jhl');
       setTimeout(() => box.classList.remove('jhl'), 2600);
     });

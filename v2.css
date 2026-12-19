@@ -2815,9 +2815,17 @@ body.voicing .qbar-w,body.jq-voicing .qbar-w{display:none}
 .qm-form{display:grid;gap:var(--space-3)}
 .qm-ta{min-height:112px;resize:none;font-size:16px;line-height:1.5}
 /* 모아보기 '더보기 +' · 돌아가기 (v250) */
-.ja-more-l{display:none;align-items:center;gap:3px;justify-self:start;margin-top:2px;font:600 var(--fs-caption)/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-accent-text,var(--color-accent))}
+/* v299: '더보기 +'는 글 단추 밖 따로 단추 (그 자리 펼치기 · 접기). 글 단추 아래 여백을 이 단추가 이어받아 보이는 간격은 그대로 */
+.ja-more-l{display:none;position:relative;align-items:center;margin:6px 0 0;padding:0 0 var(--space-3);border:0;background:none;font:600 var(--fs-caption)/1.4 var(--font-kr);letter-spacing:-.01em;color:var(--color-accent-text,var(--color-accent));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ja-more-l::after{content:'';position:absolute;inset:-6px -10px 0}
+.ja-more-l>span{display:inline-flex;align-items:center;gap:3px}
 .ja-more-l svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
-.ja-it.clamped .ja-more-l{display:inline-flex}
+.ja-more-l .ja-mc{display:none}
+.ja-it.open .ja-more-l .ja-mo{display:none}
+.ja-it.open .ja-more-l .ja-mc{display:inline-flex}
+.ja-it.clamped .ja-more-l,.ja-it.open .ja-more-l{display:inline-flex}
+.ja-it.clamped .ja-b,.ja-it.open .ja-b{padding-bottom:0}
+.ja-it.open .ja-t{display:block;-webkit-line-clamp:unset;overflow:visible}
 .ja-it{position:relative;z-index:0}
 .ja-it.jhl::before{content:'';z-index:-1;position:absolute;inset:0 calc(var(--space-2) * -1);border-radius:10px;pointer-events:none;animation:jhl 2.4s ease-out both}
 body.ja-backing .topbar .brand{display:none}
