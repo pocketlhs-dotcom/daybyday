@@ -45,7 +45,8 @@
   /* ---------- 완료 단계 · 넘어온 날 (v287) ----------
      · 할 일 아래에 1차 · 2차처럼 '무엇까지 하면 끝인지' 단계를 쌓아요. x.steps = [{ id, t, done, doneAt, at }] (배열 순서 = 차수)
      · 메모 끝의 파란 + 를 누르면 그 자리에 다음 차수 칸이 열려요. 엔터 = 넣고 다음 차수, 빈 칸에서 엔터 · Esc = 닫기
-     · 단계를 마치면 그 시각이 붙어요(오늘이면 11:20, 지난 날이면 12.18). 단계를 다 마쳐도 할 일은 직접 끝내요
+     · 단계를 마치면 그 시각이 붙어요(오늘이면 11:20, 지난 날이면 12.18)
+     · v297: 제목 일은 x.hd(큰 체크), 차수는 z.done(작은 체크). 둘 다 다 마치면 할 일이 끝나요
      · 넘어온 날: 만든 날(x.at)보다 오늘이 뒤면 제목 옆에 '어제부터' · 'N일째'. 7일째부터는 조금 더 눈에 띄게 */
   const steps = x => Array.isArray(x.steps) ? x.steps : [];
   const dayOf = ms => D.dkey(new Date(ms));
@@ -84,20 +85,19 @@
   const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>';
   const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
 
-  // 큰 체크 (v293): 단계가 남았으면 원 아래에 '1/3'(마친/전체). 누르면 지금 차수만, 길게 누르면 모두 끝내요
+  // 큰 체크 (v297): 제목 일 · 1차 · 2차를 서로 다른 일로 봐요. 큰 체크 = 제목 일만 끝내기, 차수는 각자 작은 체크
+  // 원 아래 '1/3' = 제목 일까지 센 마친/전체. 제목 일과 모든 차수를 마치면 할 일이 끝나요. 길게 누르면 남은 일까지 모두
   function chkHTML(x, L, ed) {
-    const left = !x.done && L.length && L.some(z => !z.done), n = L.filter(z => z.done).length, cur = L.findIndex(z => !z.done);
-    // v295: 차수를 다 끝냈으면 '끝낼 준비됨' = 파란 체크 + 숫자. 누르면 제목 · 메모(최종 목표)가 함께 끝나요
-    if (!x.done && L.length && !left) return `<button type="button" class="chk" role="checkbox" aria-checked="false" data-ready data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)} · 단계를 모두 마침 · 눌러서 끝내기"><span class="tdo-cp num"><b>${n}</b>/${L.length}</span></button>`;
-    if (!left) return `<button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>`;
-    return `<button type="button" class="chk" role="checkbox" aria-checked="false" data-prog data-act="tdo-toggle" data-id="${x.id}" style="--p:${n / L.length}" aria-label="${esc(x.t)} · ${L.length}단계 중 ${n}단계 마침 · 누르면 ${cur + 1}차 끝내기${ed ? ' · 길게 누르면 남은 단계까지 모두 끝내기' : ''}"><span class="tdo-cp num"><b>${n}</b>/${L.length}</span></button>`;
+    if (!L.length || x.done) return `<button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>`;
+    const hd = !!x.hd, tot = L.length + 1, n = L.filter(z => z.done).length + (hd ? 1 : 0);
+    return `<button type="button" class="chk" role="checkbox" aria-checked="${hd}" data-prog data-act="tdo-toggle" data-id="${x.id}" style="--p:${n / tot}" aria-label="${esc(x.t)}${hd ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'} · ${tot}개 중 ${n}개 마침${ed ? ' · 길게 누르면 차수까지 모두 끝내기' : ''}"><span class="tdo-cp num"><b>${n}</b>/${tot}</span></button>`;
   }
   // 한 줄: 체크 · 제목 + 메모(+ 넣은 일정 시각) · 예상 시간(분) · 손잡이. 시간 · 손잡이는 줄 높이 가운데 (v261)
   // v288: 단계는 본문 아래 둘째 줄에 줄 너비 그대로(시간 칸 밑까지) 펼쳐요. 좁은 화면에서 글자가 한 줄에 몇 자씩 끊기지 않게
   // v287: 본문은 줄 전체를 덮는 '고치기' 단추 위에 + · 단계 체크를 얹은 모양 (단추 안에 단추를 넣지 않으려고)
   function row(x, m, opt = {}) {
     const r = m[x.id], ed = opt.edit !== false, L = steps(x), canAdd = ed && !x.done && !L.length && ui.tdStep !== x.id;   // 단계가 있으면 + 는 마지막 차수 줄로
-    return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
+    return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}"${x.hd && !x.done && L.length ? ' data-hd' : ''}>
       <button type="button" class="tdo-del" data-act="tdo-del" data-id="${x.id}" tabindex="-1" aria-label="${esc(x.t)} 지우기">${TRASH}<span>삭제</span></button>
       <div class="tdo-in">
       ${chkHTML(x, L, ed)}
@@ -380,14 +380,17 @@
     setTimeout(() => { const a = document.activeElement; if (a && a.id === 'tdo-sin') return; if (!ui.tdStepDraft || !ui.tdStepDraft.trim()) stepClose(); }, 150);
   });
 
-  // 단계 끝내기 (v290): 마지막 남은 차수면 할 일도 함께 끝내요
+  // 단계 끝내기 (v297): 제목 일(큰 체크)까지 끝나 있고 이게 마지막 차수면 할 일도 함께 끝나요
+  const finish = (x, now = Date.now()) => { x.done = true; x.doneDay = T(); x.doneAt = now; };
+  const allIn = x => !!x.hd && steps(x).every(z => z.done);
   function stepDone(x, z) {
     z.done = true; z.doneAt = Date.now();
-    // v295: 메모 = 최종 목표. 차수를 다 끝내도 할 일은 저절로 끝나지 않고, 큰 체크가 파랗게 '끝낼 준비됨'으로 바뀌어요
+    if (allIn(x)) finish(x, z.doneAt);
   }
   function stepToast(x, z, undo) {
-    const L = steps(x), n = L.indexOf(z) + 1, left = L.filter(y => !y.done).length;
-    toast(left ? `${n}차 완료 · 남은 단계 ${left}개` : `${n}차까지 모두 마쳤어요 · 큰 체크로 마무리해요`, undo);
+    const L = steps(x), n = L.indexOf(z) + 1, left = L.filter(y => !y.done).length + (x.hd ? 0 : 1);
+    if (x.done) return toast(`${n}차까지 마쳐서 '${x.t}'을 끝냈어요`, undo);
+    toast(!x.hd && left === 1 ? `${n}차 완료 · 큰 체크로 '${x.t}'만 남았어요` : `${n}차 완료 · 남은 일 ${left}개`, undo);
   }
   /* 큰 체크를 길게 누르기 (v290): 단계가 남은 할 일을 남은 단계까지 한 번에 끝내요 */
   let lp = null, lpDone = false;
@@ -401,9 +404,9 @@
       const x = list().find(z => z.id === c.dataset.id); if (!x || x.done) return;
       const b = snapshot(), now = Date.now();
       steps(x).forEach(z => { if (!z.done) { z.done = true; z.doneAt = now; } });
-      x.done = true; x.doneDay = T(); x.doneAt = now; lpDone = true; S.save();
+      x.hd = true; x.hdAt = x.hdAt || now; finish(x, now); lpDone = true; S.save();
       if (navigator.vibrate) navigator.vibrate(12);
-      pop(c); toast(`남은 단계까지 모두 끝냈어요 · '${x.t}'`, () => restore(b)); setTimeout(render, 380);
+      pop(c); toast(`차수까지 모두 끝냈어요 · '${x.t}'`, () => restore(b)); setTimeout(render, 380);
       setTimeout(() => { lpDone = false; }, 800);
     }, LP_MS) };
   });
@@ -423,10 +426,19 @@
     'tdo-toggle': el => {
       const x = list().find(z => z.id === el.dataset.id); if (!x) return;
       if (lpDone) { lpDone = false; return; }   // 길게 눌러 모두 끝낸 뒤 따라오는 클릭
-      // v290: 단계가 남은 할 일은 큰 체크 = 지금 할 차수 하나만 끝내기. 마지막 차수를 끝내면 할 일도 끝나요
-      const L = steps(x), cur = !x.done ? L.find(z => !z.done) : null;
-      if (cur) { const b = snapshot(); stepDone(x, cur); S.save(); pop(el); stepToast(x, cur, () => restore(b)); setTimeout(render, 380); return; }
+      // v297: 차수가 있는 할 일은 큰 체크 = 제목 일만 끝내기(차수는 각자 작은 체크). 차수까지 다 마쳤으면 할 일도 끝나요
+      const L = steps(x);
+      if (L.length && !x.done) {
+        const b = snapshot(); x.hd = !x.hd; x.hdAt = x.hd ? Date.now() : null;
+        if (!x.hd) { S.save(); render(); return; }
+        if (allIn(x)) finish(x, x.hdAt);
+        S.save(); pop(el);
+        const left = L.filter(z => !z.done).length;
+        toast(x.done ? (openOf().length ? cheer() : '오늘 할 일을 모두 끝냈어요') : `'${x.t}' 끝냄 · 남은 차수 ${left}개`, () => restore(b));
+        setTimeout(render, 380); return;
+      }
       x.done = !x.done; x.doneDay = x.done ? T() : null; x.doneAt = x.done ? Date.now() : null;
+      if (!x.done && L.length) { x.hd = false; x.hdAt = null; }   // 끝낸 할 일을 되돌리면 제목 일부터 다시
       S.save();
       if (x.done) { pop(el); const left = openOf().length; toast(left ? cheer() : '오늘 할 일을 모두 끝냈어요'); setTimeout(render, 380); } else render();
     },
