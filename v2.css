@@ -3411,7 +3411,19 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .tdo-in>.tdo-steps::after{content:'';position:absolute;top:0;left:var(--space-3);right:var(--space-3);height:1px;background:var(--color-line-2)}   /* v289: 제목 · 메모와 단계 사이 연한 구분선 */
 .tdo-in>.tdo-steps::before{content:'';position:absolute;left:0;top:0;bottom:14px;width:1px;background:var(--color-line-2)}
 .tdo-in:has(>.tdo-steps)>.tdo-body::before{bottom:0}
-.tdo-steps li{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:start;column-gap:7px;min-height:24px;font:500 13.5px/19px var(--font-kr)}
+.tdo-steps li{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:start;min-height:24px;font:500 13.5px/19px var(--font-kr)}
+.tdo-steps li>.tdo-sn{margin-left:7px}
+.tdo-steps li>.tdo-st,.tdo-sadd form{margin-left:7px}
+.tdo-steps li>:is(.tdo-smin,.tdo-smin-v){grid-column:4;margin-left:8px}
+/* v289: 단계 예상 시간 · 본 시간 칸(높이 30 · 13px)보다 한 단계 작게(높이 22 · 12px), 오른쪽 끝을 본 시간 칸과 맞춰요 */
+.tdo-in>.tdo-steps{padding-right:calc(var(--space-1) + 32px)}
+.tdo-in:not(:has(>.tdo-grip))>.tdo-steps{padding-right:0}
+.tdo-smin{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:flex-end;min-width:40px;height:22px;margin-top:-1.5px;padding:0 6px;border:0;border-radius:5px;background:none;font:600 12px var(--font-num);color:var(--color-text-off);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdo-smin::after{content:'';position:absolute;inset:-5px -2px}
+.tdo-smin[data-on=true]{background:var(--color-bg);color:var(--color-text-3)}
+@media (hover:hover){.tdo-smin:hover{color:var(--color-text-3)}}
+.tdo-smin:focus-visible{outline:2px solid var(--color-focus);outline-offset:1px}
+.tdo-smin-v{padding-right:6px;font:500 11.5px/19px var(--font-num);color:var(--color-text-off);white-space:nowrap}
 .tdo-sc{position:relative;z-index:1;display:grid;place-items:center;width:16px;height:16px;margin-top:1.5px;padding:0;border:1.5px solid var(--color-line-hover);border-radius:50%;background:none;color:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-sc svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
