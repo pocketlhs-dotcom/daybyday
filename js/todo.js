@@ -87,6 +87,8 @@
   // 큰 체크 (v293): 단계가 남았으면 원 아래에 '1/3'(마친/전체). 누르면 지금 차수만, 길게 누르면 모두 끝내요
   function chkHTML(x, L, ed) {
     const left = !x.done && L.length && L.some(z => !z.done), n = L.filter(z => z.done).length, cur = L.findIndex(z => !z.done);
+    // v295: 차수를 다 끝냈으면 '끝낼 준비됨' = 파란 체크 + 숫자. 누르면 제목 · 메모(최종 목표)가 함께 끝나요
+    if (!x.done && L.length && !left) return `<button type="button" class="chk" role="checkbox" aria-checked="false" data-ready data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)} · 단계를 모두 마침 · 눌러서 끝내기"><span class="tdo-cp num"><b>${n}</b>/${L.length}</span></button>`;
     if (!left) return `<button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>`;
     return `<button type="button" class="chk" role="checkbox" aria-checked="false" data-prog data-act="tdo-toggle" data-id="${x.id}" style="--p:${n / L.length}" aria-label="${esc(x.t)} · ${L.length}단계 중 ${n}단계 마침 · 누르면 ${cur + 1}차 끝내기${ed ? ' · 길게 누르면 남은 단계까지 모두 끝내기' : ''}"><span class="tdo-cp num"><b>${n}</b>/${L.length}</span></button>`;
   }
@@ -381,11 +383,11 @@
   // 단계 끝내기 (v290): 마지막 남은 차수면 할 일도 함께 끝내요
   function stepDone(x, z) {
     z.done = true; z.doneAt = Date.now();
-    if (steps(x).every(y => y.done)) { x.done = true; x.doneDay = T(); x.doneAt = z.doneAt; }
+    // v295: 메모 = 최종 목표. 차수를 다 끝내도 할 일은 저절로 끝나지 않고, 큰 체크가 파랗게 '끝낼 준비됨'으로 바뀌어요
   }
   function stepToast(x, z, undo) {
     const L = steps(x), n = L.indexOf(z) + 1, left = L.filter(y => !y.done).length;
-    toast(x.done ? `${n}차까지 마쳐서 '${x.t}'을 끝냈어요` : `${n}차 완료 · 남은 단계 ${left}개`, undo);
+    toast(left ? `${n}차 완료 · 남은 단계 ${left}개` : `${n}차까지 모두 마쳤어요 · 큰 체크로 마무리해요`, undo);
   }
   /* 큰 체크를 길게 누르기 (v290): 단계가 남은 할 일을 남은 단계까지 한 번에 끝내요 */
   let lp = null, lpDone = false;
