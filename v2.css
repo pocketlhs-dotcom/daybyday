@@ -3429,8 +3429,7 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-sc svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tdo-sc[aria-checked=true],.tdo-sc[data-on=true]{border-color:var(--color-accent);background:var(--color-accent);color:var(--color-on-accent)}
 .tdo-sc:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-.tdo-sn{font:600 12px/19px var(--font-num);color:var(--color-text-off);white-space:nowrap}
-.tdo-steps li[data-cur] .tdo-sn{color:var(--color-accent-text)}
+.tdo-sn{font:500 13.5px/19px var(--font-kr);color:var(--color-text-off);white-space:nowrap}   /* v291: 단계 글과 같은 크기 · 차수는 연하게만 */
 .tdo-st{color:var(--color-text-2);word-break:keep-all;overflow-wrap:anywhere}
 .tdo-steps li[data-done=true] .tdo-st{color:var(--color-text-4)}
 .tdo-sd{font:500 11.5px/19px var(--font-num);color:var(--color-text-off);white-space:nowrap}
@@ -3438,7 +3437,6 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-sadd form{grid-column:3 / -1;position:relative;z-index:1;min-width:0}
 .tdo-sadd input{display:block;width:100%;min-width:0;height:19px;padding:0;border:0;outline:0;background:none;font:500 13.5px/19px var(--font-kr);color:var(--color-text-1)}
 .tdo-sadd input::placeholder{color:var(--color-placeholder)}
-.tdo-sadd .tdo-sn{color:var(--color-accent-text)}
 .tdo-it[data-done=true] .tdo-st,.tdo-it[data-done=true] .tdo-sn{color:var(--color-text-off)}
 /* 고치기 시트의 완료 단계 */
 .tdo-ssh{display:grid;gap:6px;margin:0;padding:0;list-style:none}
