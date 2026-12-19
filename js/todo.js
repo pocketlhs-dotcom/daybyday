@@ -63,15 +63,16 @@
   function stepsHTML(x, ed) {
     const L = steps(x), adding = ed && ui.tdStep === x.id; if (!L.length && !adding) return '';
     const cur = L.findIndex(z => !z.done); if (!ed && (cur < 0 || x.done)) return '';
-    return `<ol class="tdo-steps">${L.map((z, i) => !ed && i !== cur ? '' : `<li data-done="${!!z.done}"${i === cur ? ' data-cur' : ''}>
+    return `<ol class="tdo-steps" data-act="tdo-edit" data-id="${x.id}">${L.map((z, i) => !ed && i !== cur ? '' : `<li data-done="${!!z.done}"${i === cur ? ' data-cur' : ''}>
         ${ed && !x.done ? `<button type="button" class="tdo-sc" role="checkbox" aria-checked="${!!z.done}" data-act="tdo-step" data-id="${x.id}" data-sid="${z.id}" aria-label="${i + 1}차 ${esc(z.t)}${z.done ? ' · 마침 · 눌러서 되돌리기' : ' · 마치기'}">${CHK}</button>` : `<span class="tdo-sc" data-on="${!!z.done}" aria-hidden="true">${CHK}</span>`}
         <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${z.done && z.doneAt ? `<span class="tdo-sd num">${stamp(z.doneAt)}</span>` : ''}</li>`).join('')}
       ${adding ? `<li class="tdo-sadd"><span class="tdo-sc" aria-hidden="true"></span><span class="tdo-sn num">${L.length + 1}차</span><form data-form="tdo-step-add" data-id="${x.id}" autocomplete="off"><input id="tdo-sin" name="s" maxlength="60" enterkeyhint="done" placeholder="${L.length ? '다음엔 어디까지?' : '어디까지 하면 1차 완료?'}" aria-label="${L.length + 1}차 완료 기준" value="${esc(ui.tdStepDraft || '')}"></form></li>` : ''}</ol>`;
   }
-  const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2v7.6M2.2 6h7.6"/></svg>';
+  const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>';
   const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
 
   // 한 줄: 체크 · 제목 + 메모(+ 넣은 일정 시각) · 예상 시간(분) · 손잡이. 시간 · 손잡이는 줄 높이 가운데 (v261)
+  // v288: 단계는 본문 아래 둘째 줄에 줄 너비 그대로(시간 칸 밑까지) 펼쳐요. 좁은 화면에서 글자가 한 줄에 몇 자씩 끊기지 않게
   // v287: 본문은 줄 전체를 덮는 '고치기' 단추 위에 + · 단계 체크를 얹은 모양 (단추 안에 단추를 넣지 않으려고)
   function row(x, m, opt = {}) {
     const r = m[x.id], ed = opt.edit !== false, L = steps(x), canAdd = ed && !x.done;
@@ -82,10 +83,11 @@
       <div class="tdo-body"><button type="button" class="tdo-hit" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"></button>
         <span class="tdo-tl"><b class="tdo-t">${esc(x.t)}</b>${ageTag(x)}${!x.m && canAdd ? plusBtn(x) : ''}</span>
         ${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}${canAdd ? plusBtn(x) : ''}</span></span>` : ''}
-        ${stepsHTML(x, ed)}${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</div>
+        ${r && !x.done ? `<span class="tdo-at num">${CLOCK}${esc(atLabel(r))} 일정</span>` : ''}</div>
       ${ed && !x.done ? `<button type="button" class="tdo-min num" data-act="tdo-min" data-id="${x.id}" data-on="${!!+x.min}" aria-label="${esc(x.t)} 예상 시간 ${+x.min ? fmtMin(x.min) : '정하기'}">${+x.min ? fmtMin(x.min) : '–분'}</button>`
         : x.min ? `<span class="tdo-min-v num">${fmtMin(x.min)}</span>` : '<span></span>'}
       ${opt.grip ? `<button type="button" class="tdo-grip" data-id="${x.id}" aria-label="${esc(x.t)} 순서 바꾸기 · 위아래 화살표">${GRIP}</button>` : '<span></span>'}
+      ${stepsHTML(x, ed)}
       </div>
     </li>`;
   }
