@@ -3483,27 +3483,36 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-in>.chk[data-prog][aria-checked=true]::before{background:var(--color-accent);border-color:var(--color-accent)}
 .tdo-it[data-hd] .tdo-t{color:var(--color-text-off);text-decoration:line-through;text-decoration-color:var(--color-text-off)}
 
-/* 별 · 고정핀 (v298): 오른쪽 위 끝에 [연필 · 핀 · 별]. 별 = 중요 표시 · 핀 = 맨 위 고정 (둘 다 사용자가 준 아이콘 · 별은 노랑 그라데이션).
-   켜기 전엔 둘 다 옅은 회색 면, 켜면 노랑. 누르는 범위 36 · 아이콘 간격 32 */
-[data-theme]{--jl-st-off:#D7D7D7;--jl-mk-off:#DFE5F0;--jl-mk-off2:#C6CCD8;--jl-mk-on:#FFC94E;--jl-mk-on2:#F4DEAC}
-[data-theme][data-mode=dark]{--jl-st-off:#48484E;--jl-mk-off:#4A4A50;--jl-mk-off2:#3A3A40;--jl-mk-on:#FFC94E;--jl-mk-on2:#B8964A}
-.jl-it .jl-t{padding-right:92px}
-.jl-star,.jl-pin{position:absolute;top:calc((22px * 1.35 - 36px) / 2);z-index:1;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--dur-f)}
-.jl-star{right:-8.5px}
-.jl-pin{right:22px}
-.jl-it+.jl-it .jl-star,.jl-it+.jl-it .jl-pin{top:calc(var(--space-6,24px) + 1px + (22px * 1.35 - 36px) / 2)}
+/* 별 (v300): 오른쪽 위 끝 [연필 · 별]. 별 = 맨 위 고정 (사용자가 준 별 · 끄면 회색, 켜면 노랑 그라데이션). 연필도 사용자가 준 시안 연필(면). 누르는 범위 36 · 간격 32 */
+[data-theme]{--jl-st-off:#D7D7D7;--jl-pen:#B4B4BA}
+[data-theme][data-mode=dark]{--jl-st-off:#48484E;--jl-pen:#6E6E74}
+.jl-it .jl-t{padding-right:60px}
+.jl-ed{right:22px;color:var(--jl-pen)}
+.jl-ed svg{width:15px;height:15px;fill:currentColor;stroke:none}
+@media (hover:hover){.jl-ed:hover{color:var(--color-text-4)}}
+.jl-star{position:absolute;top:calc((22px * 1.35 - 36px) / 2);right:-8.5px;z-index:1;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--dur-f)}
+.jl-it+.jl-it .jl-star{top:calc(var(--space-6,24px) + 1px + (22px * 1.35 - 36px) / 2)}
 .jl-star svg{width:19px;height:18px;stroke:none}
 .jl-star path{fill:var(--jl-st-off)}
 .jl-star[aria-pressed=true] path{fill:var(--g)}
-.jl-pin svg{width:16px;height:16px;stroke:none}
-.jl-pin .ph{fill:var(--jl-mk-off);transition:fill var(--dur-f)}
-.jl-pin .pn{fill:var(--jl-mk-off2);transition:fill var(--dur-f)}
-.jl-pin[aria-pressed=true] .ph{fill:var(--jl-mk-on)}
-.jl-pin[aria-pressed=true] .pn{fill:var(--jl-mk-on2)}
-.jl-star:active,.jl-pin:active{transform:scale(.88)}
-@media (hover:hover){.jl-star:not([aria-pressed=true]):hover path{fill:var(--jl-mk-off2)}.jl-pin:not([aria-pressed=true]):hover .ph{fill:var(--jl-mk-off2)}}
-/* 모아보기: 같은 한 쌍을 카드 위 줄('오늘의 기록 · 오후 10:53') 높이 오른쪽 끝에 · 맨 위 '고정' 묶음 */
-.ja-log .jl-star,.ja-log .jl-pin{top:calc(var(--space-3) + 9px - 18px)}
-.ja-log .ja-m{padding-right:64px}
+.jl-star:active{transform:scale(.88)}
+@media (hover:hover){.jl-star:not([aria-pressed=true]):hover path{fill:var(--jl-pen)}}
+/* 모아보기: 별을 카드 위 줄('오늘의 기록 · 오후 10:53') 높이 오른쪽 끝에 · 맨 위 '고정' 묶음 */
+.ja-log .jl-star{top:calc(var(--space-3) + 9px - 18px)}
+.ja-log .ja-m{padding-right:32px}
+/* 고정 순서 바꾸기 (v300): 머리 오른쪽 '순서 바꾸기' → 제목 한 줄 + ↑ ↓ */
+.ja-pins .ja-ord~span{margin-left:10px}
+.ja-ord{margin-left:auto;height:24px;padding:0 2px;border:0;background:none;font:500 12px var(--font-kr);letter-spacing:-.01em;color:var(--color-accent-text,var(--color-accent));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ja-ord[aria-pressed=true]{font-weight:700}
+.ja-ord-it{display:flex;align-items:center;gap:var(--space-3);min-height:52px;padding:6px 0}
+.ja-ord-t{flex:1;min-width:0;display:grid;gap:2px}
+.ja-ord-t b{font-size:15px;font-weight:600;letter-spacing:-.02em;color:var(--color-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ja-ord-t small{font:500 12px var(--font-num);color:var(--color-text-5)}
+.ja-ord-b{display:flex;gap:2px;margin-right:-8px}
+.ja-ord-b button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--dd-r-s,6px);background:none;color:var(--color-text-3);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ja-ord-b button:active{background:var(--color-surface)}
+.ja-ord-b button[disabled]{color:var(--color-line-1);cursor:default}
+.ja-ord-b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+.ja-ord-b .dn svg{transform:rotate(180deg)}
 .ja-pd{font:500 12px var(--font-num);color:var(--color-text-off)}
 .ja-pd::before{content:'·';margin-right:6px}
