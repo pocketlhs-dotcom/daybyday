@@ -65,8 +65,15 @@
     const cur = L.findIndex(z => !z.done); if (!ed && (cur < 0 || x.done)) return '';
     return `<ol class="tdo-steps" data-act="tdo-edit" data-id="${x.id}">${L.map((z, i) => !ed && i !== cur ? '' : `<li data-done="${!!z.done}"${i === cur ? ' data-cur' : ''}>
         ${ed && !x.done ? `<button type="button" class="tdo-sc" role="checkbox" aria-checked="${!!z.done}" data-act="tdo-step" data-id="${x.id}" data-sid="${z.id}" aria-label="${i + 1}차 ${esc(z.t)}${z.done ? ' · 마침 · 눌러서 되돌리기' : ' · 마치기'}">${CHK}</button>` : `<span class="tdo-sc" data-on="${!!z.done}" aria-hidden="true">${CHK}</span>`}
-        <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${z.done && z.doneAt ? `<span class="tdo-sd num">${stamp(z.doneAt)}</span>` : ''}</li>`).join('')}
+        <span class="tdo-sn num">${i + 1}차</span><span class="tdo-st">${esc(z.t)}</span>${stepMin(x, z, i, ed)}</li>`).join('')}
       ${adding ? `<li class="tdo-sadd"><span class="tdo-sc" aria-hidden="true"></span><span class="tdo-sn num">${L.length + 1}차</span><form data-form="tdo-step-add" data-id="${x.id}" autocomplete="off"><input id="tdo-sin" name="s" maxlength="60" enterkeyhint="done" placeholder="${L.length ? '다음엔 어디까지?' : '어디까지 하면 1차 완료?'}" aria-label="${L.length + 1}차 완료 기준" value="${esc(ui.tdStepDraft || '')}"></form></li>` : ''}</ol>`;
+  }
+  // 단계 예상 시간 (v289): 본 시간 칸보다 한 단계 작은 칩. 끝낸 단계 · 오늘 화면에서는 글자만
+  function stepMin(x, z, i, ed) {
+    if (ed && !x.done && !z.done) return `<button type="button" class="tdo-smin num" data-act="tdo-min" data-id="${x.id}" data-sid="${z.id}" data-on="${!!+z.min}" aria-label="${i + 1}차 예상 시간 ${+z.min ? fmtMin(z.min) : '정하기'}">${+z.min ? fmtMin(z.min) : '–분'}</button>`;
+    // 끝낸 단계: '1시간 30분 · 11:20' 한 덩어리로 오른쪽 끝에 (줄마다 오른쪽 끝이 맞게)
+    const t = [+z.min ? fmtMin(z.min) : '', z.done && z.doneAt ? stamp(z.doneAt) : ''].filter(Boolean).join(' · ');
+    return t ? `<span class="tdo-smin-v num">${t}</span>` : '';
   }
   const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>';
   const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
@@ -168,9 +175,11 @@
     $$('.tdo-q [data-q]', root).forEach(b => b.addEventListener('click', () => pickSet(root, +b.dataset.q)));
   }
   const pickVal = root => $$('.pk-col', root).reduce((a, c) => { const x = c.children[Math.round(c.scrollTop / PK_H)]; return a + (x ? +x.dataset.v * (c.dataset.k === 'h' ? 60 : 1) : 0); }, 0);
-  function minSheet(id) {
-    const x = list().find(z => z.id === id); if (!x) return;
-    openSheet(`${sheetHead('예상 시간', x.t)}
+  // v289: sid 가 있으면 그 완료 단계의 예상 시간 (z.min)
+  function minSheet(id, sid) {
+    const t0 = list().find(z => z.id === id); if (!t0) return;
+    const k = sid ? steps(t0).findIndex(z => z.id === sid) : -1, x = sid ? steps(t0)[k] : t0; if (!x) return;
+    openSheet(`${sheetHead('예상 시간', sid ? `${k + 1}차 · ${x.t}` : x.t)}
       ${pickerHTML(+x.min || 0)}
       <div class="sh-foot"><button type="button" class="btn btn--line" id="tdm-clear"${+x.min ? '' : ' disabled'}>비우기</button><button type="button" class="btn btn--primary" id="tdm-ok">정하기</button></div>`, el => {
       const pk = $('.tdo-pick', el); pickInit(pk);
@@ -353,7 +362,7 @@
       z.done = !z.done; z.doneAt = z.done ? Date.now() : null; S.save();
       if (z.done) { pop(el); const L = steps(x), n = L.indexOf(z) + 1; toast(L.every(y => y.done) ? `${n}차까지 모두 마쳤어요 · 다 됐으면 할 일도 체크해요` : `${n}차 완료 · ${hm(z.doneAt)}`); setTimeout(render, 300); } else render();
     },
-    'tdo-min': el => minSheet(el.dataset.id),
+    'tdo-min': el => minSheet(el.dataset.id, el.dataset.sid),
     'tdo-del': el => delTodo(el.dataset.id),
     'tdo-focus': () => { const n = $('#tdo-t'); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); } },
     'tdo-go': () => { ui.planTab = 'todo'; ui.date = D.today(); go('planner'); scrollTo(0, 0); }
