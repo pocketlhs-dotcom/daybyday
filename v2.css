@@ -3468,9 +3468,8 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 @media (hover:hover){.tdo-ssh-x:hover{color:var(--color-danger)}}
 .tdo-ssh-add{display:inline-flex;align-items:center;gap:6px;justify-self:start;height:30px;margin-top:2px;padding:0 4px;border:0;background:none;color:var(--color-accent-text);font:600 13px var(--font-kr);cursor:pointer}
 .tdo-ssh-add svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-/* 큰 체크 진행 (v290): 단계가 남은 할 일은 원 안에 '마친/전체'와 파란 진행 고리. 길게 누르는 동안 원이 옅은 파랑으로 차올라요 */
-.tdo-in>.chk[data-prog]::after{content:'';position:absolute;width:22px;height:22px;border:0;border-radius:50%;transform:none;background:conic-gradient(var(--color-accent) calc(var(--p) * 1turn),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 1.6px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 1.6px),#000 calc(100% - 1.5px))}
-.tdo-cp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 9.5px/1 var(--font-num);letter-spacing:-.2px;color:var(--color-text-off);pointer-events:none}
+/* 큰 체크 진행 (v293): 체크 모양은 다른 할 일과 같게 두고 '마친/전체'는 원 아래에 작게. 길게 누르는 동안 원이 옅은 파랑으로 차올라요 */
+.tdo-cp{position:absolute;left:0;right:0;top:calc(50% + 14px);display:flex;justify-content:center;font:600 10px/1 var(--font-num);letter-spacing:-.2px;color:var(--color-text-off);pointer-events:none}
 .tdo-cp b{font-weight:700;color:var(--color-accent-text)}
 .tdo-in>.chk[data-prog]::before{background:transparent;transition:background .55s linear,transform var(--dur-b) var(--ease)}
 .tdo-in>.chk[data-prog].lp::before{background:var(--color-accent-soft);transform:scale(1.08)}

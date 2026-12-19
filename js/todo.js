@@ -84,7 +84,7 @@
   const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>';
   const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
 
-  // 큰 체크 (v290): 단계가 남았으면 원 안에 '1/3'(마친/전체). 누르면 지금 차수만, 길게 누르면 모두 끝내요
+  // 큰 체크 (v293): 단계가 남았으면 원 아래에 '1/3'(마친/전체). 누르면 지금 차수만, 길게 누르면 모두 끝내요
   function chkHTML(x, L, ed) {
     const left = !x.done && L.length && L.some(z => !z.done), n = L.filter(z => z.done).length, cur = L.findIndex(z => !z.done);
     if (!left) return `<button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>`;
