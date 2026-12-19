@@ -243,6 +243,15 @@
     const L = (s.todos || []).filter(t => t && !t.done && !junk(t.t)).slice(0, 7).map(t => `- ${cut(t.t, 60)}${t.m && !junk(t.m) ? ' · ' + cut(t.m, 80) : ''}`);
     return L.length ? '# 남아 있는 할 일 (날짜 없는 목록 · 참고만. 실천을 늘리는 근거로 쓰지 말 것)\n' + L.join('\n') : '';
   }
+  // 할 일 흐름 (v287): 오늘 마친 완료 단계(1차 · 2차) · 오늘 끝낸 할 일 · 오래 넘어온 할 일. DAY CLOSE 끝부분(carry)에서만 가볍게
+  function todoFlowText(s, T) {
+    const day = ms => { const d = new Date(ms); return D.dkey(d); }, gap = (a, b) => Math.round((D.parseD(b) - D.parseD(a)) / 864e5);
+    const xs = (s.todos || []).filter(t => t && !junk(t.t)), L = [];
+    xs.forEach(t => (Array.isArray(t.steps) ? t.steps : []).forEach((z, i) => { if (z && z.done && z.doneAt && day(z.doneAt) === T && !junk(z.t)) L.push(`- 단계 마침: ${cut(t.t, 50)} · ${i + 1}차 '${cut(z.t, 50)}' (${t.steps.length}차 중)`); }));
+    xs.forEach(t => { if (t.done && t.doneDay === T) { const n = t.at ? gap(day(t.at), T) : 0; L.push(`- 끝냄: ${cut(t.t, 50)}${n >= 1 ? ` (${n + 1}일 만에)` : ''}`); } });
+    xs.forEach(t => { if (!t.done && t.at) { const n = gap(day(t.at), T); if (n >= 2) { const st = Array.isArray(t.steps) ? t.steps : []; L.push(`- 넘어오는 중: ${cut(t.t, 50)} · ${n + 1}일째${st.length ? ` · ${st.filter(z => z && z.done).length}/${st.length}차` : ''}`); } } });
+    return L.length ? '# 할 일 흐름 (작은 비중 · carry 에서만 필요하면 한 문장. 다른 섹션의 주제로 삼지 말 것)\n' + L.slice(0, 8).join('\n') : '';
+  }
   // 이번 주 목표 (v284): 주간 리포트에 적은 '다음 주에 꼭 이룰 것'
   function weekText(s, T) {
     const w = (s.weeks || {})[D.weekStart(T)], g = (w && w.nextGoals || []).filter(x => x && !junk(x));
@@ -292,6 +301,7 @@
       if (rec.length) P.push('# 최근 6일 기록 (짧게)\n' + rec.join('\n\n'));
       P.push(projText(s, T));
       P.push(prayText(s, false));
+      P.push(todoFlowText(s, T));
       P.push(fbText(ai, T));
       P.push(ctxText(s));
     }
@@ -433,6 +443,7 @@ ${KO_STYLE}`;
 - word: 말씀과 삶의 연결. ref(오늘 통독 · 묵상하거나 직접 옮겨 적은 말씀 중 하나를 먼저, 없으면 오늘 DAY OPEN 말씀, 그것도 없으면 빈 글 · 개역개정 책 이름과 정확한 장절) · text(빈 글. 본문은 앱이 불러와요) · context(그 말씀의 역사적 · 신학적 문맥과 본래 의미 2–3문장. 성경이 분명히 말하는 것만) · apply(본래 의미를 바탕으로 오늘 삶에 대해 생각해 볼 관점과 적용 2–3문장, '~해 볼 수 있습니다'처럼 열어 두고 억지 적용 금지. 하나님이 이 일을 허락하신 이유를 단정하지 않아요). 연결이 억지스러우면 ref 를 비우고 나머지도 빈 글.
 - grace: 오늘 발견한 감사와 은혜 1–3개. 기록 속 구체적인 사실과 그것이 왜 감사인지 한 문장씩. 억지로 만들지 않아요.
 - letgo: 오늘 내려놓아도 되는 것 1–3개. 불필요하게 짊어진 부담이나 잘못된 전제를 오늘 맥락이 보이는 짧은 문장으로. 늘 같은 목록을 돌려 쓰지 않아요.
+- 할 일 흐름(완료 단계 · 넘어온 할 일)은 작은 비중이에요. 의미가 있을 때만 carry 의 tomorrow 나 unresolved 에 한 문장으로 짚고(예: 며칠째 넘어오는 일의 다음 한 단계), story · heart · growth 의 주제로 삼거나 실천을 다그치는 근거로 쓰지 않아요.
 - carry: 내일로 이어갈 인사이트 (내일 아침 DAY OPEN 이 반드시 이어 받을 핵심). insight(오늘의 핵심 깨달음 한 문장 · 평서문 · 쉬운 말) · tasks(계속 살펴볼 내면의 과제 0–2개) · unresolved(해결되지 않은 고민 0–2개) · changes(의미 있었던 변화 0–2개) · tomorrow(내일 이어 갈 방향 한 문장, 부담을 늘리지 않게).
 - prayer: 하루를 마무리하는 기도. 오늘 일을 나열하지 말고 자연스럽고 진실한 말로 하루를 하나님께 맡겨요. 3–5문장, '아멘'으로 끝맺기. 회개를 억지로 넣지 않아요.
 - gaps: 기록이 부족해서 추측하지 않은 부분이 있으면 한 문장. 충분하면 빈 글.
