@@ -932,22 +932,31 @@
   // v72 시안: 카드 없이 글처럼 · 큰 제목 → '탭 · 12월7일 오후 8:01' → 내용 전부. 기록을 누르면 수정 시트(지우기도 거기서)
   const jlDay = k => { const d = D.parseD(k); return `${d.getMonth() + 1}월${d.getDate()}일`; };
   const jlMeta = (x, tab, date) => `${JTABS.find(y => y.id === tab).label} · ${jlDay(date)}${x.at ? ' ' + jlAt(x.at) : ''}`;
-  // 별 (v82): 제목 오른쪽 작은 별. 누르면 그 기록을 맨 위에 고정(x.pin = 누른 때 · 나중에 누른 것이 위), 다시 누르면 풀려서 원래 시간순 자리로
-  const JL_STAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4.1 4.5.5-3.4 3 1 4.4L8 11.4l-4 2.2 1-4.4-3.4-3 4.5-.5z"/></svg>';
+  // 별 · 고정핀 (v298): 오른쪽 위 노란 별 = 중요 표시(x.star · 자리는 그대로) · 그 옆 핀 = 맨 위 고정(x.pin = 누른 때 · 나중에 누른 것이 위)
+  //   v82~v297엔 별이 곧 고정이었어요 → 그때 별 누른 기록(pin만 있고 star 없음)은 별도 켜진 채로 보여요
+  const JL_STAR_D = 'M8.47 .63c.34-.83 1.52-.83 1.86 0l1.83 4.51c.14.36.47.6.86.62l4.86.35c.9.06 1.26 1.18.57 1.76l-3.73 3.13c-.29.25-.42.64-.33 1.01l1.18 4.73c.22.87-.74 1.57-1.5 1.09l-4.13-2.58a1 1 0 0 0-1.06 0l-4.13 2.58c-.76.48-1.72-.22-1.5-1.09l1.18-4.73c.09-.37-.04-.76-.33-1.01L.36 7.87c-.69-.58-.33-1.7.57-1.76l4.86-.35c.39-.02.72-.26.86-.62z';
+  let jlStarN = 0;   // 사용자가 준 별(Star 5 회색 · Star 6 노랑 그라데이션) · 그라데이션 id 는 별마다 따로(같은 id 가 숨은 탭에 있으면 안 보일 수 있어서)
+  const JL_STAR = () => { const g = 'jlsg' + (++jlStarN); return `<svg viewBox="0 0 19 18" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="-.09" x2="0" y2="1.18"><stop offset="0" stop-color="#FFEFB6"/><stop offset="1" stop-color="#FFD000"/></linearGradient></defs><path style="--g:url(#${g})" d="${JL_STAR_D}"/></svg>`; };
+  const JL_PINI = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="pn" d="M.49 19.51a1.66 1.66 0 0 1 0-2.35l7.12-7.12a1.66 1.66 0 0 1 2.35 2.35l-7.12 7.12a1.66 1.66 0 0 1-2.35 0"/><path class="ph" d="M14.04 15.03l-.68-.68 5.66-5.66a3.35 3.35 0 0 0 0-4.72L16.04.98a3.35 3.35 0 0 0-4.72 0L5.65 6.64l-.68-.68a1.84 1.84 0 1 0-2.54 2.54l9.07 9.07a1.84 1.84 0 0 0 2.54-2.54z"/></svg>';   // 사용자가 준 고정핀(그룹 73407 · 73399)
+  const jlStarOn = x => x.star != null ? !!x.star : !!x.pin;
   // 순서 (v82): 별 고정(나중에 누른 것이 위) → 나머지는 최신 글이 위
   const jlSorted = list => list.filter(x => x.pin).sort((a, b) => b.pin - a.pin).concat(list.map((x, i) => [x, i]).filter(([x]) => !x.pin).sort((a, b) => ((b[0].at || 0) - (a[0].at || 0)) || (b[1] - a[1])).map(([x]) => x));
-  function jlPin(el) {
+  function jlPin(el) {   // 별(data-k=star) · 핀(data-k=pin) 둘 다. 하루 화면이든 모아보기든 data-d 로 그날을 찾아요
     jRecStop(); jFlush();
-    const date = el.closest('[data-journal]').dataset.journal, tab = el.dataset.tab, id = el.dataset.id;
+    const box = el.closest('[data-journal]'), date = el.dataset.d || (box && box.dataset.journal), tab = el.dataset.tab, id = el.dataset.id, star = el.dataset.k === 'star';
     const j = (st().days[date] || {}).journal || {}, x = jlOf(j, tab).find(y => y.id === id); if (!x) return;
-    const on = !x.pin;
-    commit(() => { if (on) x.pin = Date.now(); else delete x.pin; j.savedAt = Date.now(); });
+    const on = star ? !jlStarOn(x) : !x.pin;
+    commit(() => { if (star) x.star = on ? Date.now() : 0; else if (on) x.pin = Date.now(); else delete x.pin; j.savedAt = Date.now(); });
+    if (star || !on || !box) return;
     // 위로 올라간 기록이 화면 위로 가려지면 보이게
-    const it = $(`#jp-${tab} .jl-star[data-id="${CSS.escape(id)}"]`); if (on && it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
+    const it = $(`#jp-${tab} .jl-pin[data-id="${CSS.escape(id)}"]`); if (it) { const li = it.closest('.jl-it'), top = li.getBoundingClientRect().top; if (top < 140) window.scrollBy({ top: top - 200, behavior: 'smooth' }); }
   }
+  // 별 · 핀 단추 한 쌍 (하루 화면 · 모아보기 같이). d = 날짜(모아보기에서만)
+  const jlMarks = (x, tab, d) => { const so = jlStarOn(x), po = !!x.pin, dd = d ? ` data-d="${d}"` : '';
+    return `<button type="button" class="jl-pin" data-act="jl-pin" data-k="pin" data-tab="${tab}" data-id="${esc(x.id)}"${dd} aria-pressed="${po}" aria-label="${po ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_PINI}</button><button type="button" class="jl-star" data-act="jl-pin" data-k="star" data-tab="${tab}" data-id="${esc(x.id)}"${dd} aria-pressed="${so}" aria-label="${so ? '별 표시 빼기' : '별 표시'}">${JL_STAR()}</button>`; };
   // v272: 별 옆 연필(고치기 시트) · 글 아래 줄 'AI 인사이트 …… 지우기' (옮기기는 v274부터 고치기 시트 머리의 탭 단추) (질문 답 카드의 '지우기 · 접기'와 같은 모양)
   const JL_PEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2.8l3.2 3.2L6 13.2H2.8V10z"/></svg>';
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}"><button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}" aria-pressed="${!!x.pin}" aria-label="${x.pin ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR}</button><button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${x.pin ? ' pin' : ''}">${jlMarks(x, tab)}<button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
     <div class="jq-ft jl-ft">${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}<button type="button" class="jq-fold jq-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${J_DEL}지우기</button></div></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
@@ -1038,20 +1047,24 @@
   function jaAfter() { jaBackPaint(); if (ui.view === 'journal' && jaMode() === 'all') { jaClampPaint(); jaRestore(); } }   // render.after 끝에서 (아래 placeBookPanel 옆)
   function jaItem(x, date, tab) {
     if (tab === 'memo') return `<li class="ja-it"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span>${JA_MORE}</button></li>`;
-    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m">${x.x.pin ? `<span class="ja-pin">${JL_STAR}</span>` : ''}<span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>${JA_MORE}` : ''}</button></li>`; }
+    if (x.f === 'log') { const [h, b] = jlSplit(x.t); return `<li class="ja-it ja-log${x.x.pin ? ' pin' : ''}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m"><span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}${x.pinTop ? `<span class="ja-pd num">${esc(dateLabel(date, { noWd: true }))}</span>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>${JA_MORE}` : ''}</button>${jlMarks(x.x, tab, date)}</li>`; }
     return `<li class="ja-it"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span>${JA_MORE}</button></li>`;
   }
   function jaView() {
     const tab = jaTab(), fl = JA_F[tab === 'memo' ? 'memo' : 'qa'], f = fl.some(x => x[0] === ui.jaF) ? ui.jaF : 'all';
     const all = jaItems(tab), cnt = id => all.reduce((n, g) => n + g.items.filter(x => id === 'all' || x.f === id).length, 0);
-    const groups = all.map(g => ({ date: g.date, items: g.items.filter(x => f === 'all' || x.f === f) })).filter(g => g.items.length);
+    const ok = x => f === 'all' || x.f === f;
+    // 고정 (v298): 핀 꽂은 오늘의 기록은 날짜 묶음에서 빼서 맨 위 '고정' 묶음으로 (나중에 꽂은 것이 위)
+    const pins = all.flatMap(g => g.items.filter(x => ok(x) && x.f === 'log' && x.x.pin).map(x => ({ date: g.date, x }))).sort((a, b) => b.x.x.pin - a.x.x.pin);
+    const groups = all.map(g => ({ date: g.date, items: g.items.filter(x => ok(x) && !(x.f === 'log' && x.x.pin)) })).filter(g => g.items.length);
+    const pinBox = pins.length ? `<section class="ja-day ja-pins" aria-label="고정한 기록"><h3 class="ja-d"><b>고정</b><span class="num">${pins.length}</span></h3><ol class="ja-list">${pins.map(p => jaItem(Object.assign({}, p.x, { pinTop: true }), p.date, tab)).join('')}</ol></section>` : '';
     const n = ui.jaN || JA_PAGE, shown = groups.slice(0, n);
     const tabN = t => t.id === tab ? cnt('all') : jaItems(t.id).reduce((a, g) => a + g.items.length, 0);
     const empty = tab === 'memo' ? emptyBox('모아 볼 메모가 아직 없어요', '오늘 화면 빠른 메모 · 아이디어에 적은 글이 날짜 상관없이 여기 쭉 모여요.') : emptyBox(`${JTABS.find(t => t.id === tab).label} 기록이 아직 없어요`, '하루 화면에서 답하거나 오늘의 기록을 남기면 여기 쭉 모여요.');
     return `<div class="subtabs jtabs ja-tabs"><div class="tabs" role="tablist" aria-label="모아보기 갈래">${JA_TABS.map(t => `<button class="tab" role="tab" aria-selected="${t.id === tab}" data-act="ja-tab" data-v="${t.id}">${t.label}<b class="num">${tabN(t)}</b></button>`).join('')}</div></div>
       <div class="ja">
         <div class="chips ja-f" role="group" aria-label="종류">${fl.map(([id, l]) => `<button class="chip" data-act="ja-f" data-v="${id}" aria-pressed="${id === f}">${l}<span class="num">${cnt(id)}</span></button>`).join('')}</div>
-        ${shown.length ? `<div class="ja-days">${shown.map(g => `<section class="ja-day" aria-label="${dateLabel(g.date)}"><h3 class="ja-d"><b class="num">${dateLabel(g.date, { noWd: true })}</b><small>${jaWd(g.date)}</small><span class="num">${g.items.length}</span></h3><ol class="ja-list">${g.items.map(x => jaItem(x, g.date, tab)).join('')}</ol></section>`).join('')}</div>
+        ${shown.length || pinBox ? `<div class="ja-days">${pinBox}${shown.map(g => `<section class="ja-day" aria-label="${dateLabel(g.date)}"><h3 class="ja-d"><b class="num">${dateLabel(g.date, { noWd: true })}</b><small>${jaWd(g.date)}</small><span class="num">${g.items.length}</span></h3><ol class="ja-list">${g.items.map(x => jaItem(x, g.date, tab)).join('')}</ol></section>`).join('')}</div>
           ${groups.length > n ? `<button type="button" class="btn btn--line ja-more" data-act="ja-more">이전 기록 더 보기 <span class="num">${groups.length - n}일</span></button>` : ''}` : (f === 'all' ? empty : `<p class="muted ja-none">이 종류의 기록은 아직 없어요.</p>`)}
       </div>`;
   }
