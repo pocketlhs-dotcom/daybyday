@@ -3407,7 +3407,8 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 .tdo-age+.tdo-plus{margin-left:4px}
 .tdo-plus:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:3px}
 @media (hover:hover){.tdo-plus:hover{color:var(--color-accent-text)}}
-.tdo-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none;cursor:pointer}
+.tdo-steps{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.tdo-steps li[data-act]{cursor:pointer}
 /* v288: 단계는 .tdo-in 의 둘째 줄 · 체크 옆 세로선을 이어 그어요 */
 .tdo-in>.tdo-steps{position:relative;grid-column:2 / -1;gap:4px;padding:11px var(--space-3) 14px var(--space-3);margin-top:-2px}
 .tdo-in>.tdo-steps::after{content:'';position:absolute;top:0;left:var(--space-3);right:var(--space-3);height:1px;background:var(--color-line-2)}   /* v289: 제목 · 메모와 단계 사이 연한 구분선 */
@@ -3420,6 +3421,14 @@ form[data-todo] .mt-todo:focus-within{box-shadow:inset 0 0 0 1px var(--color-acc
 /* v289: 단계 예상 시간 · 본 시간 칸(높이 30 · 13px)보다 한 단계 작게(높이 22 · 12px), 오른쪽 끝을 본 시간 칸과 맞춰요 */
 .tdo-in>.tdo-steps{padding-right:calc(var(--space-1) + 32px)}
 .tdo-in:not(:has(>.tdo-grip))>.tdo-steps{padding-right:0}
+/* v292: 단계 줄 오른쪽 끝(손잡이 아래 칸)에 작은 x · 바로 지우기 */
+.tdo-in>.tdo-steps[data-ed]{padding-right:0}
+.tdo-steps[data-ed] li{grid-template-columns:16px auto minmax(0,1fr) auto 36px}
+.tdo-sx{position:relative;z-index:1;grid-column:5;display:grid;place-items:center;width:32px;height:19px;margin-left:4px;padding:0;border:0;background:none;color:var(--color-text-off);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdo-sx::after{content:'';position:absolute;inset:-6px -2px}
+.tdo-sx svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+@media (hover:hover){.tdo-sx:hover{color:var(--color-danger)}}
+.tdo-sx:focus-visible{outline:2px solid var(--color-focus);outline-offset:1px;border-radius:4px}
 .tdo-smin{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:flex-end;min-width:40px;height:22px;margin-top:-1.5px;padding:0 6px;border:0;border-radius:5px;background:none;font:600 12px var(--font-num);color:var(--color-text-off);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tdo-smin::after{content:'';position:absolute;inset:-5px -2px}
 .tdo-smin[data-on=true]{background:var(--color-bg);color:var(--color-text-3)}
@@ -3446,7 +3455,12 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-ssh li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;column-gap:8px}
 .tdo-ssh li>.tdo-sd{grid-column:2;padding:3px 0 0 2px;line-height:16px}
 .tdo-ssh .tdo-sn{font-size:12.5px}
-.tdo-ssh li[data-done=true] .tdo-sn{color:var(--color-accent-text)}
+.tdo-ssh li.on .tdo-sn,.tdo-mlbl b{color:var(--color-accent-text)}   /* v292: 지금 적는 차수와 '2차 예상 시간'의 차수만 파랑 */
+.tdo-mlbl b{font-weight:700}
+.tdo-ssh .tdo-sd:empty,.tdo-ssh .tdo-sd:not(:has(:not(:empty))){display:none}
+.tdo-ssh .tdo-sd{display:flex;gap:6px}
+.tdo-ssh .tdo-sm:empty{display:none}
+.tdo-ssh .tdo-sm{color:var(--color-text-4)}
 .tdo-ssh .inp{min-width:0}
 .tdo-ssh .tdo-sd{font-size:11.5px}
 .tdo-ssh-x{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:var(--dd-r-s);background:none;color:var(--color-text-off);cursor:pointer}
@@ -3461,3 +3475,7 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .tdo-in>.chk[data-prog]::before{background:transparent;transition:background .55s linear,transform var(--dur-b) var(--ease)}
 .tdo-in>.chk[data-prog].lp::before{background:var(--color-accent-soft);transform:scale(1.08)}
 .tdo-in>.chk[data-prog]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+/* v292: 손가락 기기에선 입력칸이 16px 로 커져요(아이폰 확대 막기). 단계 적는 칸은 옆 단계 글(13.5px)과 같아 보이게 16px 로 적고 줄여서 보여요 */
+@media (hover:none) and (pointer:coarse){
+  .tdo-sadd input{width:calc(100% / .84375);height:22.5px;margin-bottom:-3.5px;line-height:22.5px;transform:scale(.84375);transform-origin:left top}
+}
