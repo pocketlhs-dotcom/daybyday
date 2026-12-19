@@ -78,6 +78,12 @@
   const PLUS_S = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>';
   const plusBtn = x => `<button type="button" class="tdo-plus" data-act="tdo-step-new" data-id="${x.id}" aria-label="${esc(x.t)} · ${steps(x).length + 1}차 완료 기준 더하기">${PLUS_S}</button>`;
 
+  // 큰 체크 (v290): 단계가 남았으면 원 안에 '1/3'(마친/전체). 누르면 지금 차수만, 길게 누르면 모두 끝내요
+  function chkHTML(x, L, ed) {
+    const left = !x.done && L.length && L.some(z => !z.done), n = L.filter(z => z.done).length, cur = L.findIndex(z => !z.done);
+    if (!left) return `<button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>`;
+    return `<button type="button" class="chk" role="checkbox" aria-checked="false" data-prog data-act="tdo-toggle" data-id="${x.id}" style="--p:${n / L.length}" aria-label="${esc(x.t)} · ${L.length}단계 중 ${n}단계 마침 · 누르면 ${cur + 1}차 끝내기${ed ? ' · 길게 누르면 남은 단계까지 모두 끝내기' : ''}"><span class="tdo-cp num"><b>${n}</b>/${L.length}</span></button>`;
+  }
   // 한 줄: 체크 · 제목 + 메모(+ 넣은 일정 시각) · 예상 시간(분) · 손잡이. 시간 · 손잡이는 줄 높이 가운데 (v261)
   // v288: 단계는 본문 아래 둘째 줄에 줄 너비 그대로(시간 칸 밑까지) 펼쳐요. 좁은 화면에서 글자가 한 줄에 몇 자씩 끊기지 않게
   // v287: 본문은 줄 전체를 덮는 '고치기' 단추 위에 + · 단계 체크를 얹은 모양 (단추 안에 단추를 넣지 않으려고)
@@ -86,7 +92,7 @@
     return `<li class="tdo-it" data-id="${x.id}" data-done="${!!x.done}">
       <button type="button" class="tdo-del" data-act="tdo-del" data-id="${x.id}" tabindex="-1" aria-label="${esc(x.t)} 지우기">${TRASH}<span>삭제</span></button>
       <div class="tdo-in">
-      <button type="button" class="chk" role="checkbox" aria-checked="${!!x.done}" data-act="tdo-toggle" data-id="${x.id}" aria-label="${esc(x.t)}${x.done ? ' · 끝냄 · 눌러서 되돌리기' : ' · 끝내기'}"></button>
+      ${chkHTML(x, L, ed)}
       <div class="tdo-body"><button type="button" class="tdo-hit" data-act="tdo-edit" data-id="${x.id}" aria-label="${esc(x.t)} 고치기"></button>
         <span class="tdo-tl"><b class="tdo-t">${esc(x.t)}</b>${ageTag(x)}${!x.m && canAdd ? plusBtn(x) : ''}</span>
         ${x.m ? `<span class="tdo-m">${SUB}<span>${esc(x.m)}${canAdd ? plusBtn(x) : ''}</span></span>` : ''}
@@ -340,6 +346,38 @@
     setTimeout(() => { const a = document.activeElement; if (a && a.id === 'tdo-sin') return; if (!ui.tdStepDraft || !ui.tdStepDraft.trim()) stepClose(); }, 150);
   });
 
+  // 단계 끝내기 (v290): 마지막 남은 차수면 할 일도 함께 끝내요
+  function stepDone(x, z) {
+    z.done = true; z.doneAt = Date.now();
+    if (steps(x).every(y => y.done)) { x.done = true; x.doneDay = T(); x.doneAt = z.doneAt; }
+  }
+  function stepToast(x, z, undo) {
+    const L = steps(x), n = L.indexOf(z) + 1, left = L.filter(y => !y.done).length;
+    toast(x.done ? `${n}차까지 마쳐서 '${x.t}'을 끝냈어요` : `${n}차 완료 · 남은 단계 ${left}개`, undo);
+  }
+  /* 큰 체크를 길게 누르기 (v290): 단계가 남은 할 일을 남은 단계까지 한 번에 끝내요 */
+  let lp = null, lpDone = false;
+  const LP_MS = 550;
+  document.addEventListener('pointerdown', e => {
+    const c = e.target.closest && e.target.closest('.tdo-in>.chk[data-prog]'); if (!c || e.button > 0) return;
+    const x0 = e.clientX, y0 = e.clientY; lpDone = false;
+    c.classList.add('lp');
+    lp = { c, x0, y0, t: setTimeout(() => {
+      lp = null; c.classList.remove('lp');
+      const x = list().find(z => z.id === c.dataset.id); if (!x || x.done) return;
+      const b = snapshot(), now = Date.now();
+      steps(x).forEach(z => { if (!z.done) { z.done = true; z.doneAt = now; } });
+      x.done = true; x.doneDay = T(); x.doneAt = now; lpDone = true; S.save();
+      if (navigator.vibrate) navigator.vibrate(12);
+      pop(c); toast(`남은 단계까지 모두 끝냈어요 · '${x.t}'`, () => restore(b)); setTimeout(render, 380);
+      setTimeout(() => { lpDone = false; }, 800);
+    }, LP_MS) };
+  });
+  const lpCancel = () => { if (!lp) return; clearTimeout(lp.t); lp.c.classList.remove('lp'); lp = null; };
+  document.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x0, e.clientY - lp.y0) > 10) lpCancel(); });
+  document.addEventListener('pointerup', lpCancel); document.addEventListener('pointercancel', lpCancel);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.tdo-in>.chk[data-prog]')) e.preventDefault(); });
+
   forms['tdo-add'] = f => {
     const t = f.t.value.trim(); if (!t) { f.t.focus(); return; }
     const m = f.m.value.trim(); ui.tdDraftT = ''; ui.tdDraftM = '';
@@ -350,6 +388,10 @@
   Object.assign(acts, {
     'tdo-toggle': el => {
       const x = list().find(z => z.id === el.dataset.id); if (!x) return;
+      if (lpDone) { lpDone = false; return; }   // 길게 눌러 모두 끝낸 뒤 따라오는 클릭
+      // v290: 단계가 남은 할 일은 큰 체크 = 지금 할 차수 하나만 끝내기. 마지막 차수를 끝내면 할 일도 끝나요
+      const L = steps(x), cur = !x.done ? L.find(z => !z.done) : null;
+      if (cur) { const b = snapshot(); stepDone(x, cur); S.save(); pop(el); stepToast(x, cur, () => restore(b)); setTimeout(render, 380); return; }
       x.done = !x.done; x.doneDay = x.done ? T() : null; x.doneAt = x.done ? Date.now() : null;
       S.save();
       if (x.done) { pop(el); const left = openOf().length; toast(left ? cheer() : '오늘 할 일을 모두 끝냈어요'); setTimeout(render, 380); } else render();
@@ -359,8 +401,8 @@
     'tdo-step-new': el => { const id = el.dataset.id; if (ui.tdStep !== id) { ui.tdStep = id; ui.tdStepDraft = ''; render(); } stepFocus(); },
     'tdo-step': el => {
       const x = list().find(z => z.id === el.dataset.id), z = x && steps(x).find(y => y.id === el.dataset.sid); if (!z) return;
-      z.done = !z.done; z.doneAt = z.done ? Date.now() : null; S.save();
-      if (z.done) { pop(el); const L = steps(x), n = L.indexOf(z) + 1; toast(L.every(y => y.done) ? `${n}차까지 모두 마쳤어요 · 다 됐으면 할 일도 체크해요` : `${n}차 완료 · ${hm(z.doneAt)}`); setTimeout(render, 300); } else render();
+      if (!z.done) { const b = snapshot(); stepDone(x, z); S.save(); pop(el); stepToast(x, z, () => restore(b)); setTimeout(render, 300); return; }
+      z.done = false; z.doneAt = null; S.save(); render();
     },
     'tdo-min': el => minSheet(el.dataset.id, el.dataset.sid),
     'tdo-del': el => delTodo(el.dataset.id),
