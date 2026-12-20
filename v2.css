@@ -3196,11 +3196,10 @@ label.pr-hl{display:block}
 @media (hover:hover){.tdo-body:hover .tdo-t{color:var(--color-accent-text)}.tdo-it[data-done=true] .tdo-body:hover .tdo-t{color:var(--color-text-5)}.tdo-grip:hover{color:var(--color-text-off)}}
 
 /* 추가 줄: 줄과 같은 칸 맞춤 · 제목을 적으면 메모 줄과 [추가]가 나와요 */
-.tdo-add{display:grid;grid-template-columns:var(--tap-min) minmax(0,1fr) auto;align-items:start;column-gap:var(--space-1);padding:0 var(--space-2) 0 var(--space-1);border-radius:var(--dd-r-m);box-shadow:inset 0 0 0 1px var(--color-line-2)}
+.tdo-add{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;column-gap:var(--space-1);padding:0 var(--space-2) 0 16px;border-radius:var(--dd-r-m);box-shadow:inset 0 0 0 1px var(--color-line-2)}
 .tdo-add:focus-within{box-shadow:inset 0 0 0 1px var(--color-accent)}
-.tdo-add-ic{display:grid;place-items:center;height:var(--tap-min);margin-top:4px;color:var(--color-text-off)}
+.tdo-add-ic{display:grid;place-items:center;height:var(--tap-min);margin-top:4px;color:var(--color-accent)}   /* v302: 다른 + 와 같은 파랑 · 글자와 간격 좁힘 */
 .tdo-add-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6}
-.tdo-add:focus-within .tdo-add-ic{color:var(--color-accent)}
 .tdo-add-f{display:grid;gap:3px;min-width:0;padding:15px 0 13px}
 .tdo-add-f input{width:100%;min-width:0;padding:0;border:0;outline:0;background:none;color:var(--color-text-1)}
 .tdo-add-t{font:600 15.5px/22px var(--font-kr);letter-spacing:var(--ls)}
