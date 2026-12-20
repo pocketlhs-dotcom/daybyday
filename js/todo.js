@@ -146,7 +146,24 @@
     </div>`;
   }
 
-  A.CAL.todo = { get: () => ui.date || T(), set: k => { ui.date = k; }, has: k => list().some(x => x.done && x.doneDay === k), mark: '할 일을 끝낸 날', max: () => null };
+  /* 달력 칸 숫자 (v302): 그날 끝낸 일 / 그날 할 일(끝낸 일 + 그날 끝에 남아 있던 일)
+     · 지난 날: 그날까지 적어 둔 일 중 그날 끝에 안 끝난 일(x.at ≤ 그날, 끝낸 날이 그 뒤) = 남은 일
+     · 오늘: 지금 남은 일. 앞날 · 끝낸 일 없는 지난 날은 숫자 없이 비워 둬요(달력이 숫자로 빽빽해지지 않게) */
+  function dayCnt(k) {
+    const t = T(); if (k > t) return null;
+    let d = 0, left = 0;
+    list().forEach(x => {
+      if (x.done && x.doneDay === k) d++;
+      else if (k === t ? !x.done : x.at && dayOf(x.at) <= k && (!x.done || (x.doneDay && x.doneDay > k))) left++;
+    });
+    return d || (k === t && left) ? { d, n: d + left } : null;
+  }
+  function calLeg(ym, m) {
+    const ds = list().filter(x => x.done && x.doneDay && x.doneDay.slice(0, 7) === ym), days = new Set(ds.map(x => x.doneDay)).size;
+    return `<p><span>${m}월 끝낸 할 일 <b class="num">${ds.length}</b>개 · <b class="num">${days}</b>일</span></p>
+      <p class="cal-ct-key"><span class="cal-ct num" aria-hidden="true"><em>3</em>/5</span><span>끝낸 일 / 그날 할 일</span></p>`;
+  }
+  A.CAL.todo = { get: () => ui.date || T(), set: k => { ui.date = k; }, has: k => list().some(x => x.done && x.doneDay === k), cnt: dayCnt, leg: calLeg, mark: '할 일을 끝낸 날', max: () => null };
 
   /* ---------- 오늘 화면 요약 ---------- */
   const TODAY_N = 3;
