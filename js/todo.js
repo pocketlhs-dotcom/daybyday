@@ -134,7 +134,7 @@
         <header><h2 id="h-td">할 일</h2>${n ? `<span class="meta num">${left ? `남은 예상 ${fmtMin(left)} · ` : ''}${today.length}/${n}</span>` : ''}</header>
         ${n ? `<ul class="tdo-list" id="tdo-list">${open.map(x => row(x, m, { grip: open.length > 1 })).join('')}${today.map(x => row(x, m)).join('')}</ul>` : ''}
         <form class="tdo-add" data-form="tdo-add" autocomplete="off">
-          <span class="tdo-add-ic" aria-hidden="true">${PLUS}</span>
+          <label class="tdo-add-ic" for="tdo-t" aria-hidden="true">${PLUS}</label>
           <div class="tdo-add-f">
             <input class="tdo-add-t" id="tdo-t" name="t" placeholder="할 일 추가" aria-label="할 일 제목" maxlength="60" enterkeyhint="next" value="${esc(ui.tdDraftT || '')}">
             <span class="tdo-add-m"${ui.tdDraftT ? '' : ' hidden'}>${SUB}<input id="tdo-m" name="m" placeholder="메모 (없으면 비워 두기)" aria-label="메모" maxlength="80" enterkeyhint="done" value="${esc(ui.tdDraftM || '')}"></span>
