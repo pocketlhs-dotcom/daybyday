@@ -3516,7 +3516,7 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 .ja-pd{font:500 12px var(--font-num);color:var(--color-text-off)}
 .ja-pd::before{content:'·';margin-right:6px}
 
-/* v302 · 할 일 달력: 점 자리에 '끝낸 수/그날 할 일' 작은 숫자. 끝낸 수는 진하게, 다 끝낸 날은 강조색 */
+/* v303 · 할 일 달력: 점 자리에 '끝낸 수/그날 할 일' 작은 숫자. 끝낸 수는 진하게, 다 끝낸 날은 강조색 */
 .cal-ct{display:inline-flex;align-items:baseline;height:12px;font:600 11px/12px var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text-5)}
 .cal-ct em{font-style:normal;font-weight:700;color:var(--color-text-2)}
 .cal-ct[data-all=true] em,.cal-ct[data-all=true]{color:var(--color-accent-text)}

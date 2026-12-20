@@ -1416,7 +1416,7 @@ window.A = (function () {
     const c = CAL[kind], mx = c.max(), has = c.has(k), d = D.parseD(k);
     // 달력에 두 번째 표시(예: 식단 탭의 운동한 날)가 있으면 점 옆에 작은 막대로
     const ex = cls === 'cal-d' && c.ex ? !!c.ex(k) : null;
-    // 달력 칸 숫자 (v302 · 할 일): 점 자리에 '끝낸 수/그날 할 일' 작은 숫자. c.cnt(k) → { d, n } 또는 null
+    // 달력 칸 숫자 (v303 · 할 일): 점 자리에 '끝낸 수/그날 할 일' 작은 숫자. c.cnt(k) → { d, n } 또는 null
     const ct = cls === 'cal-d' && c.cnt ? c.cnt(k) : null;
     const mk = ct ? `<span class="cal-ct num" data-all="${ct.d === ct.n}"><em>${ct.d}</em>/${ct.n}</span>` : cls === 'cal-d' && c.cnt ? '<span class="cal-ct" aria-hidden="true"></span>' : ex == null ? '<i></i>' : `<span class="cal-mk"><i></i><u data-on="${ex}"></u></span>`;
     return `<button class="${cls}" data-act="${cls === 'cal-d' ? 'cal-pick' : 'db-pick'}" data-cal="${kind}" data-d="${k}" aria-pressed="${k === c.get()}" data-today="${k === D.today()}" data-has="${has}" ${extra || ''} ${mx && k > mx ? 'disabled' : ''} aria-label="${dateLabel(k)}${ct ? ` · ${ct.n}개 중 ${ct.d}개 끝냄` : has ? ' · 기록 있음' : ''}${ex ? ` · ${c.exMark || '표시'}` : ''}">${cls === 'cal-d' ? '' : `<span>${D.WEEKDAYS[d.getDay()]}</span>`}<b class="num">${d.getDate()}</b>${mk}</button>`;
