@@ -954,7 +954,7 @@
     return `<button type="button" class="jl-star" data-act="jl-pin" data-tab="${tab}" data-id="${esc(x.id)}"${dd} aria-pressed="${so}" aria-label="${so ? '맨 위 고정 풀기' : '맨 위에 고정'}">${JL_STAR()}</button>`; };
   // v272: 별 옆 연필(고치기 시트) · 글 아래 줄 'AI 인사이트 …… 지우기' (옮기기는 v274부터 고치기 시트 머리의 탭 단추) (질문 답 카드의 '지우기 · 접기'와 같은 모양)
   const JL_PEN = '<svg viewBox="292.5 17.5 10 10" aria-hidden="true"><path d="M296.122 25.9985H302V27H293V24.8739L297.95 19.9167L300.071 22.0428L296.122 25.9985ZM298.657 19.2087L299.717 18.1466C299.811 18.0527 299.938 18 300.071 18C300.204 18 300.331 18.0527 300.425 18.1466L301.839 19.5627C301.933 19.6566 301.985 19.7839 301.985 19.9167C301.985 20.0495 301.933 20.1768 301.839 20.2707L300.778 21.3332L298.657 19.2087Z"/></svg>';   // v300: 사용자가 준 시안(main.svg)의 연필 · 기도 카드와 같은 것
-  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${jlStarOn(x) ? ' pin' : ''}">${jlMarks(x, tab)}<button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(h)}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
+  const jlItem = (x, tab, date) => { const [h, b] = jlSplit(x.t); return `<li class="jl-it${jlStarOn(x) ? ' pin' : ''}">${jlMarks(x, tab)}<button type="button" class="jl-tx" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 수정"><span class="jl-t">${esc(jlMdT(h))}</span><time class="jl-at">${esc(jlMeta(x, tab, date))}${String(x.via || '').includes('v') ? ' · 말로' : ''}</time>${b ? `<span class="jl-b rt-v">${jlMd(jlRich(x, b) || rtFromPlain(b))}</span>` : ''}</button><button type="button" class="jl-ed" data-act="jl-item" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 고치기">${JL_PEN}</button>
     <div class="jq-ft jl-ft">${window.A && A.aiEntry ? A.aiEntry(date, 'L:' + x.id) : ''}<button type="button" class="jq-fold jq-del" data-act="jl-del" data-tab="${tab}" data-id="${esc(x.id)}" aria-label="기록 지우기">${J_DEL}지우기</button></div></li>`; };
   function jLogBlock(t, j, date) {
     const list = jlOf(j, t.id), k = 'logd-' + t.id, v = jlDraft[date + ':' + t.id] || '', rec = VO.on && VO.qa === 'journal' && VO.k === k;
@@ -1050,9 +1050,9 @@
   function jaAfter() { jaBackPaint(); if (ui.view === 'journal' && jaMode() === 'all') { jaClampPaint(); jaRestore(); } }   // render.after 끝에서 (아래 placeBookPanel 옆)
   function jaItem(x, date, tab) {
     if (tab === 'memo') { const key = jaKey(date, x.id || x.t.slice(0, 40)); return `<li class="ja-it${jaOpenCls(key)}"><button type="button" class="ja-b" data-act="ja-memo" data-d="${date}" data-id="${esc(x.id || '')}" aria-label="${dateLabel(date)} 오늘 화면에서 보기"><span class="ja-m">${JA_BADGE[x.f]}${x.at ? `<time class="num">${esc(x.at)}</time>` : ''}${x.g ? '<span>성장 › 통찰</span>' : ''}</span><span class="ja-t">${esc(x.t)}</span></button>${JA_MORE(key)}</li>`; }
-    if (x.f === 'log') { const [h, b] = jlSplit(x.t), key = jaKey(date, x.x.id); return `<li class="ja-it ja-log${jlStarOn(x.x) ? ' pin' : ''}${b ? jaOpenCls(key) : ''}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m"><span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}${x.pinTop ? `<span class="ja-pd num">${esc(dateLabel(date, { noWd: true }))}</span>` : ''}</span><span class="ja-h">${esc(h)}</span>${b ? `<span class="ja-t">${esc(b)}</span>` : ''}</button>${b ? JA_MORE(key) : ''}${jlMarks(x.x, tab, date)}</li>`; }
+    if (x.f === 'log') { const [h, b] = jlSplit(x.t), key = jaKey(date, x.x.id); return `<li class="ja-it ja-log${jlStarOn(x.x) ? ' pin' : ''}${b ? jaOpenCls(key) : ''}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-id="${esc(x.x.id)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-m"><span>오늘의 기록</span>${x.x.at ? `<time class="num">${esc(jlAt(x.x.at))}</time>` : ''}${x.pinTop ? `<span class="ja-pd num">${esc(dateLabel(date, { noWd: true }))}</span>` : ''}</span><span class="ja-h">${esc(jlMdT(h))}</span>${b ? `<span class="ja-t rt-v">${jlMd(jlRich(x.x, b) || rtFromPlain(b))}</span>` : ''}</button>${b ? JA_MORE(key) : ''}${jlMarks(x.x, tab, date)}</li>`; }
     const key = jaKey(date, x.k);
-    return `<li class="ja-it${jaOpenCls(key)}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${esc(x.t.trim())}</span></button>${JA_MORE(key)}</li>`;
+    return `<li class="ja-it${jaOpenCls(key)}"><button type="button" class="ja-b" data-act="j-go" data-d="${date}" data-tab="${tab}" data-k="${esc(x.k)}" aria-label="${dateLabel(date)} 회고에서 보기"><span class="ja-q">${esc(x.q)}</span><span class="ja-t">${JL_MDQ.test(esc(x.t)) ? jlMd(rtFromPlain(x.t.trim())) : esc(x.t.trim())}</span></button>${JA_MORE(key)}</li>`;
   }
   function jaView() {
     const tab = jaTab(), fl = JA_F[tab === 'memo' ? 'memo' : 'qa'], f = fl.some(x => x[0] === ui.jaF) ? ui.jaF : 'all';
@@ -1062,7 +1062,7 @@
     const pins = all.flatMap(g => g.items.filter(x => ok(x) && x.f === 'log' && jlStarOn(x.x)).map(x => ({ date: g.date, x }))).sort((a, b) => jlPk(b.x.x) - jlPk(a.x.x));
     const groups = all.map(g => ({ date: g.date, items: g.items.filter(x => ok(x) && !(x.f === 'log' && jlStarOn(x.x))) })).filter(g => g.items.length);
     const ord = !!ui.jaOrd && pins.length > 1;
-    const ordIt = (p, i) => `<li class="ja-it ja-ord-it"><span class="ja-ord-t"><b>${esc(jlSplit(p.x.t)[0])}</b><small class="num">${esc(dateLabel(p.date, { noWd: true }))}</small></span><span class="ja-ord-b"><button type="button" data-act="ja-ord-mv" data-i="${i}" data-v="-1" aria-label="위로"${i ? '' : ' disabled'}>${JA_ARR}</button><button type="button" class="dn" data-act="ja-ord-mv" data-i="${i}" data-v="1" aria-label="아래로"${i < pins.length - 1 ? '' : ' disabled'}>${JA_ARR}</button></span></li>`;
+    const ordIt = (p, i) => `<li class="ja-it ja-ord-it"><span class="ja-ord-t"><b>${esc(jlMdT(jlSplit(p.x.t)[0]))}</b><small class="num">${esc(dateLabel(p.date, { noWd: true }))}</small></span><span class="ja-ord-b"><button type="button" data-act="ja-ord-mv" data-i="${i}" data-v="-1" aria-label="위로"${i ? '' : ' disabled'}>${JA_ARR}</button><button type="button" class="dn" data-act="ja-ord-mv" data-i="${i}" data-v="1" aria-label="아래로"${i < pins.length - 1 ? '' : ' disabled'}>${JA_ARR}</button></span></li>`;
     jaView.pins = pins;
     const pinBox = pins.length ? `<section class="ja-day ja-pins${ord ? ' ordering' : ''}" aria-label="고정한 기록"><h3 class="ja-d"><b>고정</b>${pins.length > 1 ? `<button type="button" class="ja-ord" data-act="ja-ord" aria-pressed="${ord}">${ord ? '완료' : '순서 바꾸기'}</button>` : ''}<span class="num">${pins.length}</span></h3><ol class="ja-list">${pins.map((p, i) => ord ? ordIt(p, i) : jaItem(Object.assign({}, p.x, { pinTop: true }), p.date, tab)).join('')}</ol></section>` : '';
     const n = ui.jaN || JA_PAGE, shown = groups.slice(0, n);
@@ -1259,25 +1259,45 @@
   }
   const rtFromPlain = t => String(t || '').split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
   const jlRich = (x, body) => x && typeof x.h === 'string' && x.h && body && rtText(x.h).trim() === body ? rtClean(x.h) : '';
-  // 붙여 넣은 마크다운 (v82): 보기에서만 기호를 숨겨요(글은 그대로). '# 제목' → 굵은 소제목 · '**굵게**' → 굵게 · '---' → 가는 선
+  // 붙여 넣은 마크다운 (v82 · v302): 보기에서만 기호를 숨겨요(글은 그대로). '# 제목' → 굵은 소제목 · '**굵게**' → 굵게 · '---' → 가는 선
+  //   v302: GPT 등에서 복사한 글의 표(| 칸 |) → 표 · '> 인용' → 왼쪽 선 · '- 목록' → 점 목록. 이미 저장한 기록도 그릴 때 바뀌어요
+  const JL_MDQ = /#|\*\*|---|\*\*\*|___|\||&gt;|(^|>|\n)\s*[-*+]\s/;
+  const jlMdIn = h => h.replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+?)__/g, '<b>$1</b>');
+  const JL_ROW = /^\s*\|.*\|\s*$/, JL_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+  const jlCells = t => { let v = t.trim(); if (v.startsWith('|')) v = v.slice(1); if (v.endsWith('|')) v = v.slice(0, -1); return v.split('|').map(c => c.trim()); };
+  // 제목 줄(첫 줄)은 글자만 보여요: '# ' · '> ' · '**' 를 떼요
+  const jlMdT = t => String(t || '').replace(/^\s*#{1,6}\s+/, '').replace(/^\s*>\s?/, '').replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/^\*\*|\*\*$/g, '').trim();
   function jlMd(html) {
-    if (!/#|\*\*|---|\*\*\*|___/.test(html)) return html;
+    if (!JL_MDQ.test(html)) return html;
     const fr = rtParse(html);
     { let run = null; [...fr.childNodes].forEach(n => { if (n.nodeType === 1 && n.tagName === 'DIV') { run = null; return; } if (n.nodeType === 1 && n.tagName === 'BR') { run = null; n.remove(); return; } if (!run) { run = document.createElement('div'); n.before(run); } run.append(n); }); }   // 첫 줄처럼 div 없이 붙은 글도 한 줄로
     const texts = d => { const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode); return a; };
-    [...fr.childNodes].forEach(d => {
-      if (d.nodeType !== 1) return;
-      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(d.textContent)) { const hr = document.createElement('div'); hr.className = 'jl-hr'; d.replaceWith(hr); return; }
-      const m = /^\s*(#{1,6})\s+/.exec(d.textContent);
-      if (m) { let n = m[0].length; for (const t of texts(d)) { const k = Math.min(n, t.nodeValue.length); t.nodeValue = t.nodeValue.slice(k); n -= k; if (!n) break; } d.classList.add('jl-h'); }
-      texts(d).forEach(t => { if (!/\*\*[^*\n]+?\*\*/.test(t.nodeValue)) return; const sp = document.createElement('span'); sp.innerHTML = esc(t.nodeValue).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>'); t.replaceWith(...sp.childNodes); });
+    const cut = (d, n) => { for (const t of texts(d)) { const k = Math.min(n, t.nodeValue.length); t.nodeValue = t.nodeValue.slice(k); n -= k; if (!n) break; } };   // 줄 앞 기호 떼기(서식이 섞여도)
+    const kids = [...fr.childNodes].filter(n => n.nodeType === 1);
+    for (let i = 0; i < kids.length; i++) {
+      const d = kids[i], tx = d.textContent;
+      // 표: '| 칸 | 칸 |' 줄이 이어지고 둘째 줄이 '|---|---|' 이면 표로. 칸 안 글은 글자만(굵게는 살려요)
+      if (JL_ROW.test(tx) && kids[i + 1] && JL_SEP.test(kids[i + 1].textContent)) {
+        let k = i + 2; while (k < kids.length && JL_ROW.test(kids[k].textContent)) k++;
+        const rows = kids.slice(i, k), n = jlCells(tx).length;
+        const tw = document.createElement('div'); tw.className = 'jl-tw';
+        const tb = document.createElement('table'); tb.className = 'jl-tbl'; tw.append(tb);
+        rows.forEach((r, ri) => { if (ri === 1) return; const sec = ri === 0 ? (tb.createTHead()) : (tb.tBodies[0] || tb.createTBody()); const tr = sec.insertRow(); const cs = jlCells(r.textContent); for (let c = 0; c < n; c++) { const td = document.createElement(ri === 0 ? 'th' : 'td'); td.innerHTML = jlMdIn(esc(cs[c] || '')); tr.append(td); } });
+        d.replaceWith(tw); rows.slice(1).forEach(r => r.remove()); i = k - 1; continue;
+      }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(tx)) { const hr = document.createElement('div'); hr.className = 'jl-hr'; d.replaceWith(hr); continue; }
+      let m = /^\s*(#{1,6})\s+/.exec(tx);
+      if (m) { cut(d, m[0].length); d.classList.add('jl-h'); }
+      else if ((m = /^\s*>\s?/.exec(tx))) { cut(d, m[0].length); d.classList.add('jl-q'); }
+      else if ((m = /^\s*[-*+]\s+/.exec(tx))) { cut(d, m[0].length); d.classList.add('jl-li'); }
+      texts(d).forEach(t => { if (!/\*\*[^*\n]+?\*\*|__[^_\n]+?__/.test(t.nodeValue)) return; const sp = document.createElement('span'); sp.innerHTML = jlMdIn(esc(t.nodeValue)); t.replaceWith(...sp.childNodes); });
       const all = d.textContent.trim();
       if (all.length > 4 && all.startsWith('**') && all.endsWith('**')) {   // 줄 전체 굵게 (서식이 섞여 글 조각이 나뉜 경우)
         const ts = texts(d).filter(t => t.nodeValue.trim());
         ts[0].nodeValue = ts[0].nodeValue.replace(/^(\s*)\*\*/, '$1'); const l = ts[ts.length - 1]; l.nodeValue = l.nodeValue.replace(/\*\*(\s*)$/, '$1');
         const b = document.createElement('b'); b.append(...d.childNodes); d.append(b);
       }
-    });
+    }
     const box = document.createElement('div'); box.append(fr); return box.innerHTML;
   }
   const RT_I = {
@@ -1365,7 +1385,7 @@
       <form class="form jls" id="sf" autocomplete="off">
         <div class="jls-mv" id="jls-mv" hidden><span class="jls-mv-l">옮길 탭</span>${JTABS.map(t => `<button type="button" class="jls-mv-b" data-to="${t.id}" aria-pressed="${t.id === tab}">${t.label}</button>`).join('')}</div>
         <label class="jls-lbl" for="jl-h">오늘의 기록</label>
-        <input class="jls-h" id="jl-h" name="h" value="${esc(h)}" placeholder="타이틀을 기록 해주세요" aria-label="제목" enterkeyhint="next">
+        <input class="jls-h" id="jl-h" name="h" value="${esc(jlMdT(h))}" placeholder="타이틀을 기록 해주세요" aria-label="제목" enterkeyhint="next">
         <div class="jls-b rt-ed" id="jl-b" contenteditable="true" role="textbox" aria-multiline="true" aria-label="내용" data-ph="내용을 기록해주세요">${jlRich(x, bd) || rtFromPlain(bd)}</div>
         ${rtBar()}
         ${foot('저장', `<button type="button" class="btn btn--danger" id="jl-del">지우기</button>`)}

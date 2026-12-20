@@ -1126,6 +1126,20 @@ button.ai-main:active{opacity:.72}
 .jl.has-list .jl-new{margin-bottom:var(--space-6,24px)}   /* v82: 쓰는 칸이 머리 바로 아래 · 최신 글이 그 아래 맨 위 */
 .jl-b .jl-h{margin:2px 0;font-size:16px;font-weight:700;color:var(--color-text-1)}
 .jl-b .jl-hr{width:28px;height:1px;margin:calc(15px * 1.45 / 2) 0;background:var(--color-text-off)}   /* 본문 안 --- 은 짧은 선: 기록 사이 구분선과 헷갈리지 않게 */
+/* v302: 붙여 넣은 마크다운(GPT 복사 글) — 표 · 인용 · 목록. 하루 화면 기록과 모아보기에 같이 */
+.ja-t .jl-h{margin:2px 0;font-size:16px;font-weight:700;color:var(--color-text-1)}
+.ja-t .jl-hr{width:28px;height:1px;margin:calc(15px * 1.55 / 2) 0;background:var(--color-text-off)}
+:is(.jl-b,.ja-t) .jl-q{position:relative;padding-left:14px;color:var(--color-text-3)}
+:is(.jl-b,.ja-t) .jl-q::before{content:"";position:absolute;left:1px;top:0;bottom:0;width:2px;background:var(--color-line-3)}
+:is(.jl-b,.ja-t) .jl-li{position:relative;padding-left:14px}
+:is(.jl-b,.ja-t) .jl-li::before{content:"";position:absolute;left:3px;top:calc(.725em - 2px);width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.5}
+:is(.jl-b,.ja-t) .jl-tw{margin:8px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s,6px)}
+.jl-tbl{width:100%;border-collapse:collapse;white-space:normal;font-size:14px;line-height:1.45;letter-spacing:-.01em}
+.jl-tbl :is(th,td){min-width:92px;padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--color-line-2)}
+.jl-tbl :is(th,td)+:is(th,td){border-left:1px solid var(--color-line-2)}
+.jl-tbl tbody tr:last-child td{border-bottom:0}
+.jl-tbl th{font-weight:600;color:var(--color-text-1);background:var(--color-surface)}
+.jl-tbl td{color:var(--color-text-2)}
 .jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
 .jl-new:not(.open) .jq-st{display:none}
 .jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}
