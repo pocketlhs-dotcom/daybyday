@@ -3532,8 +3532,10 @@ button.tdo-sc::after{content:'';position:absolute;inset:-8px}
 
 /* v303 · 할 일 달력: 점 자리에 '끝낸 수/그날 할 일' 작은 숫자. 끝낸 수는 진하게, 다 끝낸 날은 강조색 */
 .cal-ct{display:inline-flex;align-items:baseline;height:12px;font:600 11px/12px var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text-5)}
-.cal-ct em{font-style:normal;font-weight:700;color:var(--color-text-2)}
-.cal-ct[data-all=true] em,.cal-ct[data-all=true]{color:var(--color-accent-text)}
+.cal-ct em{font-style:normal;font-weight:700;color:var(--color-accent)}   /* v305: 끝낸 수 = 파랑 */
+.cal-ct[data-zero=true] em{color:var(--color-text-4)}
+.cal-ct[data-all=true]{color:var(--color-accent)}
 .cal-d[aria-pressed=true] .cal-ct{color:color-mix(in srgb,var(--color-on-sel) 60%,transparent)}
-.cal-d[aria-pressed=true] .cal-ct em{color:var(--color-on-sel)}
+.cal-d[aria-pressed=true] .cal-ct em,.cal-d[aria-pressed=true] .cal-ct[data-all=true]{color:color-mix(in srgb,var(--color-accent) 62%,var(--color-on-sel))}
+.cal-d[aria-pressed=true] .cal-ct[data-zero=true] em{color:var(--color-on-sel)}
 .cal-foot .cal-ct-key{gap:6px;font-size:var(--fs-micro);color:var(--color-text-5)}
