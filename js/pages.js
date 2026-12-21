@@ -1261,42 +1261,89 @@
   const jlRich = (x, body) => x && typeof x.h === 'string' && x.h && body && rtText(x.h).trim() === body ? rtClean(x.h) : '';
   // 붙여 넣은 마크다운 (v82 · v302): 보기에서만 기호를 숨겨요(글은 그대로). '# 제목' → 굵은 소제목 · '**굵게**' → 굵게 · '---' → 가는 선
   //   v302: GPT 등에서 복사한 글의 표(| 칸 |) → 표 · '> 인용' → 왼쪽 선 · '- 목록' → 점 목록. 이미 저장한 기록도 그릴 때 바뀌어요
-  const JL_MDQ = /#|\*\*|---|\*\*\*|___|\||&gt;|(^|>|\n)\s*[-*+]\s/;
+  const JL_MDQ = /#|\*\*|---|\*\*\*|___|\||&gt;|(^|>|\n)\s*[-*+]\s|\t|```|~~~|↓|⬇|⇩|⇓|→|➡|⟶|➜/;
   const jlMdIn = h => h.replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+?)__/g, '<b>$1</b>');
   const JL_ROW = /^\s*\|.*\|\s*$/, JL_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
   const jlCells = t => { let v = t.trim(); if (v.startsWith('|')) v = v.slice(1); if (v.endsWith('|')) v = v.slice(0, -1); return v.split('|').map(c => c.trim()); };
   // 제목 줄(첫 줄)은 글자만 보여요: '# ' · '> ' · '**' 를 떼요
   const jlMdT = t => String(t || '').replace(/^\s*#{1,6}\s+/, '').replace(/^\s*>\s?/, '').replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/^\*\*|\*\*$/g, '').trim();
+  // 흐름도 (v307): GPT 답의 '항목 / ↓ / 항목' 세로 흐름 → 가운데 정렬 카드. 이름 줄이 붙은 흐름 두 개가 이어지면 좌우로 나란히(기존 / 새로운)
+  //   화살표만 있는 줄 · 'A ↓ B ↓ C' 한 줄 · 표 칸 안 'A<br>↓<br>B' 모두. ``` 코드 울타리 줄은 숨겨요
+  const JL_AR = /^\s*(?:↓|⬇️?|⇩|⇓|→|➡️?|⟶|➜)\s*$/, JL_ARS = /\s+(?:↓|⬇️?|⇩|⇓)\s+/, JL_FENCE = /^\s*(?:```|~~~)[\w+-]*\s*$/;
+  const JL_ARW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v8.5M2.75 6.75 6 10l3.25-3.25"/></svg>';
+  const jlFlow = items => `<div class="jl-fl" role="list">${items.map(h => `<div class="jl-fl-i" role="listitem">${h}</div>`).join(`<div class="jl-fl-a">${JL_ARW}</div>`)}</div>`;
+  const jlCell = raw => {   // 표 칸: '<br>' 은 줄바꿈, 화살표가 있으면 작은 흐름도
+    const ps = String(raw || '').split(/\s*<br\s*\/?>\s*/i);
+    if (/↓|⬇|⇩|⇓/.test(raw)) { const it = ps.flatMap(p => p.split(/\s*(?:↓|⬇️?|⇩|⇓)\s*/)).map(s => s.trim()).filter(Boolean); if (it.length > 1) return jlFlow(it.map(s => jlMdIn(esc(s)))); }
+    return ps.map(p => jlMdIn(esc(p))).join('<br>');
+  };
   function jlMd(html) {
     if (!JL_MDQ.test(html)) return html;
     const fr = rtParse(html);
     { let run = null; [...fr.childNodes].forEach(n => { if (n.nodeType === 1 && n.tagName === 'DIV') { run = null; return; } if (n.nodeType === 1 && n.tagName === 'BR') { run = null; n.remove(); return; } if (!run) { run = document.createElement('div'); n.before(run); } run.append(n); }); }   // 첫 줄처럼 div 없이 붙은 글도 한 줄로
     const texts = d => { const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode); return a; };
     const cut = (d, n) => { for (const t of texts(d)) { const k = Math.min(n, t.nodeValue.length); t.nodeValue = t.nodeValue.slice(k); n -= k; if (!n) break; } };   // 줄 앞 기호 떼기(서식이 섞여도)
+    const bold = d => {   // 줄 안 **굵게** · 줄 전체 굵게
+      texts(d).forEach(t => { if (!/\*\*[^*\n]+?\*\*|__[^_\n]+?__/.test(t.nodeValue)) return; const sp = document.createElement('span'); sp.innerHTML = jlMdIn(esc(t.nodeValue)); t.replaceWith(...sp.childNodes); });
+      const all = d.textContent.trim();
+      if (all.length > 4 && all.startsWith('**') && all.endsWith('**')) {   // 서식이 섞여 글 조각이 나뉜 경우
+        const ts = texts(d).filter(t => t.nodeValue.trim());
+        ts[0].nodeValue = ts[0].nodeValue.replace(/^(\s*)\*\*/, '$1'); const l = ts[ts.length - 1]; l.nodeValue = l.nodeValue.replace(/\*\*(\s*)$/, '$1');
+        const b = document.createElement('b'); b.append(...d.childNodes); d.append(b);
+      }
+    };
     const kids = [...fr.childNodes].filter(n => n.nodeType === 1);
+    const blank = n => !n.textContent.trim();
+    const nb = k => { while (k < kids.length && blank(kids[k])) k++; return k; };   // 빈 줄 건너 다음 줄
+    const mk = h => { const w = document.createElement('div'); w.innerHTML = h; return w.firstChild; };
+    const table = (rows, head) => {   // rows: 칸 배열들
+      const n = Math.max(...rows.map(r => r.length));
+      const tw = document.createElement('div'); tw.className = 'jl-tw';
+      const tb = document.createElement('table'); tb.className = 'jl-tbl'; tw.append(tb);
+      rows.forEach((cs, ri) => { const th = head && !ri, tr = (th ? tb.createTHead() : (tb.tBodies[0] || tb.createTBody())).insertRow(); for (let c = 0; c < n; c++) { const td = document.createElement(th ? 'th' : 'td'); td.innerHTML = jlCell(cs[c]); if (td.querySelector('.jl-fl')) td.className = 'fl'; tr.append(td); } });
+      return tw;
+    };
+    const drop = (a, b) => kids.slice(a, b + 1).forEach(r => r.remove());
     for (let i = 0; i < kids.length; i++) {
       const d = kids[i], tx = d.textContent;
-      // 표: '| 칸 | 칸 |' 줄이 이어지고 둘째 줄이 '|---|---|' 이면 표로. 칸 안 글은 글자만(굵게는 살려요)
-      if (JL_ROW.test(tx) && kids[i + 1] && JL_SEP.test(kids[i + 1].textContent)) {
-        let k = i + 2; while (k < kids.length && JL_ROW.test(kids[k].textContent)) k++;
-        const rows = kids.slice(i, k), n = jlCells(tx).length;
-        const tw = document.createElement('div'); tw.className = 'jl-tw';
-        const tb = document.createElement('table'); tb.className = 'jl-tbl'; tw.append(tb);
-        rows.forEach((r, ri) => { if (ri === 1) return; const sec = ri === 0 ? (tb.createTHead()) : (tb.tBodies[0] || tb.createTBody()); const tr = sec.insertRow(); const cs = jlCells(r.textContent); for (let c = 0; c < n; c++) { const td = document.createElement(ri === 0 ? 'th' : 'td'); td.innerHTML = jlMdIn(esc(cs[c] || '')); tr.append(td); } });
-        d.replaceWith(tw); rows.slice(1).forEach(r => r.remove()); i = k - 1; continue;
+      if (!d.isConnected && !d.parentNode) continue;
+      if (JL_FENCE.test(tx)) { d.remove(); continue; }   // ``` 줄은 숨기고 안의 글은 그대로
+      // 표: '| 칸 | 칸 |' 다음 줄(빈 줄 건너)이 '|---|---|' 이면 표로. 바깥 | 가 없어도, 줄 사이에 빈 줄이 끼어도 돼요
+      const s1 = nb(i + 1);
+      if (tx.includes('|') && kids[s1] && JL_SEP.test(kids[s1].textContent) && kids[s1].textContent.includes('|')) {
+        const rows = [jlCells(tx)]; let end = s1, k = nb(s1 + 1);
+        while (k < kids.length && kids[k].textContent.includes('|') && !JL_SEP.test(kids[k].textContent)) { rows.push(jlCells(kids[k].textContent)); end = k; k = nb(k + 1); }
+        d.replaceWith(table(rows, true)); drop(i + 1, end); i = end; continue;
+      }
+      // 탭으로 나뉜 표: 화면에서 표를 골라 복사하면 칸이 탭으로 와요. 탭 줄이 두 줄 넘게 이어지면 표로(첫 줄 = 머리)
+      if (tx.includes('\t') && tx.split('\t').filter(c => c.trim()).length > 1) {
+        const rows = [tx.split('\t')]; let end = i, k = i + 1;
+        while (k < kids.length && kids[k].textContent.includes('\t')) { rows.push(kids[k].textContent.split('\t')); end = k; k++; }
+        if (rows.length > 1) { d.replaceWith(table(rows.map(r => r.map(c => c.trim())), true)); drop(i + 1, end); i = end; continue; }
+      }
+      // 흐름도: 항목 줄과 화살표만 있는 줄이 번갈아(빈 줄은 건너요). 항목 두 개부터
+      if (!blank(d) && !JL_AR.test(tx)) {
+        const its = [d]; let end = i;
+        for (;;) { const a = nb(end + 1); if (!kids[a] || !JL_AR.test(kids[a].textContent)) break; const b = nb(a + 1); if (!kids[b] || JL_AR.test(kids[b].textContent) || JL_FENCE.test(kids[b].textContent)) break; its.push(kids[b]); end = b; }
+        if (its.length > 1) { its.forEach(bold); const fl = mk(jlFlow(its.map(n => n.innerHTML))); d.replaceWith(fl); drop(i + 1, end); i = end; continue; }
+        if (JL_ARS.test(tx) && tx.split(JL_ARS).length > 2 && tx.split(JL_ARS).every(s => s.trim().length <= 30) && !/[|\t]/.test(tx)) { d.replaceWith(mk(jlFlow(tx.split(JL_ARS).map(s => jlMdIn(esc(s.trim())))))); continue; }   // 'A ↓ B ↓ C' 한 줄
       }
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(tx)) { const hr = document.createElement('div'); hr.className = 'jl-hr'; d.replaceWith(hr); continue; }
       let m = /^\s*(#{1,6})\s+/.exec(tx);
       if (m) { cut(d, m[0].length); d.classList.add('jl-h'); }
       else if ((m = /^\s*>\s?/.exec(tx))) { cut(d, m[0].length); d.classList.add('jl-q'); }
       else if ((m = /^\s*[-*+]\s+/.exec(tx))) { cut(d, m[0].length); d.classList.add('jl-li'); }
-      texts(d).forEach(t => { if (!/\*\*[^*\n]+?\*\*|__[^_\n]+?__/.test(t.nodeValue)) return; const sp = document.createElement('span'); sp.innerHTML = jlMdIn(esc(t.nodeValue)); t.replaceWith(...sp.childNodes); });
-      const all = d.textContent.trim();
-      if (all.length > 4 && all.startsWith('**') && all.endsWith('**')) {   // 줄 전체 굵게 (서식이 섞여 글 조각이 나뉜 경우)
-        const ts = texts(d).filter(t => t.nodeValue.trim());
-        ts[0].nodeValue = ts[0].nodeValue.replace(/^(\s*)\*\*/, '$1'); const l = ts[ts.length - 1]; l.nodeValue = l.nodeValue.replace(/\*\*(\s*)$/, '$1');
-        const b = document.createElement('b'); b.append(...d.childNodes); d.append(b);
-      }
+      bold(d);
+    }
+    // 좌우 비교: [이름 줄][흐름도][이름 줄][흐름도] 가 이어지면 두 칸으로 나란히. 이름 줄은 짧은 한 줄(30자까지)
+    const els = () => [...fr.childNodes].filter(n => n.nodeType === 1 && !blank(n) || n.nodeType === 1 && n.classList.contains('jl-fl'));
+    const lbl = n => n && !n.classList.contains('jl-fl') && !n.classList.contains('jl-tw') && !n.classList.contains('jl-hr') && n.textContent.trim().length <= 30;
+    for (let e = els(), i = 0; i + 3 < e.length; i++) {
+      if (!(lbl(e[i]) && e[i + 1].classList.contains('jl-fl') && lbl(e[i + 2]) && e[i + 3].classList.contains('jl-fl'))) continue;
+      const g = document.createElement('div'); g.className = 'jl-fl2'; e[i].before(g);
+      [[e[i], e[i + 1]], [e[i + 2], e[i + 3]]].forEach(([l, f]) => { const c = document.createElement('div'); c.className = 'jl-fl-c'; l.className = 'jl-fl-l'; c.append(l, f); g.append(c); });
+      let s = g.nextSibling; while (s && s.nodeType === 1 && blank(s) && !s.classList.length && s !== e[i + 4]) { const x = s.nextSibling; s.remove(); s = x; }   // 사이 빈 줄 정리
+      e = els(); i = e.indexOf(g);
     }
     const box = document.createElement('div'); box.append(fr); return box.innerHTML;
   }

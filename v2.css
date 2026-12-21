@@ -1140,6 +1140,18 @@ button.ai-main:active{opacity:.72}
 .jl-tbl tbody tr:last-child td{border-bottom:0}
 .jl-tbl th{font-weight:600;color:var(--color-text-1);background:var(--color-surface)}
 .jl-tbl td{color:var(--color-text-2)}
+/* v307: 흐름도 — '항목 / ↓ / 항목' 세로 흐름은 가운데 정렬 카드, 이름 줄이 붙은 흐름 두 개는 좌우로 나란히(오른쪽 = 새 흐름, 옅은 강조 면) */
+:is(.jl-b,.ja-t) .jl-fl{display:flex;flex-direction:column;align-items:center;margin:10px 0;padding:14px 12px;border:1px solid var(--color-line-2);border-radius:var(--dd-r-s,6px);text-align:center;white-space:normal;line-height:1.45}
+.jl-fl-i{max-width:100%;color:var(--color-text-1)}
+.jl-fl-a{display:flex;height:20px;align-items:center;justify-content:center}
+.jl-fl-a svg{width:11px;height:11px;fill:none;stroke:var(--color-text-4);stroke-width:1.4;stroke-linecap:square}
+:is(.jl-b,.ja-t) .jl-fl2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;white-space:normal}
+.jl-fl-c{display:flex;flex-direction:column;min-width:0}
+.jl-fl-l{margin-bottom:6px;font-size:13px;line-height:1.4;color:var(--color-text-4)}
+:is(.jl-b,.ja-t) .jl-fl2 .jl-fl{flex:1;margin:0;padding:12px 8px;font-size:14px}
+:is(.jl-b,.ja-t) .jl-fl-c+.jl-fl-c .jl-fl{border-color:transparent;background:var(--color-accent-soft)}
+.jl-tbl td.fl{vertical-align:middle}
+.jl-tbl td.fl .jl-fl{margin:0;padding:4px 0;border:0;font-size:14px}
 .jl-new .jq-st{margin:var(--space-3) var(--dd-jq-in) 0 var(--space-4);padding:0}
 .jl-new:not(.open) .jq-st{display:none}
 .jl-new:is([data-st=kb],[data-st=nosr]) .jq-st{padding:var(--space-2) var(--space-3);margin-left:var(--dd-jq-in)}
