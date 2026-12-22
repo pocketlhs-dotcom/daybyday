@@ -626,10 +626,11 @@ window.A = (function () {
     up: '<circle class="d" cx="12.6" cy="13.6" r="1.6"/><circle class="d" cx="20.6" cy="13.6" r="1.6"/>',
     happy: '<path d="M10.4 15.6q1.6-2.2 3.2 0M18.4 15.6q1.6-2.2 3.2 0"/>',
     calm: '<path d="M10.4 14.6q1.6 1.6 3.2 0M18.4 14.6q1.6 1.6 3.2 0"/>',
-    flat: '<path d="M10.4 15.2h3.4M18.2 15.2h3.4"/>' };
+    flat: '<path d="M10.4 15.2h3.4M18.2 15.2h3.4"/>',
+    half: '<path d="M10.2 14.6h3.6M18.2 14.6h3.6"/><path class="d" d="M10.7 15.2h2.6a1.3 1.5 0 0 1-2.6 0zM18.7 15.2h2.6a1.3 1.5 0 0 1-2.6 0z"/>' };
   const MF_MOUTH = { smile: '<path d="M12.6 20q3.4 2.8 6.8 0"/>', soft: '<path d="M13.6 20.2q2.4 1.8 4.8 0"/>',
     open: '<path class="d" d="M11.8 19.2h8.4q-.4 4.6-4.2 4.6t-4.2-4.6z"/>', flat: '<path d="M13.2 20.8h5.6"/>',
-    o: '<ellipse class="d" cx="16" cy="21" rx="1.7" ry="2"/>', frown: '<path d="M12.8 22.2q3.2-2.6 6.4 0"/>',
+    o: '<ellipse class="d" cx="16" cy="21" rx="1.7" ry="2"/>', yawn: '<ellipse class="d" cx="16" cy="21.2" rx="2.5" ry="1.8"/>', frown: '<path d="M12.8 22.2q3.2-2.6 6.4 0"/>',
     wave: '<path d="M11.8 21.2q1.05-1.2 2.1 0t2.1 0 2.1 0 2.1 0"/>', sigh: '<path d="M13.6 21.4q2.4-1.4 4.8 0"/>' };
   const MF_CHEEK = '<ellipse class="c" cx="9" cy="19" rx="1.9" ry="1.1"/><ellipse class="c" cx="23" cy="19" rx="1.9" ry="1.1"/>';
   const MOOD_FACE = {
@@ -640,6 +641,7 @@ window.A = (function () {
     소망: { t: 'hope', e: 'up', m: 'soft', x: '<path class="k d" d="M26.5 2.6q.5 2.4 2.9 2.9-2.4.5-2.9 2.9-.5-2.4-2.9-2.9 2.4-.5 2.9-2.9z"/>' },
     보통: { t: 'plain', e: 'dot', m: 'flat' },
     분주: { t: 'busy', e: 'dot', m: 'o', x: '<path class="k" d="M26.4 4.6q-2.2 3-2.2 4.3a2.2 2.2 0 0 0 4.4 0q0-1.3-2.2-4.3z"/>' },
+    피곤: { t: 'sleepy', e: 'half', m: 'yawn', x: '<path class="k" d="M24.6 3.2h4l-4 4.6h4"/>' },
     지침: { t: 'tired', e: 'flat', m: 'sigh', x: '<path d="M10.9 17.6q1.2.9 2.4 0M18.7 17.6q1.2.9 2.4 0" class="t"/>' },
     불안: { t: 'uneasy', e: 'dot', m: 'wave', x: '<path d="M9.8 11.6l3.4-1.5M22.2 11.6l-3.4-1.5"/>' },
     슬픔: { t: 'sad', e: 'dot', m: 'frown', x: '<path d="M10 12.4l2.8-1.4M22 12.4l-2.8-1.4"/><path class="k w" d="M10.4 18q-1.4 2.1-1.4 3a1.4 1.4 0 0 0 2.8 0q0-.9-1.4-3z"/>' },

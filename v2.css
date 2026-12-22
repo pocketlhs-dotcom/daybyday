@@ -2631,11 +2631,11 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .dt-myf b{font:700 12px var(--font-num);color:var(--color-text-1)}
 .dt-fd .dt-note{margin:0}
 
-/* ---------- 마음 얼굴 (v226) · 한 캐릭터의 표정 11개 (core.js moodFace)
+/* ---------- 마음 얼굴 (v226) · 한 캐릭터의 표정 12개 (core.js moodFace)
    고르지 않은 칸은 회색 선화, 고른 칸 · 요약 줄만 마음 색. 칸 바탕은 고를 때만 깔아 답답하지 않게 ---------- */
 [data-theme]{
   --mf-calm:var(--pt-1); --mf-thanks:var(--pt-3); --mf-joy:var(--pt-4); --mf-flutter:var(--pt-5); --mf-hope:var(--pt-2);
-  --mf-plain:var(--color-text-4); --mf-busy:var(--cat-meet); --mf-tired:var(--color-text-4);
+  --mf-plain:var(--color-text-4); --mf-busy:var(--cat-meet); --mf-sleepy:var(--cat-rest); --mf-tired:var(--color-text-4);
   --mf-uneasy:var(--pt-6); --mf-sad:var(--cat-rest); --mf-heavy:var(--color-text-3);
 }
 .mf{--mf-ink:var(--color-text-4);--mf-bg:var(--color-surface-strong);display:block;width:30px;height:30px;flex:none;overflow:visible;fill:none;stroke:var(--mf-ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -2647,7 +2647,7 @@ button.dc-row[data-type=close]{background:color-mix(in srgb,var(--pt-6) 4%,var(-
 .mf .w{fill:color-mix(in srgb,var(--mf-ink) 30%,transparent);stroke-width:1.2}
 .mf[data-t=calm]{--mf-c:var(--mf-calm)} .mf[data-t=thanks]{--mf-c:var(--mf-thanks)} .mf[data-t=joy]{--mf-c:var(--mf-joy)}
 .mf[data-t=flutter]{--mf-c:var(--mf-flutter)} .mf[data-t=hope]{--mf-c:var(--mf-hope)} .mf[data-t=plain]{--mf-c:var(--mf-plain)}
-.mf[data-t=busy]{--mf-c:var(--mf-busy)} .mf[data-t=tired]{--mf-c:var(--mf-tired)} .mf[data-t=uneasy]{--mf-c:var(--mf-uneasy)}
+.mf[data-t=busy]{--mf-c:var(--mf-busy)} .mf[data-t=sleepy]{--mf-c:var(--mf-sleepy)} .mf[data-t=tired]{--mf-c:var(--mf-tired)} .mf[data-t=uneasy]{--mf-c:var(--mf-uneasy)}
 .mf[data-t=sad]{--mf-c:var(--mf-sad)} .mf[data-t=heavy]{--mf-c:var(--mf-heavy)}
 .mf.on,[aria-pressed=true]>.mf{--mf-ink:var(--mf-c);--mf-bg:color-mix(in srgb,var(--mf-c) 16%,var(--color-bg))}
 .moodf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-1) 0;margin:0 calc(var(--space-1) * -1)}
