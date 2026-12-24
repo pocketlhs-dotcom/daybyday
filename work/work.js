@@ -232,7 +232,7 @@
   };
   const bandActs = fresh => [['cal', '기록 달력', 'data-act="lc-open"', 'pj-cal'], ['files', '작업물', 'data-act="tab" data-v="files"', 'pj-wf'], fresh ? null : ['ins', '인사이트 적기', 'data-act="tab" data-v="ins"', 'pj-wf'], ['add', '업무 추가', 'data-act="task-add"', 'is-main']]
     .filter(Boolean).map(([k, n, at, c]) => `<button class="pb-btn pb-ic ${c}" type="button" ${at} aria-label="${n}" data-tip="${n}">${BI[k]}</button>`).join('');
-  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); lcDrawer(); glModal(); mobile(); save(); if (FS.view || FS.draft) modal(); ubSync(); }
+  function render() { for (const k in WC) delete WC[k]; side(); main(); aside(); drawer(); aiModal(); recModal(); tiModal(); lcDrawer(); glModal(); mobile(); document.querySelectorAll('#wm .ins-m').forEach(fit); save(); if (FS.view || FS.draft) modal(); ubSync(); }
   // 방향 드로어 (v193): 띠의 연필 → 오른쪽에서 밀려 나와 브리프(목표 · 개요 · 방향성 · 가설)와 방향 기록을 보고 고쳐요. 업무 상세 위에 덮이고, 닫으면 그대로 돌아가요
   let DR = false;
   function drawer() {
@@ -318,7 +318,7 @@
       : k === 'block' ? all.filter(x => x.t.s === 'block')
       : k === 'q' && q ? all.filter(x => has(x.t.title) || (x.t.block && has(x.t.block.why)) || x.t.check.some(c => has(c[0])) || x.t.notes.some(n => has(n.text || n))) : [];
     ts.sort((a, b) => (k === 'today' ? (isTd(a.t) ? 0 : 1) - (isTd(b.t) ? 0 : 1) : 0) || (a.t.s === 'block' ? 0 : 1) - (b.t.s === 'block' ? 0 : 1) || diff(a.t.due) - diff(b.t.due));
-    const ins = k === 'ins' || (k === 'q' && q) ? S.projects.flatMap(p => p.ins.filter(n => k === 'ins' || has(n.text)).map(n => ({ p, n }))).sort((a, b) => a.n.date < b.n.date ? 1 : -1) : [];
+    const ins = k === 'ins' || (k === 'q' && q) ? S.projects.flatMap(p => p.ins.filter(n => k === 'ins' || has(n.text) || has(n.memo)).map(n => ({ p, n }))).sort((a, b) => a.n.date < b.n.date ? 1 : -1) : [];
     // v198: 프로젝트별로 묶어요 · 머리줄(색 점 · 이름 · 건수 · 선) 아래 그 프로젝트 업무 · 가장 급한 업무가 있는 프로젝트부터
     const byP = xs => { const m = new Map(); xs.forEach(x => { if (!m.has(x.p)) m.set(x.p, []); m.get(x.p).push(x); }); return [...m]; };
     const grp = (xs, row) => byP(xs).map(([p, rs]) => `<div class="cv-g"><div class="cv-gh"><i class="pdot" style="background:${p.color}"></i><b>${esc(p.title)}</b><span class="num">${rs.length}</span><i class="cv-ln"></i></div>
@@ -327,7 +327,7 @@
       <span class="tt"><b>${esc(t.title)}</b><small>${t.s === 'block' && t.block ? `<em>${blockedDays(t)}일째 막힘</em>${t.block && t.block.why ? ` · ${esc(t.block.why)}` : ""}` : esc(msName(p, t))}</small></span>
       ${tdBtn(t)}<span class="st" data-s="${t.s}">${ST[t.s]}</span><span class="due${t.s !== 'done' && diff(t.due) <= 1 ? ' hot' : ''}">${dueTxt(t.due)}</span></button>`;
     const nRow = ({ p, n }) => { const t = n.task && tk(p, n.task); return `<button class="push-r cv-r cv-n" type="button" data-act="col-ins" data-p="${p.id}">
-      <span class="tt"><b>${esc(n.text)}</b>${t ? `<small>${esc(t.title)}</small>` : ''}</span><span></span><span class="due">${md(n.date)}</span></button>`; };
+      <span class="tt"><b>${esc(n.text)}</b>${n.memo ? `<small class="cv-m">${esc(n.memo)}</small>` : ''}${t ? `<small>${esc(t.title)}</small>` : ''}</span><span></span><span class="due">${md(n.date)}</span></button>`; };
     const n = ts.length + ins.length;
     const body = k === 'q' && !q ? '<p class="wf-empty">찾을 말을 적어 주세요 · 업무 이름 · 할 일 · 막힌 이유 · 인사이트에서 찾아요</p>'
       : !n ? `<p class="wf-empty">${k === 'q' ? `‘${esc(S.ui.q.trim())}’이(가) 들어간 업무 · 인사이트가 없어요` : k === 'block' ? '막힌 일이 없어요' : k === 'ins' ? '아직 남긴 인사이트가 없어요' : '해당하는 업무가 없어요'}</p>`
@@ -621,15 +621,20 @@
     return `<div class="ins-bar"><div class="seg fl-seg" role="group" aria-label="보기">${[['date', '날짜순'], ['theme', '주제별']].map(([v, n]) => `<button type="button" data-act="ins-v" data-v="${v}" aria-pressed="${(S.sel.insV || 'date') === v}">${n}</button>`).join('')}</div></div>
       ${tv ? insThemes(p) : insDate(p)}`;
   }
+  // v309: 인사이트 = 제목(n.text) + 디테일 메모(n.memo, 없어도 됨). 제목을 적으면 메모 칸이 열리고, 제목에서 Enter → 메모 칸 · 빈 메모에서 Enter → 제목만 남기기 · 메모를 쓰는 중엔 Enter = 줄바꿈, ⌘/Ctrl+Enter = 남기기
+  const insBox = (ph, hint = 'enter') => `<div class="ins-f"><input class="inp" name="t" placeholder="${ph}" aria-label="인사이트 제목" autocomplete="off" enterkeyhint="${hint}"><textarea name="m" rows="1" maxlength="2000" placeholder="디테일 메모 (선택)" aria-label="디테일 메모"></textarea></div>`;
+  const insMemo = n => `<textarea class="ins-m" data-memo="${n.id}" rows="1" maxlength="2000" placeholder="메모 추가" aria-label="${esc(n.text)} 디테일 메모">${esc(n.memo || '')}</textarea>`;
+  const insNew = f => { const n = { id: 'i' + Date.now(), date: iso(T0), text: f.t.value.trim(), task: null }, m = f.m.value.trim(); if (m) n.memo = m; return n; };
+  const insTx = n => n.text + (n.memo ? ` — ${n.memo.replace(/\s*\n\s*/g, ' / ')}` : '');   // AI 에 보낼 때: 제목 — 메모 (한 줄로)
   function insDate(p) {
-    return `<form class="ins-add" data-form="ins"><input class="inp" name="t" placeholder="일하다 떠오른 것, 바로 적어 두기 (선택한 업무에 붙어요)" autocomplete="off"><button class="btn btn--primary btn--sm" style="--bh:44px">남기기</button></form>
+    return `<form class="ins-add" data-form="ins">${insBox('일하다 떠오른 것, 바로 적어 두기 (선택한 업무에 붙어요)')}<button class="btn btn--primary btn--sm" style="--bh:44px">남기기</button></form>
       <div class="ins-l">${p.ins.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(n => { const t = tk(p, n.task), m = n.made && tk(p, n.made);
-        return `<div class="ins"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p><div class="on">${t ? `<a data-act="task" data-id="${t.id}">${I.dep}${esc(t.title)}</a>` : ''}${m ? `<span class="made">→ 업무로 만듦: ${esc(m.title)}</span>` : ''}</div></div>
+        return `<div class="ins"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p>${insMemo(n)}<div class="on">${t ? `<a data-act="task" data-id="${t.id}">${I.dep}${esc(t.title)}</a>` : ''}${m ? `<span class="made">→ 업무로 만듦: ${esc(m.title)}</span>` : ''}</div></div>
           <div class="act">${m ? '' : `<button class="btn btn--tint btn--sm" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로</button>`}</div></div>`; }).join('') || '<div class="ins"><time></time><p style="color:var(--color-text-5)">아직 인사이트가 없어요</p></div>'}</div>`;
   }
 
   // 쓰는 만큼 늘어나는 칸: 설명(.dt-desc)은 테두리 상자 기준이라 위아래 테두리 2px 를 더해요
-  const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.classList.contains('dt-desc') ? 2 : 0) + 'px'; };
+  const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.matches('.dt-desc,.ins-m') ? 2 : 0) + 'px'; };
   function aside() {
     const p = P(), t = tk(p, S.sel.task);
     document.body.classList.toggle('wk-has-task', !!t);
@@ -657,13 +662,13 @@
       <div class="dt-sec"><h3>할 일 <small>${t.check.filter(c => c[1]).length}/${t.check.length}</small></h3><div class="cl">${t.check.map((c, i) => `<div class="cl-r${c[1] ? ' on' : ''}"><input type="checkbox" data-act="ck" data-i="${i}" ${c[1] ? 'checked' : ''} aria-label="${esc(c[0])} 했음"><input class="cl-t" data-ck="${i}" value="${esc(c[0])}" aria-label="할 일 고치기"><button type="button" class="cl-x" data-act="ck-x" data-i="${i}" aria-label="${esc(c[0])} 지우기">${I.x}</button></div>`).join('')}
           <form class="cl-add" data-form="ck-add">${I.plus}<input name="t" placeholder="할 일 추가 · Enter" autocomplete="off" aria-label="할 일 추가"></form></div></div>
       <div class="dt-sec"><h3>${I.ins}인사이트 <small>${notes.length}</small><button type="button" class="ti-btn${busy(tiK(t)) ? ' is-busy' : ''}" data-act="ti-open">${I.spark}AI insight${wonTag('ti', p, t)}</button></h3>
-        ${tiCard(p, t)}<div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<br><button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
-          <form class="note-add" data-form="ins"><input class="inp" name="t" placeholder="떠오른 것 적기" autocomplete="off"><button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
+        ${tiCard(p, t)}<div class="nt">${notes.map(n => { const m = n.made && tk(p, n.made); return `<div class="note-i"><time>${mdw(n.date)}</time>${esc(n.text)}${insMemo(n)}${m ? `<div class="made">→ ${esc(m.title)}</div>` : `<button class="mk" type="button" data-act="mk" data-id="${n.id}">${I.up}다음 업무로 만들기</button>`}</div>`; }).join('')}
+          <form class="note-add" data-form="ins">${insBox('떠오른 것 적기')}<button class="btn btn--line btn--sm" style="--bh:36px">남기기</button></form></div></div>
       ${taskFiles(p, t)}
       <div class="dt-foot">
         <button type="button" class="dt-del" data-act="task-del">업무 지우기</button>
       </div></div>`;
-    document.querySelectorAll('.dt-title,.dt-desc').forEach(fit);
+    document.querySelectorAll('.dt-title,.dt-desc,.ins-m').forEach(fit);
   }
 
   /* ---------- AI: 막힌 업무 풀기 · 프로젝트 방향 점검 · 이어서 묻기 ----------
@@ -819,7 +824,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     groups(p).forEach(g => { L.push(`\n[단계] ${g.title} (${msPct(p, g)}%)`); inG(p, g).forEach(x => {
       const w = x.after.map(i => tk(p, i)).filter(Boolean).map(y => y.title);
       L.push(`- ${x.title}${x.desc ? ` (설명: ${x.desc.replace(/\s+/g, ' ').slice(0, 160)})` : ''} · ${ST[x.s]} · ${md(x.start)}–${md(x.due)}${x.repeat ? ' · ' + x.repeat : ''}${w.length ? ` · 먼저: ${w.join(', ')}` : ''}${x.block ? ` · 막힘 ${blockedDays(x)}일째: ${x.block.why}` : ''}${x.check.length ? ` · 할 일 ${x.check.map(c => (c[1] ? '[v]' : '[ ]') + c[0]).join(' ')}` : ''}`); }); });
-    if (p.ins.length) { L.push('\n[인사이트]'); p.ins.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(n => L.push(`- ${md(n.date)} ${n.text}${n.task && tk(p, n.task) ? ` (업무: ${tk(p, n.task).title})` : ''}`)); }
+    if (p.ins.length) { L.push('\n[인사이트]'); p.ins.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(n => L.push(`- ${md(n.date)} ${insTx(n)}${n.task && tk(p, n.task) ? ` (업무: ${tk(p, n.task).title})` : ''}`)); }
     const um = (p.up && p.up.mem) || [];
     if (um.length) { L.push('\n[Task Upload 기억 노트 · 자료를 올리고 대화하며 정한 것]'); um.forEach(m => L.push(`- ${md(m.at)} ${m.text}`)); }
     L.push(briefCtx(p)); L.push(filesCtx(p));
@@ -874,7 +879,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
   const AIOUT = { dir: 4000, report: 4500, kick: 3500, rec: 3000, ti: 2000, unblock: 1500, ask: 800, themes: 1500, desc: 1500, file: 1500 };
   const WC = {};
   function aiLen(kind, p, t) {
-    if (kind === 'themes') return S.projects.reduce((n, q) => n + q.ins.reduce((m, x) => m + x.text.length + 12, 0), 0) + 400;
+    if (kind === 'themes') return S.projects.reduce((n, q) => n + q.ins.reduce((m, x) => m + insTx(x).length + 12, 0), 0) + 400;
     if (kind === 'report') return ctxOf(p).length + briefCtx(p, true).length + logCtx(p).length + filesCtx(p, true).length + 600;
     if (kind === 'dir') return ctxOf(p).length + topCtx(p).length + DIRQ.length;
     if (kind === 'rec') return ctxOf(p).length + topCtx(p).length + 900;
@@ -1197,7 +1202,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const btn = `<button class="btn btn--${a ? 'line' : 'secondary'} btn--sm${busy(k) ? ' is-busy' : ''}" type="button" data-act="ai-themes">${I.spark}${a ? '다시 묶기' : 'AI로 주제별 묶기'}${wonTag('themes', p)}</button>`;
     if (!a) return `<div class="ai ai-empty th-empty"><p>인사이트가 쌓이면 AI가 주제별로 묶고, 다른 프로젝트와 겹치는 공통 교훈도 뽑아요.</p>${btn}${S.ui.aiNeed === 'themes' ? aiNeed() : ''}</div>`;
     const used = new Set(), R = a.r;
-    const row = n => `<div class="ins th-i"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p></div></div>`;
+    const row = n => `<div class="ins th-i"><time>${mdw(n.date)}</time><div><p>${esc(n.text)}</p>${n.memo ? `<p class="ins-mt">${esc(n.memo)}</p>` : ''}</div></div>`;
     const blocks = R.themes.map(t => { const it = t.items.map(byN).filter(Boolean); it.forEach(n => used.add(n.id));
       return `<div class="th"><div class="th-h"><b>${esc(t.name)}</b><small>${it.length}</small></div><p class="th-s">${esc(t.summary)}</p>${it.map(row).join('')}</div>`; }).join('');
     const rest = p.ins.filter(n => !used.has(n.id));
@@ -1213,8 +1218,8 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'ai-kick') runAI('kick', { id: p.id }, ctxOf(p) + '\n\n이 프로젝트를 이제 시작하려고 해요. 브리프를 읽고 첫 분석을 해 주세요. 이미 있는 업무와 겹치지 않게 단계 3–5개(단계마다 프로젝트 기간 안의 시작 · 끝 날짜)와 단계마다 업무 2–5개를 제안해 주세요.', x => { p.kick = x; });
     else if (a === 'ai-report') runAI('report', { id: p.id }, ctxOf(p) + briefCtx(p, true) + logCtx(p) + filesCtx(p, true) + '\n\n처음 브리프에서 지금까지 어떻게 흘러왔는지 리포트를 써 주세요. 방향이 바뀐 지점(판)마다 언제 · 무엇에서 무엇으로 · 왜 · 그 결과를 짚고, 배운 것과 다음 프로젝트에 가져갈 것을 뽑아 주세요. 바뀐 적이 없으면 turns는 빈 배열로.', x => { p.reports = (p.reports || []).concat(x).slice(-12); S.ui.rep = null; });
     else if (a === 'ai-themes') {
-      const others = S.projects.filter(q => q !== p && q.ins.length).map(q => `\n[다른 프로젝트: ${q.title}]\n` + q.ins.map(n => `- ${n.text}`).join('\n')).join('');
-      runAI('themes', { id: p.id }, `프로젝트: ${p.title}\n\n[이 프로젝트 인사이트 · 번호]\n${p.ins.map((n, i) => `${i + 1}. ${md(n.date)} ${n.text}`).join('\n')}${others}\n\n이 프로젝트 인사이트를 주제 2–5개로 묶어 주세요 (items는 위 번호). common에는 다른 프로젝트 인사이트와 겹치거나 앞으로도 쓸 교훈을 0–3개.`, x => { p.themes = x; S.sel.insV = 'theme'; });
+      const others = S.projects.filter(q => q !== p && q.ins.length).map(q => `\n[다른 프로젝트: ${q.title}]\n` + q.ins.map(n => `- ${insTx(n)}`).join('\n')).join('');
+      runAI('themes', { id: p.id }, `프로젝트: ${p.title}\n\n[이 프로젝트 인사이트 · 번호]\n${p.ins.map((n, i) => `${i + 1}. ${md(n.date)} ${insTx(n)}`).join('\n')}${others}\n\n이 프로젝트 인사이트를 주제 2–5개로 묶어 주세요 (items는 위 번호). common에는 다른 프로젝트 인사이트와 겹치거나 앞으로도 쓸 교훈을 0–3개.`, x => { p.themes = x; S.sel.insV = 'theme'; });
     }
     else if (a === 'ins-v') { S.sel.insV = b.dataset.v; render(); }
     else if (a === 'kick-use') { S.ui.kd = kdInit(p); render(); }
@@ -2987,6 +2992,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     else if (a === 'mk') {
       const n = p.ins.find(x => x.id === b.dataset.id), src = tk(p, n.task), ms = src ? src.ms : (p.ms[0] || NONE).id;
       const t = { id: 't' + Date.now(), ms, title: n.text.split(/[.。→]/)[0].slice(0, 28), s: 'wait', start: iso(T0), due: at(3), after: [], notes: [], check: [] };
+      if (n.memo) t.desc = n.memo;   // 디테일 메모는 새 업무의 설명으로
       p.tasks.push(t); n.made = t.id; S.sel.task = t.id; render(); toast('인사이트를 새 업무로 만들었어요 · 제목과 기간을 다듬어 주세요');
     }
     else if (a === 'mode') { const d = document.body.dataset.mode === 'dark'; setMode(!d); try { localStorage.setItem(KEY + '.mode', d ? 'light' : 'dark'); } catch (e) { } }
@@ -3171,8 +3177,24 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
 
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form=ins]'); if (!f) return; e.preventDefault();
-    const v = f.t.value.trim(); if (!v) return;
-    const p = P(); p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: S.sel.task || null }); render(); toast('인사이트를 남겼어요');
+    if (!f.t.value.trim()) return;
+    P().ins.push(Object.assign(insNew(f), { task: S.sel.task || null })); render(); toast('인사이트를 남겼어요');
+  });
+  document.addEventListener('keydown', e => {
+    const f = e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.closest && e.target.closest('[data-form=ins],[data-form=m-ins]'); if (!f) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (e.target === f.t && !mod && f.t.value.trim()) { e.preventDefault(); f.m.focus(); }
+    else if ((e.target === f.t || e.target === f.m) && (mod || (e.target === f.m && !e.shiftKey && !f.m.value.trim()))) { e.preventDefault(); f.querySelector('button').click(); }
+  });
+  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.ins-m,.ins-f textarea')) fit(e.target); });
+  // 남긴 인사이트의 메모 고치기: 화면을 다시 그리지 않아요 (위 칸에 쓰던 글이 지워지지 않게) · 목록과 업무 상세에 같이 보이면 둘 다 맞춰요
+  document.addEventListener('change', e => {
+    const id = e.target.dataset && e.target.dataset.memo; if (!id) return;
+    const n = S.projects.flatMap(p => p.ins).find(x => x.id === id); if (!n) return;
+    const v = e.target.value.trim(); if (v === (n.memo || '')) return;
+    if (v) n.memo = v; else delete n.memo;
+    document.querySelectorAll('[data-memo]').forEach(x => { if (x.dataset.memo === id) { x.value = v; fit(x); } });
+    save(); toast(v ? '메모를 저장했어요' : '메모를 지웠어요');
   });
   // 찾기 (/ 로 바로): 적는 대로 모든 프로젝트의 업무 · 인사이트를 모아 보여요 · Esc 로 닫기
   document.addEventListener('keydown', e => { const c = document.activeElement; if ((e.key === 'Delete' || e.key === 'Backspace') && c && c.matches && c.matches('.tk,.lv-r')) { e.preventDefault(); delTask(P(), c.dataset.id); } });
@@ -3348,7 +3370,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
     const L = [`\n\n[이 업무 자세히] ${t.title}`, `설명: ${t.desc || '(없음)'}`, `상태: ${ST[t.s]}${t.block ? ` · 막힘 ${blockedDays(t)}일째: ${t.block.why}` : ''} · 기간 ${mdw(t.start)} – ${mdw(t.due)} (${dueTxt(t.due)}) · 단계: ${msName(p, t)}`,
       `먼저 끝낼 일: ${w.map(x => `${x.title}(${ST[x.s]})`).join(', ') || '없음'} · 이어지는 일: ${nx.map(x => `${x.title}(${ST[x.s]})`).join(', ') || '없음'}`,
       `할 일: ${t.check.length ? t.check.map(c => (c[1] ? '[v] ' : '[ ] ') + c[0]).join(' / ') : '(없음)'}`];
-    if (notes.length) L.push('이 업무의 인사이트:\n' + notes.map(n => `- ${md(n.date)} ${n.text}`).join('\n'));
+    if (notes.length) L.push('이 업무의 인사이트:\n' + notes.map(n => `- ${md(n.date)} ${insTx(n)}`).join('\n'));
     if (fs.length) L.push('이 업무의 작업물:\n' + fs.map(f => `- ${md(f.at)} ${f.title}${f.memo ? ` · 메모: ${f.memo}` : ''}${f.ai ? ` · AI 파악: ${f.ai.what}` : ''}`).join('\n'));
     const old = (t.tih || []).concat(t.ti ? [t.ti] : []);
     if (old.length) L.push('지난 AI insight:\n' + old.slice(-3).map(x => `- ${md(x.at)} ${x.r.status}: ${x.r.state} / ${x.r.advice}`).join('\n'));
@@ -3501,7 +3523,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         ${sec('오늘로 정한 일', R.td.length, R.td.map(x => `<div class="lc-tdr${x.ok ? ' ok' : ''}">${x.ok ? LC_OK : '<i></i>'}${tl(x.t)}</div>`).join(''))}
         ${sec('시작한 업무', R.doing.length, R.doing.map(tl).join(''))}
         ${sec('막힌 업무', R.block.length, R.block.map(tl).join(''))}
-        ${sec('인사이트', R.ins.length, R.ins.map(n => `<p class="lc-tx">${esc(n.text)}</p>`).join(''))}
+        ${sec('인사이트', R.ins.length, R.ins.map(n => `<p class="lc-tx">${esc(n.text)}</p>${n.memo ? `<p class="ins-mt">${esc(n.memo)}</p>` : ''}`).join(''))}
         ${sec('올린 자료', R.files.length, R.files.map(f => `<p class="lc-tx">${esc(f.title)}${f.t ? `<small> · ${esc(f.t.title)}</small>` : ''}</p>`).join(''))}
         ${sec('AI', R.ai.length, R.ai.map(a => `<p class="lc-tx"><span class="ah-k">${a.k}</span>${a.t ? `<small>${esc(a.t.title)}</small> ` : ''}${esc(a.txt || '')}</p>`).join(''))}`}</section>`;
   }
@@ -3786,9 +3808,9 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
         ${t.s === 'block' && t.block ? `<label class="wm-why"><b>${blockedDays(t)}일째</b><input data-m="why" value="${esc(t.block.why)}" placeholder="왜 막혔는지 · 누구를 기다리는지" aria-label="막힌 이유" enterkeyhint="done"></label>` : ''}
         ${w.length || nx.length ? `<dl class="wm-dep">${w.length ? `<dt>먼저 끝낼 일</dt><dd>${w.map(y => esc(y.title)).join(' · ')}</dd>` : ''}${nx.length ? `<dt>이 일을 기다리는 일</dt><dd>${nx.map(y => esc(y.title)).join(' · ')}</dd>` : ''}</dl>` : ''}
         ${t.check.length ? `<div class="wm-cl"><h4>할 일 <span class="num">${t.check.filter(c => c[1]).length}/${t.check.length}</span></h4>${t.check.map((c, i) => `<label class="wm-ci"><input type="checkbox" data-m="ck" data-i="${i}"${c[1] ? ' checked' : ''}><span>${esc(c[0])}</span></label>`).join('')}</div>` : ''}
-        <div class="wm-memo"><h4>메모 한 줄 <small>인사이트로 남아요</small></h4>
-          <form class="wm-addf" data-form="m-ins"><input name="t" placeholder="일하다 떠오른 것 바로 적기" autocomplete="off" enterkeyhint="send"><button class="btn btn--line btn--sm">남기기</button></form>
-          ${ins.map(n => `<p class="wm-in"><time class="num">${md(n.date)}</time>${esc(n.text)}</p>`).join('')}</div>
+        <div class="wm-memo"><h4>메모 <small>인사이트로 남아요</small></h4>
+          <form class="wm-addf" data-form="m-ins">${insBox('일하다 떠오른 것 바로 적기', 'next')}<button class="btn btn--line btn--sm">남기기</button></form>
+          ${ins.map(n => `<div class="wm-in"><time class="num">${md(n.date)}</time><div><b>${esc(n.text)}</b>${insMemo(n)}</div></div>`).join('')}</div>
       </section>`;
   }
   const mDone = (p, t) => { stSet(t, t.s === 'done' ? 'doing' : 'done'); render(); toast(`${t.title} · ${t.s === 'done' ? '완료' : '완료 취소'} · 진척도 ${progress(p)}%`); };
@@ -3819,7 +3841,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
       const p = P(), cur = p.ms.find(m => p.tasks.some(t => t.ms === m.id && t.s !== 'done')) || p.ms[0];   // 아직 안 끝난 첫 단계에 넣어요
       p.tasks.push({ id: 't' + Date.now(), ms: cur ? cur.id : null, title: v.slice(0, 60), s: 'wait', start: iso(T0), due: at(3), today: iso(T0), after: [], notes: [], check: [] });
       M.tab = 'tdy'; render(); const i = $('#wm [data-form=m-add] input'); i && i.focus(); toast(`‘${v}’ · 오늘 할 일로 넣었어요`);
-    } else { const s = M.sheet && mTask(M.sheet.p, M.sheet.id); if (!s) return; s.p.ins.push({ id: 'i' + Date.now(), date: iso(T0), text: v, task: s.t.id }); render(); toast('인사이트로 남겼어요'); }
+    } else { const s = M.sheet && mTask(M.sheet.p, M.sheet.id); if (!s) return; s.p.ins.push(Object.assign(insNew(f), { task: s.t.id })); render(); toast('인사이트로 남겼어요'); }
   }, true);
   { let mw = phone(); matchMedia('(max-width:767px) and (orientation:portrait),(max-width:559px)').addEventListener('change', () => { const on = phone(); if (on !== mw) { mw = on; M.sheet = null; render(); } }); }
 
@@ -3827,7 +3849,7 @@ F. 전략적 방향성: 지금 실행이 처음 목표 · 브리프와 맞는지
      → 화면으로 돌아오거나 1분마다 확인해, 쓰는 중(입력 · AI 응답 기다림 · 창)이 아니면 새로 열어요. 기록은 늘 바로 저장돼 있어요 */
   function dayCheck() {
     if (iso(today0()) === iso(T0) || document.hidden) return;
-    const el = document.activeElement, typing = el && /INPUT|TEXTAREA|SELECT/.test(el.tagName) && el.value, open = S.ui.busy || S.ui.board || FS.view || FS.draft || DR || AIM || REC.on;
+    const el = document.activeElement, typing = el && /INPUT|TEXTAREA|SELECT/.test(el.tagName) && (el.value || (el.form && el.form.t && el.form.t.value)), open = S.ui.busy || S.ui.board || FS.view || FS.draft || DR || AIM || REC.on;
     if (!typing && !open) location.reload();
   }
   document.addEventListener('visibilitychange', dayCheck); setInterval(dayCheck, 6e4);
